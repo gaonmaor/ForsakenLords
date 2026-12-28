@@ -528,6 +528,7 @@ namespace ForsakenLords.Tests
             Run("v1.67.0 Wave-48B: Touch BOX lasso commit, minimap drag-off & ghost-touch guard, slow pan no hijack, live dialogue hotkeys & SPACE skip, Shift-waypoint Company preserve, touch double-tap & PruneDeadSelection/Key.I/Radial skill", TestV167Wave48BControlsTouchMinimapHotkeysAndSelection);
             Run("v1.67.0 User UX: Hidden squad zone circles by default, HUD hover+touch long-press info popover, portrait-only mobile hero strip, CMD unit Name+Type & unique promoted Commanders/Lieutenants", TestV167UserUxCirclesTooltipsCompactHeroesAndUniqueCommanders);
             Run("v1.67.0 Wave-49A: Bank-biased FindNearestWalkableTile, diagonal-pinch LOS, melee building surround, burrowed Lurker hold, flying kite over water, GuardCamp Keep clearance & repath/target-release guards", TestV167Wave49APathingFormationsAndCombatFlow);
+            Run("v1.67.0 Wave-49B: Bestiary Chaos Boss parity, Mercenary PowderSapper/FrostbowOutrider fix, Counter-Intel/LoreCatalog Lair parity, ContextDock ceiling CDs & Company/QuickMenu/Desktop-150% UX", TestV167Wave49BCodexMercenaryAndHudUxParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9034,8 +9035,8 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("_xenoGridRef.Columns = 3;")
                 && hud.Contains("_forgeGridRef.Columns = narrowPortrait ? 2 : 4;")
                 && hud.Contains("_legGridRef.Columns = narrowPortrait ? 3 : 5;")
-                && hud.Contains("bool isDesktopTier = _layoutDecision.Tier == UiLayoutTier.Desktop"),
-                "RtsHud must protect 4K Desktop modal sizing and reflow Xeno TRAIN/Crown ELITE on 430px portrait.");
+                && hud.Contains("bool phone = _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 820f || vpH < 500f;"),
+                "RtsHud must protect 4K Desktop modal sizing (while handling tiny 150%-scaled <500px heights) and reflow Xeno TRAIN/Crown ELITE on 430px portrait.");
 
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("b.UpgradeTimer,4:F1}s"), "UpgradeTimer pill must also use fixed-width format.");
@@ -9417,7 +9418,7 @@ namespace ForsakenLords.Tests
             string root = FindRepoRoot()!;
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
-            Assert(hud.Contains("key = $\"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_sg")
+            Assert(hud.Contains("key = $\"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_bur{burCount}_sg")
                 && hud.Contains("curDir == CommanderDirective.GrandAssault ? \"* Assault\" : \"Assault\"")
                 && hud.Contains("GetBuildingUnlocksSummary(card.Type)")
                 && hud.Contains("if (_hudLayer != null && hideHud) _hudLayer.Visible = false;")
@@ -9480,8 +9481,8 @@ namespace ForsakenLords.Tests
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
             Assert(!hud.Contains("HeroSkillCooldown <= 0.45f")
                 && !hud.Contains("HeroUltCooldown <= 0.45f")
-                && hud.Contains("(int)(lt?.HeroSkillCooldown ?? 0)")
-                && hud.Contains("(int)u.HeroSkillCooldown")
+                && hud.Contains("(int)MathF.Ceiling(lt?.HeroSkillCooldown ?? 0f)")
+                && hud.Contains("(int)MathF.Ceiling(u.HeroSkillCooldown)")
                 && hud.Contains("[Q] — ")
                 && hud.Contains("[E] — ")
                 && main.Contains("if (_selectedUnitIds.Count > 1 && _selectedSquadId < 0)"),
@@ -9645,8 +9646,8 @@ namespace ForsakenLords.Tests
                 && aud.Contains("\"hero_warlord_ready\""),
                 "RtsAudioEngine must hook all 5 previously unreachable Xeno/Hero ready voices.");
             Assert(hud.Contains("_layoutDecision.Tier != UiLayoutTier.Desktop && vpW < 1040f")
-                && hud.Contains("vpH < 520f && _layoutDecision.Tier != UiLayoutTier.Desktop"),
-                "RtsHud must keep high-scale Desktop monitors out of phoneMode/shortPhone layout.");
+                && hud.Contains("bool shortPhone = vpH < 520f;"),
+                "RtsHud must keep normal high-res Desktop monitors out of phoneMode while honoring compact height below 520px.");
             Assert(main.Contains("_profileSaveDebounce = 0.35f;") && main.Contains("if (_profileSaveDebounce <= 0f) _profile.Save();"),
                 "Main.cs must debounce volume slider profile saves.");
         }
@@ -12830,6 +12831,58 @@ namespace ForsakenLords.Tests
                 && sim.Contains("u.TargetUnitId = -1;\r\n                                u.TargetBuildingId = -1;")
                    || sim.Contains("u.TargetUnitId = -1;\n                                u.TargetBuildingId = -1;"),
                 "SimulationWorld must wire Wave 49A building surround, moving separation, smart-assist stuck guard, perimeter repath hold & target release.");
+        }
+
+        private static void TestV167Wave49BCodexMercenaryAndHudUxParity()
+        {
+            // 1. Bestiary GetUnitSpecDamageType matches live GetUnitDamageType (Chaos) for all 7 Neutral Boss/Monster types
+            UnitType[] bosses = { UnitType.ForestGolem, UnitType.EmberDrake, UnitType.VoidStalker, UnitType.BoneColossus, UnitType.DireWolf, UnitType.CrystalBasilisk, UnitType.MagmaBehemoth };
+            foreach (var bt in bosses)
+            {
+                Assert(GameCatalog.GetUnitSpecDamageType(GameCatalog.GetUnit(bt)) == DamageType.Chaos,
+                    $"Bestiary GetUnitSpecDamageType({bt}) must return DamageType.Chaos to match live Neutral combat.");
+            }
+
+            // 2. Mercenary Guild: PowderSapper spawns real Sapper, FrostbowOutrider slows targets (FrostbiteOrb)
+            var sapSpec = SimulationWorld.GetMercenarySpec(MercenaryKind.PowderSapper);
+            Assert(sapSpec.BaseType == UnitType.Sapper, $"PowderSapper must spawn UnitType.Sapper, got {sapSpec.BaseType}.");
+            var mw = new SimulationWorld(seed: 4920) { DisableEnemyAi = true };
+            mw.Player.Ore = 1000;
+            MapShrineEntity? merch = null;
+            for (int i = 0; i < mw.Shrines.Count; i++) if (mw.Shrines[i].Kind == ShrineKind.MerchantCamp) { merch = mw.Shrines[i]; break; }
+            if (merch == null)
+            {
+                merch = new MapShrineEntity { Id = 999, Kind = ShrineKind.MerchantCamp, Position = mw.GetKeep(FactionId.Player)!.Center + new Vec2(160f, 0f) };
+                mw.Shrines.Add(merch);
+            }
+            var buyer = mw.SpawnUnit(FactionId.Player, UnitType.Footman, merch.Position + new Vec2(30f, 0f));
+            int beforeCount = mw.Units.Count;
+            Assert(mw.HireMercenary(buyer.Id, MercenaryKind.FrostbowOutrider), "Hire FrostbowOutrider must succeed.");
+            var outrider = mw.Units[beforeCount];
+            Assert(outrider.Type == UnitType.HorseArcher && outrider.HasRelic(RelicKind.FrostbiteOrb),
+                "Hired FrostbowOutrider must be a HorseArcher carrying FrostbiteOrb so its arrows actually apply frost slow.");
+            int beforeSap = mw.Units.Count;
+            Assert(mw.HireMercenary(buyer.Id, MercenaryKind.PowderSapper), "Hire PowderSapper must succeed.");
+            Assert(mw.Units[beforeSap].Type == UnitType.Sapper, "Hired PowderSapper must spawn as actual UnitType.Sapper.");
+
+            // 3. Static parity checks across LoreCatalog, RtsHud, and Main
+            string root = FindRepoRoot()!;
+            string lore = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "LoreCatalog.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(lore.Contains("'Need Lair'") && !lore.Contains("'Need Hive'"),
+                "LoreCatalog must accurately say 'Need Lair' for Xeno Tier-2 Hero ascension.");
+            Assert(hud.Contains("ArmorType.Light => \"Weak: Pierce\"")
+                && hud.Contains("Longbowmen, Arbalests, Acid Spitters")
+                && hud.Contains("(int)MathF.Ceiling(u.HeroSkillCooldown)")
+                && hud.Contains("int bellSec = (int)MathF.Ceiling(pf.CallToArmsCooldown);")
+                && hud.Contains("bool shortPhone = vpH < 520f;")
+                && hud.Contains("float armyBot = _armyBtn.OffsetBottom > 0f ? _armyBtn.OffsetBottom : 210f;")
+                && hud.Contains("AddQuickPopupTile(\"Split 1/2\"")
+                && hud.Contains("AddQuickPopupTile(hintLbl, SpriteVault.IconRelicCrown"),
+                "RtsHud must fix Counter-Intel, ceiling cooldown keys, building HP/Larva/Bell keys, Quick Menu Officer Split/Hero hints & Desktop-150% layout.");
+            Assert(main.Contains("Cannot promote Lieutenant") && main.Contains("Cannot ascend Hero") && main.Contains("No open Company nearby"),
+                "Main.cs must show failure toasts and PlayError() on failed promotion, Hero ascension, and JoinNearestSquad.");
         }
     }
 }

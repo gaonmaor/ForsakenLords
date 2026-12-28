@@ -428,7 +428,7 @@ namespace ForsakenLords.Core
             {
                 Title = "Heroes, Talents & Relics",
                 Badge = "LEVEL 1–10 • MAX 3 HEROES",
-                Summary = "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore). Combat units display a dimmed 'Need Altar' / 'Need Hive' / 'Need T2+' hint tile until ready. Earn XP, pick Lv.3 & Lv.6 Talents, cast Skills & Ultimates, and equip up to 4 Relics each. Fallen Heroes revive keeping gear.",
+                Summary = "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore). Combat units display a dimmed 'Need Altar' / 'Need Lair' / 'Need T2+' hint tile until ready. Earn XP, pick Lv.3 & Lv.6 Talents, cast Skills & Ultimates, and equip up to 4 Relics each. Fallen Heroes revive keeping gear.",
                 Controls = "F1–F3 Select Heroes • [Q] Hero Skill • [E] Ultimate • [C/N] Use Consumables • Hero Strip on left edge",
                 UnitIcon = UnitType.Templar
             },

@@ -6052,7 +6052,7 @@ namespace ForsakenLords.Core
         {
             MercenaryKind.IroncladSellsword => ("Sellsword", UnitType.Footman, 75, 2),
             MercenaryKind.FrostbowOutrider => ("Outrider", UnitType.HorseArcher, 95, 2),
-            _ => ("Powder Sapper", UnitType.Crossbowman, 90, 1)
+            _ => ("Powder Sapper", UnitType.Sapper, 90, 1)
         };
 
         public bool HireMercenary(int buyerUnitId, MercenaryKind kind, FactionId? requester = null)
@@ -6080,7 +6080,11 @@ namespace ForsakenLords.Core
             var merc = SpawnUnit(buyer.Faction, spec.BaseType, rawMercPos);
             merc.Name = spec.Name;
             if (kind == MercenaryKind.IroncladSellsword) { merc.MaxHp += 55f; merc.Hp = merc.MaxHp; merc.Armor += 2f; merc.AttackDamage += 4f; }
-            else if (kind == MercenaryKind.FrostbowOutrider) { merc.MaxHp += 25f; merc.Hp = merc.MaxHp; merc.AttackDamage += 4f; }
+            else if (kind == MercenaryKind.FrostbowOutrider)
+            {
+                merc.MaxHp += 25f; merc.Hp = merc.MaxHp; merc.AttackDamage += 4f;
+                merc.Relics.Add(RelicKind.FrostbiteOrb); // Actual frost-slowing arrows matching Frostbow Outrider!
+            }
             else { merc.MaxHp += 35f; merc.Hp = merc.MaxHp; merc.AttackDamage += 8f; }
             RefreshPopulation();
             if (buyer.Faction == FactionId.Player)

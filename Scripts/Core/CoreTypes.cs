@@ -1985,7 +1985,10 @@ namespace ForsakenLords.Core
 
         public static DamageType GetUnitSpecDamageType(UnitSpec spec)
         {
-            if (spec.Type == UnitType.VoidStinger) return DamageType.Chaos;
+            if (spec.Type is UnitType.VoidStinger
+                or UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker
+                or UnitType.BoneColossus or UnitType.DireWolf or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth)
+                return DamageType.Chaos;
             if (spec.IsSiege || spec.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan or UnitType.Sapper or UnitType.Broodlord) return DamageType.Siege;
             if (spec.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen) return DamageType.Magic;
             if (spec.IsRanged) return DamageType.Pierce;

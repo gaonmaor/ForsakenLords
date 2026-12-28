@@ -1613,8 +1613,7 @@ namespace ForsakenLords.UI
             Vector2 vp = GetViewport().GetVisibleRect().Size;
             float vpW = MathF.Max(360f, vp.X);
             float vpH = MathF.Max(280f, vp.Y);
-            bool isDesktopTier = _layoutDecision.Tier == UiLayoutTier.Desktop && _uiLayoutOverride != 1;
-            bool phone = _layoutDecision.Tier == UiLayoutTier.Phone || (!isDesktopTier && (vpW < 820f || vpH < 500f));
+            bool phone = _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 820f || vpH < 500f;
             bool compact = phone || _compactHudMode || vpW < 1040f;
             float marginX = phone ? 14f : 36f;
             float marginY = phone ? 12f : 32f;
@@ -1855,7 +1854,7 @@ namespace ForsakenLords.UI
             float vpW = Math.Max(480f, vpNow.X);
             float vpH = Math.Max(320f, vpNow.Y);
             bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || (_layoutDecision.Tier != UiLayoutTier.Desktop && vpW < 1040f) || vpW < 760f;
-            bool shortPhone = vpH < 520f && _layoutDecision.Tier != UiLayoutTier.Desktop;
+            bool shortPhone = vpH < 520f;
             float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 260f, 440f) : Math.Clamp(vpW * 0.365f, 396f, 480f);
 
             bool portraitPhone = IsPortraitPhoneLayout;
@@ -2190,7 +2189,7 @@ namespace ForsakenLords.UI
             float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
             float vpH = Math.Max(320f, GetViewport().GetVisibleRect().Size.Y);
             bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || (_layoutDecision.Tier != UiLayoutTier.Desktop && vpW < 1040f) || vpW < 760f;
-            bool shortPhone = vpH < 520f && _layoutDecision.Tier != UiLayoutTier.Desktop;
+            bool shortPhone = vpH < 520f;
             bool hideAll = _toolsHidden || _autoHiddenForPlacement;
             bool inSpecial = _replayModeActive || _editorModeActive || _spectatorModeActive;
 
@@ -2251,7 +2250,7 @@ namespace ForsakenLords.UI
             if (_armyBtn == null || _world == null) return;
             Vector2 vpArmy = GetViewport().GetVisibleRect().Size;
             bool phoneOpenDrawer = (_compactHudMode || vpArmy.X < 1040f) && !_drawerCollapsed;
-            float armyBot = 6f + (vpArmy.Y < 520f ? 106f : (vpArmy.X < 1180f ? 128f : (vpArmy.X >= 1760f ? 172f : 152f))) + (vpArmy.Y < 520f ? 46f + 34f : 56f + 44f);
+            float armyBot = _armyBtn.OffsetBottom > 0f ? _armyBtn.OffsetBottom : 210f;
             float ctxActualTop = _contextPanel != null ? MathF.Min(_contextPanel.GlobalPosition.Y, vpArmy.Y + _contextPanel.OffsetTop) : vpArmy.Y;
             bool shortCtxOverlap = vpArmy.Y < 520f && _contextPanel != null && _contextPanel.Visible && ctxActualTop < armyBot + 10f;
             int armyCnt = _world.CountCombatUnits(LocalFaction);
@@ -3220,7 +3219,7 @@ namespace ForsakenLords.UI
                 if (qSquads.Count < 4)
                     AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), tooltip: "Create a new Group (Company) from selected troops");
                 int addedTargets = 0;
-                for (int si = 0; si < qSquads.Count && addedTargets < 2; si++)
+                for (int si = 0; si < qSquads.Count && addedTargets < 4; si++)
                 {
                     var sq = qSquads[si];
                     if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
@@ -3229,12 +3228,23 @@ namespace ForsakenLords.UI
                     AddQuickPopupTile($"->Co.{si + 1}", SpriteVault.IconCmdAssign, sc.Darkened(0.16f), () => OnAssignSelectionToSquad?.Invoke(sqIdCap), tooltip: $"Assign selected troops into {sq.Name}");
                     addedTargets++;
                 }
-                AddQuickPopupTile("Split", SpriteVault.IconCmdLeave, new Color(0.76f, 0.46f, 0.38f), () => OnSplitSelectionFromCompanies?.Invoke(), tooltip: "Detach selected troops from their Companies");
+                bool anySelInSquad = false;
+                for (int wi = 0; wi < _selectedUnitIds.Count; wi++)
+                {
+                    var wu = _world.GetUnit(_selectedUnitIds[wi]);
+                    if (wu != null && wu.IsAlive && !wu.IsLieutenant && wu.SquadId >= 0) { anySelInSquad = true; break; }
+                }
+                if (anySelInSquad)
+                    AddQuickPopupTile("Split", SpriteVault.IconCmdLeave, new Color(0.76f, 0.46f, 0.38f), () => OnSplitSelectionFromCompanies?.Invoke(), tooltip: "Detach selected troops from their Companies");
             }
             else if ((u.IsLieutenant || u.IsCommander) && u.SquadId >= 0)
             {
                 int gSqId = u.SquadId;
-                AddQuickPopupTile("Gather", SpriteVault.IconCmdAssign, new Color(0.36f, 0.84f, 0.60f), () => OnGatherToSquad?.Invoke(gSqId));
+                var offSq = _world.GetSquad(gSqId);
+                AddQuickPopupTile("Select Co.", SpriteVault.IconCmdCrown, new Color(0.44f, 0.72f, 0.96f), () => OnSelectSquad?.Invoke(gSqId), tooltip: "Select entire Company");
+                AddQuickPopupTile("Gather", SpriteVault.IconCmdAssign, new Color(0.36f, 0.84f, 0.60f), () => OnGatherToSquad?.Invoke(gSqId), tooltip: "Pull nearby free combat units into this Company");
+                if (offSq != null && offSq.MemberIds.Count >= 2 && _world.GetFactionSquads(LocalFaction).Count < 4)
+                    AddQuickPopupTile("Split 1/2", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSquadHalf?.Invoke(gSqId), tooltip: "Split half of this Company into a new Company");
             }
             else if (u.IsCombatUnit && !u.IsWorker && !u.IsLieutenant && u.SquadId >= 0)
             {
@@ -3267,11 +3277,20 @@ namespace ForsakenLords.UI
                 }
             }
             RaceId qRace = _world.GetFaction(LocalFaction).Race;
-            bool canAscendMore = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null
-                && (qRace != RaceId.XenoHive || _world.GetFaction(LocalFaction).KeepTier >= 2)
-                && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
+            bool hasAscBld = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null
+                && (qRace != RaceId.XenoHive || _world.GetFaction(LocalFaction).KeepTier >= 2);
+            int qHeroCnt = _world.CountTotalHeroes(LocalFaction);
+            bool canAscendMore = hasAscBld && qHeroCnt < GameCatalog.MaxHeroesPerPlayer;
             if (u.CanAscendToHero && canAscendMore)
                 AddQuickPopupTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), 0, GameCatalog.HeroAscendCostOre);
+            else if (!u.IsHero && u.IsCombatUnit && !u.Spec.IsSiege && !multiCombatSelected && qHeroCnt < GameCatalog.MaxHeroesPerPlayer)
+            {
+                string hintLbl = !hasAscBld ? (qRace == RaceId.XenoHive ? "Need Lair" : "Need Altar") : "Need T2+";
+                string hintTip = !hasAscBld
+                    ? (qRace == RaceId.XenoHive ? "Upgrade Overhive to Tier 2 (Lair) to ascend Heroes." : "Build an Altar of Lords to ascend T2+ warriors into Heroes.")
+                    : "Cross-train or evolve this unit to Tier 2+ before ascending to Hero.";
+                AddQuickPopupTile(hintLbl, SpriteVault.IconRelicCrown, new Color(0.46f, 0.44f, 0.48f), () => ShowToast(hintTip, new Color(1f, 0.78f, 0.38f)), dimmed: true, tooltip: hintTip);
+            }
 
             int cnt = _quickUnitGrid.GetChildCount();
             float qVpW = MathF.Max(260f, GetViewport().GetVisibleRect().Size.X);
@@ -5759,7 +5778,13 @@ namespace ForsakenLords.UI
                         if (!wu.IsWorker && wu.IsCombatUnit) hasCombat = true;
                         if (!wu.IsLieutenant && wu.SquadId >= 0) { anyInSquad = true; inSqCount++; }
                     }
-                    key = $"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_sg{(ActiveSubgroupType.HasValue ? (int)ActiveSubgroupType.Value : -1)}";
+                    int burCount = 0;
+                    for (int wi = 0; wi < _selectedUnitIds.Count; wi++)
+                    {
+                        var wu = _world.GetUnit(_selectedUnitIds[wi]);
+                        if (wu != null && wu.IsAlive && wu.IsBurrowed) burCount++;
+                    }
+                    key = $"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_bur{burCount}_sg{(ActiveSubgroupType.HasValue ? (int)ActiveSubgroupType.Value : -1)}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -5895,7 +5920,7 @@ namespace ForsakenLords.UI
                             if (score < bestScore) { bestScore = score; mergeTarget = cand; }
                         }
                     }
-                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.HeroLevel}_{lt?.TalentTier1}_{lt?.TalentTier2}_{lt?.Consumables.Count}_{lt?.HasVenomOrb}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{cmdr?.Directive}_{mergeTarget?.Id ?? -1}_{(int)(lt?.HeroSkillCooldown ?? 0)}_{(int)(lt?.HeroUltCooldown ?? 0)}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}_{(lt != null && _world.IsHeroNearMerchant(lt))}";
+                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.HeroLevel}_{lt?.TalentTier1}_{lt?.TalentTier2}_{lt?.Consumables.Count}_{lt?.HasVenomOrb}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{cmdr?.Directive}_{mergeTarget?.Id ?? -1}_{(int)MathF.Ceiling(lt?.HeroSkillCooldown ?? 0f)}_{(int)MathF.Ceiling(lt?.HeroUltCooldown ?? 0f)}_{(int)MathF.Ceiling(lt?.SpecialSkill1Cooldown ?? 0f)}_{(int)MathF.Ceiling(lt?.SpecialSkill2Cooldown ?? 0f)}_{(lt != null && _world.IsHeroNearMerchant(lt))}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -6033,7 +6058,7 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{u.HealCooldownTimer <= 0.1f}_{u.IsHero}_{u.HeroLevel}_{u.TalentTier1}_{u.TalentTier2}_{u.HasVenomOrb}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.HeroSkillCooldown}_{(int)u.HeroUltCooldown}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.IsHeroNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{u.HealCooldownTimer <= 0.1f}_{u.IsHero}_{u.HeroLevel}_{u.TalentTier1}_{u.TalentTier2}_{u.HasVenomOrb}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)MathF.Ceiling(u.HeroSkillCooldown)}_{(int)MathF.Ceiling(u.HeroUltCooldown)}_{(int)MathF.Ceiling(u.SpecialSkill1Cooldown)}_{(int)MathF.Ceiling(u.SpecialSkill2Cooldown)}_{(int)MathF.Ceiling(u.CreepNodeCooldown)}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.IsHeroNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
                     if (!force && key == _lastContextKey)
                     {
                         if (_contextHpChipLbl != null && IsInstanceValid(_contextHpChipLbl))
@@ -6222,7 +6247,7 @@ namespace ForsakenLords.UI
                                 if (pSquads.Count < 4)
                                     AddCmdTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), "Start a new Company led by this soldier");
                                 int addedAssign = 0;
-                                for (int si = 0; si < pSquads.Count && addedAssign < 2; si++)
+                                for (int si = 0; si < pSquads.Count && addedAssign < 4; si++)
                                 {
                                     var sq = pSquads[si];
                                     if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
@@ -6249,10 +6274,16 @@ namespace ForsakenLords.UI
                 {
                     var pf = _world.GetFaction(LocalFaction);
                     bool bellReady = pf.CallToArmsCooldown <= 0.1f;
+                    int bellSec = (int)MathF.Ceiling(pf.CallToArmsCooldown);
                     int availWorkers = _world.CountAvailableWorkersForDojo(LocalFaction);
-                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{b.TowerMode}_{b.PendingTowerUpgrade}_{b.ActiveTraineeIds.Count > 0}_{pf.PopCap}_{pf.PopFree > 0}_{availWorkers}_{pf.KeepTier}_{bellReady}_{pf.AutoRepairEnabled}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
+                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{b.TowerMode}_{b.PendingTowerUpgrade}_{b.ActiveTraineeIds.Count > 0}_{b.LarvaCharges}_{pf.PopCap}_{pf.PopFree > 0}_{availWorkers}_{pf.KeepTier}_{bellSec}_{pf.Timber / 25}_{pf.Ore / 25}_{pf.AutoRepairEnabled}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
                     if (!force && key == _lastContextKey)
                     {
+                        if (_contextHpChipLbl != null && IsInstanceValid(_contextHpChipLbl))
+                        {
+                            string bHpTxt = $"{(int)b.Hp}/{(int)b.MaxHp}";
+                            if (_contextHpChipLbl.Text != bHpTxt) _contextHpChipLbl.Text = bHpTxt;
+                        }
                         _contextSub.Text = b.IsConstructed
                         ? (b.Spec.EvolvesTo.HasValue ? $"Idle/Surplus Peasants: {availWorkers}" : "")
                         : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%");
@@ -6648,7 +6679,7 @@ namespace ForsakenLords.UI
                     : aType switch
                     {
                         ArmorType.Heavy => "Weak: Magic",
-                        ArmorType.Light => "Weak: Normal",
+                        ArmorType.Light => "Weak: Pierce",
                         ArmorType.Unarmored => "Weak: Pierce",
                         ArmorType.Fortified => "Weak: Siege",
                         _ => "Weak: Focus Fire"
@@ -6659,7 +6690,7 @@ namespace ForsakenLords.UI
                     {
                         ArmorType.Heavy => "Counter Intel: Heavy armor takes +25% bonus damage from Magic attacks (Sunpriests, Starweavers, Pyromancers, Synapse Lords).",
                         ArmorType.Light => "Counter Intel: Light armor takes +25% bonus from Pierce & +15% from Normal attacks (Longbowmen, Shieldguards, Scythelings, Sunlances).",
-                        ArmorType.Unarmored => "Counter Intel: Unarmored takes +20% bonus damage from Pierce attacks (Longbowmen, Acid Spitters, Watchtowers).",
+                        ArmorType.Unarmored => "Counter Intel: Unarmored takes +20% bonus damage from Pierce attacks (Longbowmen, Arbalests, Acid Spitters).",
                         ArmorType.Fortified => "Counter Intel: Fortified armor takes +35% bonus damage from Siege weapons (Ballistas, Trebuchets, Sappers, Bile Bombers, Hive Leviathans).",
                         _ => "Counter Intel: Hero armor resists generic bursts — focus fire with mixed damage or disable with slows/stuns."
                     };
@@ -8936,8 +8967,12 @@ namespace ForsakenLords.UI
             var elLbl = _tabEliteBtn.GetChildCount() > 0 && _tabEliteBtn.GetChild(0).GetChildCount() > 0
                 ? _tabEliteBtn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel") : null;
             if (elLbl != null) elLbl.Text = isXeno ? "HIVE" : "ELITE";
-            if (_drawerPanel != null && GetViewport() != null && GetViewport().GetVisibleRect().Size.X < 520f)
-                ApplyResponsiveBottomLayout();
+            if (_drawerPanel != null && GetViewport() != null)
+            {
+                float swVpW = GetViewport().GetVisibleRect().Size.X;
+                if (_compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || swVpW < 1040f)
+                    ApplyResponsiveBottomLayout();
+            }
 
             ApplyTabStyle(_tabBuildBtn, tab == 0);
             ApplyTabStyle(_tabTrainBtn, tab == 1);

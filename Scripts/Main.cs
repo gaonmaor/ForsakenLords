@@ -3069,24 +3069,27 @@ namespace ForsakenLords
                 if (_world == null) return;
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.PromoteOfficer, EntityId = uid, IntArg = 0 }); _audio.PlayOrderHorn(); return; }
                 if (_world.PromoteToLieutenant(uid, out var sq) && sq != null) SelectSquad(sq.Id);
+                else { _audio.PlayError(); _hud.ShowToast($"Cannot promote Lieutenant (need {GameCatalog.LieutenantPromoteCostOre} Ore & <4 Companies).", new Color(1f, 0.46f, 0.36f)); }
             };
             _hud.OnPromoteCommander += uid =>
             {
                 if (_world == null) return;
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.PromoteOfficer, EntityId = uid, IntArg = 1 }); _audio.PlayOrderHorn(); return; }
                 if (_world.PromoteToCommander(uid, out _) && _world.GetUnit(uid)?.SquadId >= 0) SelectSquad(_world.GetUnit(uid)!.SquadId);
+                else { _audio.PlayError(); _hud.ShowToast($"Cannot promote Commander (need {GameCatalog.CommanderPromoteCostOre} Ore & a Lieutenant).", new Color(1f, 0.46f, 0.36f)); }
             };
             _hud.OnAscendHero += uid =>
             {
                 if (_world == null) return;
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AscendHero, EntityId = uid }); _audio.PlayOrderHorn(); return; }
                 if (_world.AscendToHero(uid)) { _profile.Data.TotalHeroesAscended++; CheckAndToastNewMedals(); SelectUnit(uid); }
+                else { _audio.PlayError(); _hud.ShowToast($"Cannot ascend Hero (need {GameCatalog.HeroAscendCostOre} Ore, Altar/Lair & <3 Heroes).", new Color(1f, 0.46f, 0.36f)); }
             };
             _hud.OnJoinNearestSquad += uid =>
             {
                 if (_world == null) return;
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 6, EntityId = uid }); _audio.PlayOrderHorn(); return; }
-                _world.JoinNearestSquad(uid);
+                if (!_world.JoinNearestSquad(uid)) { _audio.PlayError(); _hud.ShowToast("No open Company nearby — form a New Co. first!", new Color(1f, 0.46f, 0.36f)); }
             };
             _hud.OnSelectSubgroupType += subType =>
             {
