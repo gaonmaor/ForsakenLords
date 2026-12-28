@@ -533,7 +533,7 @@ namespace ForsakenLords.Core
             MapPreset dimPreset = WorldMap.TryPeekCustomMapPreset(customMapCode, out var peekP) ? peekP : preset;
             var (mapW, mapH) = WorldMap.GetPresetDimensions(dimPreset);
             Map = new WorldMap(mapW, mapH);
-            if (!string.IsNullOrWhiteSpace(customMapCode) && Map.TryApplyCustomMapCode(customMapCode, out int cSeed, out MapPreset cPreset))
+            if (!string.IsNullOrWhiteSpace(customMapCode) && Map.TryApplyCustomMapCode(customMapCode, out int cSeed, out MapPreset cPreset, preset))
             {
                 Seed = cSeed;
                 Preset = cPreset;
@@ -677,6 +677,7 @@ namespace ForsakenLords.Core
             public bool TutMovedOrAttacked, TutTrainedOrBuilt, TutEvolved, TutUpgradedTower;
             public List<(Vec2 Center, bool Rewarded)> CampStates = new();
             public int CampaignEventStage;
+            public float LastCampaignBeatTime = -30f;
             public bool CampaignPhase2Triggered;
             public int SideQuestBossUnitId = -1;
             public float RelicStormTimer = 60f;
@@ -775,6 +776,7 @@ namespace ForsakenLords.Core
                 TutEvolved = _tutEvolved,
                 TutUpgradedTower = _tutUpgradedTower,
                 CampaignEventStage = _campaignEventStage,
+                LastCampaignBeatTime = _lastCampaignBeatTime,
                 CampaignPhase2Triggered = _campaignPhase2Triggered,
                 SideQuestBossUnitId = _sideQuestBossUnitId,
                 RelicStormTimer = _relicStormTimer,
@@ -852,6 +854,7 @@ namespace ForsakenLords.Core
             _campStates.Clear();
             _campStates.AddRange(st.CampStates);
             _campaignEventStage = st.CampaignEventStage;
+            _lastCampaignBeatTime = st.LastCampaignBeatTime;
             _campaignPhase2Triggered = st.CampaignPhase2Triggered;
             _sideQuestBossUnitId = st.SideQuestBossUnitId;
             _relicStormTimer = st.RelicStormTimer > 0f ? st.RelicStormTimer : 60f;
@@ -5473,6 +5476,7 @@ namespace ForsakenLords.Core
             var target = GetUnit(targetUnitId);
             if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit) return false;
             if (target == null || !target.IsAlive || target.IsHiddenInside || !AreHostile(u.Faction, target.Faction)) return false;
+            if (!IsUnitDetected(target, u.Faction)) return false;
             if (!CanAttackUnit(u, target)) return false;
             CancelPendingDojoIfEntering(u);
 
@@ -5574,7 +5578,7 @@ namespace ForsakenLords.Core
                         m.TargetBuildingId = -1;
                         m.ManualGuardPos = tu.Position;
                     }
-                    else if (tu != null && tu.IsAlive)
+                    else if (tu != null && tu.IsAlive && IsUnitDetected(tu, m.Faction))
                     {
                         m.ManualGuardPos = tu.Position;
                     }

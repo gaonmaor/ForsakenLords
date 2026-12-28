@@ -532,6 +532,7 @@ namespace ForsakenLords.Tests
             Run("v1.68.0 Wave-50A: X1/X2 Scytheling ApexBehemoth lineage, M1/X1 unlocked-only starter & spaced beats, Survival fast-wave clear & Lv10 blessing filter, AI Doctrine/Squire-Xeno/Lv2-Hero fixes, Arcane/Bile/SkyAndSiege & Boss scaling", TestV168Wave50ACampaignAiSurvivalAndBalanceFixes);
             Run("v1.68.0 Wave-50B: Touch popover drag/lift leak fix & deferred layout, full TopBar/Duty/QuickMenu tooltips, Mobile Hero Strip Talent+Fallen Revive, selected-Company zones/tethers, Commander crown/minimap diamond & reticle guards", TestV168Wave50BPopoverHeroStripZonesAndCommanderVisuals);
             Run("v1.68.0 Wave-51B: WebAudio lazy music/ambience + LRU + iOS interrupted/callout/cancelAndHold, FP16 fog_of_war + splat-guarded terrain + NaN-safe title shader, SyncEntitySprites culling & zero-alloc HUD/Minimap/Title arrays", TestV168Wave51BPerformanceShadersAndWebAudioOptimizations);
+            Run("v1.68.0 Wave-51A: LAN chat RemoveChild freeze fix, Spectator disconnect Rival guard, burrowed Lurker stealth targeting/squad guard, Replay LAN disconnect & Mutators, FallenHero KillCount, numeric seed preset preservation & SaveCodec LastCampaignBeatTime", TestV168Wave51ASaveLanReplayAndMapEditorFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -13020,6 +13021,58 @@ namespace ForsakenLords.Tests
                 && hud.Contains("bool needVoiceCheck = (_cutsceneOverlay != null && _cutsceneOverlay.Visible)")
                 && aud.Contains("_webAudioObj.Call(\"playVoice\", id, gain, longNarration);"),
                 "WorldRenderer/RtsHud/RtsAudioEngine must wire Wave 51B culling, O(1) squad lookup, hoisted Alt, zero-alloc arrays, gated voice poll, and direct _webAudioObj.Call.");
+        }
+
+        private static void TestV168Wave51ASaveLanReplayAndMapEditorFixes()
+        {
+            // 1. Burrowed SporeLurker cannot be targeted by IssueUnitAttackUnit or SquadOrder through stealth!
+            var w = new SimulationWorld(seed: 5101, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var ft = w.SpawnUnit(FactionId.Player, UnitType.Footman, pk.Center + new Vec2(320f, 0f));
+            var lurk = w.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, pk.Center + new Vec2(460f, 0f));
+            Assert(w.ToggleBurrow(lurk.Id) && lurk.IsBurrowed, "Burrow enemy SporeLurker.");
+            Assert(!w.IsUnitDetected(lurk, FactionId.Player), "Enemy burrowed Lurker far from towers/casters must be undetected.");
+            Assert(!w.IssueUnitAttackUnit(ft.Id, lurk.Id), "IssueUnitAttackUnit must reject undetected burrowed SporeLurker.");
+
+            // 2. Numeric seed code preserves ObsidianCaldera preset instead of reverting to TwinFords
+            var (cw, ch) = WorldMap.GetPresetDimensions(MapPreset.ObsidianCaldera);
+            var map = new WorldMap(cw, ch);
+            Assert(map.TryApplyCustomMapCode("5555", out int pSeed, out MapPreset pPreset, MapPreset.ObsidianCaldera)
+                && pSeed == 5555 && pPreset == MapPreset.ObsidianCaldera && map.Preset == MapPreset.ObsidianCaldera,
+                $"Numeric seed code must preserve active ObsidianCaldera preset (got {pPreset}, map.Preset={map.Preset}).");
+
+            // 3. ReplayHeader preserves BattleMutators & NetFallenHeroState preserves KillCount
+            w.ApplyMutators(BattleMutator.BloodMoon | BattleMutator.FoglessWar);
+            w.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Fallen Valen", BaseType = UnitType.Champion, Lineage = HeroLineage.Warlord, Level = 5, KillCount = 19 });
+            var rec = new ReplayRecorder();
+            rec.Begin(w, "1.68.0");
+            var repJson = MatchReplayCodec.Serialize(rec.FinalizeMatch(w));
+            var repBack = MatchReplayCodec.Deserialize(repJson);
+            Assert(repBack != null && (BattleMutator)repBack.Header.Mutators == (BattleMutator.BloodMoon | BattleMutator.FoglessWar),
+                "MatchReplayCodec must round-trip ReplayHeader.Mutators (BloodMoon/FoglessWar).");
+            var snapJson = NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(w));
+            var snapBack = NetProtocol.DeserializeSnapshot(snapJson);
+            Assert(snapBack != null && snapBack.PlayerFallenHeroes.Count == 1 && snapBack.PlayerFallenHeroes[0].KillCount == 19,
+                "NetProtocol must round-trip NetFallenHeroState.KillCount for LAN/Replay MVP cards.");
+
+            // 4. WorldSaveCodec round-trips LastCampaignBeatTime
+            var m1 = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Squire);
+            StepSeconds(m1, 2.2f, 0.1f);
+            string saveJson = WorldSaveCodec.Serialize(m1, new SaveSlotMeta());
+            var loaded = WorldSaveCodec.Deserialize(saveJson);
+            Assert(loaded != null && loaded.ExportInternalState().LastCampaignBeatTime >= 1.5f,
+                $"WorldSaveCodec must persist LastCampaignBeatTime (got {loaded?.ExportInternalState().LastCampaignBeatTime}).");
+
+            // 5. Static checks: LAN chat RemoveChild before QueueFree, Spectator disconnect guard, Replay/Editor LAN disconnect & ActivateMatchWorld speed restore
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string lan = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Net", "LanMultiplayerController.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(hud.Contains("_lanChatLog.RemoveChild(oldest);")
+                && lan.Contains("if (!IsHost && pid != 1) return;")
+                && main.Contains("if (_world != null && _inMatch && !_inReplayMode && !_inMapEditor && (_lan.IsClient || _lan.IsSpectator))")
+                && main.Contains("_wasTacticallyPausedBeforeMenu = false; _prePauseSpeed = _world.SimSpeed > 0.01f ? _world.SimSpeed : 1.0f;"),
+                "RtsHud/LanMultiplayerController/Main must fix LAN chat infinite loop, spectator disconnect boot, Replay/Editor LAN disconnect, and LoadGame pause speed.");
         }
     }
 }

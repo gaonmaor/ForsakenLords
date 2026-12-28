@@ -1056,17 +1056,18 @@ namespace ForsakenLords.Core
             return sb.ToString();
         }
 
-        public bool TryApplyCustomMapCode(string code, out int parsedSeed, out MapPreset parsedPreset)
+        public bool TryApplyCustomMapCode(string code, out int parsedSeed, out MapPreset parsedPreset, MapPreset? defaultPreset = null)
         {
             parsedSeed = Seed;
-            parsedPreset = Preset;
+            parsedPreset = defaultPreset ?? Preset;
             if (string.IsNullOrWhiteSpace(code)) return false;
             string trimmed = code.Trim();
 
             if (int.TryParse(trimmed, out int rawSeed))
             {
                 parsedSeed = Math.Clamp(rawSeed, 1, 9999999);
-                GenerateSkirmishMap(parsedSeed, Preset);
+                parsedPreset = defaultPreset ?? Preset;
+                GenerateSkirmishMap(parsedSeed, parsedPreset);
                 TerrainDirty = true;
                 FullTerrainRebuildNeeded = true;
                 return true;

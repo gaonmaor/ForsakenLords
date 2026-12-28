@@ -253,6 +253,7 @@ namespace ForsakenLords.Core
         public int TalentTier1 { get; set; }
         public int TalentTier2 { get; set; }
         public bool HasVenomOrb { get; set; }
+        public int KillCount { get; set; }
         public string RelicsCsv { get; set; } = "";
         public string ConsumablesCsv { get; set; } = "";
     }
@@ -1741,7 +1742,7 @@ namespace ForsakenLords.Core
                                 if (tb != null && tb.IsAlive && tb.Faction != senderFaction)
                                     return w.IssueSquadAttackTarget(sq.Id, tb.Center, targetBuildingId: tb.Id);
                                 var tu = w.GetUnit(cmd.TargetId);
-                                if (tu != null && tu.IsAlive && tu.Faction != senderFaction)
+                                if (tu != null && tu.IsAlive && tu.Faction != senderFaction && w.IsUnitDetected(tu, senderFaction))
                                     return w.IssueSquadAttackTarget(sq.Id, tu.Position, targetUnitId: tu.Id);
                             }
                             return w.IssueSquadAttackTarget(sq.Id, new Vec2(cmd.X, cmd.Y));
@@ -2189,6 +2190,7 @@ namespace ForsakenLords.Core
                     TalentTier1 = (int)fh.TalentTier1,
                     TalentTier2 = (int)fh.TalentTier2,
                     HasVenomOrb = fh.HasVenomOrb,
+                    KillCount = fh.KillCount,
                     RelicsCsv = fh.Relics.Count > 0 ? string.Join(",", fh.Relics.ConvertAll(rk => ((int)rk).ToString())) : "",
                     ConsumablesCsv = FormatConsumablesCsv(fh.Consumables)
                 });
@@ -2212,6 +2214,7 @@ namespace ForsakenLords.Core
                 if (fh.TalentTier1 > 0) w.WriteNumber("t1", fh.TalentTier1);
                 if (fh.TalentTier2 > 0) w.WriteNumber("t2", fh.TalentTier2);
                 if (fh.HasVenomOrb) w.WriteBoolean("vo", true);
+                if (fh.KillCount > 0) w.WriteNumber("kc", fh.KillCount);
                 if (!string.IsNullOrEmpty(fh.RelicsCsv)) w.WriteString("rel", fh.RelicsCsv);
                 if (!string.IsNullOrEmpty(fh.ConsumablesCsv)) w.WriteString("con", fh.ConsumablesCsv);
                 w.WriteEndObject();
@@ -2235,6 +2238,7 @@ namespace ForsakenLords.Core
                     TalentTier1 = ef.TryGetProperty("t1", out var t1El) ? t1El.GetInt32() : 0,
                     TalentTier2 = ef.TryGetProperty("t2", out var t2El) ? t2El.GetInt32() : 0,
                     HasVenomOrb = ef.TryGetProperty("vo", out var voEl) && voEl.GetBoolean(),
+                    KillCount = ef.TryGetProperty("kc", out var kcEl) ? kcEl.GetInt32() : 0,
                     RelicsCsv = ef.TryGetProperty("rel", out var relEl) ? (relEl.GetString() ?? "") : "",
                     ConsumablesCsv = ef.TryGetProperty("con", out var conEl) ? (conEl.GetString() ?? "") : ""
                 });
@@ -2257,7 +2261,8 @@ namespace ForsakenLords.Core
                     CampaignHeroId = (CampaignHeroId)nf.CampaignHeroId,
                     TalentTier1 = (HeroTalent)nf.TalentTier1,
                     TalentTier2 = (HeroTalent)nf.TalentTier2,
-                    HasVenomOrb = nf.HasVenomOrb
+                    HasVenomOrb = nf.HasVenomOrb,
+                    KillCount = nf.KillCount
                 };
                 if (!string.IsNullOrEmpty(nf.RelicsCsv))
                 {

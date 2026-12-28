@@ -22,6 +22,7 @@ namespace ForsakenLords.Core
         public int MissionId { get; set; }
         public bool IsSurvivalMode { get; set; }
         public bool DisableEnemyAi { get; set; }
+        public int Mutators { get; set; }
     }
 
     public sealed class ReplayBookmark
@@ -73,7 +74,8 @@ namespace ForsakenLords.Core
                     Difficulty = (int)world.Difficulty,
                     MissionId = world.ActiveMissionId,
                     IsSurvivalMode = world.IsSurvivalMode,
-                    DisableEnemyAi = world.DisableEnemyAi
+                    DisableEnemyAi = world.DisableEnemyAi,
+                    Mutators = (int)world.Mutators
                 }
             };
             _sampleInterval = 1.0f;
@@ -172,6 +174,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("mid", data.Header.MissionId);
                 w.WriteBoolean("srv", data.Header.IsSurvivalMode);
                 if (data.Header.DisableEnemyAi) w.WriteBoolean("noAi", true);
+                if (data.Header.Mutators != 0) w.WriteNumber("mut", data.Header.Mutators);
                 w.WriteEndObject();
 
                 w.WriteStartArray("bm");
@@ -263,7 +266,8 @@ namespace ForsakenLords.Core
                         Difficulty = h.TryGetProperty("df", out var dfp) ? dfp.GetInt32() : 1,
                         MissionId = h.TryGetProperty("mid", out var midp) ? midp.GetInt32() : 0,
                         IsSurvivalMode = h.TryGetProperty("srv", out var srvp) && srvp.GetBoolean(),
-                        DisableEnemyAi = h.TryGetProperty("noAi", out var noAiP) && noAiP.GetBoolean()
+                        DisableEnemyAi = h.TryGetProperty("noAi", out var noAiP) && noAiP.GetBoolean(),
+                        Mutators = h.TryGetProperty("mut", out var mutp) ? mutp.GetInt32() : 0
                     }
                 };
                 if (root.TryGetProperty("bm", out var bmEl) && bmEl.ValueKind == JsonValueKind.Array)

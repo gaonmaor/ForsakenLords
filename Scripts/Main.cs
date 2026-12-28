@@ -176,7 +176,7 @@ namespace ForsakenLords
             };
             _lan.OnSnapshotReceived += snap =>
             {
-                if (_world != null && (_lan.IsClient || _lan.IsSpectator))
+                if (_world != null && _inMatch && !_inReplayMode && !_inMapEditor && (_lan.IsClient || _lan.IsSpectator))
                 {
                     NetProtocol.ApplySnapshot(_world, snap);
                     if (!_lan.IsSpectator) _world.UpdateFogOfWar(_localFaction);
@@ -2052,6 +2052,7 @@ namespace ForsakenLords
             _hud.OnMapEditorPresetCycle += () =>
             {
                 if (!_inMapEditor || _world == null) return;
+                _hud.ClearMapEditorCodeFocus();
                 var next = (MapPreset)(((int)_world.Map.Preset + 1) % 5);
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
                 var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
@@ -2067,6 +2068,7 @@ namespace ForsakenLords
             _hud.OnMapEditorNewSeed += () =>
             {
                 if (!_inMapEditor || _world == null) return;
+                _hud.ClearMapEditorCodeFocus();
                 int newSeed = (int)(Time.GetTicksMsec() % 899999UL) + 1000;
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
                 var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
@@ -2080,6 +2082,7 @@ namespace ForsakenLords
             _hud.OnMapEditorCopyCode += () =>
             {
                 if (_world == null) return;
+                _hud.ClearMapEditorCodeFocus();
                 string code = _world.Map.EncodeCustomMapCode();
                 if (OS.HasFeature("web"))
                 {
@@ -2096,10 +2099,11 @@ namespace ForsakenLords
             _hud.OnMapEditorLoadCode += code =>
             {
                 if (!_inMapEditor || _world == null) return;
+                _hud.ClearMapEditorCodeFocus();
                 var targetMp = WorldMap.TryPeekCustomMapPreset(code, out var peekMp) ? peekMp : _world.Map.Preset;
                 var (tw, th) = WorldMap.GetPresetDimensions(targetMp);
                 var testMap = new WorldMap(tw, th);
-                if (!testMap.TryApplyCustomMapCode(code, out int s, out MapPreset mp))
+                if (!testMap.TryApplyCustomMapCode(code, out int s, out MapPreset mp, targetMp))
                 {
                     _hud.ShowToast("Invalid map code or seed.", new Color(1f, 0.44f, 0.38f));
                     return;
@@ -2117,6 +2121,7 @@ namespace ForsakenLords
             };
             _hud.OnMapEditorPlay += code =>
             {
+                _hud.ClearMapEditorCodeFocus();
                 string currentCode = _world?.Map.EncodeCustomMapCode() ?? "";
                 string finalCode = !string.IsNullOrWhiteSpace(code) ? code.Trim() : currentCode;
                 if (_world != null && (string.IsNullOrWhiteSpace(code) || finalCode == currentCode))
@@ -2130,10 +2135,10 @@ namespace ForsakenLords
                 }
                 else if (!string.IsNullOrWhiteSpace(finalCode))
                 {
-                    var valMp = WorldMap.TryPeekCustomMapPreset(finalCode, out var pm) ? pm : MapPreset.TwinFords;
+                    var valMp = WorldMap.TryPeekCustomMapPreset(finalCode, out var pm) ? pm : (_world?.Preset ?? MapPreset.TwinFords);
                     var (vw, vh) = WorldMap.GetPresetDimensions(valMp);
                     var tmpMap = new WorldMap(vw, vh);
-                    if (!tmpMap.TryApplyCustomMapCode(finalCode, out _, out _) || !tmpMap.ValidateCustomMap(out string valErr))
+                    if (!tmpMap.TryApplyCustomMapCode(finalCode, out _, out _, valMp) || !tmpMap.ValidateCustomMap(out string valErr))
                     {
                         _hud.ShowToast("Invalid or unplayable map code!", new Color(1f, 0.42f, 0.36f));
                         _audio.PlayUiClick();
@@ -3470,8 +3475,11 @@ namespace ForsakenLords
                 _hud.ShowToast("Play a match first to record a replay!", new Color(1f, 0.72f, 0.36f));
                 return;
             }
+            if (_lan != null && (_lan.IsHost || _lan.IsClient || _lan.IsSpectator))
+                _lan.Disconnect();
             _lastReplayData = data;
             _inMatch = false; _inMapEditor = false; _inReplayMode = true; _pauseMenuOpen = false;
+            _camera.SuppressSingleFingerDrag = false;
             _replayFogMode = 0; _editorDragging = false; _editorStampKind = -1;
             _hud.SetReplayFogModeLabel(0);
             CancelPendingModes();
@@ -3486,6 +3494,8 @@ namespace ForsakenLords
                 _world = SimulationWorld.CreateSurvivalWorld(repPRace, (CommanderDoctrine)0, data.Header.Seed);
             else
                 _world = new SimulationWorld(data.Header.Seed, repPreset, repDiff, repPRace, repERace, data.Header.CustomMapCode, disableEnemyAi: data.Header.DisableEnemyAi);
+            if (data.Header.Mutators != 0)
+                _world.RestoreMutatorsAndBlessings((BattleMutator)data.Header.Mutators, 1f, 1f, 1f);
             _world.DisableEnemyAi = true;
             // Clear pre-spawned match entities so snapshot Seek reconstructs exact recorded Factions/Types/TileOrigins
             _world.Units.Clear();
@@ -3535,6 +3545,8 @@ namespace ForsakenLords
 
         private void OpenMapEditor()
         {
+            if (_lan != null && (_lan.IsHost || _lan.IsClient || _lan.IsSpectator))
+                _lan.Disconnect();
             _inMatch = false; _inReplayMode = false; _inMapEditor = true; _pauseMenuOpen = false;
             _replayFogMode = 0; _editorDragging = false; _editorStampKind = -1;
             _hud.SetReplayFogModeLabel(0);
@@ -3593,6 +3605,8 @@ namespace ForsakenLords
         private void ExitMapEditorToTitle()
         {
             _inMapEditor = false; _editorDragging = false; _editorTouchDown = false; _editorTouchId = -1; _editorStampKind = -1;
+            _camera.SuppressSingleFingerDrag = false;
+            _hud.ClearMapEditorCodeFocus();
             CancelPendingModes();
             _localFaction = FactionId.Player;
             _renderer.LocalFaction = FactionId.Player;
@@ -3719,7 +3733,7 @@ namespace ForsakenLords
         private void ActivateMatchWorld()
         {
             if (_world == null) return;
-            _inMatch = true; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _prePauseSpeed = 1.0f; _endModalShown = false; _accum = 0f;
+            _inMatch = true; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _wasTacticallyPausedBeforeMenu = false; _prePauseSpeed = _world.SimSpeed > 0.01f ? _world.SimSpeed : 1.0f; _endModalShown = false; _accum = 0f;
             _hud.SetReplayMode(false); _hud.SetMapEditorMode(false);
             if (!_lan.IsSpectator) _hud.SetSpectatorMode(false);
             string appVer = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();

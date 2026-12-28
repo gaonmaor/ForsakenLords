@@ -396,6 +396,7 @@ namespace ForsakenLords.Net
                 return;
             }
             if (IsHost && pid != ConnectedPeerId) return;
+            if (!IsHost && pid != 1) return; // Clients/Spectators only disconnect when Host (peer 1) drops!
             SetStatus($"Peer #{id} disconnected.");
             bool wasInLobby = IsInLobby;
             if (IsHost && wasInLobby)

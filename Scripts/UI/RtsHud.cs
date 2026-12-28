@@ -4083,7 +4083,11 @@ namespace ForsakenLords.UI
         {
             if (_lanChatLog == null) return;
             while (_lanChatLog.GetChildCount() >= 12)
-                _lanChatLog.GetChild(0).QueueFree();
+            {
+                var oldest = _lanChatLog.GetChild(0);
+                _lanChatLog.RemoveChild(oldest);
+                oldest.QueueFree();
+            }
             var lbl = new Label { Text = $"[{sender}] {text}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
             lbl.AddThemeFontOverride("font", _fontSemi);
             lbl.AddThemeFontSizeOverride("font_size", 11);

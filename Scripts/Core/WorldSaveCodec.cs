@@ -144,6 +144,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("sqX", world.SideQuestTargetPos.X);
                 w.WriteNumber("sqY", world.SideQuestTargetPos.Y);
                 w.WriteNumber("cEv", st.CampaignEventStage);
+                w.WriteNumber("lcbt", st.LastCampaignBeatTime);
                 w.WriteBoolean("cPh2", st.CampaignPhase2Triggered);
                 w.WriteNumber("sqB", st.SideQuestBossUnitId);
                 w.WriteNumber("rst", st.RelicStormTimer);
@@ -815,6 +816,7 @@ namespace ForsakenLords.Core
                     TutEvolved = we.GetProperty("tEv").GetBoolean(),
                     TutUpgradedTower = we.GetProperty("tUT").GetBoolean(),
                     CampaignEventStage = we.GetProperty("cEv").GetInt32(),
+                    LastCampaignBeatTime = we.TryGetProperty("lcbt", out var lcbtEl) ? (float)lcbtEl.GetDouble() : -30f,
                     CampaignPhase2Triggered = we.TryGetProperty("cPh2", out var cp2El) && cp2El.GetBoolean(),
                     SideQuestBossUnitId = we.TryGetProperty("sqB", out var sqbEl) ? sqbEl.GetInt32() : -1,
                     RelicStormTimer = we.TryGetProperty("rst", out var rstEl) ? (float)rstEl.GetDouble() : 60f,
