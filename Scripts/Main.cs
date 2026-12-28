@@ -1218,6 +1218,12 @@ namespace ForsakenLords
                 if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
                 else _hud.ShowToast("Nothing to undo", new Color(0.76f, 0.78f, 0.84f));
             };
+            _hud.OnMapEditorRedo += () =>
+            {
+                if (!_inMapEditor || _world == null) return;
+                if (_world.Map.RedoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Redid edit", new Color(0.54f, 0.92f, 0.74f)); _audio.PlayUiClick(); }
+                else _hud.ShowToast("Nothing to redo", new Color(0.76f, 0.78f, 0.84f));
+            };
             _hud.OnMapEditorStampSelect += kind =>
             {
                 _editorStampKind = _editorStampKind == kind ? -1 : kind;
@@ -1294,6 +1300,7 @@ namespace ForsakenLords
                 _hud.SetModeBanner("Tap ground to Bombard with splash");
             };
             _hud.OnSelectAllArmy += SelectAllCombatArmy;
+            _hud.OnCycleIdleArmy += CycleIdleCombatUnitWithFeedback;
             _hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;
             _hud.OnGroupAttackMove += () =>
             {
@@ -1835,6 +1842,24 @@ namespace ForsakenLords
             _hud.OnMapEditorLoadCode += code =>
             {
                 if (!_inMapEditor || _world == null) return;
+                if (WorldMap.TryPeekCustomMapPreset(code, out var peekMp))
+                {
+                    var (pw, ph) = WorldMap.GetPresetDimensions(peekMp);
+                    if (pw != _world.Map.Width || ph != _world.Map.Height)
+                    {
+                        var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+                        var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
+                        _world = new SimulationWorld(1337, peekMp, SkirmishDifficulty.Lord, pRace, eRace, customMapCode: code) { DisableEnemyAi = true };
+                        _world.Map.RevealAll();
+                        _renderer.BindWorld(_world);
+                        _hud.BindWorld(_world, _camera);
+                        _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+                        _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
+                        _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                        _hud.ShowToast($"Loaded {peekMp} ({pw}×{ph}, seed {_world.Map.Seed})!", new Color(0.54f, 0.94f, 0.62f));
+                        return;
+                    }
+                }
                 if (_world.Map.TryApplyCustomMapCode(code, out int s, out MapPreset mp))
                 {
                     _world.Map.RevealAll();
@@ -1846,7 +1871,17 @@ namespace ForsakenLords
             };
             _hud.OnMapEditorPlay += code =>
             {
-                string finalCode = !string.IsNullOrWhiteSpace(code) ? code.Trim() : (_world?.Map.EncodeCustomMapCode() ?? "");
+                string currentCode = _world?.Map.EncodeCustomMapCode() ?? "";
+                string finalCode = !string.IsNullOrWhiteSpace(code) ? code.Trim() : currentCode;
+                if (_world != null && (string.IsNullOrWhiteSpace(code) || finalCode == currentCode))
+                {
+                    if (!_world.Map.ValidateCustomMap(out string valErr))
+                    {
+                        _hud.ShowToast(valErr, new Color(1f, 0.42f, 0.36f));
+                        _audio.PlayUiClick();
+                        return;
+                    }
+                }
                 _profile.Data.CustomMapCode = finalCode;
                 _profile.Save();
                 _inMapEditor = false; _editorDragging = false; _editorTouchDown = false; _editorTouchId = -1; _editorStampKind = -1;
@@ -5294,6 +5329,7 @@ namespace ForsakenLords
                         hasCombatSelected = true;
                 }
             }
+            var tooltips = new string[4];
             for (int i = 0; i < 4; i++)
             {
                 var cg = _controlGroups[i];
@@ -5311,20 +5347,45 @@ namespace ForsakenLords
                     labels[i] = $"G{i + 1}:{totalTroops}";
                     filled[i] = true;
                     colors[i] = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    tooltips[i] = $"{sq.Name} ({totalTroops} troops • {sq.Order})\nTap: Select • Double-tap: Center • Shift/Right-click: Add selected";
                 }
-                else if (cg.UnitIds.Count > 1) { labels[i] = $"{i + 1}:×{cg.UnitIds.Count}"; filled[i] = true; colors[i] = new Color(0.40f, 0.62f, 0.86f); }
-                else if (cg.UnitIds.Count == 1) { var u = _world?.GetUnit(cg.UnitIds[0]); labels[i] = u != null && u.IsHero ? $"{i + 1}:H" : $"{i + 1}:U"; filled[i] = true; colors[i] = new Color(0.40f, 0.62f, 0.86f); }
-                else if (cg.BuildingId >= 0) { var b = _world?.GetBuilding(cg.BuildingId); labels[i] = b?.Type is BuildingType.Keep or BuildingType.Overhive ? $"{i + 1}:KP" : $"{i + 1}:B"; filled[i] = true; colors[i] = new Color(0.46f, 0.68f, 0.56f); }
-                else if (cg.SquadId >= 0) { labels[i] = $"{i + 1}:SQ"; filled[i] = true; colors[i] = new Color(0.40f, 0.62f, 0.86f); }
+                else if (cg.UnitIds.Count > 1)
+                {
+                    labels[i] = $"{i + 1}:×{cg.UnitIds.Count}"; filled[i] = true; colors[i] = new Color(0.40f, 0.62f, 0.86f);
+                    tooltips[i] = $"Control Group {i + 1}: {cg.UnitIds.Count} units\nTap: Select • Double-tap: Center • Ctrl+{i + 1}: Rebind";
+                }
+                else if (cg.UnitIds.Count == 1)
+                {
+                    var u = _world?.GetUnit(cg.UnitIds[0]);
+                    labels[i] = u != null && u.IsHero ? $"{i + 1}:H" : $"{i + 1}:U"; filled[i] = true; colors[i] = new Color(0.40f, 0.62f, 0.86f);
+                    tooltips[i] = $"Control Group {i + 1}: {(u != null ? u.Name : "Unit")}\nTap: Select • Double-tap: Center";
+                }
+                else if (cg.BuildingId >= 0)
+                {
+                    var b = _world?.GetBuilding(cg.BuildingId);
+                    labels[i] = b?.Type is BuildingType.Keep or BuildingType.Overhive ? $"{i + 1}:KP" : $"{i + 1}:B"; filled[i] = true; colors[i] = new Color(0.46f, 0.68f, 0.56f);
+                    tooltips[i] = $"Pinned Building {i + 1}: {(b != null ? b.Spec.Name : "Building")}\nTap: Select • Double-tap: Center";
+                }
+                else if (cg.SquadId >= 0)
+                {
+                    var sq = _world?.GetSquad(cg.SquadId);
+                    labels[i] = $"{i + 1}:SQ"; filled[i] = true; colors[i] = new Color(0.40f, 0.62f, 0.86f);
+                    tooltips[i] = $"Control Group {i + 1}: {(sq != null ? sq.Name : "Company")}\nTap: Select • Double-tap: Center";
+                }
                 else if (hasCombatSelected && squads != null && i == squads.Count && squads.Count < 4)
                 {
                     labels[i] = $"{i + 1}+";
                     filled[i] = true;
                     colors[i] = new Color(0.94f, 0.76f, 0.30f); // Golden 1-tap "Form Group" cue!
+                    tooltips[i] = $"Tap to form Group {i + 1} from selected combat troops!";
                 }
-                else { labels[i] = $"{i + 1}"; filled[i] = false; colors[i] = new Color(0.20f, 0.24f, 0.34f); }
+                else
+                {
+                    labels[i] = $"{i + 1}"; filled[i] = false; colors[i] = new Color(0.20f, 0.24f, 0.34f);
+                    tooltips[i] = $"Empty Slot {i + 1} — Select troops & tap to form Group {i + 1}, or press Ctrl+{i + 1}";
+                }
             }
-            _hud.UpdateControlGroupPins(labels, filled, colors);
+            _hud.UpdateControlGroupPins(labels, filled, colors, tooltips);
         }
         private void ClearSelection(bool rememberPrevious = false)
         {

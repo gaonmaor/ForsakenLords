@@ -1157,7 +1157,7 @@ namespace ForsakenLords.Core
                 // Projectiles
                 foreach (var pe in root.GetProperty("pr").EnumerateArray())
                 {
-                    world.Projectiles.Add(new ProjectileEntity
+                    var proj = new ProjectileEntity
                     {
                         Id = pe.GetProperty("id").GetInt32(),
                         Kind = (ProjectileKind)pe.GetProperty("k").GetInt32(),
@@ -1175,7 +1175,13 @@ namespace ForsakenLords.Core
                         AppliesSlow = pe.GetProperty("sl").GetBoolean(),
                         ShooterUnitId = pe.GetProperty("su").GetInt32(),
                         LifeRemaining = (float)pe.GetProperty("lr").GetDouble()
-                    });
+                    };
+                    world.Projectiles.Add(proj);
+                    if (proj.TargetUnitId >= 0 && proj.Kind != ProjectileKind.HealOrb)
+                    {
+                        var tu = world.GetUnit(proj.TargetUnitId);
+                        if (tu != null && tu.IsAlive) tu.PendingIncomingDamage += proj.Amount;
+                    }
                 }
 
                 world.RefreshPopulation();

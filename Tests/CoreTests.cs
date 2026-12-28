@@ -494,6 +494,7 @@ namespace ForsakenLords.Tests
             Run("v1.62.0 Wave-30B: TownPortal hygiene, AutoCast range/air guard, SwiftMarch persistent CD, LAN sync, FindPathInto & Split/Militia fixes", TestV162Wave30BSimTownPortalAutoCastAndLanParity);
             Run("v1.63.0 Wave-31A: Paused Save SimSpeed!=0, Replay stump-leak/scrub/fog, Map Editor 96x64/path, LAN fog & AI Retreat/AntiAir", TestV163Wave31ASaveReplayEditorLanAndAiMicro);
             Run("v1.63.0 Wave-31B: World Hover affordance, Ghost Ore-buffer/reason, Xeno Bio-SFX, Order reticles, Hero LvUp toast & Tutorial 5/5", TestV163Wave31BRtsFeelHoverGhostXenoAudioAndTutorial5);
+            Run("v1.63.0 Wave-31C: Xeno 6+6 tabs, Map Editor Redo/Validate, Save PendingDmg, Queen reserve & Campaign Fun/Forsaken", TestV163Wave31CPolishAndCampaignPacing);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8989,7 +8990,7 @@ namespace ForsakenLords.Tests
                 "CameraTouchController LMB _Input release must reset _holdDragLasso and _mouseLeftDragged.");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("_xenoGridRef.Columns = narrowPortrait ? 3 : 5;")
+            Assert(hud.Contains("_xenoGridRef.Columns = 3;")
                 && hud.Contains("_forgeGridRef.Columns = narrowPortrait ? 2 : 4;")
                 && hud.Contains("_legGridRef.Columns = narrowPortrait ? 3 : 5;")
                 && hud.Contains("bool isDesktopTier = _layoutDecision.Tier == UiLayoutTier.Desktop"),
@@ -10757,6 +10758,65 @@ namespace ForsakenLords.Tests
                 "RtsHud must display idle combat counts on ARMY button and idle worker counts on inactive DUTY tab.");
             Assert(cpj.Contains("w.TutorialStep == 5 && w.Status == MatchStatus.Victory"),
                 "CampaignPlaytestJudge must verify full 5/5 Tutorial Victory.");
+        }
+
+        private static void TestV163Wave31CPolishAndCampaignPacing()
+        {
+            // 1. WorldMap Undo + Redo round-trip & Redo cleared on new stroke
+            var wm = new WorldMap();
+            wm.GenerateSkirmishMap(16320, MapPreset.TwinFords);
+            int tx = wm.Width / 2, ty = wm.Height / 2;
+            TileKind orig = wm.GetTile(tx, ty);
+            TileKind paint = orig == TileKind.Forest ? TileKind.Dirt : TileKind.Forest;
+            wm.PushEditorUndo();
+            wm.PaintTileBrush(tx, ty, paint, 0);
+            Assert(wm.GetTile(tx, ty) == paint, "PaintTileBrush should change tile.");
+            Assert(wm.UndoEditorStroke() && wm.GetTile(tx, ty) == orig && wm.EditorRedoCount == 1,
+                "UndoEditorStroke must restore tile and push onto Redo stack.");
+            Assert(wm.RedoEditorStroke() && wm.GetTile(tx, ty) == paint && wm.EditorRedoCount == 0,
+                "RedoEditorStroke must reapply undone edit.");
+            wm.UndoEditorStroke();
+            wm.PushEditorUndo();
+            Assert(wm.EditorRedoCount == 0, "New PushEditorUndo must clear Redo stack.");
+
+            // 2. WorldSaveCodec rebuilds PendingIncomingDamage on restored mid-flight projectiles
+            var sw = new SimulationWorld(16321, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var target = sw.SpawnUnit(FactionId.Enemy, UnitType.Footman, sw.GetKeep(FactionId.Player)!.Center + new Vec2(240f, 0f));
+            sw.Projectiles.Add(new ProjectileEntity
+            {
+                Id = 99991, Kind = ProjectileKind.Arrow, Faction = FactionId.Player,
+                StartPos = target.Position + new Vec2(-80f, 0f), Position = target.Position + new Vec2(-40f, 0f),
+                Velocity = new Vec2(160f, 0f), TargetUnitId = target.Id, TargetBuildingId = -1,
+                FallbackTarget = target.Position, Speed = 160f, Amount = 27f, LifeRemaining = 2f
+            });
+            string json = WorldSaveCodec.Serialize(sw, WorldSaveCodec.BuildMeta(sw, 1, "1.63.0"));
+            var loaded = WorldSaveCodec.Deserialize(json);
+            Assert(loaded != null, "WorldSaveCodec must deserialize projectile world.");
+            var loadedTarget = loaded!.GetUnit(target.Id);
+            Assert(loadedTarget != null && loadedTarget.PendingIncomingDamage >= 26.5f,
+                $"Deserialized mid-flight projectile must rebuild PendingIncomingDamage (got {loadedTarget?.PendingIncomingDamage}).");
+
+            // 3. Campaign M1/X1 frontier skirmish cache & M5/X6/X7 Forsaken guards
+            var m1 = new SimulationWorld(2001, MapPreset.TwinFords, SkirmishDifficulty.Squire, RaceId.IronCrown, RaceId.IronCrown);
+            m1.ApplyCampaignMission(1, SkirmishDifficulty.Squire);
+            bool hasTome = false;
+            for (int i = 0; i < m1.RelicDrops.Count; i++)
+                if (m1.RelicDrops[i].Kind == RelicKind.TomeOfStrength) { hasTome = true; break; }
+            Assert(hasTome, "Campaign M1 must spawn the early frontier TomeOfStrength skirmish cache.");
+
+            // 4. Static checks: 6+6 zero-duplicate Xeno tabs, Editor Redo/Validate, Dynamic Pin tooltips, Right-click ARMY & Queen macro reserve
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(hud.Contains("OnMapEditorRedo") && hud.Contains("OnCycleIdleArmy") && hud.Contains("string[]? tooltips = null")
+                && hud.Contains("(\"Queen [BIO]\", UnitType.BroodQueen"),
+                "RtsHud must expose Map Editor REDO, right-click Idle Army, dynamic pin tooltips & clean 6+6 Xeno TRAIN/HIVE split.");
+            Assert(main.Contains("ValidateCustomMap(out string valErr)") && main.Contains("WorldMap.TryPeekCustomMapPreset(code, out var peekMp)")
+                && main.Contains("_hud.UpdateControlGroupPins(labels, filled, colors, tooltips);"),
+                "Main.cs must validate custom maps before launch, handle 96x64 preset resize on load & pass dynamic group tooltips.");
+            Assert(sim.Contains("nearestNodeD >= 220f") && sim.Contains("keptHomeQueen") && sim.Contains("UpgradeKind.DragonfireScale"),
+                "SimulationWorld must enforce BroodQueen creep spacing, 1-queen home reserve & late-game Xeno upgrades.");
         }
     }
 }

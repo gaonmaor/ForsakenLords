@@ -399,6 +399,7 @@ namespace ForsakenLords.UI
         public event Action? OnCycleShakeScale;
         public event Action? OnOpenMedals;
         public event Action? OnMapEditorUndo;
+        public event Action? OnMapEditorRedo;
         public event Action<byte>? OnMapEditorStampSelect;
         public event Action? OnExitReplay;
         public event Action? OnOpenMapEditor;
@@ -429,6 +430,7 @@ namespace ForsakenLords.UI
         public event Action<int>? OnStopUnit;
         public event Action<int>? OnBeginBombardUnit;
         public event Action? OnSelectAllArmy;
+        public event Action? OnCycleIdleArmy;
         public event Action? OnRequestUnitsCommandMenu;
         public event Action? OnGroupAttackMove;
         public event Action? OnGroupCycleFormation;
@@ -2018,7 +2020,7 @@ namespace ForsakenLords.UI
             if (_armyBtnLbl != null) _armyBtnLbl.Text = armyTxt;
             else _armyBtn.Text = armyTxt;
             _armyBtn.TooltipText = idleArmyCnt > 0
-                ? $"Select All Combat Army ({armyCnt} total, {idleArmyCnt} idle) • [F6] All • [,]/[F7] Idle Army"
+                ? $"Left-click: Select All Combat Army ({armyCnt} total, {idleArmyCnt} idle) [F6]\nRight-click: Cycle Idle Army [,]/[F7]"
                 : $"Select All Combat Army ({armyCnt} units) • [F6]";
         }
 
@@ -2162,7 +2164,7 @@ namespace ForsakenLords.UI
             if (_techGridRef != null)
                 _techGridRef.Columns = narrowPortrait ? 4 : 6;
             if (_xenoGridRef != null)
-                _xenoGridRef.Columns = narrowPortrait ? 3 : 5;
+                _xenoGridRef.Columns = 3;
             if (_forgeGridRef != null)
                 _forgeGridRef.Columns = narrowPortrait ? 2 : 4;
             if (_legGridRef != null)
@@ -2418,7 +2420,7 @@ namespace ForsakenLords.UI
 
         private readonly string[] _lastPinLabels = { "1", "2", "3", "4" };
 
-        public void UpdateControlGroupPins(string[] labels, bool[] filled, Color[]? colors = null)
+        public void UpdateControlGroupPins(string[] labels, bool[] filled, Color[]? colors = null, string[]? tooltips = null)
         {
             float vpW = GetViewport().GetVisibleRect().Size.X;
             bool compactPin = vpW < 1000f;
@@ -2432,11 +2434,13 @@ namespace ForsakenLords.UI
                 bool isFilled = i < filled.Length && filled[i];
                 Color col = (colors != null && i < colors.Length) ? colors[i] : (isFilled ? new Color(0.40f, 0.62f, 0.86f) : new Color(0.20f, 0.24f, 0.34f));
                 btn.Text = txt;
-                btn.TooltipText = raw.EndsWith('+')
-                    ? $"Tap to form Group {i + 1} from selected troops!"
-                    : (raw.StartsWith('G')
-                        ? $"Group {i + 1} (Tap: select • Double-tap: center • Right-click/Shift+Tap: add selected troops)"
-                        : $"Group / Pin {i + 1} (Select troops & tap to form Group {i + 1})");
+                btn.TooltipText = (tooltips != null && i < tooltips.Length && !string.IsNullOrEmpty(tooltips[i]))
+                    ? tooltips[i]
+                    : (raw.EndsWith('+')
+                        ? $"Tap to form Group {i + 1} from selected troops!"
+                        : (raw.StartsWith('G')
+                            ? $"Group {i + 1} (Tap: select • Double-tap: center • Right-click/Shift+Tap: add selected troops)"
+                            : $"Group / Pin {i + 1} (Select troops & tap to form Group {i + 1})"));
                 ApplyToggleStyle(btn, col, isFilled);
             }
         }
@@ -6526,8 +6530,16 @@ namespace ForsakenLords.UI
             _armyBtn.Visible = false;
             _armyBtn.AnchorLeft = 1; _armyBtn.AnchorRight = 1; _armyBtn.AnchorTop = 0; _armyBtn.AnchorBottom = 0;
             _armyBtn.OffsetLeft = -124; _armyBtn.OffsetRight = -8; _armyBtn.OffsetTop = 216; _armyBtn.OffsetBottom = 260;
-            _armyBtn.TooltipText = "Select All Combat Units [F6] (tap again to center camera)";
+            _armyBtn.TooltipText = "Left-click: Select All Combat Units [F6] • Right-click: Cycle Idle Army [,]";
             _armyBtn.Pressed += () => OnSelectAllArmy?.Invoke();
+            _armyBtn.GuiInput += ev =>
+            {
+                if (ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Right)
+                {
+                    OnCycleIdleArmy?.Invoke();
+                    _armyBtn.AcceptEvent();
+                }
+            };
             if (_armyBtn.GetChildCount() > 0 && _armyBtn.GetChild(0).GetChildCount() > 0)
                 _armyBtnLbl = _armyBtn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel");
             _hudLayer.AddChild(_armyBtn);
@@ -6810,15 +6822,17 @@ namespace ForsakenLords.UI
             var edSeed = MakeButton("SEED", new Color(0.54f, 0.44f, 0.72f), 44, 12); edSeed.CustomMinimumSize = new Vector2(68, 44);
             edSeed.TooltipText = "Generate a new random map seed.";
             edSeed.Pressed += () => OnMapEditorNewSeed?.Invoke();
-            var edUndo = MakeButton("UNDO", new Color(0.62f, 0.48f, 0.26f), 44, 12); edUndo.CustomMinimumSize = new Vector2(68, 44);
+            var edUndo = MakeButton("UNDO", new Color(0.62f, 0.48f, 0.26f), 44, 12); edUndo.CustomMinimumSize = new Vector2(66, 44);
             edUndo.Pressed += () => OnMapEditorUndo?.Invoke();
+            var edRedo = MakeButton("REDO", new Color(0.54f, 0.56f, 0.32f), 44, 12); edRedo.CustomMinimumSize = new Vector2(66, 44);
+            edRedo.Pressed += () => OnMapEditorRedo?.Invoke();
             var edHeal = MakeButton("+HEAL", new Color(0.22f, 0.58f, 0.52f), 44, 11); edHeal.CustomMinimumSize = new Vector2(66, 44);
             edHeal.Pressed += () => OnMapEditorStampSelect?.Invoke(0);
             var edShop = MakeButton("+SHOP", new Color(0.66f, 0.52f, 0.22f), 44, 11); edShop.CustomMinimumSize = new Vector2(66, 44);
             edShop.Pressed += () => OnMapEditorStampSelect?.Invoke(1);
             var edRelay = MakeButton("+RELAY", new Color(0.26f, 0.56f, 0.76f), 44, 11); edRelay.CustomMinimumSize = new Vector2(72, 44);
             edRelay.Pressed += () => OnMapEditorStampSelect?.Invoke(2);
-            edRow1.AddChild(_editorBrushSizeBtn); edRow1.AddChild(edPreset); edRow1.AddChild(edSeed); edRow1.AddChild(edUndo); edRow1.AddChild(edHeal); edRow1.AddChild(edShop); edRow1.AddChild(edRelay);
+            edRow1.AddChild(_editorBrushSizeBtn); edRow1.AddChild(edPreset); edRow1.AddChild(edSeed); edRow1.AddChild(edUndo); edRow1.AddChild(edRedo); edRow1.AddChild(edHeal); edRow1.AddChild(edShop); edRow1.AddChild(edRelay);
             edRow1Scroll.AddChild(edRow1);
             ApplySleekScrollbarTheme(edRow1Scroll);
             RegisterTouchScroll(edRow1Scroll);
@@ -6924,11 +6938,11 @@ namespace ForsakenLords.UI
             xSupPanel.AddChild(_xenoSupplyLbl);
             xenoVBox.AddChild(xSupPanel);
 
-            var xenoGrid = new GridContainer { Columns = 5 };
+            var xenoGrid = new GridContainer { Columns = 3 };
             _xenoGridRef = xenoGrid;
-            xenoGrid.AddThemeConstantOverride("h_separation", 4);
-            xenoGrid.AddThemeConstantOverride("v_separation", 4);
-            _drawerCompactGrids.Add((xenoGrid, 3, 4));
+            xenoGrid.AddThemeConstantOverride("h_separation", 6);
+            xenoGrid.AddThemeConstantOverride("v_separation", 6);
+            _drawerCompactGrids.Add((xenoGrid, 3, 6));
             (string lbl, UnitType ut, Color col)[] xRoster =
             {
                 ("Drone", UnitType.Drone, new Color(0.42f, 0.80f, 0.54f)),
@@ -6936,16 +6950,12 @@ namespace ForsakenLords.UI
                 ("Bile", UnitType.BileBomber, new Color(0.56f, 0.94f, 0.22f)),
                 ("Spitter", UnitType.AcidSpitter, new Color(0.46f, 0.86f, 0.28f)),
                 ("Ravager", UnitType.Ravager, new Color(0.84f, 0.32f, 0.42f)),
-                ("Lurker", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
                 ("Vesperwing", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
-                ("Synapse", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
-                ("Queen", UnitType.BroodQueen, new Color(0.42f, 0.88f, 0.44f)),
-                ("Leviathan", UnitType.HiveLeviathan, new Color(0.86f, 0.34f, 0.28f)),
             };
             foreach (var (lbl, ut, col) in xRoster)
             {
                 string xTpl = $"{lbl}{{C}}";
-                var xb = MakePortraitButton(lbl, ut, col, 52, 9, xTpl, showIconCost: true, compactPortrait: 15);
+                var xb = MakePortraitButton(lbl, ut, col, 52, 10, xTpl, showIconCost: true, compactPortrait: 20);
                 xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 xb.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
@@ -7046,11 +7056,11 @@ namespace ForsakenLords.UI
             _drawerCompactGrids.Add((xApexRow, 3, 6));
             (string lbl, UnitType ut, Color col)[] xApex =
             {
-                ("Bile Bomb [SGE]", UnitType.BileBomber, new Color(0.56f, 0.90f, 0.22f)),
                 ("Lurker [BUR]", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
                 ("V.Stinger [CHA]", UnitType.VoidStinger, new Color(0.58f, 0.28f, 0.94f)),
-                ("Broodlord [AIR]", UnitType.Broodlord, new Color(0.62f, 0.92f, 0.28f)),
                 ("Synapse [PSI]", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
+                ("Queen [BIO]", UnitType.BroodQueen, new Color(0.42f, 0.88f, 0.44f)),
+                ("Broodlord [AIR]", UnitType.Broodlord, new Color(0.62f, 0.92f, 0.28f)),
                 ("Leviathan [T3]", UnitType.HiveLeviathan, new Color(0.86f, 0.34f, 0.28f)),
             };
             foreach (var (lbl, ut, col) in xApex)

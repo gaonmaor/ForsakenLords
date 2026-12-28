@@ -35,24 +35,49 @@ namespace ForsakenLords.Core
         public List<int> DepletedTileIndices { get; } = new();
         public List<(Int2 Tile, byte Kind)> CustomObjectives { get; } = new();
         private readonly List<(TileKind[] Tiles, int[] Resources, List<(Int2 Tile, byte Kind)> Objectives)> _editorUndoStack = new();
+        private readonly List<(TileKind[] Tiles, int[] Resources, List<(Int2 Tile, byte Kind)> Objectives)> _editorRedoStack = new();
         public int EditorUndoCount => _editorUndoStack.Count;
+        public int EditorRedoCount => _editorRedoStack.Count;
 
-        public void PushEditorUndo()
+        private (TileKind[] Tiles, int[] Resources, List<(Int2 Tile, byte Kind)> Objectives) CaptureEditorSnapshot()
         {
             var tCopy = new TileKind[Tiles.Length];
             var rCopy = new int[TileResource.Length];
             Array.Copy(Tiles, tCopy, Tiles.Length);
             Array.Copy(TileResource, rCopy, TileResource.Length);
-            var oCopy = new List<(Int2 Tile, byte Kind)>(CustomObjectives);
-            _editorUndoStack.Add((tCopy, rCopy, oCopy));
+            return (tCopy, rCopy, new List<(Int2 Tile, byte Kind)>(CustomObjectives));
+        }
+
+        public void PushEditorUndo()
+        {
+            _editorUndoStack.Add(CaptureEditorSnapshot());
             if (_editorUndoStack.Count > 20) _editorUndoStack.RemoveAt(0);
+            _editorRedoStack.Clear();
         }
 
         public bool UndoEditorStroke()
         {
             if (_editorUndoStack.Count == 0) return false;
+            _editorRedoStack.Add(CaptureEditorSnapshot());
+            if (_editorRedoStack.Count > 20) _editorRedoStack.RemoveAt(0);
             var snap = _editorUndoStack[^1];
             _editorUndoStack.RemoveAt(_editorUndoStack.Count - 1);
+            Array.Copy(snap.Tiles, Tiles, Math.Min(snap.Tiles.Length, Tiles.Length));
+            Array.Copy(snap.Resources, TileResource, Math.Min(snap.Resources.Length, TileResource.Length));
+            CustomObjectives.Clear();
+            CustomObjectives.AddRange(snap.Objectives);
+            TerrainDirty = true;
+            FullTerrainRebuildNeeded = true;
+            return true;
+        }
+
+        public bool RedoEditorStroke()
+        {
+            if (_editorRedoStack.Count == 0) return false;
+            _editorUndoStack.Add(CaptureEditorSnapshot());
+            if (_editorUndoStack.Count > 20) _editorUndoStack.RemoveAt(0);
+            var snap = _editorRedoStack[^1];
+            _editorRedoStack.RemoveAt(_editorRedoStack.Count - 1);
             Array.Copy(snap.Tiles, Tiles, Math.Min(snap.Tiles.Length, Tiles.Length));
             Array.Copy(snap.Resources, TileResource, Math.Min(snap.Resources.Length, TileResource.Length));
             CustomObjectives.Clear();
