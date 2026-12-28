@@ -1242,7 +1242,10 @@ namespace ForsakenLords.Core
                     existing.MaxHp = su.MaxHp;
                     existing.State = (UnitState)su.State;
                     existing.Rank = (OfficerRank)su.Rank;
+                    bool wasHero = existing.IsHero;
                     existing.IsHero = su.IsHero;
+                    if (!wasHero && existing.IsHero)
+                        w.Events.Add(new SimEvent(SimEventKind.HeroAscended, existing.Position, existing.Faction, 0f, $"HERO: {existing.DisplayName}"));
                     existing.HeroLevel = su.HeroLevel;
                     existing.IsBurrowed = su.IsBurrowed;
                     existing.HoldManualPosition = su.HoldManualPosition;

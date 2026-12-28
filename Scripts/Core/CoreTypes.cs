@@ -1444,9 +1444,23 @@ namespace ForsakenLords.Core
             else if (u.Type == UnitType.KnightRider)
                 parts.Add("Cavalry: Fast armored lancer • Eligible for Stormrider Captain & Hero!");
             else if (u.Type == UnitType.HorseArcher)
-                parts.Add("Cavalry: Swift mounted archer specialist • Eligible for Stormrider Captain & Hero!");
+                parts.Add("Cavalry: Swift mounted archer specialist • Eligible for Starfall Warden & Hero!");
             else if (u.Type == UnitType.PaladinRider)
-                parts.Add($"Cavalry: Mounted Holy Mend (+{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F1}s) & +4 HP/s regen");
+                parts.Add($"Cavalry: Mounted Holy Mend (+{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F1}s) & +4 HP/s regen • Eligible for Dawnblade Lord & Hero!");
+            else if (u.Type == UnitType.RoyalGuard)
+                parts.Add("Passive: Sunshield reflects 22% melee damage back to attackers");
+            else if (u.Type == UnitType.Sapper)
+                parts.Add("Siege: Demolition bombs deal 3.2× splash damage to structures & towers");
+            else if (u.Type == UnitType.Catapult)
+                parts.Add("Siege: Extreme-range Brimstone Boulders (3.2× vs buildings) • Supports Bombard");
+            else if (u.Type == UnitType.GryphonRider)
+                parts.Add("Flying: Bouncing Chain Lightning hits 3 targets (ground & air)");
+            else if (u.Type == UnitType.Berserker)
+                parts.Add("Passive: Bloodlust cleave hits nearby frontline enemies");
+            else if (u.Type == UnitType.Crossbowman)
+                parts.Add("Passive: Pierces 60% armor • +25% vs Air & shreds Heavy tanks");
+            else if (u.Type == UnitType.Warlock)
+                parts.Add("Magic: Meteor AoE Strike & Ignite Fire Ring (Auto or Manual)");
             else if (u.Type == UnitType.Templar)
                 parts.Add($"Magic: Holy Smite (AoE + Heal) & Holy Mend (+{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F0}s)");
             else if (u.Type == UnitType.Acolyte)
@@ -1455,13 +1469,39 @@ namespace ForsakenLords.Core
                 parts.Add("Magic: Frost Arrows (Auto-slows enemies 2.8s)");
             else if (u.Type == UnitType.Warden)
                 parts.Add("Kit: Sword up close + Crossbow bolts at mid-range");
+            else if (u.Type == UnitType.Scytheling)
+                parts.Add("Swarm: Fast Bio-Creep predator (+25% speed & regen on Creep)");
+            else if (u.Type == UnitType.AcidSpitter)
+                parts.Add("Corrosive: Acid Glob splash slows foes • +35% vs Air");
+            else if (u.Type == UnitType.Ravager)
+                parts.Add("Juggernaut: Armored melee frontline with rapid bio-regeneration");
+            else if (u.Type == UnitType.Mutalisk)
+                parts.Add("Flying: Bouncing Bio-Glaives strike up to 3 enemies (ground & air)");
+            else if (u.Type == UnitType.Cerebrate)
+                parts.Add("Psionic: Bile Nova AoE slow & Spawn Broodlings (Auto or Manual)");
+            else if (u.Type == UnitType.BileBomber)
+                parts.Add("Detonator: Volatile toxic suicide blast (3× damage vs buildings)");
+            else if (u.Type == UnitType.SporeLurker)
+                parts.Add("Siege: Burrow [B] for stealth, +35% DMG, +30% range & 50% armor pierce");
+            else if (u.Type == UnitType.BroodQueen)
+                parts.Add("Hive Support: Transfuse heal, Inject Larva, Plant Bio-Creep [Alt+C] & +35% vs Air");
+            else if (u.Type == UnitType.HiveLeviathan)
+                parts.Add("Titan: Tectonic Gore AoE stomp, 2.25× Siege & heavy armored regeneration");
+            else if (u.Type == UnitType.Broodlord)
+                parts.Add("Flying Siege: Launches acid sacs that hatch swarming Scythelings");
+            else if (u.Type == UnitType.VoidStinger)
+                parts.Add("Assassin: +35% DMG vs Unarmored/Light & +20% Night Ambush bonus");
             else if (u.IsWorker)
-                parts.Add("Worker: Gather Timber/Ore, Build & Repair (Auto/Duties)");
+                parts.Add(u.Spec.IsXeno
+                    ? "Drone: Gather Timber/Ore or morph permanently into living Hive buildings"
+                    : "Worker: Gather Timber/Ore, Build & Repair (Auto/Duties)");
 
-            if (!u.IsHero && !u.IsWorker && u.Spec.Tier == 1 && !u.IsSummoned)
+            if (!u.IsHero && !u.IsWorker && !u.Spec.IsXeno && u.Spec.Tier == 1 && !u.IsSummoned)
                 parts.Add("1/2 Arts — Train at 2nd Dojo or mount at Stables");
             else if (!u.IsHero && !u.IsWorker && u.CanAscendToHero && !u.IsLieutenant)
-                parts.Add("Veteran — Eligible for Hero (Altar) & Officer!");
+                parts.Add(u.Spec.IsXeno
+                    ? "Apex Strain — Eligible for Hero (Overhive Lair) & Officer!"
+                    : "Veteran — Eligible for Hero (Altar) & Officer!");
             else if (parts.Count == 0)
                 parts.Add("No active spells — Frontline melee fighter");
 
@@ -1482,8 +1522,8 @@ namespace ForsakenLords.Core
                 UnitType.Spellbow => "Long-range Frost Archer (195). Slows foes 2.8s. Eligible for Hero/Officer.",
                 UnitType.Champion => "Tri-Master (all 3 arts): Melee Cleave, FrostBolt, 1.85× Siege, +5 HP/s regen.",
                 UnitType.KnightRider => "Mounted Lancer (Warhorse Stables): fast armored cavalry charger. Promotes to Stormrider Captain!",
-                UnitType.HorseArcher => "Mounted Archer Specialist (Warhorse Stables): swift kiting bowman. Promotes to Stormrider Captain!",
-                UnitType.PaladinRider => "Mounted Dawnstrider (Warhorse Stables): fast healer + heavy lance. Promotes to Stormrider Captain!",
+                UnitType.HorseArcher => "Mounted Archer Specialist (Warhorse Stables): swift kiting bowman. Promotes to Starfall Warden!",
+                UnitType.PaladinRider => "Mounted Dawnstrider (Warhorse Stables): fast healer + heavy lance. Promotes to Dawnblade Lord!",
                 UnitType.Ballista => "Heavy Siege Engine (Blacksmith): 2.75× building damage, outranges Watchtowers (268 > 235), splashes foes.",
                 UnitType.Catapult => "Brimstone Trebuchet (Siege Foundry): massive 3.2× siege splash & long-range bombardment (315 range).",
                 UnitType.Berserker => "Fierce melee cleaver (Blacksmith): Bloodlust strikes cleave nearby foes and shred frontline ranks.",

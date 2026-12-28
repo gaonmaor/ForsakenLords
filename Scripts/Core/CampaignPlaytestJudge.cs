@@ -64,7 +64,7 @@ namespace ForsakenLords.Core
     public sealed class FullPlaythroughReport
     {
         public string GeneratedAt { get; set; } = "";
-        public string Version { get; set; } = "1.67.0";
+        public string Version { get; set; } = "1.68.0";
         public float WallSeconds { get; set; }
         public int TotalRuns { get; set; }
         public int Wins { get; set; }
@@ -550,11 +550,11 @@ namespace ForsakenLords.Core
                 return;
             }
 
-            // Bonus Side-Quest: send a small detachment on VisitShrine/RescueScouts once army >= 4, or >= 8 for boss side-quests
+            // Bonus Side-Quest: send a small detachment on VisitShrine/RescueScouts once army >= 4, >= 8 for boss side-quests, or >= 10 on Survive/Relay
             var activeSq = w.ActiveMissionId > 0 ? CampaignCatalog.GetSideQuest(w.ActiveMissionId) : null;
-            int sqMinArmy = (activeSq != null && activeSq.Kind is SideQuestKind.VisitShrine or SideQuestKind.RescueScouts) ? 4 : 8;
+            bool isDefOrRelay = w.ActiveMissionGoalKind is MissionGoalKind.SurviveTimer or MissionGoalKind.CaptureRelays;
+            int sqMinArmy = isDefOrRelay ? 10 : ((activeSq != null && activeSq.Kind is SideQuestKind.VisitShrine or SideQuestKind.RescueScouts) ? 4 : 8);
             if (w.SideQuestActive && !w.SideQuestCompleted
-                && w.ActiveMissionGoalKind is MissionGoalKind.DestroyStronghold or MissionGoalKind.DestroyStructures or MissionGoalKind.CollectRelics
                 && armyIds.Count >= sqMinArmy)
             {
                 var sqSquad = new List<int>(3);

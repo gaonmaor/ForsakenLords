@@ -478,7 +478,7 @@ namespace ForsakenLords.Core
             UnitType.Champion => new("T3 TRI-MASTER • ARCHON", "Armies & Structures", "Focused Anti-Air", "Master of all 3 arts: Archon Slam, Astral Storm & FrostBolt."),
             UnitType.KnightRider => new("T2 CAVALRY • CHARGE", "Archers & Siege", "Spears & Pikes", "Heavy armored lance rider with swift flanking speed."),
             UnitType.HorseArcher => new("T2 CAVALRY • KITER", "Slow Infantry & Air", "Focused Ranged", "High-speed mounted bowman firing from long range."),
-            UnitType.PaladinRider => new("T2 CAVALRY • CLERIC", "Undead & Prolonged Sieges", "Burst Magic", "Mounted healer combining speed, armor & renewal."),
+            UnitType.PaladinRider => new("T2 CAVALRY • CLERIC", "Swarms & Prolonged Sieges", "Burst Magic", "Mounted healer combining speed, armor & renewal."),
             UnitType.Ballista => new("T2 SIEGE • ANTI-BLDG", "Towers & Keeps (2.75×)", "Fast Cavalry & Air", "Long-range bolt thrower; splashes defenders & walls."),
             UnitType.Dragon => new("T3 AIR • HEAVY FIRE", "Ground Armies & Bases", "Spore Cannons & Archers", "Flies over rivers/cliffs; splashes scorching DragonFire."),
             UnitType.Berserker => new("T2 MELEE • BRAWLER", "Swarms & Light Armor", "Chilling Slow & Air", "Frenzied twin-axe damage dealer from the Blacksmith."),

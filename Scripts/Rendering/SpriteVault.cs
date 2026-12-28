@@ -933,7 +933,7 @@ namespace ForsakenLords.Rendering
         /// to Lieutenant or Commander (e.g. a Dawnstrider mounted mage stays a mounted mage commander, never a generic foot/horse knight).
         /// </summary>
         public static bool PreservesOwnOfficerSprite(UnitType type) => type is
-            UnitType.PaladinRider or UnitType.HorseArcher or UnitType.KnightRider
+            UnitType.PaladinRider or UnitType.HorseArcher
             or UnitType.Warlock or UnitType.Crossbowman or UnitType.Berserker or UnitType.RoyalGuard
             or UnitType.GryphonRider or UnitType.Dragon or UnitType.Acolyte or UnitType.Archer
             or UnitType.Sapper or UnitType.Ballista or UnitType.Catapult or UnitType.Champion;
@@ -1237,26 +1237,26 @@ namespace ForsakenLords.Rendering
             if (u.Type == UnitType.MagmaBehemoth)
             {
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralMagmaBehemothWindup ?? UnitNeutralMagmaBehemoth;
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralMagmaBehemothAttack ?? UnitNeutralMagmaBehemoth;
                 if (facingNorth && UnitNeutralMagmaBehemothBack != null) return UnitNeutralMagmaBehemothBack;
-                if (inActionPose) return UnitNeutralMagmaBehemothAttack ?? UnitNeutralMagmaBehemoth;
                 return UnitNeutralMagmaBehemoth;
             }
             if (u.Type == UnitType.CrystalBasilisk)
             {
+                if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f) return UnitNeutralCrystalBasiliskAttack ?? UnitNeutralCrystalBasilisk;
                 if (facingNorth && UnitNeutralCrystalBasiliskBack != null) return UnitNeutralCrystalBasiliskBack;
-                if (inActionPose || u.CastAnimTimer > 0.04f) return UnitNeutralCrystalBasiliskAttack ?? UnitNeutralCrystalBasilisk;
                 return UnitNeutralCrystalBasilisk;
             }
             if (u.Type == UnitType.DireWolf)
             {
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralDireWolfAttack ?? UnitNeutralDireWolf;
                 if (facingNorth && UnitNeutralDireWolfBack != null) return UnitNeutralDireWolfBack;
-                if (inActionPose) return UnitNeutralDireWolfAttack ?? UnitNeutralDireWolf;
                 return UnitNeutralDireWolf;
             }
             if (u.Type == UnitType.Sapper)
             {
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitSapperAttack ?? UnitSapper;
                 if (facingNorth && UnitSapperBack != null) return UnitSapperBack;
-                if (inActionPose) return UnitSapperAttack ?? UnitSapper;
                 return UnitSapper;
             }
             if (u.Type == UnitType.Broodlord)
@@ -1267,14 +1267,14 @@ namespace ForsakenLords.Rendering
             }
             if (u.Type == UnitType.RoyalGuard && !u.IsHero)
             {
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitRoyalGuardAttack ?? UnitRoyalGuard;
                 if (facingNorth && UnitRoyalGuardBack != null) return UnitRoyalGuardBack;
-                if (inActionPose) return UnitRoyalGuardAttack ?? UnitRoyalGuard;
                 return UnitRoyalGuard;
             }
             if (u.Type == UnitType.VoidStinger)
             {
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitXenoVoidStingerAttack ?? UnitXenoVoidStinger;
                 if (facingNorth && UnitXenoVoidStingerBack != null) return UnitXenoVoidStingerBack;
-                if (inActionPose) return UnitXenoVoidStingerAttack ?? UnitXenoVoidStinger;
                 return UnitXenoVoidStinger;
             }
 
@@ -1343,7 +1343,7 @@ namespace ForsakenLords.Rendering
                     if (facingNorth && UnitXenoDroneCarryBack != null) return UnitXenoDroneCarryBack;
                     if (!facingNorth && UnitXenoDroneCarry != null) return UnitXenoDroneCarry;
                 }
-                if (u.Type == UnitType.Drone && (u.AttackAnimTimer > 0.04f || (inActionPose && u.TargetUnitId >= 0)))
+                if (u.Type == UnitType.Drone && u.State == UnitState.Combat && (u.AttackAnimTimer > 0.04f || inActionPose))
                     return UnitXenoDroneAttack ?? UnitXenoDroneGather ?? UnitXenoDrone;
                 if (u.Type == UnitType.Drone && (inActionPose || inWindupPose))
                     return UnitXenoDroneGather ?? UnitXenoDrone;
@@ -1526,6 +1526,8 @@ namespace ForsakenLords.Rendering
                     }
                     if (!u.IsHero && u.IsCommander && !PreservesOwnOfficerSprite(u.Type) && UnitCommanderAttackBack != null)
                         return UnitCommanderAttackBack;
+                    if (!u.IsHero && u.IsLieutenant && !PreservesOwnOfficerSprite(u.Type) && UnitLieutenantAttack != null)
+                        return UnitLieutenantAttack;
                     Texture2D? nb = u.Type switch
                     {
                         UnitType.Footman when !u.IsHero && !u.IsLieutenant => UnitFootmanAttackBack,
@@ -1609,8 +1611,13 @@ namespace ForsakenLords.Rendering
             return ForUnit(u);
         }
 
-        public static Texture2D? ForCorpse(UnitType type, OfficerRank rank, HeroLineage lineage, LieutenantArchetype ltArchetype = LieutenantArchetype.None) =>
-            ForUnitArchetype(type, rank, lineage, ltArchetype);
+        public static Texture2D? ForCorpse(UnitType type, OfficerRank rank, HeroLineage lineage, LieutenantArchetype ltArchetype = LieutenantArchetype.None, FactionId faction = FactionId.Player)
+        {
+            EnsureLoaded();
+            if (lineage != HeroLineage.None && faction == FactionId.Enemy && !GameCatalog.GetUnit(type).IsXeno && HeroDreadlord != null)
+                return HeroDreadlord;
+            return ForUnitArchetype(type, rank, lineage, ltArchetype);
+        }
 
         private static Texture2D? ForUnitArchetype(UnitType type, OfficerRank rank, HeroLineage lineage, LieutenantArchetype ltArchetype = LieutenantArchetype.None)
         {

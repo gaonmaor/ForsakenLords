@@ -47,6 +47,9 @@ namespace ForsakenLords
         private bool _pauseMenuOpen;
         private bool _applyingUiScale;
         private bool _isTouchDevice;
+        private int _persistedSlain;
+        private int _persistedBosses;
+        private int _persistedRelics;
         private float _profileSaveDebounce;
         private float _pinSyncTimer;
         private float _prePauseSpeed = 1.0f;
@@ -1015,7 +1018,7 @@ namespace ForsakenLords
                             else
                             {
                                 _audio.PlayHeraldVoice("need_ore");
-                                _hud.ShowToast(isXenoP ? "Need 40 Ore (or free queue slot) for Drone!" : "Need 45 Ore (or free queue slot) for Peasant!", new Color(1f, 0.56f, 0.32f));
+                                _hud.ShowToast(isXenoP ? $"Need {GameCatalog.Drone.TrainCostOre} Ore (or free queue slot) for Drone!" : $"Need {GameCatalog.Peasant.TrainCostOre} Ore (or free queue slot) for Peasant!", new Color(1f, 0.56f, 0.32f));
                             }
                         }
                         GetViewport().SetInputAsHandled();
@@ -3714,12 +3717,33 @@ namespace ForsakenLords
                 _hud.ShowToast($"* {unlocked.Count} Medals Unlocked: {unlocked[0]} & more!", new Color(1f, 0.88f, 0.30f));
         }
 
+        private void PersistLiveAccoladeDeltas()
+        {
+            if (_world == null || _world.IsTutorialMode || _lan.IsSpectator || _profile == null) return;
+            int curSlain = _world.GetFactionStats(_localFaction).Slain;
+            var acc = _world.GetFactionAccoladeStats(_localFaction);
+            int dSlain = Math.Max(0, curSlain - _persistedSlain);
+            int dBoss = Math.Max(0, acc.Bosses - _persistedBosses);
+            int dRel = Math.Max(0, acc.Relics - _persistedRelics);
+            if (dSlain > 0 || dBoss > 0 || dRel > 0)
+            {
+                _profile.Data.TotalEnemiesSlain += dSlain;
+                _profile.Data.TotalBossesSlain += dBoss;
+                _profile.Data.TotalRelicsClaimed += dRel;
+                _persistedSlain = Math.Max(_persistedSlain, curSlain);
+                _persistedBosses = Math.Max(_persistedBosses, acc.Bosses);
+                _persistedRelics = Math.Max(_persistedRelics, acc.Relics);
+                CheckAndToastNewMedals();
+            }
+        }
+
         private void PersistLiveSurvivalProgress()
         {
             if (_world == null || !_world.IsSurvivalMode || _lan.IsSpectator || _profile == null) return;
             bool changed = false;
             if (_world.SurvivalWave > _profile.Data.BestSurvivalWave) { _profile.Data.BestSurvivalWave = _world.SurvivalWave; changed = true; }
             if (_world.SurvivalScore > _profile.Data.BestSurvivalScore) { _profile.Data.BestSurvivalScore = _world.SurvivalScore; changed = true; }
+            PersistLiveAccoladeDeltas();
             if (changed) CheckAndToastNewMedals();
         }
 
@@ -3747,6 +3771,10 @@ namespace ForsakenLords
         {
             if (_world == null) return;
             _inMatch = true; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _wasTacticallyPausedBeforeMenu = false; _prePauseSpeed = _world.SimSpeed > 0.01f ? _world.SimSpeed : 1.0f; _endModalShown = false; _accum = 0f;
+            var initAcc = _world.GetFactionAccoladeStats(_localFaction);
+            _persistedSlain = _world.GetFactionStats(_localFaction).Slain;
+            _persistedBosses = initAcc.Bosses;
+            _persistedRelics = initAcc.Relics;
             _hud.SetReplayMode(false); _hud.SetMapEditorMode(false);
             if (!_lan.IsSpectator) _hud.SetSpectatorMode(false);
             string appVer = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
@@ -4232,10 +4260,7 @@ namespace ForsakenLords
                 }
                 if (_world.IsTutorialMode && localStatus == MatchStatus.Victory)
                     _profile.Data.TutorialCompleted = true;
-                var localAcc = _world.GetFactionAccoladeStats(_localFaction);
-                _profile.Data.TotalEnemiesSlain += _world.GetFactionStats(_localFaction).Slain;
-                _profile.Data.TotalBossesSlain += localAcc.Bosses;
-                _profile.Data.TotalRelicsClaimed += localAcc.Relics;
+                PersistLiveAccoladeDeltas();
                 if (localStatus == MatchStatus.Victory && !_world.IsTutorialMode)
                 {
                     if (localRace == RaceId.XenoHive) _profile.Data.XenoWins++;

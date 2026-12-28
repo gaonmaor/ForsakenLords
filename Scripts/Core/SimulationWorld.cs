@@ -642,6 +642,35 @@ namespace ForsakenLords.Core
                     else ApplyRelicFlatStats(targetHero, sq.RewardRelic.Value, +1);
                     RelicsCollectedCount++;
                 }
+                else if (targetHero != null && instantRelic)
+                {
+                    var rk = sq.RewardRelic.Value;
+                    if (rk == RelicKind.TomeOfStrength)
+                    {
+                        targetHero.BonusTomeDamage += 6f; targetHero.BonusTomeHp += 35f;
+                        if (!targetHero.IsCustomScaledBoss) RecalculateHeroStats(targetHero);
+                        else { targetHero.AttackDamage += 6f; targetHero.MaxHp += 35f; targetHero.Hp += 35f; }
+                    }
+                    else if (rk == RelicKind.TomeOfWisdom)
+                    {
+                        AwardHeroXp(targetHero.Position, targetHero.Faction, 120);
+                        targetHero.BonusTomeWisdomCount++;
+                        targetHero.HeroSkillCooldown *= 0.85f;
+                        targetHero.HeroUltCooldown *= 0.85f;
+                    }
+                    else if (rk == RelicKind.TomeOfFortitude)
+                    {
+                        targetHero.BonusTomeArmor += 2f; targetHero.BonusTomeHp += 65f;
+                        if (!targetHero.IsCustomScaledBoss) RecalculateHeroStats(targetHero);
+                        else { targetHero.Armor += 2f; targetHero.MaxHp += 65f; targetHero.Hp += 65f; }
+                    }
+                    else if (rk == RelicKind.ScrollOfProtection && targetHero.Consumables.Count < GameCatalog.MaxConsumablesPerHero)
+                    {
+                        targetHero.Consumables.Add(HeroConsumableKind.ScrollOfProtection);
+                    }
+                    RelicsCollectedCount++;
+                    Events.Add(new SimEvent(SimEventKind.RelicCollected, targetHero.Position, FactionId.Player, 0f, $"{targetHero.DisplayName} claimed {GameCatalog.GetRelicName(rk)}!"));
+                }
                 else
                 {
                     RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = sq.RewardRelic.Value, Position = SnapWalkableWorldPos(spawnOrigin + new Vec2(28f, 18f), 6) });
@@ -1036,15 +1065,23 @@ namespace ForsakenLords.Core
                     SpawnCampaignUnitSafe(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-82f, 52f));
                     SpawnCampaignUnitSafe(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-56f, 88f));
                     if (starterForgiving && pKeep != null)
+                    {
                         SpawnCampaignUnitSafe(FactionId.Enemy, guardType, Vec2.Lerp(pKeep.Center, starterEnemyKeep.Center, 0.58f));
+                        // Early low-HP frontier scout pair on Story/Veteran for crisp first-60s skirmish action without threatening Squire survivability
+                        Vec2 scoutPt = Vec2.Lerp(pKeep.Center, starterEnemyKeep.Center, 0.44f);
+                        for (int si = 0; si < 2; si++)
+                        {
+                            var sc = SpawnCampaignUnitSafe(FactionId.Enemy, guardType, scoutPt + new Vec2(si * 26f - 13f, si * 18f - 9f));
+                            sc.MaxHp = MathF.Round(sc.MaxHp * 0.65f);
+                            sc.Hp = sc.MaxHp;
+                        }
+                    }
                     if (!starterForgiving)
                     {
                         SpawnCampaignUnitSafe(FactionId.Enemy, Enemy.Race == RaceId.XenoHive ? UnitType.AcidSpitter : UnitType.Archer, starterEnemyKeep.Center + new Vec2(-108f, 34f));
                         if (spec.Id == 9)
                         {
-                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, starterEnemyKeep.Center + new Vec2(-128f, 76f));
-                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, starterEnemyKeep.Center + new Vec2(-68f, 118f));
-                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Archer, starterEnemyKeep.Center + new Vec2(-92f, -44f));
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, starterEnemyKeep.Center + new Vec2(-118f, 76f));
                         }
                     }
                 }
@@ -1071,11 +1108,16 @@ namespace ForsakenLords.Core
                 pKeep.Hp = pKeep.MaxHp;
             }
 
-            if (pKeep != null && spec.Id is 1 or 2 or 9 or 10)
+            if (pKeep != null && spec.Id is 1 or 2 or 3 or 4 or 5 or 6 or 7 or 9 or 10 or 11 or 12 or 13)
             {
-                // Early frontier skirmish cache so the first 45s have rewarding action & hero XP
+                // Early frontier skirmish cache so the first 60-90s have rewarding skirmish pickups & Hero XP across early/mid arcs
                 Vec2 frontCachePos = SnapWalkableWorldPos(pKeep.Center + new Vec2(280f, -130f), 8);
-                RelicKind frontTome = spec.Id is 1 or 9 ? RelicKind.TomeOfStrength : RelicKind.TomeOfFortitude;
+                RelicKind frontTome = (spec.Id % 3) switch
+                {
+                    1 => RelicKind.TomeOfStrength,
+                    2 => RelicKind.TomeOfFortitude,
+                    _ => RelicKind.ScrollOfProtection
+                };
                 RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = frontTome, Position = frontCachePos });
                 SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.DireWolf, frontCachePos + new Vec2(28f, 14f));
                 SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.DireWolf, frontCachePos + new Vec2(-26f, -18f));
@@ -1675,7 +1717,8 @@ namespace ForsakenLords.Core
             if ((mutators & BattleMutator.HeroicAwakening) != 0)
             {
                 SpawnStarterMutatorHero(FactionId.Player);
-                SpawnStarterMutatorHero(FactionId.Enemy);
+                if (!IsSurvivalMode) SpawnStarterMutatorHero(FactionId.Enemy);
+                RefreshPopulation();
             }
             if ((mutators & BattleMutator.FoglessWar) != 0) UpdateFogOfWar();
         }
@@ -1687,13 +1730,14 @@ namespace ForsakenLords.Core
             var kp = GetKeep(faction);
             if (kp == null) return;
             UnitType ut = fs.Race == RaceId.XenoHive ? UnitType.Ravager : UnitType.Templar;
-            var h = SpawnUnit(faction, ut, kp.Center + new Vec2(faction == FactionId.Player ? 88f : -88f, 44f));
+            var h = SpawnCampaignUnitSafe(faction, ut, kp.Center + new Vec2(faction == FactionId.Player ? 88f : -88f, 44f));
             h.IsHero = true;
             h.HeroLevel = 2;
             h.HeroXpNext = 100 + 85;
             h.HeroLineage = GameCatalog.LineageForUnit(ut);
             h.Name = fs.Race == RaceId.XenoHive ? "Vanguard Brood" : "Dawn Warden";
             RecalculateHeroStats(h, fullHeal: true);
+            if (faction == FactionId.Player && h.SquadId < 0) TryAutoJoinSquad(h);
         }
 
         internal void RestoreMutatorsAndBlessings(BattleMutator mut, float dmgMult, float spdMult, float hpMult = 1f)
@@ -1716,6 +1760,8 @@ namespace ForsakenLords.Core
             SurvivalBlessingKind.VanguardChampion => ("VANGUARD CHAMPION", "Lv.3 Hero (or +1 Lv & Relic)"),
             _ => ("ELITE GUARD", "Spawn 2 Tier-2 Veterans")
         };
+
+        public int QueuedBlessingDrafts { get; private set; }
 
         public bool ApplySurvivalBlessing(SurvivalBlessingKind kind)
         {
@@ -1817,7 +1863,9 @@ namespace ForsakenLords.Core
                             nh.HeroLevel = 3;
                             nh.HeroXpNext = 100 + 2 * 85;
                             RecalculateHeroStats(nh, fullHeal: true);
+                            if (nh.SquadId < 0) TryAutoJoinSquad(nh);
                             RefreshPopulation();
+                            Events.Add(new SimEvent(SimEventKind.HeroLevelUp, nh.Position, FactionId.Player, 3f, $"{nh.DisplayName} Lv.3"));
                         }
                         else if (curHeroes.Count > 0)
                         {
@@ -1831,18 +1879,33 @@ namespace ForsakenLords.Core
                             }
                             h.Hp = h.MaxHp;
                             if (pKeep != null)
-                                RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.RunebladeOfDawn, Position = SnapWalkableWorldPos(pKeep.Center + new Vec2(95f, 20f), 6) });
+                            {
+                                RelicKind[] preferred = { RelicKind.RunebladeOfDawn, RelicKind.VampiricFang, RelicKind.CrownOfValor, RelicKind.AegisShard, RelicKind.FrostbiteOrb, RelicKind.VoidSymbioteCore };
+                                RelicKind chosen = RelicKind.TomeOfStrength;
+                                for (int pi = 0; pi < preferred.Length; pi++)
+                                    if (!h.HasRelic(preferred[pi])) { chosen = preferred[pi]; break; }
+                                RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = chosen, Position = SnapWalkableWorldPos(pKeep.Center + new Vec2(95f, 20f), 6) });
+                            }
                         }
                     }
                     break;
             }
             Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, pKeep?.Center ?? Vec2.Zero, FactionId.Player, 150f, $"BLESSING: {GetBlessingMeta(kind).Title}!"));
+            if (QueuedBlessingDrafts > 0)
+            {
+                QueuedBlessingDrafts--;
+                RollSurvivalBlessingChoices();
+            }
             return true;
         }
 
         private void RollSurvivalBlessingChoices()
         {
-            if (PendingBlessingChoices.Count > 0) return;
+            if (PendingBlessingChoices.Count > 0)
+            {
+                QueuedBlessingDrafts++;
+                return;
+            }
             var pool = new List<SurvivalBlessingKind>
             {
                 SurvivalBlessingKind.GoldenTribute,
@@ -4230,6 +4293,7 @@ namespace ForsakenLords.Core
                 u.CastAnimTimer = 0.50f;
                 if (bestU != null)
                 {
+                    u.LastHealTargetId = bestU.Id;
                     bestU.Hp = Math.Min(bestU.MaxHp, bestU.Hp + healAmt);
                     bestU.HealFlashTimer = 0.65f;
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, bestU.Position, u.Faction, 64f, "TRANSFUSE!"));
@@ -6620,8 +6684,9 @@ namespace ForsakenLords.Core
                 {
                     if (b.Spec.IsOrganic && b.IsMorphing)
                     {
-                        b.BuildProgress += dt * ((Mutators & BattleMutator.RapidSiege) != 0 ? 2.0f : 1.0f);
-                        b.Hp = Math.Min(b.MaxHp, b.Hp + (b.MaxHp * 0.90f / Math.Max(1f, b.Spec.BuildTime)) * dt);
+                        float rapidMult = (Mutators & BattleMutator.RapidSiege) != 0 ? 2.0f : 1.0f;
+                        b.BuildProgress += dt * rapidMult;
+                        b.Hp = Math.Min(b.MaxHp, b.Hp + (b.MaxHp * 0.90f / Math.Max(1f, b.Spec.BuildTime)) * dt * rapidMult);
                         b.WorkPulseTimer = 0.25f;
                         if (b.BuildProgress >= b.Spec.BuildTime)
                         {
@@ -6640,7 +6705,7 @@ namespace ForsakenLords.Core
                 // Living Xeno bio-buildings slowly self-heal & bleed ichor when wounded
                 if (b.Type == BuildingType.Overhive && b.LarvaCharges < 3)
                 {
-                    b.LarvaTimer -= dt;
+                    b.LarvaTimer -= dt * ((Mutators & BattleMutator.RapidSiege) != 0 ? 2.0f : 1.0f);
                     if (b.LarvaTimer <= 0f)
                     {
                         b.LarvaCharges++;
@@ -7090,7 +7155,11 @@ namespace ForsakenLords.Core
                 if (u.HitFlashTimer > 0f) u.HitFlashTimer = Math.Max(0f, u.HitFlashTimer - dt);
                 if (u.HealFlashTimer > 0f) u.HealFlashTimer = Math.Max(0f, u.HealFlashTimer - dt);
                 if (u.AttackAnimTimer > 0f) u.AttackAnimTimer = Math.Max(0f, u.AttackAnimTimer - dt);
-                if (u.CastAnimTimer > 0f) u.CastAnimTimer = Math.Max(0f, u.CastAnimTimer - dt);
+                if (u.CastAnimTimer > 0f)
+                {
+                    u.CastAnimTimer = Math.Max(0f, u.CastAnimTimer - dt);
+                    if (u.CastAnimTimer <= 0f) u.LastHealTargetId = -1;
+                }
                 if (u.SlowTimer > 0f) u.SlowTimer = Math.Max(0f, u.SlowTimer - dt);
                 if (u.BuffTimer > 0f) u.BuffTimer = Math.Max(0f, u.BuffTimer - dt);
                 if (u.WarcallerAuraTimer > 0f) u.WarcallerAuraTimer = Math.Max(0f, u.WarcallerAuraTimer - dt);
@@ -11492,13 +11561,15 @@ namespace ForsakenLords.Core
             UpdateCampaignPhase2(spec, pKeep, eKeep);
 
             // Forsaken-only targeted early vanguard raids on missions that previously finished with 100% Keep HP
-            if (!_forsakenEarlyRaidSent && Difficulty == SkirmishDifficulty.Forsaken && ElapsedTime >= 22f
-                && spec.Code is "M6" or "M7" or "M8" or "X2" or "X4" or "X5" or "X6" or "X7" or "X8")
+            if (!_forsakenEarlyRaidSent && Difficulty == SkirmishDifficulty.Forsaken && ElapsedTime >= 16f
+                && spec.Code is "M4" or "M5" or "M6" or "M7" or "M8" or "X2" or "X4" or "X5" or "X6" or "X7" or "X8")
             {
                 _forsakenEarlyRaidSent = true;
-                Vec2 raidSrc = eKeep.Center + new Vec2(-85f, 85f);
+                Vec2 raidSrc = SnapWalkableWorldPos(Vec2.Lerp(eKeep.Center, pKeep.Center, 0.35f), 8);
                 UnitType[] raidUnits = spec.Code switch
                 {
+                    "M4" => new[] { UnitType.KnightRider, UnitType.KnightRider, UnitType.Archer },
+                    "M5" => new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.AcidSpitter },
                     "M6" => new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.Ravager },
                     "M7" => new[] { UnitType.Mutalisk, UnitType.Mutalisk },
                     "M8" => new[] { UnitType.Mutalisk, UnitType.Ravager, UnitType.Ravager },
@@ -12148,7 +12219,7 @@ namespace ForsakenLords.Core
         }
 
         public static bool IsNeutralBoss(UnitType t) =>
-            t is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus or UnitType.MagmaBehemoth;
+            t is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus or UnitType.MagmaBehemoth or UnitType.CrystalBasilisk;
 
         private void TrySpawnBroodlordScytheling(UnitEntity broodlord, Vec2 impactPos)
         {
@@ -12205,6 +12276,11 @@ namespace ForsakenLords.Core
                 DamageEnemiesInRadius(u.Faction, pos, rad + 14f, u.AttackDamage * 1.85f, applySlow: true, hitsAir: false, excludeUnitId: u.Id);
                 Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.3f, string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", pos.X, pos.Y)));
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, pos, u.Faction, rad + 14f, "MOLTEN_SLAM!"));
+            }
+            else if (u.Type == UnitType.CrystalBasilisk)
+            {
+                DamageEnemiesInRadius(u.Faction, pos, rad, u.AttackDamage * 1.60f, applySlow: true, hitsAir: true, excludeUnitId: u.Id);
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, pos, u.Faction, rad, "FROST_NOVA!"));
             }
         }
 

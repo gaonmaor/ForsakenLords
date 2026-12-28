@@ -537,6 +537,7 @@ namespace ForsakenLords.Tests
             Run("v1.68.0 Wave-52A: Dedicated Neutral faction (no Enemy Doctrine/upgrade leak), ground-only elevation (fair anti-air), ranged Hero auto-cast ranges, Commander exclusive auto-cast, Attack-Ground/FrostBolt splash, Neutral camp guard-tracking/leash, summon squad/Broodlord fixes, TownPortal squad sync & Xeno CDR floor", TestV168Wave52ACombatSpellsSummonsCampsAndTownPortalFixes);
             Run("v1.68.0 Wave-53B: Enemy building queue/fog exploit guard, touch-lift-over-HUD ghost-finger cleanup, desktop marquee/pan over HUD + 0.42s right-hold ring sync, mobile WebAssembly placement ghost, SelectTab uncollapse & LineEdit focus guard, group Burrow/Bombard, Shift+Click Company & Replay FX / Colorblind Company parity", TestV168Wave53BControlsTouchSelectionHotkeysAndVisualParity);
             Run("v1.68.0 Wave-53A: Supply-drop PopCap hold on queue completion & ReviveFallenHero PopCap/Squad fix, destroyed building queue/upgrade refunds, AscendToHero EnteringTraining guard, no build-finish full-heal exploit, RepairAll non-locking, cargo preservation & CountActiveGatherWorkers/ExpansionKeep/InteriorForest fixes", TestV168Wave53AEconomyDojosQueuesPopCapAndRallyFixes);
+            Run("v1.68.0 Wave-54: Drone gather/Militia carry pose, phantom HealBeam clear, North-attack/Stormrider/Dreadlord-corpse/windup fixes, ArcaneFrost Watchtower & mastery pips, Xeno tooltip/Lore hygiene, HeroicAwakening Survival & RapidSiege Xeno parity, CrystalBasilisk Boss, SideQuest instant Tome, Survival Blessing guard/queue & LAN HeroAscended", TestV168Wave54AnimationContinuityCampaignMutatorsAndAchievements);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8535,7 +8536,7 @@ namespace ForsakenLords.Tests
             // 3. Static checks for Main career kills, LoreCodex HFlowContainer, 430px drawer & Cliff/Lava fallback
             string root = FindRepoRoot()!;
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
-            Assert(main.Contains("_profile.Data.TotalEnemiesSlain += _world.GetFactionStats(_localFaction).Slain;"),
+            Assert(main.Contains("_world.GetFactionStats(_localFaction).Slain"),
                 "Main.cs career kills must use GetFactionStats(_localFaction).Slain.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("var footRow = new HFlowContainer") && hud.Contains("bool narrowPortrait = IsPortraitPhoneLayout;"),
@@ -9930,7 +9931,7 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(sim.Contains("if (PendingBlessingChoices.Count > 0) return;")
+            Assert((sim.Contains("if (PendingBlessingChoices.Count > 0) return;") || sim.Contains("QueuedBlessingDrafts++"))
                 && sim.Contains("if (GetActiveHeroes(FactionId.Player).Count > 0)")
                 && sim.Contains("(SurvivalWave - 1 + (SurvivalWave - 1) / 5) % 5"),
                 "Survival must preserve unpicked blessings, gate ArcaneSurge on active Heroes, and rotate Boss wave themes.");
@@ -13428,6 +13429,73 @@ namespace ForsakenLords.Tests
                 && sv.Contains("UnitPeasantCarryOre")
                 && sv.Contains("UnitXenoDroneCarryTimber"),
                 "SpriteVault must load and select dedicated Peasant Gold-Ore and Xeno Drone Timber carry sprites based on CarriedResourceKind.");
+        }
+
+        private static void TestV168Wave54AnimationContinuityCampaignMutatorsAndAchievements()
+        {
+            // 1. HeroicAwakening in Survival spawns ONLY Player Hero (no AFK Enemy Hero breaking 6s fast-clear!)
+            var wSurv = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 5401);
+            wSurv.ApplyMutators(BattleMutator.HeroicAwakening);
+            Assert(wSurv.GetActiveHeroes(FactionId.Player).Count == 1 && wSurv.GetActiveHeroes(FactionId.Enemy).Count == 0,
+                "HeroicAwakening in Survival must spawn Player Hero only, never an AFK Enemy Hero.");
+
+            // 2. RapidSiege Xeno morph finishes at 100% HP (not 65%!) & speeds Overhive Larva recharge
+            var wRap = new SimulationWorld(5402, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            wRap.ApplyMutators(BattleMutator.RapidSiege);
+            var ov = wRap.GetKeep(FactionId.Player)!;
+            var pool = wRap.SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(ov.TileOrigin.X + 5, ov.TileOrigin.Y), false);
+            pool.IsMorphing = true;
+            StepSeconds(wRap, pool.Spec.BuildTime * 0.55f + 0.5f, 0.1f);
+            Assert(pool.IsConstructed && pool.Hp >= pool.MaxHp - 1f,
+                $"RapidSiege Xeno morph must finish at full HP (hp={pool.Hp:F1}/{pool.MaxHp:F1}).");
+
+            // 3. CrystalBasilisk is recognized as Neutral Boss
+            Assert(SimulationWorld.IsNeutralBoss(UnitType.CrystalBasilisk), "CrystalBasilisk must be in IsNeutralBoss().");
+
+            // 4. M1 Side-Quest instant TomeOfWisdom applies directly to Hero instead of dropping uncollectible on ground
+            var m1 = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Squire);
+            var m1Hero = m1.GetActiveHeroes(FactionId.Player)[0];
+            int wisBefore = m1Hero.BonusTomeWisdomCount;
+            int relBefore = m1.RelicsCollectedCount;
+            m1Hero.Position = m1.SideQuestTargetPos;
+            StepSeconds(m1, 0.4f, 0.1f);
+            Assert(m1.SideQuestCompleted && m1Hero.BonusTomeWisdomCount == wisBefore + 1 && m1.RelicsCollectedCount == relBefore + 1,
+                $"M1 Waystone side-quest must directly grant TomeOfWisdom to Player Hero (done={m1.SideQuestCompleted}, wis={m1Hero.BonusTomeWisdomCount}, rel={m1.RelicsCollectedCount}).");
+
+            // 5. Survival Blessings: reject unoffered picks during active draft
+            wSurv.PendingBlessingChoices.Clear();
+            wSurv.PendingBlessingChoices.Add(SurvivalBlessingKind.GoldenTribute);
+            Assert(!wSurv.ApplySurvivalBlessing(SurvivalBlessingKind.ForgeOfTitans),
+                "ApplySurvivalBlessing must reject an unoffered blessing during an active draft.");
+
+            // 6. GetUnitMagicSummary Xeno & Sapper accuracy + LoreCatalog zero Undead reference
+            var xScy = wRap.SpawnUnit(FactionId.Player, UnitType.Scytheling, ov.Center + new Vec2(80f, 0f));
+            string scySum = GameCatalog.GetUnitMagicSummary(xScy);
+            Assert(!scySum.Contains("Dojo") && !scySum.Contains("Altar") && scySum.Contains("Bio-Creep"),
+                $"Xeno Scytheling magic summary must not reference Dojo/Altar (got '{scySum}').");
+            var sap = wSurv.SpawnUnit(FactionId.Player, UnitType.Sapper, wSurv.GetKeep(FactionId.Player)!.Center + new Vec2(80f, 0f));
+            Assert(GameCatalog.GetUnitMagicSummary(sap).Contains("Demolition"), "Sapper summary must describe Demolition siege role.");
+            Assert(!LoreCatalog.GetUnitTacticalInfo(UnitType.PaladinRider).StrongVs.Contains("Undead"),
+                "LoreCatalog PaladinRider StrongVs must not mention nonexistent Undead faction.");
+
+            // 7. Static checks for Wave-54B animation continuity & Wave-54A LAN/Persistence fixes
+            string root = FindRepoRoot()!;
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string np = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "NetProtocol.cs"));
+            Assert(sv.Contains("u.Type == UnitType.Drone && u.State == UnitState.Combat")
+                && !sv.Contains("UnitType.PaladinRider or UnitType.HorseArcher or UnitType.KnightRider")
+                && sv.Contains("faction == FactionId.Enemy && !GameCatalog.GetUnit(type).IsXeno && HeroDreadlord != null"),
+                "SpriteVault must gate Drone combat pose, unlock StormriderCaptain for KnightRider, and render Dreadlord corpse for enemy Iron Crown Heroes.");
+            Assert(wr.Contains("&& !u.IsMilitia")
+                && wr.Contains("bool hasWindupArt =")
+                && wr.Contains("if (SpriteVault.BldWatchtowerFrost == null)")
+                && wr.Contains("Vec2.DistanceSquared(u.Position, ht.Position) <= 320f * 320f"),
+                "WorldRenderer must skip carry pose on Militia, guard windup split, remove crude Watchtower placeholders, and range-guard HealBeam.");
+            Assert(main.Contains("private void PersistLiveAccoladeDeltas()")
+                && np.Contains("if (!wasHero && existing.IsHero)"),
+                "Main & NetProtocol must persist live accolade deltas and emit HeroAscended on LAN client snapshot promotion.");
         }
     }
 }

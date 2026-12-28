@@ -1345,7 +1345,7 @@ namespace ForsakenLords.Rendering
             if (_spriteLayer == null || _corpses.Count > 24) return;
             ParseUnitDiedMeta(meta, out UnitType ut, out OfficerRank rank, out HeroLineage lineage, out float facing, out LieutenantArchetype ltArch);
 
-            Texture2D? tex = SpriteVault.ForCorpse(ut, rank, lineage, ltArch);
+            Texture2D? tex = SpriteVault.ForCorpse(ut, rank, lineage, ltArch, faction);
             if (tex == null) return;
             var spec = GameCatalog.GetUnit(ut);
             ShaderMaterial? mat = SpriteVault.FantasySpriteShader != null
@@ -1875,7 +1875,7 @@ namespace ForsakenLords.Rendering
                         break;
                     case BuildingType.Barracks:
                         {
-                            bool ownTr = b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0;
+                            bool ownTr = b.Faction == LocalFaction && (b.ActiveTraineeIds.Count > 0 || b.TrainQueue.Count > 0);
                             _buildingSmokeTimers[b.Id] = ownTr ? 0.24f : 0.95f;
                             if (ownTr)
                                 SpawnBurst(c + new Vector2(0, -10f), new Color(1f, 0.86f, 0.40f), 2, 54f, 2.4f, 0.36f, ambient: true);
@@ -1883,14 +1883,17 @@ namespace ForsakenLords.Rendering
                         }
                     case BuildingType.ArcaneSanctum:
                         {
-                            bool ownTr = b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0;
+                            bool ownTr = b.Faction == LocalFaction && (b.ActiveTraineeIds.Count > 0 || b.TrainQueue.Count > 0);
                             _buildingSmokeTimers[b.Id] = ownTr ? 0.18f : 0.34f;
                             SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -14f), new Color(0.45f, 0.92f, 1f, 0.85f), 1, 36f, 2.8f, 0.78f, rise: true, ambient: true);
                             break;
                         }
                     case BuildingType.Watchtower:
                         _buildingSmokeTimers[b.Id] = 0.26f;
-                        SpawnBurst(c + new Vector2(0, -40f), new Color(1f, 0.58f, 0.16f, 0.85f), 1, 44f, 2.6f, 0.52f, rise: true, ambient: true);
+                        SpawnBurst(c + new Vector2(0, -40f),
+                            b.TowerMode == TowerUpgradeMode.ArcaneFrost ? new Color(0.42f, 0.90f, 1f, 0.88f)
+                                : (b.TowerMode == TowerUpgradeMode.HeavyCannon ? new Color(1f, 0.52f, 0.16f, 0.88f) : new Color(1f, 0.58f, 0.16f, 0.85f)),
+                            1, 44f, 2.6f, 0.52f, rise: true, ambient: true);
                         break;
                     case BuildingType.AltarOfLords:
                         _buildingSmokeTimers[b.Id] = 0.22f;
@@ -1899,7 +1902,7 @@ namespace ForsakenLords.Rendering
                         break;
                     case BuildingType.Stables:
                         {
-                            bool ownTr = b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0;
+                            bool ownTr = b.Faction == LocalFaction && (b.ActiveTraineeIds.Count > 0 || b.TrainQueue.Count > 0);
                             _buildingSmokeTimers[b.Id] = ownTr ? 0.26f : 0.65f;
                             SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 44f, 18f), new Color(0.84f, 0.72f, 0.44f, 0.58f), ownTr ? 2 : 1, 28f, 2.8f, 0.55f, ambient: true);
                             break;
@@ -2576,7 +2579,7 @@ namespace ForsakenLords.Rendering
                 if (bm != null)
                 {
                     bm.SetShaderParameter(SnTime, _animTime + b.Id * 0.7f);
-                    bm.SetShaderParameter(SnBreathAmp, b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0 ? 0.008f : 0.0f));
+                    bm.SetShaderParameter(SnBreathAmp, b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && (b.ActiveTraineeIds.Count > 0 || b.TrainQueue.Count > 0) ? 0.008f : 0.0f));
                     bm.SetShaderParameter(SnHitFlash, b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
                     bm.SetShaderParameter(SnBuildPct, b.BuildRatio);
                     bm.SetShaderParameter(SnDamage, b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f);
@@ -2585,7 +2588,9 @@ namespace ForsakenLords.Rendering
                         ? new Color(0.42f, 0.96f, 0.34f)
                         : b.Type switch
                     {
-                        BuildingType.Watchtower => new Color(1f, 0.62f, 0.20f),
+                        BuildingType.Watchtower => b.TowerMode == TowerUpgradeMode.ArcaneFrost
+                            ? new Color(0.42f, 0.90f, 1f)
+                            : new Color(1f, 0.62f, 0.20f),
                         BuildingType.Blacksmith or BuildingType.SiegeWorkshop => new Color(1f, 0.44f, 0.14f),
                         BuildingType.DragonRoost => new Color(1f, 0.42f, 0.10f),
                         BuildingType.AltarOfLords => new Color(1f, 0.86f, 0.32f),
@@ -2690,6 +2695,7 @@ namespace ForsakenLords.Rendering
                 }
 
                 bool isCarrying = (u.Type == UnitType.Peasant || u.Type == UnitType.Drone)
+                    && !u.IsMilitia
                     && u.CarriedAmount > 0
                     && (u.State == UnitState.ReturningResource || u.State == UnitState.Moving || u.State == UnitState.Idle);
                 bool inWindup = false;
@@ -2715,8 +2721,10 @@ namespace ForsakenLords.Rendering
                 }
                 else if (u.AttackAnimTimer > 0.04f)
                 {
+                    bool hasWindupArt = (u.Type == UnitType.Footman && !u.IsHero && !u.IsLieutenant && !facingNorth)
+                        || u.Type is UnitType.ForestGolem or UnitType.VoidStalker or UnitType.BoneColossus or UnitType.MagmaBehemoth;
                     float normA = Math.Clamp(u.AttackAnimTimer / 0.28f, 0f, 1f);
-                    if (normA > 0.62f) inWindup = true;
+                    if (hasWindupArt && normA > 0.62f) inWindup = true;
                     else inAction = true;
                 }
                 else if (u.CastAnimTimer > 0.04f)
@@ -4809,12 +4817,18 @@ namespace ForsakenLords.Rendering
                 VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -6), 162f, new Color(0.38f, 0.82f, 1f, Math.Clamp((0.36f + 0.12f * MathF.Sin(_animTime * (b.ActiveTraineeIds.Count > 0 ? 7f : 3.5f))) * nightBoost, 0f, 0.94f)));
             else if (b.Type == BuildingType.Watchtower)
             {
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -14), 132f, new Color(1f, 0.58f, 0.18f, Math.Clamp((0.36f + 0.12f * MathF.Sin(_animTime * 9f + b.Id)) * nightBoost, 0f, 0.94f)));
+                Color wtGlow = b.TowerMode == TowerUpgradeMode.ArcaneFrost
+                    ? new Color(0.42f, 0.90f, 1f, Math.Clamp((0.36f + 0.12f * MathF.Sin(_animTime * 6f + b.Id)) * nightBoost, 0f, 0.94f))
+                    : new Color(1f, 0.58f, 0.18f, Math.Clamp((0.36f + 0.12f * MathF.Sin(_animTime * 9f + b.Id)) * nightBoost, 0f, 0.94f));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -14), 132f, wtGlow);
                 if (nf > 0.25f)
                 {
                     float sw = _animTime * 0.7f + b.Id;
                     Vector2 beam = c + new Vector2(MathF.Cos(sw), MathF.Sin(sw)) * 135f;
-                    DrawLine(c + new Vector2(0, -18), beam, new Color(1f, 0.88f, 0.56f, nf * 0.30f), 32f);
+                    Color beamCol = b.TowerMode == TowerUpgradeMode.ArcaneFrost
+                        ? new Color(0.46f, 0.92f, 1f, nf * 0.30f)
+                        : new Color(1f, 0.88f, 0.56f, nf * 0.30f);
+                    DrawLine(c + new Vector2(0, -18), beam, beamCol, 32f);
                 }
             }
             else if (b.Type is BuildingType.Keep or BuildingType.Overhive && b.IsConstructed)
@@ -5128,7 +5142,8 @@ namespace ForsakenLords.Rendering
                             float p = 0.75f + 0.25f * MathF.Sin(_animTime * 5.2f + b.Id);
                             Vector2 apex = c + new Vector2(0, -48f);
                             VisualCraft.DrawSoftGlow(ci, apex, 30f * p, new Color(0.38f, 0.88f, 1f, 0.68f));
-                            DrawQuad(ci, apex + new Vector2(0, -14), apex + new Vector2(8, 0), apex + new Vector2(0, 12), apex + new Vector2(-8, 0), new Color(0.56f, 0.94f, 1f));
+                            if (SpriteVault.BldWatchtowerFrost == null)
+                                DrawQuad(ci, apex + new Vector2(0, -14), apex + new Vector2(8, 0), apex + new Vector2(0, 12), apex + new Vector2(-8, 0), new Color(0.56f, 0.94f, 1f));
                             ci.DrawArc(c + new Vector2(0, -18f), 34f, _animTime * 1.4f, _animTime * 1.4f + 2.1f, 14, new Color(0.42f, 0.92f, 1f, 0.72f), 2.4f);
                             ci.DrawArc(c + new Vector2(0, -18f), 34f, _animTime * 1.4f + MathF.PI, _animTime * 1.4f + MathF.PI + 2.1f, 14, new Color(0.42f, 0.92f, 1f, 0.72f), 2.4f);
                             // Zoom-readable Arcane Frost crest badge
@@ -5139,11 +5154,14 @@ namespace ForsakenLords.Rendering
                         }
                         else if (b.TowerMode == TowerUpgradeMode.HeavyCannon)
                         {
-                            Vector2 deck = c + new Vector2(0, -28f);
-                            ci.DrawRect(new Rect2(deck - new Vector2(18, 6), new Vector2(36, 12)), new Color(0.24f, 0.26f, 0.30f, 0.95f));
-                            ci.DrawRect(new Rect2(deck - new Vector2(18, 6), new Vector2(36, 12)), new Color(0.95f, 0.76f, 0.28f, 0.90f), false, 1.5f);
-                            ci.DrawRect(new Rect2(deck + new Vector2(4, -3), new Vector2(22, 6)), new Color(0.46f, 0.42f, 0.36f));
-                            ci.DrawCircle(deck + new Vector2(26, 0), 3.6f, new Color(1f, 0.78f, 0.24f));
+                            if (SpriteVault.BldWatchtowerCannon == null)
+                            {
+                                Vector2 deck = c + new Vector2(0, -28f);
+                                ci.DrawRect(new Rect2(deck - new Vector2(18, 6), new Vector2(36, 12)), new Color(0.24f, 0.26f, 0.30f, 0.95f));
+                                ci.DrawRect(new Rect2(deck - new Vector2(18, 6), new Vector2(36, 12)), new Color(0.95f, 0.76f, 0.28f, 0.90f), false, 1.5f);
+                                ci.DrawRect(new Rect2(deck + new Vector2(4, -3), new Vector2(22, 6)), new Color(0.46f, 0.42f, 0.36f));
+                                ci.DrawCircle(deck + new Vector2(26, 0), 3.6f, new Color(1f, 0.78f, 0.24f));
+                            }
                             // Zoom-readable Heavy Cannon crest badge
                             Vector2 cb = c + new Vector2(20f, -44f);
                             ci.DrawCircle(cb, 9.5f, new Color(0.20f, 0.10f, 0.05f, 0.92f));
@@ -5253,14 +5271,17 @@ namespace ForsakenLords.Rendering
                     var bFs = _world.GetFaction(b.Faction);
                     int bUpLv = b.Type switch
                     {
-                        BuildingType.Blacksmith => Math.Max(bFs.WeaponUpgradeLevel, bFs.ArmorUpgradeLevel),
+                        BuildingType.Blacksmith => Math.Max(bFs.WeaponUpgradeLevel, Math.Max(bFs.ArmorUpgradeLevel, bFs.SiegeEngineeringLevel)),
+                        BuildingType.Barracks => bFs.BattleTacticsLevel,
                         BuildingType.ArcaneSanctum => bFs.ArcaneUpgradeLevel,
                         BuildingType.LumberMill => Math.Max(bFs.MasonryUpgradeLevel, bFs.TimberAxesLevel),
                         BuildingType.Stables => bFs.WarBardingLevel,
                         BuildingType.DragonRoost => bFs.DragonScaleLevel,
                         BuildingType.SiegeWorkshop => bFs.SiegeEngineeringLevel,
                         BuildingType.AltarOfLords => bFs.SanctuaryUpgradeLevel,
-                        BuildingType.EvoChamber => Math.Max(bFs.WeaponUpgradeLevel, Math.Max(bFs.ArmorUpgradeLevel, bFs.ArcaneUpgradeLevel)),
+                        BuildingType.SpawningPool => bFs.BattleTacticsLevel,
+                        BuildingType.EvoChamber => Math.Max(bFs.WeaponUpgradeLevel, Math.Max(bFs.ArmorUpgradeLevel, Math.Max(bFs.ArcaneUpgradeLevel,
+                            Math.Max(bFs.SanctuaryUpgradeLevel, Math.Max(bFs.MasonryUpgradeLevel, Math.Max(bFs.TimberAxesLevel, Math.Max(bFs.WarBardingLevel, Math.Max(bFs.DragonScaleLevel, bFs.SiegeEngineeringLevel)))))))),
                         _ => 0
                     };
                     if (bUpLv > 0)
@@ -6188,6 +6209,7 @@ namespace ForsakenLords.Rendering
                 {
                     var ht = _world.GetUnit(u.LastHealTargetId);
                     if (ht != null && ht.IsAlive && !ht.IsHiddenInside)
+                    if (Vec2.DistanceSquared(u.Position, ht.Position) <= 320f * 320f)
                     {
                         CastBeamsRendered++;
                         float htLift = _unitAnimStates.TryGetValue(ht.Id, out var htAnim) ? htAnim.FlyLift : (ht.Spec.IsFlying ? 30f : 0f);
@@ -6261,7 +6283,7 @@ namespace ForsakenLords.Rendering
                 ci.DrawCircle(dotP, 2.2f, new Color(0.98f, 0.84f, 0.36f, 0.88f));
             }
 
-            if (u.IsWorker && u.CarriedAmount > 0)
+            if (u.IsWorker && !u.IsMilitia && u.CarriedAmount > 0)
             {
                 Color resCol = u.CarriedResourceKind == TileKind.Forest ? new Color(0.58f, 0.36f, 0.16f) : new Color(1f, 0.84f, 0.24f);
                 ci.DrawCircle(p + new Vector2(r * 0.85f, -6), 5.5f, new Color(0.08f, 0.08f, 0.1f));
