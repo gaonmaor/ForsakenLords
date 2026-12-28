@@ -28,6 +28,7 @@ uniform float u_hit_flash = 0.0;
 uniform float u_heal_flash = 0.0;
 uniform float u_build_pct = 1.0;
 uniform float u_damage = 0.0;
+uniform vec4 u_damage_col : source_color = vec4(1.0, 0.36, 0.08, 1.0);
 uniform float u_dissolve = 0.0;
 uniform vec4 u_dissolve_col : source_color = vec4(0.95, 0.42, 0.14, 1.0);
 
@@ -215,7 +216,7 @@ void fragment() {
                 float crack_n = abs(fl_vnoise(uv * 15.0) - 0.5);
                 float crack = (1.0 - smoothstep(0.0, 0.065, crack_n)) * smoothstep(0.58, 0.95, u_damage);
                 float ep = 0.72 + 0.28 * sin(u_time * 6.4 + uv.x * 12.0);
-                rgb += vec3(1.0, 0.36, 0.08) * (crack * ep * 0.95);
+                rgb += u_damage_col.rgb * (crack * ep * 0.95);
             }
         }
 

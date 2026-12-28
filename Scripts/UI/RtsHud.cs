@@ -1102,11 +1102,16 @@ namespace ForsakenLords.UI
         private string _lastContextKey = "";
         private string _lastTrainCountKey = "";
         private float _uiAnimTime;
+        private bool _isSupplyBlocked;
+        private int _lastIdleArmyCount;
+        private Color _alertBaseCol = Colors.White;
+        private bool _alertIsCritical;
         private Font? _fontTabular;
         private sealed class HeroStripRefs
         {
             public int HeroId;
             public Button Pill = null!;
+            public ColorRect HpBar = null!;
             public Button SkillBtn = null!;
             public ColorRect SkillBar = null!;
             public Button? UltBtn;
@@ -2092,6 +2097,7 @@ namespace ForsakenLords.UI
             bool shortCtxOverlap = vpArmy.Y < 520f && _contextPanel != null && _contextPanel.Visible && ctxActualTop < armyBot + 10f;
             int armyCnt = _world.GetCombatUnits(LocalFaction).Count;
             int idleArmyCnt = _world.GetIdleCombatUnits(LocalFaction).Count;
+            _lastIdleArmyCount = idleArmyCnt;
             _armyBtn.Visible = armyCnt > 0 && !phoneOpenDrawer && !shortCtxOverlap && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
             string armyTxt = idleArmyCnt > 0 ? $"ARMY ×{armyCnt} ({idleArmyCnt})" : $"ARMY ×{armyCnt}";
             if (_armyBtnLbl != null) _armyBtnLbl.Text = armyTxt;
@@ -2465,6 +2471,26 @@ namespace ForsakenLords.UI
             {
                 float ip = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 6.0f);
                 _compactIdleBtn.Modulate = new Color(1f + ip * 0.16f, 0.90f + ip * 0.12f, 0.52f + ip * 0.20f);
+            }
+            if (_alertBtn != null && _alertBtn.Visible)
+            {
+                float ap = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * (_alertIsCritical ? 8.0f : 5.2f));
+                _alertBtn.Modulate = _alertBaseCol.Lightened(ap * 0.22f);
+            }
+            if (_popWell != null && _isSupplyBlocked)
+            {
+                float pp = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 5.0f);
+                _popWell.Modulate = new Color(1f + pp * 0.14f, 0.82f - pp * 0.12f, 0.82f - pp * 0.12f);
+            }
+            else if (_popWell != null) _popWell.Modulate = Colors.White;
+            if (_armyBtn != null && _armyBtn.Visible)
+            {
+                if (_lastIdleArmyCount > 0)
+                {
+                    float arp = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 4.8f);
+                    _armyBtn.Modulate = new Color(1f + arp * 0.12f, 0.94f + arp * 0.10f, 0.72f + arp * 0.16f);
+                }
+                else _armyBtn.Modulate = Colors.White;
             }
             float dt = (float)delta;
             if (!_touchScrollActive && _touchScrollTarget != null && _touchScrollVel.LengthSquared() > 25f)
@@ -4268,12 +4294,14 @@ namespace ForsakenLords.UI
             var p = _world.GetFaction(LocalFaction);
             if (_hudChromeRace != p.Race)
                 ApplyFactionHudChrome(p.Race);
-            _resTimber.Text = $"{p.Timber}";
-            _resOre.Text = $"{p.Ore}";
             int tInc = LocalFaction == FactionId.Player ? _world.PlayerTimberIncomePerMin : _world.EnemyTimberIncomePerMin;
             int oInc = LocalFaction == FactionId.Player ? _world.PlayerOreIncomePerMin : _world.EnemyOreIncomePerMin;
+            float vpTopW = GetViewport().GetVisibleRect().Size.X;
+            _resTimber.Text = (vpTopW >= 1360f && tInc > 0) ? $"{p.Timber} +{tInc}" : $"{p.Timber}";
+            _resOre.Text = (vpTopW >= 1360f && oInc > 0) ? $"{p.Ore} +{oInc}" : $"{p.Ore}";
             if (_timberWell != null) _timberWell.TooltipText = $"Timber: {p.Timber}\nIncome: ~{tInc}/min (30s avg)";
             if (_oreWell != null) _oreWell.TooltipText = $"Ore: {p.Ore}\nIncome: ~{oInc}/min (30s avg)";
+            _isSupplyBlocked = p.PopFree == 0;
             _resPop.Text = p.PopFree > 0 ? $"{p.PopUsed}/{p.PopCap} (+{p.PopFree})" : $"{p.PopUsed}/{p.PopCap} FULL";
             Color popCol = p.PopFree == 0 ? new Color(1f, 0.36f, 0.32f)
                 : (p.PopFree == 1 ? new Color(1f, 0.80f, 0.30f) : new Color(0.90f, 0.96f, 1f));
@@ -4442,6 +4470,8 @@ namespace ForsakenLords.UI
                 };
                 _alertBtn.Text = tag;
                 _alertBtn.TooltipText = tip;
+                _alertBaseCol = col;
+                _alertIsCritical = alertCat is AlertCategory.Keep or AlertCategory.Hero;
                 _alertBtn.Modulate = col;
                 _alertBtn.CustomMinimumSize = new Vector2(46, 44);
             }
@@ -4758,7 +4788,9 @@ namespace ForsakenLords.UI
             }
             if (!ReferenceEquals(_reviveCardBtn.GetThemeStylebox("normal"), revStyle))
                 _reviveCardBtn.AddThemeStyleboxOverride("normal", revStyle);
-            string techDetailKey = $"{p.Race}_{(int)_selectedTechKind}_{_selectedTechIsRevive}_{p.Timber}_{p.Ore}_{p.KeepTier}_{p.FallenHeroes.Count}_{_activeTab}_{p.WeaponUpgradeLevel}_{p.ArmorUpgradeLevel}_{p.ArcaneUpgradeLevel}_{p.SanctuaryUpgradeLevel}_{p.MasonryUpgradeLevel}_{p.TimberAxesLevel}_{p.WarBardingLevel}_{p.DragonScaleLevel}_{p.SiegeEngineeringLevel}_{p.BattleTacticsLevel}";
+            var selActB = _selectedTechIsRevive ? null : _world.GetActiveUpgradeBuilding(LocalFaction, _selectedTechKind);
+            bool selHasB = _selectedTechIsRevive || _world.GetBuildingOfType(LocalFaction, GameCatalog.GetUpgradeRequiredBuilding(_selectedTechKind, p.Race), true) != null;
+            string techDetailKey = $"{p.Race}_{(int)_selectedTechKind}_{_selectedTechIsRevive}_{p.Timber}_{p.Ore}_{p.KeepTier}_{p.FallenHeroes.Count}_{_activeTab}_{p.WeaponUpgradeLevel}_{p.ArmorUpgradeLevel}_{p.ArcaneUpgradeLevel}_{p.SanctuaryUpgradeLevel}_{p.MasonryUpgradeLevel}_{p.TimberAxesLevel}_{p.WarBardingLevel}_{p.DragonScaleLevel}_{p.SiegeEngineeringLevel}_{p.BattleTacticsLevel}_{(selActB != null ? (int)MathF.Ceiling(selActB.UpgradeTimer) : -1)}_{(selHasB ? 1 : 0)}";
             if (techDetailKey != _lastTechCardsRefreshKey)
             {
                 _lastTechCardsRefreshKey = techDetailKey;
@@ -4825,6 +4857,16 @@ namespace ForsakenLords.UI
                     var h = heroes[i];
                     var rf = _heroRefs[i];
                     rf.Pill.Text = $"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}";
+                    rf.HpBar.AnchorRight = Math.Clamp(h.HpRatio, 0.04f, 1f);
+                    rf.HpBar.Color = _colorblindMode
+                        ? (h.HpRatio > 0.55f ? new Color(0.18f, 0.88f, 1f, 0.94f) : (h.HpRatio > 0.30f ? new Color(1f, 0.78f, 0.16f, 0.94f) : new Color(0.98f, 0.46f, 0.08f, 0.98f)))
+                        : (h.HpRatio > 0.55f ? new Color(0.32f, 0.90f, 0.40f, 0.94f) : (h.HpRatio > 0.30f ? new Color(0.98f, 0.76f, 0.22f, 0.94f) : new Color(1f, 0.26f, 0.22f, 0.98f)));
+                    if (h.HpRatio < 0.35f || h.HitFlashTimer > 0f)
+                    {
+                        float dp = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 8.0f);
+                        rf.Pill.Modulate = new Color(1f + dp * 0.22f, 0.68f - dp * 0.14f, 0.64f - dp * 0.14f);
+                    }
+                    else rf.Pill.Modulate = Colors.White;
                     if (rf.TalentBtn != null)
                     {
                         float tp = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 5.8f);
@@ -4874,6 +4916,14 @@ namespace ForsakenLords.UI
                 var pill = MakeButton($"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}",
                     new Color(0.68f, 0.54f, 0.30f), 44, 12);
                 pill.CustomMinimumSize = new Vector2(184, 44);
+                var hpBar = new ColorRect
+                {
+                    Color = h.HpRatio > 0.55f ? new Color(0.32f, 0.90f, 0.40f, 0.94f) : (h.HpRatio > 0.30f ? new Color(0.98f, 0.76f, 0.22f, 0.94f) : new Color(1f, 0.26f, 0.22f, 0.98f)),
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                };
+                hpBar.AnchorLeft = 0; hpBar.AnchorRight = Math.Clamp(h.HpRatio, 0.04f, 1f); hpBar.AnchorTop = 1; hpBar.AnchorBottom = 1;
+                hpBar.OffsetTop = -4; hpBar.OffsetBottom = 0;
+                pill.AddChild(hpBar);
                 int hid = h.Id;
                 pill.Pressed += () => OnSnapHero?.Invoke(hid);
                 row.AddChild(pill);
@@ -4937,7 +4987,7 @@ namespace ForsakenLords.UI
                     tBtn.Pressed += () => ShowHeroTalentPicker(hid, tBtn.GetGlobalRect().GetCenter() + new Vector2(0f, 34f));
                     actionRow.AddChild(tBtn);
                 }
-                _heroRefs.Add(new HeroStripRefs { HeroId = hid, Pill = pill, SkillBtn = skBtn, SkillBar = bar, UltBtn = uBtn, UltBar = uBar, TalentBtn = tBtn });
+                _heroRefs.Add(new HeroStripRefs { HeroId = hid, Pill = pill, HpBar = hpBar, SkillBtn = skBtn, SkillBar = bar, UltBtn = uBtn, UltBar = uBar, TalentBtn = tBtn });
                 if (portraitHeroWrap)
                 {
                     var entryBox = new VBoxContainer();

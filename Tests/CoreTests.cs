@@ -502,6 +502,7 @@ namespace ForsakenLords.Tests
             Run("v1.63.0 Wave-34: Codex/Tooltip parity, Modal UX, Squire cap, Spacebar 1-based alert & Judge v6 evolution", TestV163Wave34CodexModalUxAndJudgeEvolution);
             Run("v1.64.0 Wave-35A: >12 group orders, wounded squad micro, target priorities, Hold/Patrol squads, FIFO Dojo & Shift-queue", TestV164Wave35ACombatFeelPathingMicroAndCommands);
             Run("v1.64.0 Wave-35B: Guardian-sealed Relics, on-site rescues, Survival 2.0 3 blessings & Boss loot, RelicStorm/BountyFrenzy", TestV164Wave35BCampaignFunSurvival2AndDoctrines);
+            Run("v1.64.0 Wave-35C: Obsidian Caldera Lava GPU shader, Xeno VFX purity, CommandPingKind, Hero HP bar, Tech detail refresh & zero-GC polygons", TestV164Wave35CVisualLavaXenoVfxDangerHudAndTechProgress);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -11136,6 +11137,47 @@ namespace ForsakenLords.Tests
             Assert(wm.RelicDrops.Count > rel0, "RelicStorm mutator must drop a mid-map Relic after 60s.");
             var wSq = new SimulationWorld(16423, MapPreset.TwinFords, SkirmishDifficulty.Squire);
             Assert(wSq.Enemy.Doctrine == CommanderDoctrine.Default, "Squire AI must stay on Default doctrine for casual fairness.");
+        }
+
+        private static void TestV164Wave35CVisualLavaXenoVfxDangerHudAndTechProgress()
+        {
+            // 1. FrostBolt & ArcaneBolt emit dedicated FROST_HIT & ARCANE_HIT visual events on impact
+            var w = new SimulationWorld(16430, MapPreset.ObsidianCaldera, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var acolyte = w.SpawnUnit(FactionId.Player, UnitType.Acolyte, kp.Center + new Vec2(120f, 0f));
+            var sb = w.SpawnUnit(FactionId.Player, UnitType.Spellbow, kp.Center + new Vec2(120f, 32f));
+            var dummy = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, kp.Center + new Vec2(210f, 16f));
+            dummy.MaxHp = 1200f; dummy.Hp = 1200f;
+            w.IssueUnitAttackUnit(acolyte.Id, dummy.Id);
+            w.IssueUnitAttackUnit(sb.Id, dummy.Id);
+            bool sawFrost = false, sawArcane = false;
+            for (int s = 0; s < 90; s++)
+            {
+                w.Step(0.1f);
+                for (int i = 0; i < w.Events.Count; i++)
+                {
+                    var ev = w.Events[i];
+                    if (ev.Kind == SimEventKind.AttackMagic && ev.Text == "FROST_HIT") sawFrost = true;
+                    if (ev.Kind == SimEventKind.AttackMagic && ev.Text == "ARCANE_HIT") sawArcane = true;
+                }
+            }
+            Assert(sawFrost && sawArcane, $"Acolyte & Spellbow must emit FROST_HIT & ARCANE_HIT events (frost={sawFrost}, arcane={sawArcane}).");
+
+            // 2. Static visual craft & zero-GC shader/HUD guards
+            string root = FindRepoRoot()!;
+            string terrainSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
+            string spriteSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_sprite.gdshader"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string mainCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(terrainSh.Contains("uniform float u_is_lava"), "fantasy_terrain.gdshader must support u_is_lava magma flow.");
+            Assert(spriteSh.Contains("uniform vec4 u_damage_col") && spriteSh.Contains("u_damage_col.rgb"), "fantasy_sprite.gdshader must support faction u_damage_col cracks.");
+            Assert(wr.Contains("TileKind.Lava") && wr.Contains("u_is_lava") && wr.Contains("u_damage_col"), "WorldRenderer must wire Lava GPU splatmap & organic u_damage_col.");
+            Assert(wr.Contains("BIOGLAIVE|") && wr.Contains("IsAcid") && wr.Contains("ImpactFired") && wr.Contains("APEX FRENZY"), "WorldRenderer must render Xeno-pure Glaive/Acid/Hero Ultimates & SkyBeam shockwaves.");
+            Assert(!wr.Contains("DrawColoredPolygon(new[]"), "WorldRenderer must have zero per-frame DrawColoredPolygon(new[]) allocations.");
+            Assert(hud.Contains("HpBar = hpBar") && hud.Contains("rf.HpBar.AnchorRight") && hud.Contains("techDetailKey"), "RtsHud must wire live HeroStrip HpBar and ticking TECH detail progress.");
+            Assert(mainCs.Contains("CommandPingKind.AttackTarget") && mainCs.Contains("CommandPingKind.Gather"), "Main.cs must dispatch distinct AttackTarget & Gather command pings.");
         }
     }
 }

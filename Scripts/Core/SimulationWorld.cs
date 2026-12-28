@@ -8172,6 +8172,10 @@ namespace ForsakenLords.Core
                             }
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, 0.8f, "ACID_HIT"));
                         }
+                        else if (p.Kind == ProjectileKind.FrostBolt)
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, 0.8f, "FROST_HIT"));
+                        else if (p.Kind == ProjectileKind.ArcaneBolt)
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, 0.8f, "ARCANE_HIT"));
 
                         // Attack-Ground siege bombardment (tu == null && tb == null) also splashes hostile buildings!
                         if (tu == null && tb == null && p.SplashRadius > 1f

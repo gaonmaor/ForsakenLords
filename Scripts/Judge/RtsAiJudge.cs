@@ -3065,6 +3065,7 @@ namespace ForsakenLords.Judge
                             {
                                 var m5 = SimulationWorld.CreateCampaignWorld(5, SkirmishDifficulty.Squire);
                                 m5.DisableEnemyAi = true;
+                                m5.Units.RemoveAll(u => u.Faction != FactionId.Player); // Slay all neutral & enemy relic guardians so Wave-35B Guardian Seal unlocks
                                 var m5Hero = m5.GetActiveHeroes(FactionId.Player).FirstOrDefault();
                                 if (m5Hero != null)
                                 {
@@ -3072,6 +3073,7 @@ namespace ForsakenLords.Judge
                                     {
                                         if (!m5.RelicDrops[ri].Collected && m5.RelicDrops[ri].IsObjectiveRelic)
                                         {
+                                            m5.Units.RemoveAll(u => u.Faction != FactionId.Player); // Clear initial guardians & Phase-2 hunter ambushers
                                             m5Hero.Position = m5.RelicDrops[ri].Position;
                                             m5.Step(0.1f);
                                         }

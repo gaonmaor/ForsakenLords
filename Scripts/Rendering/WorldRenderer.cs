@@ -77,6 +77,7 @@ namespace ForsakenLords.Rendering
         public float Delay;
         public float Life;
         public float MaxLife;
+        public bool ImpactFired;
     }
 
     public struct BladeHurricaneFx
@@ -120,6 +121,8 @@ namespace ForsakenLords.Rendering
     {
         public Vector2 A;
         public Vector2 B;
+        public Color CoreColor;
+        public Color GlowColor;
         public float Life;
         public float MaxLife;
     }
@@ -153,6 +156,7 @@ namespace ForsakenLords.Rendering
     {
         public Vector2 Pos;
         public float Radius;
+        public bool IsAcid;
         public float Life;
         public float MaxLife;
     }
@@ -690,7 +694,7 @@ namespace ForsakenLords.Rendering
                                 && float.TryParse(lp[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float lx2)
                                 && float.TryParse(lp[4], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float ly2))
                             {
-                                _lightningArcs.Add(new LightningArcFx { A = new Vector2(lx1, ly1 - 12f), B = new Vector2(lx2, ly2 - 12f), Life = 0.28f, MaxLife = 0.28f });
+                                _lightningArcs.Add(new LightningArcFx { A = new Vector2(lx1, ly1 - 12f), B = new Vector2(lx2, ly2 - 12f), CoreColor = new Color(0.88f, 0.98f, 1f), GlowColor = new Color(0.32f, 0.80f, 1f), Life = 0.28f, MaxLife = 0.28f });
                                 SpawnBurst(new Vector2(lx2, ly2 - 10f), new Color(0.58f, 0.92f, 1f), 8, 92f, 3.2f, 0.34f);
                             }
                         }
@@ -703,17 +707,28 @@ namespace ForsakenLords.Rendering
                                 && float.TryParse(bp[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float bx2)
                                 && float.TryParse(bp[4], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float by2))
                             {
-                                _lightningArcs.Add(new LightningArcFx { A = new Vector2(bx1, by1 - 12f), B = new Vector2(bx2, by2 - 12f), Life = 0.24f, MaxLife = 0.24f });
+                                _lightningArcs.Add(new LightningArcFx { A = new Vector2(bx1, by1 - 12f), B = new Vector2(bx2, by2 - 12f), CoreColor = new Color(0.56f, 1f, 0.34f), GlowColor = new Color(0.68f, 0.24f, 0.96f), Life = 0.24f, MaxLife = 0.24f });
                                 SpawnBurst(new Vector2(bx2, by2 - 10f), new Color(0.54f, 1f, 0.28f), 7, 84f, 3.0f, 0.30f);
                             }
                         }
                         else if (ev.Text == "ACID" || ev.Text == "ACID_HIT")
                         {
                             SpawnBurst(p + new Vector2(0, -8f), new Color(0.42f, 0.98f, 0.28f), 8, 68f, 3.2f, 0.42f);
+                            if (ev.Text == "ACID_HIT" && ev.Value > 12f)
+                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = ev.Value, Color = new Color(0.46f, 0.98f, 0.26f), Life = 0.34f, MaxLife = 0.34f });
+                        }
+                        else if (ev.Text == "FROST_HIT")
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 26f, Color = new Color(0.52f, 0.92f, 1f), Life = 0.28f, MaxLife = 0.28f });
+                            SpawnBurst(p + new Vector2(0, -8f), new Color(0.62f, 0.96f, 1f), 7, 62f, 2.8f, 0.34f);
+                        }
+                        else if (ev.Text == "ARCANE_HIT")
+                        {
+                            SpawnBurst(p + new Vector2(0, -8f), new Color(0.48f, 0.78f, 1f), 6, 56f, 2.8f, 0.32f);
                         }
                         else if (ev.Text == "BILE_BURST")
                         {
-                            _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = 40f, Life = 3.2f, MaxLife = 3.2f });
+                            _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = 40f, IsAcid = true, Life = 3.2f, MaxLife = 3.2f });
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 96f, Color = new Color(0.46f, 1f, 0.22f), Life = 0.52f, MaxLife = 0.52f });
                             SpawnBurst(p + new Vector2(0, -10f), new Color(0.50f, 1f, 0.20f), 18, 128f, 4.4f, 0.58f);
                             SpawnBurst(p + new Vector2(0, -6f), new Color(0.42f, 0.16f, 0.56f, 0.90f), 10, 86f, 3.8f, 0.65f, rise: true);
@@ -776,14 +791,21 @@ namespace ForsakenLords.Rendering
                     case SimEventKind.OrderIssued:
                         {
                             string oTxt = ev.Text ?? "";
-                            Color oCol = oTxt.Contains("ATTACK", StringComparison.OrdinalIgnoreCase)
+                            CommandPingKind pKind = oTxt.Contains("Attack-Move", StringComparison.OrdinalIgnoreCase)
+                                ? CommandPingKind.AttackMove
+                                : (oTxt.Contains("ATTACK", StringComparison.OrdinalIgnoreCase)
+                                    ? CommandPingKind.AttackTarget
+                                    : (oTxt.Contains("GATHER", StringComparison.OrdinalIgnoreCase) || oTxt.Contains("MINE", StringComparison.OrdinalIgnoreCase) || oTxt.Contains("CHOP", StringComparison.OrdinalIgnoreCase) || oTxt.Contains("BUILD", StringComparison.OrdinalIgnoreCase) || oTxt.Contains("REPAIR", StringComparison.OrdinalIgnoreCase)
+                                        ? CommandPingKind.Gather
+                                        : CommandPingKind.Move));
+                            Color oCol = pKind is CommandPingKind.AttackMove or CommandPingKind.AttackTarget
                                 ? new Color(1f, 0.30f, 0.28f)
-                                : (oTxt.Contains("GATHER", StringComparison.OrdinalIgnoreCase) || oTxt.Contains("RALLY", StringComparison.OrdinalIgnoreCase) || oTxt.Contains("CANCEL", StringComparison.OrdinalIgnoreCase)
+                                : (pKind == CommandPingKind.Gather || oTxt.Contains("RALLY", StringComparison.OrdinalIgnoreCase) || oTxt.Contains("CANCEL", StringComparison.OrdinalIgnoreCase)
                                     ? new Color(1f, 0.84f, 0.30f)
                                     : (oTxt.Contains("XENO", StringComparison.OrdinalIgnoreCase)
                                         ? new Color(0.84f, 0.36f, 0.98f)
                                         : new Color(0.38f, 0.98f, 0.52f)));
-                            SpawnCommandPing(p, oCol);
+                            SpawnCommandPing(p, oCol, pKind);
                             break;
                         }
                     case SimEventKind.ResourceDeposit:
@@ -864,14 +886,50 @@ namespace ForsakenLords.Rendering
                             break;
                         }
                         bool isUlt = ev.Text.Contains("ULT");
-                        SpawnFloatingText(p + new Vector2(0, -36), ev.Text, isUlt ? new Color(1f, 0.86f, 0.32f) : new Color(0.75f, 0.94f, 1f), isUlt ? 1.65f : 1.35f, isUlt ? 20 : 16);
-                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(80f, ev.Value), Color = isUlt ? new Color(1f, 0.72f, 0.24f) : new Color(0.45f, 0.88f, 1f), Life = isUlt ? 0.75f : 0.55f, MaxLife = isUlt ? 0.75f : 0.55f });
-                        SpawnBurst(p, isUlt ? new Color(1f, 0.76f, 0.28f) : new Color(0.55f, 0.92f, 1f), isUlt ? 26 : 14, isUlt ? 150f : 120f, isUlt ? 4.4f : 3.6f, 0.62f);
+                        bool isXenoCast = (_world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive)
+                            || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD") || ev.Text.Contains("BROOD SURGE")
+                            || ev.Text.Contains("SWARM CALL") || ev.Text.Contains("HIVE_CALL") || ev.Text.Contains("HIVE_PULSE")
+                            || ev.Text.Contains("CHITIN") || ev.Text.Contains("GLAIVE") || ev.Text.Contains("PSIONIC");
+                        Color ultCol = isXenoCast ? new Color(0.56f, 0.98f, 0.30f) : new Color(1f, 0.78f, 0.28f);
+                        Color ultSecCol = isXenoCast ? new Color(0.76f, 0.34f, 0.98f) : new Color(1f, 0.90f, 0.46f);
+                        SpawnFloatingText(p + new Vector2(0, -36), ev.Text, isUlt ? ultCol : new Color(0.75f, 0.94f, 1f), isUlt ? 1.65f : 1.35f, isUlt ? 20 : 16);
+                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(80f, ev.Value), Color = isUlt ? ultCol : (isXenoCast ? new Color(0.56f, 0.96f, 0.34f) : new Color(0.45f, 0.88f, 1f)), Life = isUlt ? 0.75f : 0.55f, MaxLife = isUlt ? 0.75f : 0.55f });
+                        SpawnBurst(p, isUlt ? ultCol : (isXenoCast ? new Color(0.68f, 0.36f, 0.96f) : new Color(0.55f, 0.92f, 1f)), isUlt ? 26 : 14, isUlt ? 150f : 120f, isUlt ? 4.4f : 3.6f, 0.62f);
                         if (isUlt || ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER") || ev.Text.Contains("HIVE_CALL") || ev.Text.Contains("HIVE_PULSE"))
-                            _pillars.Add(new LightPillarFx { Pos = p, Color = (ev.Text.Contains("HIVE_CALL") || ev.Text.Contains("HIVE_PULSE")) ? new Color(0.68f, 0.96f, 0.32f) : new Color(1f, 0.82f, 0.32f), Width = (ev.Text.Contains("WARHORN") || ev.Text.Contains("HIVE_PULSE")) ? 54f : 62f, Life = 0.88f, MaxLife = 0.88f });
+                            _pillars.Add(new LightPillarFx { Pos = p, Color = isXenoCast ? new Color(0.64f, 0.98f, 0.32f) : new Color(1f, 0.82f, 0.32f), Width = (ev.Text.Contains("WARHORN") || ev.Text.Contains("HIVE_PULSE")) ? 54f : 62f, Life = 0.88f, MaxLife = 0.88f });
                         if (isUlt)
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(136f, ev.Value * 1.45f), Color = new Color(1f, 0.90f, 0.46f), Life = 0.92f, MaxLife = 0.92f });
-                        if (ev.Text.Contains("STARFALL") || ev.Text.Contains("ASTRAL_STORM"))
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(136f, ev.Value * 1.45f), Color = ultSecCol, Life = 0.92f, MaxLife = 0.92f });
+                        if (ev.Text.Contains("APEX FRENZY"))
+                        {
+                            _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = 110f, Color = new Color(0.58f, 1f, 0.30f), Life = 0.92f, MaxLife = 0.92f });
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 155f, Color = new Color(0.76f, 0.28f, 0.98f), Life = 0.72f, MaxLife = 0.72f });
+                        }
+                        else if (ev.Text.Contains("PLAGUE CLOUD"))
+                        {
+                            for (int pi = 0; pi < 3; pi++)
+                            {
+                                float pa = pi * Mathf.Tau / 3f;
+                                _scorchPatches.Add(new ScorchPatchFx { Pos = p + new Vector2(MathF.Cos(pa) * 44f, MathF.Sin(pa) * 32f), Radius = 48f, IsAcid = true, Life = 4.2f, MaxLife = 4.2f });
+                            }
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 200f, Color = new Color(0.46f, 1f, 0.24f), Life = 0.86f, MaxLife = 0.86f });
+                            SpawnBurst(p, new Color(0.56f, 1f, 0.28f), 26, 132f, 4.4f, 0.72f, rise: true);
+                        }
+                        else if (ev.Text.Contains("BROOD SURGE"))
+                        {
+                            _arrowFans.Add(new ArrowFanFx { Pos = p, BaseAngle = (float)(_fxRng.NextDouble() * Math.PI * 2.0), Color = new Color(0.46f, 1f, 0.34f), Life = 0.65f, MaxLife = 0.65f });
+                            _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(0.76f, 0.32f, 0.98f), Width = 44f, Life = 0.75f, MaxLife = 0.75f });
+                        }
+                        else if (ev.Text.Contains("SWARM CALL"))
+                        {
+                            for (int si = 0; si < 4; si++)
+                                _spellRings.Add(new SpellRingFx { Pos = p + new Vector2((si - 1.5f) * 28f, 22f), MaxRadius = 46f, Color = new Color(0.68f, 0.34f, 0.98f), Life = 0.62f, MaxLife = 0.62f });
+                        }
+                        else if (ev.Text.Contains("CALL BANNER"))
+                        {
+                            for (int bi = 0; bi < 3; bi++)
+                                _pillars.Add(new LightPillarFx { Pos = p + new Vector2((bi - 1) * 32f, 24f), Color = new Color(1f, 0.86f, 0.32f), Width = 28f, Life = 0.82f, MaxLife = 0.82f });
+                        }
+                        else if (ev.Text.Contains("STARFALL") || ev.Text.Contains("ASTRAL_STORM"))
                         {
                             for (int k = 0; k < 5; k++)
                             {
@@ -1195,6 +1253,12 @@ namespace ForsakenLords.Rendering
                 var sb = _skyBeams[i];
                 if (sb.Delay > 0f) { sb.Delay -= dt; _skyBeams[i] = sb; continue; }
                 sb.Life -= dt;
+                if (!sb.ImpactFired && sb.Life <= sb.MaxLife * 0.25f)
+                {
+                    sb.ImpactFired = true;
+                    _spellRings.Add(new SpellRingFx { Pos = sb.Pos, MaxRadius = 56f, Color = sb.Color, Life = 0.42f, MaxLife = 0.42f });
+                    SpawnBurst(sb.Pos, sb.Color, 10, 110f, 3.6f, 0.45f);
+                }
                 if (sb.Life <= 0f) _skyBeams.RemoveAt(i);
                 else _skyBeams[i] = sb;
             }
@@ -1238,7 +1302,7 @@ namespace ForsakenLords.Rendering
                 if (spf.Life <= 0f) { _scorchPatches.RemoveAt(i); continue; }
                 if (spf.Life > 0.6f && _fxRng.NextDouble() < dt * 3.5)
                     SpawnBurst(spf.Pos + new Vector2((float)(_fxRng.NextDouble() - 0.5) * spf.Radius * 0.8f, (float)(_fxRng.NextDouble() - 0.5) * spf.Radius * 0.4f),
-                        new Color(1f, 0.48f, 0.12f, 0.78f), 1, 34f, 2.4f, 0.55f, rise: true);
+                        spf.IsAcid ? new Color(0.50f, 0.98f, 0.24f, 0.82f) : new Color(1f, 0.48f, 0.12f, 0.78f), 1, 34f, 2.4f, 0.55f, rise: true);
                 _scorchPatches[i] = spf;
             }
 
@@ -2287,6 +2351,7 @@ namespace ForsakenLords.Rendering
                     bm.SetShaderParameter("u_hit_flash", b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
                     bm.SetShaderParameter("u_build_pct", b.BuildRatio);
                     bm.SetShaderParameter("u_damage", b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f);
+                    bm.SetShaderParameter("u_damage_col", b.Spec.IsOrganic ? new Color(0.48f, 0.98f, 0.24f, 1f) : new Color(1.0f, 0.36f, 0.08f, 1f));
                     bool emissive = b.Spec.IsOrganic || b.Type is BuildingType.ArcaneSanctum or BuildingType.Watchtower or BuildingType.AltarOfLords or BuildingType.Blacksmith or BuildingType.DragonRoost or BuildingType.SiegeWorkshop;
                     Color eCol = b.Spec.IsOrganic
                         ? new Color(0.42f, 0.96f, 0.34f)
@@ -2893,6 +2958,7 @@ namespace ForsakenLords.Rendering
                 _terrainMat.SetShaderParameter("u_water_tex", waterTex);
                 _terrainMat.SetShaderParameter("u_stone_tex", SpriteVault.TileStone);
                 _terrainMat.SetShaderParameter("u_map_tiles", new Vector2(map.Width, map.Height));
+                _terrainMat.SetShaderParameter("u_is_lava", isCaldera ? 1.0f : 0.0f);
                 Vector3 biomeTint = map.Preset switch
                 {
                     MapPreset.ObsidianCaldera => new Vector3(1.06f, 0.88f, 0.82f),
@@ -2936,7 +3002,7 @@ namespace ForsakenLords.Rendering
         {
             TileKind k = map.GetTile(tx, ty);
             float r = (k == TileKind.Dirt || k == TileKind.Bridge) ? 1f : 0f;
-            float g = k == TileKind.Water ? 1f : 0f;
+            float g = (k == TileKind.Water || k == TileKind.Lava) ? 1f : 0f;
             float b = (k == TileKind.Stone || k == TileKind.Cliff) ? 1f : 0f;
             float a = k == TileKind.Forest ? 1f : 0f;
             // Subtle worn courtyard apron around Player & Enemy Keeps
@@ -3183,7 +3249,10 @@ namespace ForsakenLords.Rendering
                     VisualCraft.DrawDropShadow(this, spf.Pos, spf.Radius * 1.20f, spf.Radius * 0.70f, a * 0.74f);
                 }
                 float pulse = 0.65f + 0.35f * MathF.Sin(_animTime * 6.5f + i);
-                VisualCraft.DrawSoftGlow(this, spf.Pos, spf.Radius * 0.92f, new Color(1f, 0.38f, 0.06f, a * 0.24f * pulse));
+                Color glowC = spf.IsAcid
+                    ? new Color(0.42f, 0.96f, 0.24f, a * 0.26f * pulse)
+                    : new Color(1f, 0.38f, 0.06f, a * 0.24f * pulse);
+                VisualCraft.DrawSoftGlow(this, spf.Pos, spf.Radius * 0.92f, glowC);
             }
 
             DrawSquadZones();
@@ -3385,7 +3454,7 @@ namespace ForsakenLords.Rendering
                     float qpPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f);
                     float ds = 16f + qpPulse * 4f;
                     VisualCraft.DrawSoftGlow(ci, qp, 62f + qpPulse * 14f, new Color(1f, 0.84f, 0.24f, 0.28f + qpPulse * 0.14f));
-                    ci.DrawColoredPolygon(new[] { qp + new Vector2(0, -ds - 14f), qp + new Vector2(ds, -14f), qp + new Vector2(0, ds - 14f), qp + new Vector2(-ds, -14f) }, new Color(1f, 0.86f, 0.24f, 0.90f));
+                    DrawQuad(ci, qp + new Vector2(0, -ds - 14f), qp + new Vector2(ds, -14f), qp + new Vector2(0, ds - 14f), qp + new Vector2(-ds, -14f), new Color(1f, 0.86f, 0.24f, 0.90f));
                     ci.DrawArc(qp, 42f + qpPulse * 12f, 0, Mathf.Tau, 28, new Color(1f, 0.86f, 0.30f, 0.55f), 2.0f);
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "* BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f));
@@ -3429,7 +3498,7 @@ namespace ForsakenLords.Rendering
                     {
                         ci.DrawCircle(sp, 32f, new Color(0.32f, 0.12f, 0.10f));
                         ci.DrawCircle(sp, 24f, new Color(0.86f, 0.22f, 0.10f));
-                        ci.DrawColoredPolygon(new[] { sp + new Vector2(-10, 6), sp + new Vector2(0, -28f - pulse * 6f), sp + new Vector2(10, 6) }, new Color(1f, 0.84f, 0.26f, 0.92f));
+                        DrawTri(ci, sp + new Vector2(-10, 6), sp + new Vector2(0, -28f - pulse * 6f), sp + new Vector2(10, 6), new Color(1f, 0.84f, 0.26f, 0.92f));
                     }
                     ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(1f, 0.72f, 0.20f, 0.58f * (1f - pulse * 0.4f)), 2.2f);
                     ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(1f, 0.38f, 0.14f, 0.22f), 1.6f);
@@ -3449,7 +3518,7 @@ namespace ForsakenLords.Rendering
                         Rect2 tent = new(sp - new Vector2(28f, 22f), new Vector2(56f, 44f));
                         ci.DrawRect(tent, new Color(0.48f, 0.18f, 0.14f));
                         ci.DrawRect(tent, new Color(0.95f, 0.78f, 0.28f), false, 2.5f);
-                        ci.DrawColoredPolygon(new[] { sp + new Vector2(-32, -16), sp + new Vector2(0, -40), sp + new Vector2(32, -16) }, new Color(0.78f, 0.24f, 0.18f));
+                        DrawTri(ci, sp + new Vector2(-32, -16), sp + new Vector2(0, -40), sp + new Vector2(32, -16), new Color(0.78f, 0.24f, 0.18f));
                         ci.DrawCircle(sp + new Vector2(20, 14), 5f, new Color(1f, 0.90f, 0.36f));
                     }
                     ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(1f, 0.84f, 0.30f, 0.16f), 1.5f);
@@ -3486,13 +3555,12 @@ namespace ForsakenLords.Rendering
                     float frac = s / 4f;
                     float w = lp.Width * (0.35f + frac * 0.55f);
                     float yTop = lp.Pos.Y - 220f * (1f - frac * 0.35f);
-                    ci.DrawColoredPolygon(new[]
-                    {
+                    DrawQuad(ci,
                         new Vector2(lp.Pos.X - w * 0.25f, yTop),
                         new Vector2(lp.Pos.X + w * 0.25f, yTop),
                         new Vector2(lp.Pos.X + w * 0.65f, lp.Pos.Y + 6f),
-                        new Vector2(lp.Pos.X - w * 0.65f, lp.Pos.Y + 6f)
-                    }, new Color(lp.Color.R, lp.Color.G, lp.Color.B, a * 0.14f));
+                        new Vector2(lp.Pos.X - w * 0.65f, lp.Pos.Y + 6f),
+                        new Color(lp.Color.R, lp.Color.G, lp.Color.B, a * 0.14f));
                 }
             }
 
@@ -3564,8 +3632,10 @@ namespace ForsakenLords.Rendering
                     float frac = s / (float)segs;
                     float jitter = s == segs ? 0f : MathF.Sin(_animTime * 68f + i * 7.3f + s * 2.9f) * 14f;
                     Vector2 nextPt = la.A.Lerp(la.B, frac) + perp * jitter;
-                    ci.DrawLine(prevPt, nextPt, new Color(0.32f, 0.80f, 1f, a * 0.58f), 6.5f * a + 1.5f);
-                    ci.DrawLine(prevPt, nextPt, new Color(0.88f, 0.98f, 1f, a * 0.96f), 2.4f * a + 0.8f);
+                    Color glC = la.GlowColor.A > 0.01f ? la.GlowColor : new Color(0.32f, 0.80f, 1f);
+                    Color coC = la.CoreColor.A > 0.01f ? la.CoreColor : new Color(0.88f, 0.98f, 1f);
+                    ci.DrawLine(prevPt, nextPt, new Color(glC.R, glC.G, glC.B, a * 0.58f), 6.5f * a + 1.5f);
+                    ci.DrawLine(prevPt, nextPt, new Color(coC.R, coC.G, coC.B, a * 0.96f), 2.4f * a + 0.8f);
                     prevPt = nextPt;
                 }
             }
@@ -3746,7 +3816,7 @@ namespace ForsakenLords.Rendering
                         ci.DrawArc(destPt, 24f + MathF.Sin(_animTime * 7f) * 3f, 0, Mathf.Tau, 24, rpFlagCol, 2.6f);
                     ci.DrawLine(destPt, destPt + new Vector2(0, -28), new Color(1f, 0.88f, 0.42f), 2.6f);
                     float fl = MathF.Sin(_animTime * 7f) * 2.5f;
-                    ci.DrawColoredPolygon(new[] { destPt + new Vector2(0, -28), destPt + new Vector2(18, -22 + fl), destPt + new Vector2(0, -14) }, rpFlagCol);
+                    DrawTri(ci, destPt + new Vector2(0, -28), destPt + new Vector2(18, -22 + fl), destPt + new Vector2(0, -14), rpFlagCol);
                     if ((hovLeader != null || hovOre || hovWood) && _fontBold != null)
                         ci.DrawString(_fontBold, destPt + new Vector2(-34f, -34f), hovLeader != null ? $"FOLLOW {hovLeader.DisplayName}" : (hovOre ? "MINE ORE" : "CHOP TIMBER"), HorizontalAlignment.Left, -1, 12, rpFlagCol);
                 }
@@ -4039,13 +4109,19 @@ namespace ForsakenLords.Rendering
                     }
                     else if (kind == TileKind.Lava)
                     {
-                        Rect2 lr = new(tx * ts - 1f, ty * ts - 1f, ts + 2f, ts + 2f);
-                        if (lavaTex != null)
-                            DrawTextureRectRegion(lavaTex, lr, new Rect2((tx * 64) % Math.Max(64, lavaTex.GetWidth() - 64), (ty * 64) % Math.Max(64, lavaTex.GetHeight() - 64), 64, 64));
-                        else
-                            DrawRect(lr, new Color(0.84f, 0.24f, 0.05f));
-                        float lpulse = 0.26f + 0.18f * MathF.Sin(_animTime * 2.8f + tx * 1.3f + ty * 0.9f);
-                        VisualCraft.DrawSoftGlow(this, c, 40f, new Color(1f, 0.46f, 0.10f, lpulse));
+                        if (_terrainSprite == null || !_terrainSprite.Visible)
+                        {
+                            Rect2 lr = new(tx * ts - 1f, ty * ts - 1f, ts + 2f, ts + 2f);
+                            if (lavaTex != null)
+                                DrawTextureRectRegion(lavaTex, lr, new Rect2((tx * 64) % Math.Max(64, lavaTex.GetWidth() - 64), (ty * 64) % Math.Max(64, lavaTex.GetHeight() - 64), 64, 64));
+                            else
+                                DrawRect(lr, new Color(0.84f, 0.24f, 0.05f));
+                        }
+                        if (((tx + ty) & 1) == 0)
+                        {
+                            float lpulse = 0.22f + 0.14f * MathF.Sin(_animTime * 2.8f + tx * 1.3f + ty * 0.9f);
+                            VisualCraft.DrawSoftGlow(this, c, 44f, new Color(1f, 0.46f, 0.10f, lpulse));
+                        }
                     }
                 }
 
@@ -4184,7 +4260,21 @@ namespace ForsakenLords.Rendering
                         {
                             var mem = _world.GetUnit(sq.MemberIds[m]);
                             if (mem != null && mem.IsAlive && !mem.IsHiddenInside)
-                                DrawLine(lp, new Vector2(mem.Position.X, mem.Position.Y), new Color(col.R, col.G, col.B, 0.50f), 1.8f);
+                            {
+                                Vector2 mp = new(mem.Position.X, mem.Position.Y);
+                                DrawLine(lp, mp, new Color(col.R, col.G, col.B, 0.50f), 1.8f);
+                                Vector2 md = lp - mp;
+                                float ml = md.Length();
+                                if (ml > 48f)
+                                {
+                                    Vector2 mdir = md / ml;
+                                    Vector2 mperp = new(-mdir.Y, mdir.X);
+                                    float mf = (_animTime * 0.65f + m * 0.17f) % 1f;
+                                    Vector2 tip = mp + mdir * (ml * mf);
+                                    DrawLine(tip - mdir * 6f + mperp * 4.5f, tip, new Color(col.R, col.G, col.B, 0.72f), 1.6f);
+                                    DrawLine(tip - mdir * 6f - mperp * 4.5f, tip, new Color(col.R, col.G, col.B, 0.72f), 1.6f);
+                                }
+                            }
                         }
                     }
                 }
@@ -4362,7 +4452,7 @@ namespace ForsakenLords.Rendering
                             Vector2 flag = c + new Vector2(0, -76);
                             Color fc = b.Faction == LocalFaction ? new Color(0.24f, 0.62f, 1f) : new Color(0.92f, 0.26f, 0.24f);
                             ci.DrawLine(flag + new Vector2(0, 16), flag, new Color(0.95f, 0.82f, 0.34f), 2f);
-                            ci.DrawColoredPolygon(new[] { flag, flag + new Vector2(18 + _currentWindGust * 4f, 4 + fl), flag + new Vector2(0, 11) }, fc);
+                            DrawTri(ci, flag, flag + new Vector2(18 + _currentWindGust * 4f, 4 + fl), flag + new Vector2(0, 11), fc);
                             if (kTier >= 2)
                             {
                                 // Stronghold / Citadel golden royal flank banners & parapet braziers
@@ -4370,9 +4460,9 @@ namespace ForsakenLords.Rendering
                                 Vector2 bfL = c + new Vector2(-46f, -54f);
                                 Vector2 bfR = c + new Vector2(46f, -54f);
                                 ci.DrawLine(bfL + new Vector2(0, 18), bfL, new Color(1f, 0.86f, 0.34f), 2.2f);
-                                ci.DrawColoredPolygon(new[] { bfL, bfL + new Vector2(14, 3 + fl2), bfL + new Vector2(0, 11) }, new Color(1f, 0.84f, 0.28f));
+                                DrawTri(ci, bfL, bfL + new Vector2(14, 3 + fl2), bfL + new Vector2(0, 11), new Color(1f, 0.84f, 0.28f));
                                 ci.DrawLine(bfR + new Vector2(0, 18), bfR, new Color(1f, 0.86f, 0.34f), 2.2f);
-                                ci.DrawColoredPolygon(new[] { bfR, bfR + new Vector2(14, 3 - fl2), bfR + new Vector2(0, 11) }, new Color(1f, 0.84f, 0.28f));
+                                DrawTri(ci, bfR, bfR + new Vector2(14, 3 - fl2), bfR + new Vector2(0, 11), new Color(1f, 0.84f, 0.28f));
                                 float pulse = 0.78f + 0.22f * MathF.Sin(_animTime * 8.5f + b.Id);
                                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(-34f, -34f), 20f * pulse, new Color(1f, 0.68f, 0.18f, 0.52f * pulse));
                                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(34f, -34f), 20f * pulse, new Color(1f, 0.68f, 0.18f, 0.52f * pulse));
@@ -4381,9 +4471,7 @@ namespace ForsakenLords.Rendering
                             {
                                 // Grand Citadel royal crown sigil & golden aura ring
                                 ci.DrawArc(c + new Vector2(0, 4f), 74f, 0, Mathf.Tau, 40, new Color(1f, 0.88f, 0.36f, 0.42f + 0.12f * MathF.Sin(_animTime * 3.2f)), 2.5f);
-                                Vector2 cp = flag + new Vector2(0, -10f);
-                                ci.DrawColoredPolygon(new[] { cp + new Vector2(-9, 5), cp + new Vector2(-7, -4), cp + new Vector2(-3, 1), cp + new Vector2(0, -6), cp + new Vector2(3, 1), cp + new Vector2(7, -4), cp + new Vector2(9, 5) },
-                                    new Color(1f, 0.90f, 0.30f));
+                                DrawCrown(ci, flag + new Vector2(0, -10f), 9f, 5f, -4f, -6f, new Color(1f, 0.90f, 0.30f));
                             }
                             if (b.Faction == LocalFaction && b.TrainQueue.Count > 0)
                                 ci.DrawArc(c, 58f, _animTime * 1.8f, _animTime * 1.8f + Mathf.Tau * 0.65f, 24, new Color(1f, 0.86f, 0.30f, 0.65f), 3f);
@@ -4405,7 +4493,7 @@ namespace ForsakenLords.Rendering
                             Vector2 pnt = c + new Vector2(-34f, -44f);
                             Color fc = b.Faction == LocalFaction ? new Color(0.24f, 0.64f, 1f) : new Color(0.92f, 0.26f, 0.24f);
                             ci.DrawLine(pnt + new Vector2(0, 14), pnt, new Color(0.92f, 0.78f, 0.40f), 2f);
-                            ci.DrawColoredPolygon(new[] { pnt, pnt + new Vector2(15 + _currentWindGust * 3f, 3 + fl), pnt + new Vector2(0, 9) }, fc);
+                            DrawTri(ci, pnt, pnt + new Vector2(15 + _currentWindGust * 3f, 3 + fl), pnt + new Vector2(0, 9), fc);
                             Vector2 lantern = c + new Vector2(36f, -8f + MathF.Sin(_animTime * 4.2f + b.Id) * 1.4f);
                             VisualCraft.DrawSoftGlow(ci, lantern, 24f + (_world?.NightFactor ?? 0f) * 16f, new Color(1f, 0.74f, 0.24f, 0.46f));
                             ci.DrawCircle(lantern, 2.2f, new Color(1f, 0.94f, 0.60f));
@@ -4472,8 +4560,8 @@ namespace ForsakenLords.Rendering
                                 float p = 0.7f + 0.3f * MathF.Sin(_animTime * 4.5f + b.Id);
                                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(-46f, -38f), 22f * p, new Color(0.76f, 0.28f, 1f, 0.50f));
                                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(46f, -38f), 22f * p, new Color(0.76f, 0.28f, 1f, 0.50f));
-                                ci.DrawColoredPolygon(new[] { c + new Vector2(-52, -26), c + new Vector2(-46, -54), c + new Vector2(-40, -26) }, new Color(0.68f, 0.26f, 0.92f));
-                                ci.DrawColoredPolygon(new[] { c + new Vector2(40, -26), c + new Vector2(46, -54), c + new Vector2(52, -26) }, new Color(0.68f, 0.26f, 0.92f));
+                                DrawTri(ci, c + new Vector2(-52, -26), c + new Vector2(-46, -54), c + new Vector2(-40, -26), new Color(0.68f, 0.26f, 0.92f));
+                                DrawTri(ci, c + new Vector2(40, -26), c + new Vector2(46, -54), c + new Vector2(52, -26), new Color(0.68f, 0.26f, 0.92f));
                             }
                             if (kTier >= 3)
                             {
@@ -4494,7 +4582,7 @@ namespace ForsakenLords.Rendering
                             float p = 0.75f + 0.25f * MathF.Sin(_animTime * 5.2f + b.Id);
                             Vector2 apex = c + new Vector2(0, -48f);
                             VisualCraft.DrawSoftGlow(ci, apex, 30f * p, new Color(0.38f, 0.88f, 1f, 0.68f));
-                            ci.DrawColoredPolygon(new[] { apex + new Vector2(0, -14), apex + new Vector2(8, 0), apex + new Vector2(0, 12), apex + new Vector2(-8, 0) }, new Color(0.56f, 0.94f, 1f));
+                            DrawQuad(ci, apex + new Vector2(0, -14), apex + new Vector2(8, 0), apex + new Vector2(0, 12), apex + new Vector2(-8, 0), new Color(0.56f, 0.94f, 1f));
                             ci.DrawArc(c + new Vector2(0, -18f), 34f, _animTime * 1.4f, _animTime * 1.4f + 2.1f, 14, new Color(0.42f, 0.92f, 1f, 0.72f), 2.4f);
                             ci.DrawArc(c + new Vector2(0, -18f), 34f, _animTime * 1.4f + MathF.PI, _animTime * 1.4f + MathF.PI + 2.1f, 14, new Color(0.42f, 0.92f, 1f, 0.72f), 2.4f);
                         }
@@ -4675,6 +4763,16 @@ namespace ForsakenLords.Rendering
                 }
             }
 
+            // Critical Keep/Overhive distress pulse when below 40% HP
+            if (b.Faction == LocalFaction && b.Type is BuildingType.Keep or BuildingType.Overhive && b.IsConstructed && b.HpRatio < 0.40f)
+            {
+                float dp = 0.5f + 0.5f * MathF.Sin(_animTime * 7.5f);
+                Color dCol = ColorblindMode ? new Color(1f, 0.62f, 0.10f, 0.45f + dp * 0.42f) : new Color(1f, 0.22f, 0.18f, 0.45f + dp * 0.42f);
+                float dRad = MathF.Max(w, h) * 0.64f + dp * 12f;
+                ci.DrawArc(c, dRad, 0f, Mathf.Tau, 36, dCol, 3.2f);
+                VisualCraft.DrawSoftGlow(ci, c, dRad * 1.12f, new Color(dCol.R, dCol.G, dCol.B, 0.18f * dp));
+            }
+
             // Selected defensive tower attack-range ring (matches SimulationWorld.GetEffectiveTowerRange!)
             if (b.Id == SelectedBuildingId && b.Faction == LocalFaction && b.IsConstructed && b.Spec.AttackRange > 0f && _world != null)
             {
@@ -4707,16 +4805,25 @@ namespace ForsakenLords.Rendering
                 if (total > 16f)
                 {
                     Vector2 dir = delta / total;
+                    Vector2 perp = new(-dir.Y, dir.X);
                     float scroll = (_animTime * 42f) % 18f;
                     for (float d = 16f + scroll; d < total - 10f; d += 18f)
                         ci.DrawLine(c + dir * d, c + dir * MathF.Min(d + 9f, total - 10f), lineCol, (isResRally || followU != null) ? 3.0f : 2.5f);
+                    // Animated directional chevron showing flow even when rally flag is off-screen
+                    float chevD = 24f + ((_animTime * 72f) % MathF.Max(36f, total - 32f));
+                    if (chevD < total - 12f)
+                    {
+                        Vector2 tip = c + dir * chevD;
+                        ci.DrawLine(tip - dir * 8f + perp * 6f, tip, lineCol, 2.4f);
+                        ci.DrawLine(tip - dir * 8f - perp * 6f, tip, lineCol, 2.4f);
+                    }
                 }
                 float rpPulse = 0.72f + 0.28f * MathF.Sin(_animTime * 5.2f);
                 ci.DrawArc(rp, (followU != null ? 20f : 10f) + rpPulse * 4f, 0, Mathf.Tau, 20, new Color(flagCol.R, flagCol.G, flagCol.B, (followU != null ? 0.82f : 0.42f) * rpPulse), followU != null ? 2.4f : 1.8f);
                 ci.DrawCircle(rp, isResRally ? 7f : 5.5f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.55f));
                 ci.DrawLine(rp, rp + new Vector2(0, -30), new Color(0.94f, 0.82f, 0.46f), 2.6f);
                 float fl = MathF.Sin(_animTime * 7f) * 2.8f;
-                ci.DrawColoredPolygon(new[] { rp + new Vector2(0, -30), rp + new Vector2(22, -22 + fl), rp + new Vector2(0, -14) }, flagCol);
+                DrawTri(ci, rp + new Vector2(0, -30), rp + new Vector2(22, -22 + fl), rp + new Vector2(0, -14), flagCol);
                 if (_fontBold != null)
                 {
                     string rpTag = followU != null ? $"FOLLOW {followU.DisplayName}" : (isResRally ? (isOre ? "ORE" : "TIMBER") : "RALLY");
@@ -4965,6 +5072,33 @@ namespace ForsakenLords.Rendering
                     VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 18f) * auraPulse, auraCol);
             }
 
+            // Underfoot Bio-Creep territory indicator for Xeno ground units (+18% speed, +2 HP/s)
+            if (u.Spec.IsXeno && !u.Spec.IsFlying && u.OnCreep && !IsTitleDiorama)
+                DrawArc(p + new Vector2(0, 3), r + 5f, 0f, Mathf.Tau, 16, new Color(0.54f, 0.98f, 0.34f, 0.26f), 1.6f);
+
+            // Tactical aura radius ring when a friendly Lieutenant or aura Hero is selected
+            if (isSelected && u.Faction == LocalFaction && !IsTitleDiorama
+                && (u.IsLieutenant || (u.IsHero && (u.TalentTier2 == HeroTalent.WarcallerAura || u.HasRelic(RelicKind.HornOfTheAncients)))))
+            {
+                float tacR = u.IsHero ? 210f : 190f;
+                Color tacCol = u.Spec.IsXeno ? new Color(0.56f, 0.96f, 0.36f, 0.24f) : new Color(1f, 0.86f, 0.36f, 0.24f);
+                const int dSegs = 24;
+                for (int si = 0; si < dSegs; si += 2)
+                {
+                    float a0 = si * (Mathf.Tau / dSegs);
+                    float a1 = (si + 1) * (Mathf.Tau / dSegs);
+                    DrawArc(p, tacR, a0, a1, 4, tacCol, 1.8f);
+                }
+            }
+
+            // Critical low-HP Hero distress ring (<35% HP) so dying Heroes pop instantly out of a melee crowd
+            if (u.Faction == LocalFaction && u.IsHero && u.HpRatio < 0.35f && !IsTitleDiorama)
+            {
+                float hpPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 8.5f);
+                Color hDistress = ColorblindMode ? new Color(1f, 0.62f, 0.10f, 0.55f + hpPulse * 0.42f) : new Color(1f, 0.20f, 0.18f, 0.55f + hpPulse * 0.42f);
+                DrawArc(p + new Vector2(0, 3), r + 22f + hpPulse * 5f, 0f, Mathf.Tau, 24, hDistress, 2.8f);
+            }
+
             // Hero Battlefield Aura Ring (Warcaller Aura, Horn of the Ancients, Aldric, Krax'thul)
             if (u.IsHero && !IsTitleDiorama
                 && (u.TalentTier2 == HeroTalent.WarcallerAura
@@ -5072,8 +5206,8 @@ namespace ForsakenLords.Rendering
                         DrawLine(pa + dir * d, pa + dir * MathF.Min(d + 9f, total), pc, sel ? 2.2f : 1.4f);
                 }
                 float ds = sel ? 6.5f : 4.5f;
-                DrawColoredPolygon(new[] { pa + new Vector2(0, -ds), pa + new Vector2(ds, 0), pa + new Vector2(0, ds), pa + new Vector2(-ds, 0) }, pc);
-                DrawColoredPolygon(new[] { pb + new Vector2(0, -ds), pb + new Vector2(ds, 0), pb + new Vector2(0, ds), pb + new Vector2(-ds, 0) }, pc);
+                DrawQuad(this, pa + new Vector2(0, -ds), pa + new Vector2(ds, 0), pa + new Vector2(0, ds), pa + new Vector2(-ds, 0), pc);
+                DrawQuad(this, pb + new Vector2(0, -ds), pb + new Vector2(ds, 0), pb + new Vector2(0, ds), pb + new Vector2(-ds, 0), pc);
             }
             if (u.WaypointQueue.Count > 0 && u.Faction == LocalFaction && !IsTitleDiorama)
             {
@@ -5207,16 +5341,7 @@ namespace ForsakenLords.Rendering
                     _ => new Color(1f, 0.88f, 0.32f)
                 };
                 Vector2 cpTop = pAir + new Vector2(0, -u.Spec.Radius - 30f);
-                ci.DrawColoredPolygon(new[]
-                {
-                    cpTop + new Vector2(-8, 6), cpTop + new Vector2(-6, -2), cpTop + new Vector2(-2, 2),
-                    cpTop + new Vector2(0, -5), cpTop + new Vector2(2, 2), cpTop + new Vector2(6, -2), cpTop + new Vector2(8, 6)
-                }, crestCol);
-                ci.DrawPolyline(new[]
-                {
-                    cpTop + new Vector2(-8, 6), cpTop + new Vector2(-6, -2), cpTop + new Vector2(-2, 2),
-                    cpTop + new Vector2(0, -5), cpTop + new Vector2(2, 2), cpTop + new Vector2(6, -2), cpTop + new Vector2(8, 6), cpTop + new Vector2(-8, 6)
-                }, new Color(0.12f, 0.08f, 0.04f, 0.90f), 1.3f);
+                DrawCrown(ci, cpTop, 8f, 6f, -2f, -5f, crestCol, outlineCol: new Color(0.12f, 0.08f, 0.04f, 0.90f));
             }
 
             // Burrowed Spore Lurker ambush mound: dark cracked earth + 5 glowing violet-bone spines + stealth ring
@@ -5313,7 +5438,7 @@ namespace ForsakenLords.Rendering
                     Vector2 baseP = p + fwd * (r * 0.5f) + new Vector2(0, -10f);
                     Vector2 tipP = baseP + fwd * (44f + (1f - t) * 14f);
                     Color coneCol = u.Type == UnitType.PaladinRider ? new Color(1f, 0.90f, 0.38f, t * 0.68f) : new Color(0.55f, 0.86f, 1f, t * 0.62f);
-                    ci.DrawColoredPolygon(new[] { baseP + side * (11f * t), tipP, baseP - side * (11f * t) }, coneCol);
+                    DrawTri(ci, baseP + side * (11f * t), tipP, baseP - side * (11f * t), coneCol);
                     ci.DrawLine(baseP, tipP, new Color(1f, 0.99f, 0.90f, t * 0.95f), 3.6f * t + 1f);
                     ci.DrawLine(baseP + side * 12f, baseP + fwd * 28f + side * 12f, new Color(1f, 1f, 1f, t * 0.45f), 1.8f);
                     ci.DrawLine(baseP - side * 12f, baseP + fwd * 28f - side * 12f, new Color(1f, 1f, 1f, t * 0.45f), 1.8f);
@@ -5455,11 +5580,7 @@ namespace ForsakenLords.Rendering
             if (u.IsHero)
             {
                 if (u.CampaignHeroId == CampaignHeroId.None)
-                {
-                    Vector2 cp = pAir + new Vector2(0, -r - 36f);
-                    ci.DrawColoredPolygon(new[] { cp + new Vector2(-10, 6), cp + new Vector2(-8, -4), cp + new Vector2(-3, 1), cp + new Vector2(0, -7), cp + new Vector2(3, 1), cp + new Vector2(8, -4), cp + new Vector2(10, 6) },
-                        new Color(1f, 0.86f, 0.28f));
-                }
+                    DrawCrown(ci, pAir + new Vector2(0, -r - 36f), 10f, 6f, -4f, -7f, new Color(1f, 0.86f, 0.28f));
                 if (_fontBold != null)
                 {
                     bool hasTalent = u.Faction == LocalFaction && ((u.HeroLevel >= 3 && u.TalentTier1 == HeroTalent.None) || (u.HeroLevel >= 6 && u.TalentTier2 == HeroTalent.None));
@@ -5484,7 +5605,7 @@ namespace ForsakenLords.Rendering
                 Vector2 poleTop = poleBase + new Vector2(0, -28);
                 ci.DrawLine(poleBase, poleTop, new Color(0.92f, 0.80f, 0.48f), 2.4f);
                 float flutter = MathF.Sin(_animTime * (5.8f + _currentWindGust * 4.5f) + u.Id) * (2.5f + _currentWindGust * 2.5f);
-                ci.DrawColoredPolygon(new[] { poleTop, poleTop + new Vector2(20 + _currentWindGust * 4f, 4 + flutter), poleTop + new Vector2(0, 14) }, sqCol);
+                DrawTri(ci, poleTop, poleTop + new Vector2(20 + _currentWindGust * 4f, 4 + flutter), poleTop + new Vector2(0, 14), sqCol);
                 if (ltCoNum > 0 && ltCoNum < _coDigits.Length && _fontBold != null)
                     ci.DrawString(_fontBold, poleTop + new Vector2(3, 10.5f), _coDigits[ltCoNum], HorizontalAlignment.Left, -1, 10, new Color(0.05f, 0.05f, 0.08f, 0.95f));
             }
@@ -5666,6 +5787,43 @@ namespace ForsakenLords.Rendering
 
         private static readonly Vector2[] _slashOuter26 = new Vector2[26];
         private static readonly Vector2[] _slashInner13 = new Vector2[13];
+        private static readonly Vector2[] _tri3 = new Vector2[3];
+        private static readonly Vector2[] _quad4 = new Vector2[4];
+        private static readonly Vector2[] _crown7 = new Vector2[7];
+        private static readonly Vector2[] _crown8 = new Vector2[8];
+
+        private static void DrawTri(CanvasItem ci, Vector2 a, Vector2 b, Vector2 c, Color col)
+        {
+            _tri3[0] = a; _tri3[1] = b; _tri3[2] = c;
+            ci.DrawColoredPolygon(_tri3, col);
+        }
+
+        private static void DrawQuad(CanvasItem ci, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color col)
+        {
+            _quad4[0] = a; _quad4[1] = b; _quad4[2] = c; _quad4[3] = d;
+            ci.DrawColoredPolygon(_quad4, col);
+        }
+
+        private static void DrawCrown(CanvasItem ci, Vector2 cp, float halfW, float baseY, float sideY, float tipY, Color fillCol, Color? outlineCol = null)
+        {
+            float inX = halfW * 0.30f;
+            float sideX = halfW * 0.78f;
+            float dipY = baseY * 0.25f;
+            _crown7[0] = cp + new Vector2(-halfW, baseY);
+            _crown7[1] = cp + new Vector2(-sideX, sideY);
+            _crown7[2] = cp + new Vector2(-inX, dipY);
+            _crown7[3] = cp + new Vector2(0f, tipY);
+            _crown7[4] = cp + new Vector2(inX, dipY);
+            _crown7[5] = cp + new Vector2(sideX, sideY);
+            _crown7[6] = cp + new Vector2(halfW, baseY);
+            ci.DrawColoredPolygon(_crown7, fillCol);
+            if (outlineCol.HasValue)
+            {
+                for (int i = 0; i < 7; i++) _crown8[i] = _crown7[i];
+                _crown8[7] = _crown7[0];
+                ci.DrawPolyline(_crown8, outlineCol.Value, 1.3f);
+            }
+        }
 
         private static void DrawTaperedSlashRibbon(CanvasItem ci, Vector2 center, float radius, float a0, float a1, float maxThickness, Color outerCol, Color coreCol)
         {

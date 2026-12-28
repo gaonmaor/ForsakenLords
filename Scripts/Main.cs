@@ -4121,7 +4121,7 @@ namespace ForsakenLords
                                 if (sent > 0)
                                 {
                                     _audio.PlayOrderAttack();
-                                    _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                    _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                                     _hud.ShowToast($"{sent} units attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
                                     return;
                                 }
@@ -4132,7 +4132,7 @@ namespace ForsakenLords
                                 if (issued > 0)
                                 {
                                     _audio.PlayOrderAttack();
-                                    _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                    _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                                     _hud.ShowToast($"{issued} units attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
                                     return;
                                 }
@@ -4153,13 +4153,13 @@ namespace ForsakenLords
                         {
                             _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackUnit, EntityId = selU.Id, TargetId = enemy.Id });
                             _audio.PlayOrderAttack();
-                            _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                            _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                             return;
                         }
                         if (_world.IssueUnitAttackUnit(selU.Id, enemy.Id))
                         {
                             _audio.PlayOrderAttack();
-                            _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                            _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                             _hud.ShowToast($"{selU.DisplayName} attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
                             return;
                         }
@@ -4181,7 +4181,7 @@ namespace ForsakenLords
                             _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
                         _audio.PlayOrderAttack();
                         PlaySquadVoice(_selectedSquadId, "attack");
-                        _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                        _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                         _hud.ShowToast($"Company sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                         return;
                     }
@@ -4202,7 +4202,7 @@ namespace ForsakenLords
                             if (sent > 0)
                             {
                                 _audio.PlayOrderAttack();
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                                 _hud.ShowToast($"{sent} units sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                                 return;
                             }
@@ -4213,7 +4213,7 @@ namespace ForsakenLords
                             if (issued > 0)
                             {
                                 _audio.PlayOrderAttack();
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                                 _hud.ShowToast($"{issued} units sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                                 return;
                             }
@@ -4226,13 +4226,13 @@ namespace ForsakenLords
                         {
                             _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackBuilding, EntityId = selU.Id, TargetId = bld.Id });
                             _audio.PlayOrderAttack();
-                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                             return;
                         }
                         if (selU != null && selU.IsAlive && selU.IsCombatUnit && _world.IssueUnitAttackBuilding(selU.Id, bld.Id))
                         {
                             _audio.PlayOrderAttack();
-                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                             _hud.ShowToast($"{selU.DisplayName} sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                             return;
                         }
@@ -4255,7 +4255,7 @@ namespace ForsakenLords
                             if (sentB > 0)
                             {
                                 _audio.PlayBuildClick();
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f), CommandPingKind.Gather);
                                 _hud.ShowToast($"{sentB} worker{(sentB == 1 ? "" : "s")} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
                                 return;
                             }
@@ -4274,7 +4274,7 @@ namespace ForsakenLords
                             if (retCnt > 0)
                             {
                                 _audio.PlayOrderMove();
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f), CommandPingKind.Gather);
                                 _hud.ShowToast($"{retCnt} worker{(retCnt == 1 ? "" : "s")} returning resources", new Color(0.55f, 0.94f, 0.48f));
                                 return;
                             }
@@ -4289,14 +4289,14 @@ namespace ForsakenLords
                             {
                                 _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerBuildOrRepair, EntityId = selU.Id, TargetId = bld.Id });
                                 _audio.PlayBuildClick();
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f), CommandPingKind.Gather);
                                 _hud.ShowToast($"{selU.Spec.Name} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
                                 return;
                             }
                             if (_world.OrderWorkerToBuildOrRepair(selU.Id, bld.Id))
                             {
                                 _audio.PlayBuildClick();
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f), CommandPingKind.Gather);
                                 _hud.ShowToast($"{selU.Spec.Name} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
                                 return;
                             }
@@ -4777,7 +4777,7 @@ namespace ForsakenLords
                             {
                                 _audio.PlayOrderAttack();
                                 if (voiceU != null) _audio.PlayUnitOrderVoice(voiceU, "siege");
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                                 _hud.ShowToast($"{sent} units sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                                 return;
                             }
@@ -4789,7 +4789,7 @@ namespace ForsakenLords
                         {
                             _audio.PlayOrderAttack();
                             if (firstU != null) _audio.PlayUnitOrderVoice(firstU, "siege");
-                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                             _hud.ShowToast($"{n} units sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                             return;
                         }
@@ -4852,7 +4852,7 @@ namespace ForsakenLords
                                     _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerBuildOrRepair, EntityId = selU.Id, TargetId = bld.Id });
                                     _audio.PlayBuildClick();
                                     _audio.PlayUnitOrderVoice(selU, bld.IsConstructed ? "repair" : "build");
-                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f), CommandPingKind.Gather);
                                     _hud.ShowToast($"{selU.Spec.Name} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
                                     return;
                                 }
@@ -4860,7 +4860,7 @@ namespace ForsakenLords
                                 {
                                     _audio.PlayBuildClick();
                                     _audio.PlayUnitOrderVoice(selU, bld.IsConstructed ? "repair" : "build");
-                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f), CommandPingKind.Gather);
                                     _hud.ShowToast($"{selU.Spec.Name} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
                                     return;
                                 }
@@ -4873,7 +4873,7 @@ namespace ForsakenLords
                                     _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerReturnResources, EntityId = selU.Id });
                                     _audio.PlayOrderMove();
                                     _audio.PlayUnitOrderVoice(selU, "move");
-                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
+                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f), CommandPingKind.Gather);
                                     _hud.ShowToast("Returning resources", new Color(0.55f, 0.94f, 0.48f));
                                     return;
                                 }
@@ -4881,7 +4881,7 @@ namespace ForsakenLords
                                 {
                                     _audio.PlayOrderMove();
                                     _audio.PlayUnitOrderVoice(selU, "move");
-                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
+                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f), CommandPingKind.Gather);
                                     _hud.ShowToast("Returning resources", new Color(0.55f, 0.94f, 0.48f));
                                     return;
                                 }
@@ -4895,7 +4895,7 @@ namespace ForsakenLords
                                 _audio.PlayOrderMove();
                                 _audio.PlayUnitOrderVoice(selU, resKind == TileKind.OreVein ? "ore" : "timber");
                                 Color col = resKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
-                                _renderer.SpawnCommandPing(worldPos, col);
+                                _renderer.SpawnCommandPing(worldPos, col, CommandPingKind.Gather);
                                 _hud.ShowToast($"{selU.DisplayName} -> {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
                                 return;
                             }
@@ -4904,7 +4904,7 @@ namespace ForsakenLords
                                 _audio.PlayOrderMove();
                                 _audio.PlayUnitOrderVoice(selU, resKind == TileKind.OreVein ? "ore" : "timber");
                                 Color col = resKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
-                                _renderer.SpawnCommandPing(worldPos, col);
+                                _renderer.SpawnCommandPing(worldPos, col, CommandPingKind.Gather);
                                 _hud.ShowToast($"{selU.DisplayName} -> {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
                                 return;
                             }
@@ -4925,7 +4925,7 @@ namespace ForsakenLords
                                 _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackUnit, EntityId = selU.Id, TargetId = hostileU.Id });
                                 _audio.PlayOrderAttack();
                                 _audio.PlayUnitOrderVoice(selU, "attack");
-                                _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                                 _hud.ShowToast($"{selU.DisplayName} attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
                                 return;
                             }
@@ -4933,7 +4933,7 @@ namespace ForsakenLords
                             {
                                 _audio.PlayOrderAttack();
                                 _audio.PlayUnitOrderVoice(selU, "attack");
-                                _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                                 _hud.ShowToast($"{selU.DisplayName} attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
                                 return;
                             }
@@ -4945,7 +4945,7 @@ namespace ForsakenLords
                                 _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackBuilding, EntityId = selU.Id, TargetId = bld.Id });
                                 _audio.PlayOrderAttack();
                                 _audio.PlayUnitOrderVoice(selU, "siege");
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                                 _hud.ShowToast($"{selU.DisplayName} sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                                 return;
                             }
@@ -4953,7 +4953,7 @@ namespace ForsakenLords
                             {
                                 _audio.PlayOrderAttack();
                                 _audio.PlayUnitOrderVoice(selU, "siege");
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                                 _hud.ShowToast($"{selU.DisplayName} sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                                 return;
                             }
@@ -5020,7 +5020,7 @@ namespace ForsakenLords
                     _world.AssignWorkersToResourceTile(_localFaction, rTile);
                 Color col = rKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
                 _audio.PlayOrderMove();
-                _renderer.SpawnCommandPing(worldPos, col);
+                _renderer.SpawnCommandPing(worldPos, col, CommandPingKind.Gather);
                 _hud.ShowToast($"Workers -> {(rKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
             }
         }

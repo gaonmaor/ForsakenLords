@@ -13,6 +13,7 @@ uniform sampler2D u_stone_tex : filter_linear_mipmap, repeat_enable;
 uniform vec2 u_map_tiles = vec2(64.0, 44.0);
 uniform vec3 u_biome_tint = vec3(1.0, 1.0, 1.0);
 uniform float u_time = 0.0;
+uniform float u_is_lava = 0.0;
 
 float fl_hash2(vec2 p) {
     p = fract(p * vec2(127.1, 311.7));
@@ -47,9 +48,10 @@ void fragment() {
     vec3 dirt = mix(texture(u_dirt_tex, uv_a * 1.15).rgb, texture(u_dirt_tex, uv_b * 1.1).rgb, 0.24);
     vec3 stone = mix(texture(u_stone_tex, uv_a * 1.08).rgb, texture(u_stone_tex, uv_b).rgb, 0.25);
 
-    // Animated dual-counterflow river water texture
-    vec2 w_uv1 = wt * 0.26 + vec2(u_time * 0.075, u_time * 0.032);
-    vec2 w_uv2 = wt * 0.19 - vec2(u_time * 0.048, -u_time * 0.055);
+    // Animated dual-counterflow river water (or viscous molten magma on Obsidian Caldera)
+    float flow_spd = mix(1.0, 0.44, u_is_lava);
+    vec2 w_uv1 = wt * 0.26 + vec2(u_time * 0.075 * flow_spd, u_time * 0.032 * flow_spd);
+    vec2 w_uv2 = wt * 0.19 - vec2(u_time * 0.048 * flow_spd, -u_time * 0.055 * flow_spd);
     vec3 water = mix(texture(u_water_tex, w_uv1).rgb, texture(u_water_tex, w_uv2).rgb, 0.44);
 
     // Subtle organic noise modulation along biome blend seams so edges feel hand-painted
@@ -69,18 +71,23 @@ void fragment() {
     // Highland basalt cliffs/ridges
     col = mix(col, stone * (0.95 + macro * 0.5), s_m);
 
-    // Wet shoreline sand darkening & animated river foam crest
+    // Wet shoreline sand darkening (or dark charred basalt crust around magma)
     float shore_band = smoothstep(0.05, 0.28, water_w) * (1.0 - smoothstep(0.32, 0.62, water_w));
-    col = mix(col, col * vec3(0.76, 0.74, 0.64), shore_band * 0.78);
+    vec3 shore_tint = mix(vec3(0.76, 0.74, 0.64), vec3(0.38, 0.30, 0.28), u_is_lava);
+    col = mix(col, col * shore_tint, shore_band * 0.78);
 
-    // Shallow turquoise edge tint vs deeper cobalt center water
+    // Shallow turquoise vs deep cobalt water, or blackbody molten lava core
     float deep_w = smoothstep(0.58, 0.96, water_w);
-    vec3 water_col = mix(water * vec3(0.86, 1.12, 1.10), water * vec3(0.62, 0.76, 0.98), deep_w);
+    vec3 river_col = mix(water * vec3(0.86, 1.12, 1.10), water * vec3(0.62, 0.76, 0.98), deep_w);
+    float lava_pulse = 0.88 + 0.16 * sin(u_time * 2.2 + wt.x * 1.4 + wt.y * 1.1);
+    vec3 lava_col = mix(water * vec3(1.15, 0.42, 0.08), water * vec3(1.28, 0.80, 0.24), deep_w) * lava_pulse;
+    vec3 water_col = mix(river_col, lava_col, u_is_lava);
     col = mix(col, water_col, w_m);
 
     float foam_wave = 0.5 + 0.5 * sin(u_time * 2.8 + wt.x * 2.6 + wt.y * 2.1 + fl_noise(wt * 2.4) * 5.0);
     float foam = smoothstep(0.24, 0.42, water_w) * (1.0 - smoothstep(0.44, 0.62, water_w)) * smoothstep(0.45, 0.88, foam_wave);
-    col = mix(col, vec3(0.78, 0.94, 1.0), foam * 0.42);
+    vec3 foam_col = mix(vec3(0.78, 0.94, 1.0), vec3(1.0, 0.58, 0.14), u_is_lava);
+    col = mix(col, foam_col, foam * mix(0.42, 0.58, u_is_lava));
 
     // Biome tint for TwinFords / ShatteredHighland / CrownBasin
     col *= u_biome_tint;
