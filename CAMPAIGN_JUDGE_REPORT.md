@@ -1,6 +1,6 @@
-﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.70.0`)
+﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.71.0`)
 
-> **Generated:** `2026-12-28 17:54:24` | **Wall Runtime:** `14.8s` | **Runs:** `48` (`45` W / `3` L / `0` Timeout)
+> **Generated:** `2026-12-28 17:56:48` | **Wall Runtime:** `14.8s` | **Runs:** `48` (`45` W / `3` L / `0` Timeout)
 
 ## Composite Playtest Score: **`92 / 100`**
 
@@ -57,8 +57,8 @@
 | `M5` Relics of the Ancients | Iron Crown | CollectRelics | Veteran | `Victory` | 48s | 100% | 14/5 | 13 | 6 | 100 | 74 | 94 |  |
 | `M5` Relics of the Ancients | Iron Crown | CollectRelics | Forsaken | `Victory` | 68s | 100% | 25/10 | 12 | 6 | 100 | 80 | 62 | Forsaken too easy |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Story | `Victory` | 54s | 100% | 12/0 | 20 | 10 | 100 | 80 | 94 |  |
-| `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Veteran | `Defeat` | 387s | 1% | 27/63 | 12 | 7 | 100 | 86 | 60 | Bot lost on Veteran |
-| `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Forsaken | `Defeat` | 250s | 0% | 24/46 | 13 | 7 | 100 | 88 | 77 | Hard Forsaken defeat |
+| `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Veteran | `Defeat` | 287s | 1% | 29/55 | 12 | 7 | 100 | 88 | 60 | Bot lost on Veteran |
+| `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Forsaken | `Defeat` | 203s | 1% | 23/39 | 13 | 7 | 100 | 88 | 77 | Hard Forsaken defeat |
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Story | `Victory` | 58s | 100% | 14/0 | 15 | 8 | 100 | 80 | 94 |  |
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Veteran | `Victory` | 70s | 100% | 22/1 | 17 | 8 | 100 | 80 | 94 |  |
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 154s | 100% | 31/20 | 14 | 9 | 100 | 90 | 94 |  |
@@ -92,11 +92,11 @@
 
 ## Compressed Retrospective Highlights (`judge_output/retrospectives/`)
 
-> **Total SSD Footprint:** **`412.1 KB`** / `10 MB` cap (raw `8280.3 KB` -> **`95.0%` gzip reduction**)
+> **Total SSD Footprint:** **`437.5 KB`** / `10 MB` cap (raw `8808.9 KB` -> **`95.0%` gzip reduction**)
 
 | Highlight | File | Mission | Diff | Outcome | Time | Raw | GZip | Saved |
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: |
-| Failure / Anomaly | `highlight_anomaly.flrep.gz` | `M6` | Veteran | `Defeat` | 387s | 1099.6 KB | 64.2 KB | 94.2% |
+| Failure / Anomaly | `highlight_anomaly.flrep.gz` | `M6` | Veteran | `Defeat` | 287s | 1628.2 KB | 89.6 KB | 94.5% |
 | Closest Victory | `highlight_closest_win.flrep.gz` | `M1` | Story | `Victory` | 68s | 1087.7 KB | 47.8 KB | 95.6% |
 | Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2481.9 KB | 121.6 KB | 95.1% |
 | Fastest Clear | `highlight_fastest.flrep.gz` | `M5` | Veteran | `Victory` | 48s | 1053.0 KB | 55.1 KB | 94.8% |

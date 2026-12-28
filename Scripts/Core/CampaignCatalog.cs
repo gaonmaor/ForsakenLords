@@ -346,7 +346,7 @@ namespace ForsakenLords.Core
                 StartTimber = 500, StartOre = 540, StartKeepTier = 2,
                 BonusForgeAndCavalry = true, Seed = 2505,
                 AllowedBuildingsMask = CrownM6Mask, MaxKeepTierAllowed = 2,
-                EnemyAllowedBuildingsMask = XenoX5Mask, EnemyMaxKeepTierAllowed = 2,
+                EnemyAllowedBuildingsMask = XenoX4Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 6, CampBossPool = CampsT2Plus, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "NEW UNLOCKS: Siege Foundry (Sappers & Trebuchets)",
                 HeroSpawns = new[]
