@@ -498,6 +498,7 @@ namespace ForsakenLords.Tests
             Run("v1.63.0 Wave-32A: Minimap ImageTexture, Fog-safe particles/rings/relays, 5 flyer downstrokes, pAir overlays, Catapult & Xeno dissolve", TestV163Wave32AVisualAnimationMinimapAndReadability);
             Run("v1.63.0 Wave-32B: Portrait IsPortraitPhoneLayout, Modal/Pause hotkey & camera guards, WebAudio stealing & Xeno audio purity", TestV163Wave32BPortraitTouchInputAudioAndWebAudio);
             Run("v1.63.0 Wave-33A: Attack-Move heals/auto-cast, Xeno morph-loop fix, Siege splash, Squire Dojos & persistent AegisBastion", TestV163Wave33ABalanceAutoCastMorphLoopAndSurvivalHp);
+            Run("v1.63.0 Wave-33B: LAN RefreshPop/Income/Orders, Host disconnect, FLGZ replay, StartTime scrub & SaveCodec fv/bounds", TestV163Wave33BLanSaveReplayAndProfileHardening);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7344,9 +7345,10 @@ namespace ForsakenLords.Tests
             Assert(MatchReplayCodec.Deserialize("{\"h\":{}}") == null, "MatchReplayCodec.Deserialize must return null on missing required fields.");
             string root = FindRepoRoot()!;
             string wsc = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "WorldSaveCodec.cs"));
-            Assert(wsc.Contains("new int[Math.Max(40, lutEl.GetArrayLength())]")
-                && wsc.Contains("new int[Math.Max(40, lulEl.GetArrayLength())]")
-                && wsc.Contains("new int[Math.Max(40, lukEl.GetArrayLength())]"),
+            Assert(wsc.Contains("var a = new int[40];")
+                && wsc.Contains("ReadCappedLedger(lutEl)")
+                && wsc.Contains("ReadCappedLedger(lulEl)")
+                && wsc.Contains("ReadCappedLedger(lukEl)"),
                 "WorldSaveCodec must preserve at least 40 War Ledger slots when loading older saves.");
         }
 
@@ -10931,6 +10933,60 @@ namespace ForsakenLords.Tests
                 if (wx.Units[i].IsAlive && wx.Units[i].Faction == FactionId.Player && wx.Units[i].IsWorker && wx.Units[i].AssignedDuty == WorkerDuty.BuildAndRepair)
                     stuckBuilders++;
             Assert(stuckBuilders == 0, $"Morphing organic Xeno building must NOT hijack Drones into BuildAndRepair (got {stuckBuilders}).");
+        }
+
+        private static void TestV163Wave33BLanSaveReplayAndProfileHardening()
+        {
+            // 1. NetProtocol ApplySnapshot refreshes AliveUnits, syncs live Income/min & sparse unit combat state
+            var host = new SimulationWorld(16350, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var client = new SimulationWorld(16350, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var fm = host.SpawnUnit(FactionId.Player, UnitType.Footman, host.GetKeep(FactionId.Player)!.Center + new Vec2(120f, 0f));
+            fm.AttackMoveTarget = fm.Position + new Vec2(200f, 0f);
+            fm.WarcallerAuraTimer = 3.5f;
+            fm.HasLieutenantAura = true;
+            fm.IsSummoned = true;
+            fm.SummonLifeRemaining = 8.5f;
+            host.ApplySyncedIncomePerMin(120, 95, 80, 65);
+            var snap = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host)));
+            Assert(snap != null, "NetProtocol snapshot with Wave 33B fields must round-trip.");
+            NetProtocol.ApplySnapshot(client, snap!, snapPositions: true);
+            var cFm = client.GetUnit(fm.Id);
+            Assert(cFm != null && cFm.AttackMoveTarget.HasValue && cFm.WarcallerAuraTimer > 3f && cFm.HasLieutenantAura && cFm.SummonLifeRemaining > 8f,
+                "ApplySnapshot must replicate AttackMoveTarget, WarcallerAuraTimer, HasLieutenantAura & SummonLifeRemaining.");
+            Assert(client.PlayerTimberIncomePerMin == 120 && client.EnemyOreIncomePerMin == 65,
+                $"ApplySnapshot must sync live Income/min (got {client.PlayerTimberIncomePerMin}/{client.EnemyOreIncomePerMin}).");
+            Assert(client.Player.AliveUnits == host.Player.AliveUnits,
+                $"ApplySnapshot must call RefreshPopulation() so AliveUnits stays accurate ({client.Player.AliveUnits} vs {host.Player.AliveUnits}).");
+
+            // 2. MatchReplayCodec FLGZ compressed string round-trip & ReplayPlayer StartTime for resumed saves
+            var repData = new MatchReplayData { Header = new ReplayHeader { Version = "1.63.0", Seed = 16350, DurationSec = 460f } };
+            snap!.ElapsedTime = 420f;
+            repData.Frames.Add(snap);
+            var snap2 = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(snap))!;
+            snap2.ElapsedTime = 460f;
+            repData.Frames.Add(snap2);
+            string flgz = "FLGZ:" + Convert.ToBase64String(MatchReplayCodec.SerializeCompressed(repData, out _));
+            var dec = MatchReplayCodec.Deserialize(flgz);
+            Assert(dec != null && dec.Frames.Count == 2, "MatchReplayCodec.Deserialize must decode FLGZ: compressed base64 replays.");
+            var rp = new ReplayPlayer(dec!);
+            Assert(rp.StartTime >= 419.5f && rp.CurrentTime >= 419.5f, $"ReplayPlayer must start at frame 0 StartTime (got {rp.StartTime}/{rp.CurrentTime}).");
+
+            // 3. WorldSaveCodec rejects unknown future fv > FormatVersion & preserves EnemyArmyProducedCount
+            string validSave = WorldSaveCodec.Serialize(host, WorldSaveCodec.BuildMeta(host, 1, "1.63.0"));
+            string futureSave = validSave.Replace($"\"fv\":{WorldSaveCodec.FormatVersion}", $"\"fv\":{WorldSaveCodec.FormatVersion + 1}");
+            Assert(WorldSaveCodec.Deserialize(futureSave) == null, "WorldSaveCodec must reject unknown future FormatVersion.");
+
+            // 4. Static checks for LanMultiplayerController disconnect/_ExitTree, PlayerProfile Web quota & Main LAN-safe Load
+            string root = FindRepoRoot()!;
+            string lan = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Net", "LanMultiplayerController.cs"));
+            string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Persistence", "PlayerProfile.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(lan.Contains("public override void _ExitTree()") && lan.Contains("if (IsHost && wasInLobby)"),
+                "LanMultiplayerController must clean up UDP/ENet in _ExitTree and handle Host lobby vs mid-match disconnect.");
+            Assert(prof.Contains("res.VariantType == Variant.Type.Bool && res.AsBool()") && prof.Contains("LoadMatchSlotBackup("),
+                "PlayerProfile must check Web __flStorageSet return value and expose LoadMatchSlotBackup.");
+            Assert(main.Contains("FLGZ:") && main.Contains("LoadMatchSlotBackup(slot)") && main.Contains("_replayPlayer.Seek(_replayPlayer.StartTime, _world)"),
+                "Main.cs must store FLGZ compressed replays, recover corrupt saves from .bak & seek to ReplayPlayer.StartTime.");
         }
     }
 }

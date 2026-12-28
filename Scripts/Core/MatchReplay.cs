@@ -187,7 +187,7 @@ namespace ForsakenLords.Core
                 for (int i = 0; i < data.Frames.Count; i++)
                 {
                     string fJson = NetProtocol.SerializeSnapshot(data.Frames[i]);
-                    w.WriteStringValue(fJson);
+                    w.WriteRawValue(fJson);
                 }
                 w.WriteEndArray();
                 w.WriteEndObject();
@@ -232,6 +232,11 @@ namespace ForsakenLords.Core
         public static MatchReplayData? Deserialize(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) return null;
+            if (json.StartsWith("FLGZ:", StringComparison.Ordinal))
+            {
+                try { return DeserializeCompressed(Convert.FromBase64String(json.Substring(5))); }
+                catch { return null; }
+            }
             static float Fin(double v) => double.IsFinite(v) ? (float)v : 0f;
             try
             {
@@ -273,7 +278,7 @@ namespace ForsakenLords.Core
                 {
                     foreach (var ef in fEl.EnumerateArray())
                     {
-                        string? snapJson = ef.GetString();
+                        string? snapJson = ef.ValueKind == JsonValueKind.Object ? ef.GetRawText() : ef.GetString();
                         if (snapJson == null) continue;
                         var snap = NetProtocol.DeserializeSnapshot(snapJson);
                         if (snap != null) data.Frames.Add(snap);
@@ -295,14 +300,17 @@ namespace ForsakenLords.Core
         public float CurrentTime { get; private set; }
         public float Speed { get; set; } = 1.0f;
         public bool AutoRevealFog { get; set; } = true;
+        public float StartTime { get; }
         public float Duration { get; }
 
         public ReplayPlayer(MatchReplayData data)
         {
             Data = data;
+            StartTime = data.Frames.Count > 0 && float.IsFinite(data.Frames[0].ElapsedTime) ? Math.Max(0f, data.Frames[0].ElapsedTime) : 0f;
             float hdrDur = float.IsFinite(data.Header.DurationSec) && data.Header.DurationSec > 0f ? data.Header.DurationSec : 0f;
             float lastFrameT = data.Frames.Count > 0 && float.IsFinite(data.Frames[data.Frames.Count - 1].ElapsedTime) ? data.Frames[data.Frames.Count - 1].ElapsedTime : 0f;
-            Duration = Math.Max(hdrDur, lastFrameT);
+            Duration = Math.Max(StartTime, Math.Max(hdrDur, lastFrameT));
+            CurrentTime = StartTime;
         }
 
         private readonly Dictionary<int, NetUnitState> _nextByIdCache = new();
@@ -314,7 +322,7 @@ namespace ForsakenLords.Core
 
         public void Seek(float timeSec, SimulationWorld world)
         {
-            CurrentTime = Math.Clamp(timeSec, 0f, Math.Max(0f, Duration));
+            CurrentTime = Math.Clamp(timeSec, StartTime, Math.Max(StartTime, Duration));
             if (Data.Frames.Count == 0) return;
 
             if (!ReferenceEquals(_cachedWorld, world))
@@ -367,6 +375,7 @@ namespace ForsakenLords.Core
                         world.Map.TerrainDirty = true;
                         world.Map.FullTerrainRebuildNeeded = true;
                     }
+                    if (!AutoRevealFog) world.Map.ResetFog();
                 }
                 NetProtocol.ApplySnapshot(world, a, snapPositions: true);
                 _frameAPosCache.Clear();

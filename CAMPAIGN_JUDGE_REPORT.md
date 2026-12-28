@@ -1,6 +1,6 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.62.0`)
 
-> **Generated:** `2026-12-28 02:54:02` | **Wall Runtime:** `4.4s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
+> **Generated:** `2026-12-28 02:59:12` | **Wall Runtime:** `4.9s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
 
 ## Composite Playtest Score: **`90 / 100`**
 
@@ -13,7 +13,7 @@
 | Skirmish 3-Tier Matrix | `75%` Squire | 100 | Squire `3/4` • Lord `3/4` • Forsaken `4/4` |
 
 ### Skirmish 3-Tier Matrix Details
-- Squire TwinFords IronCrownvXenoHive: Playing 360s K=9/L=22 eKeep=100% pArmy=0 pW=0 pBld=14 pPop=0/41 T=1143 O=24
+- Squire TwinFords IronCrownvXenoHive: Playing 360s K=9/L=21 eKeep=100% pArmy=0 pW=1 pBld=15 pPop=1/46 T=1171 O=24
 - Squire TwinFords XenoHivevIronCrown: Victory 144s K=6/L=0 eKeep=0% pArmy=19 pW=10 pBld=11 pPop=31/39 T=88 O=66
 - Squire CrownBasin IronCrownvXenoHive: Victory 165s K=6/L=0 eKeep=0% pArmy=18 pW=8 pBld=12 pPop=26/26 T=10 O=200
 - Squire CrownBasin XenoHivevIronCrown: Victory 157s K=6/L=4 eKeep=0% pArmy=15 pW=11 pBld=12 pPop=26/44 T=67 O=88
@@ -92,15 +92,15 @@
 
 ## Compressed Retrospective Highlights (`judge_output/retrospectives/`)
 
-> **Total SSD Footprint:** **`325.8 KB`** / `10 MB` cap (raw `11897.0 KB` -> **`97.3%` gzip reduction**)
+> **Total SSD Footprint:** **`280.1 KB`** / `10 MB` cap (raw `5719.7 KB` -> **`95.1%` gzip reduction**)
 
 | Highlight | File | Mission | Diff | Outcome | Time | Raw | GZip | Saved |
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: |
-| Closest Victory | `highlight_closest_win.flrep.gz` | `M1` | Forsaken | `Victory` | 131s | 1924.2 KB | 55.1 KB | 97.1% |
-| Highest Action/Fun | `highlight_most_fun.flrep.gz` | `X8` | Veteran | `Victory` | 108s | 2497.5 KB | 72.5 KB | 97.1% |
-| Fastest Clear | `highlight_fastest.flrep.gz` | `M5` | Veteran | `Victory` | 34s | 1485.2 KB | 36.3 KB | 97.6% |
-| Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Forsaken | `Victory` | 113s | 2679.1 KB | 77.7 KB | 97.1% |
-| Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 3310.9 KB | 84.2 KB | 97.5% |
+| Closest Victory | `highlight_closest_win.flrep.gz` | `M1` | Forsaken | `Victory` | 131s | 934.5 KB | 47.6 KB | 94.9% |
+| Highest Action/Fun | `highlight_most_fun.flrep.gz` | `X8` | Veteran | `Victory` | 108s | 1211.4 KB | 65.1 KB | 94.6% |
+| Fastest Clear | `highlight_fastest.flrep.gz` | `M5` | Veteran | `Victory` | 34s | 709.1 KB | 30.3 KB | 95.7% |
+| Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Forsaken | `Victory` | 113s | 1299.1 KB | 69.8 KB | 94.6% |
+| Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1565.5 KB | 67.4 KB | 95.7% |
 
 ## Actionable Improvement Suggestions
 - Increase early-game neutral skirmish pickups and side-quest rewards to boost action density in the first 90 seconds.

@@ -1176,7 +1176,7 @@ namespace ForsakenLords
             {
                 if (_replayPlayer == null) return;
                 if (!_replayPlayer.Playing && _replayPlayer.CurrentTime >= _replayPlayer.Duration - 0.05f && _world != null)
-                    _replayPlayer.Seek(0f, _world);
+                    _replayPlayer.Seek(_replayPlayer.StartTime, _world);
                 _replayPlayer.Playing = !_replayPlayer.Playing;
             };
             _hud.OnReplayCycleSpeed += () =>
@@ -1894,7 +1894,7 @@ namespace ForsakenLords
             {
                 if (_inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch && _world != null && _world.Status == MatchStatus.Playing && _world.ElapsedTime >= 5f)
                     SaveGameToSlot(0, silent: true);
-                if (_lan.IsConnectedMatch) _lan.Disconnect();
+                if (_lan.IsHost || _lan.IsClient || _lan.IsSpectator) _lan.Disconnect();
                 SaveCurrentReplayIfMeaningful();
                 _inMatch = false; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
                 _replayPlayer = null; _replayFogMode = 0; _editorDragging = false; _editorStampKind = -1;
@@ -3050,7 +3050,8 @@ namespace ForsakenLords
         {
             if (_world == null || _inReplayMode || _inMapEditor || _replayRecorder.FrameCount < 2) return;
             _lastReplayData = _replayRecorder.FinalizeMatch(_world);
-            _profile.SaveLatestReplay(MatchReplayCodec.Serialize(_lastReplayData));
+            byte[] gz = MatchReplayCodec.SerializeCompressed(_lastReplayData, out _);
+            _profile.SaveLatestReplay("FLGZ:" + Convert.ToBase64String(gz));
         }
 
         private bool SaveGameToSlot(int slot, bool silent)
@@ -3087,8 +3088,18 @@ namespace ForsakenLords
             var loaded = WorldSaveCodec.Deserialize(json);
             if (loaded == null)
             {
+                string? bak = _profile.LoadMatchSlotBackup(slot);
+                if (!string.IsNullOrWhiteSpace(bak)) loaded = WorldSaveCodec.Deserialize(bak);
+            }
+            if (loaded == null)
+            {
                 _hud.ShowToast("Could not load save file.", new Color(1f, 0.46f, 0.36f));
                 return false;
+            }
+            if (_lan != null && (_lan.IsHost || _lan.IsClient || _lan.IsSpectator))
+            {
+                _lan.Disconnect();
+                _hud.SetSpectatorMode(false);
             }
             _localFaction = FactionId.Player;
             loaded.SimSpeed = (float.IsFinite(loaded.SimSpeed) && loaded.SimSpeed > 0.01f) ? Math.Clamp(loaded.SimSpeed, 0.5f, 2.0f) : 1.0f;
@@ -3148,7 +3159,7 @@ namespace ForsakenLords
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
             _camera.InputEnabled = true;
             _replayPlayer = new ReplayPlayer(data) { Playing = true, Speed = 1.0f };
-            _replayPlayer.Seek(0f, _world);
+            _replayPlayer.Seek(_replayPlayer.StartTime, _world);
             var kp = _world.GetKeep(FactionId.Player);
             if (kp != null) _camera.FocusWorldPosition(new Vector2(kp.Center.X + 180f, kp.Center.Y - 80f));
         }

@@ -278,10 +278,18 @@ namespace ForsakenLords.Core
             float window = Math.Clamp(ElapsedTime, 10f, 30f);
             return (int)MathF.Round(sum * (60f / window));
         }
-        public int PlayerTimberIncomePerMin => ComputeIncomePerMin(_playerTimberSamples);
-        public int PlayerOreIncomePerMin => ComputeIncomePerMin(_playerOreSamples);
-        public int EnemyTimberIncomePerMin => ComputeIncomePerMin(_enemyTimberSamples);
-        public int EnemyOreIncomePerMin => ComputeIncomePerMin(_enemyOreSamples);
+        private bool _syncedIncomeActive;
+        private int _syncedPTimberInc, _syncedPOreInc, _syncedETimberInc, _syncedEOreInc;
+        internal void ApplySyncedIncomePerMin(int pt, int po, int et, int eo)
+        {
+            _syncedIncomeActive = true;
+            _syncedPTimberInc = pt; _syncedPOreInc = po;
+            _syncedETimberInc = et; _syncedEOreInc = eo;
+        }
+        public int PlayerTimberIncomePerMin => _syncedIncomeActive ? _syncedPTimberInc : ComputeIncomePerMin(_playerTimberSamples);
+        public int PlayerOreIncomePerMin => _syncedIncomeActive ? _syncedPOreInc : ComputeIncomePerMin(_playerOreSamples);
+        public int EnemyTimberIncomePerMin => _syncedIncomeActive ? _syncedETimberInc : ComputeIncomePerMin(_enemyTimberSamples);
+        public int EnemyOreIncomePerMin => _syncedIncomeActive ? _syncedEOreInc : ComputeIncomePerMin(_enemyOreSamples);
         public int GetCombatArmyCount(FactionId faction)
         {
             int c = 0;
@@ -623,6 +631,7 @@ namespace ForsakenLords.Core
             public float EnemyWaveTimer;
             public int EnemyWaveIndex;
             public int EnemyAttackWaveCount;
+            public int EnemyArmyProducedCount;
             public float EnemyAttackCooldown;
             public int EnemyTowersUpgradedCount;
             public Vec2 EnemyRallyPos;
@@ -715,6 +724,7 @@ namespace ForsakenLords.Core
                 EnemyWaveTimer = _enemyWaveTimer,
                 EnemyWaveIndex = _enemyWaveIndex,
                 EnemyAttackWaveCount = _enemyAttackWaveCount,
+                EnemyArmyProducedCount = EnemyArmyProducedCount,
                 EnemyAttackCooldown = _enemyAttackCooldown,
                 EnemyTowersUpgradedCount = EnemyTowersUpgradedCount,
                 EnemyRallyPos = _enemyRallyPos,
@@ -786,6 +796,7 @@ namespace ForsakenLords.Core
             _enemyWaveTimer = st.EnemyWaveTimer;
             _enemyWaveIndex = st.EnemyWaveIndex;
             _enemyAttackWaveCount = st.EnemyAttackWaveCount;
+            EnemyArmyProducedCount = st.EnemyArmyProducedCount;
             _enemyAttackCooldown = st.EnemyAttackCooldown;
             EnemyTowersUpgradedCount = st.EnemyTowersUpgradedCount;
             _enemyRallyPos = st.EnemyRallyPos;
@@ -9520,7 +9531,7 @@ namespace ForsakenLords.Core
                 totalEnemyCombat++;
                 float dRally = Vec2.Distance(u.Position, _enemyRallyPos);
                 if (u.State == UnitState.Idle && !u.AttackMoveTarget.HasValue && !u.IsHero && !u.IsBurrowed && dRally > 220f
-                    && (Vec2.Distance(u.Position, eKeep.Center) <= 520f || FindNearestHostileBuilding(FactionId.Enemy, u.Position, 260f) == null))
+                    && (Vec2.Distance(u.Position, eKeep.Center) <= 520f || (Difficulty != SkirmishDifficulty.Squire && FindNearestHostileBuilding(FactionId.Enemy, u.Position, 260f) == null)))
                     IssueUnitAttackMove(u.Id, _enemyRallyPos);
                 if (dRally <= 360f && u.State is UnitState.Idle or UnitState.Moving)
                     stagedCount++;

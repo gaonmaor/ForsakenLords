@@ -150,6 +150,14 @@ namespace ForsakenLords.Core
         public bool HasAttackGround { get; set; }
         public float AttackGroundX { get; set; }
         public float AttackGroundY { get; set; }
+        public bool HasAttackMove { get; set; }
+        public float AttackMoveX { get; set; }
+        public float AttackMoveY { get; set; }
+        public int TargetUnitId { get; set; } = -1;
+        public int TargetBuildingId { get; set; } = -1;
+        public float WarcallerAuraTimer { get; set; }
+        public bool HasLieutenantAura { get; set; }
+        public float SummonLifeRemaining { get; set; }
         public string WaypointsCsv { get; set; } = "";
     }
 
@@ -307,6 +315,7 @@ namespace ForsakenLords.Core
         public float EnemyAlertY { get; set; }
         public int EnemyAlertCategory { get; set; }
         public string DepletedTilesCsv { get; set; } = "";
+        public string IncomePerMinCsv { get; set; } = "";
         public List<NetCommanderState> Commanders { get; } = new();
         public List<NetFallenHeroState> PlayerFallenHeroes { get; } = new();
         public List<NetFallenHeroState> EnemyFallenHeroes { get; } = new();
@@ -388,6 +397,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("epu", s.EnemyPopUsed);
                 w.WriteNumber("epc", s.EnemyPopCap);
                 w.WriteNumber("ekt", s.EnemyKeepTier);
+                if (!string.IsNullOrEmpty(s.IncomePerMinCsv)) w.WriteString("inc", s.IncomePerMinCsv);
 
                 w.WriteStartArray("u");
                 for (int i = 0; i < s.Units.Count; i++)
@@ -464,6 +474,16 @@ namespace ForsakenLords.Core
                         w.WriteNumber("agx", MathF.Round(u.AttackGroundX, 1));
                         w.WriteNumber("agy", MathF.Round(u.AttackGroundY, 1));
                     }
+                    if (u.HasAttackMove)
+                    {
+                        w.WriteNumber("amx", MathF.Round(u.AttackMoveX, 1));
+                        w.WriteNumber("amy", MathF.Round(u.AttackMoveY, 1));
+                    }
+                    if (u.TargetUnitId >= 0) w.WriteNumber("tu", u.TargetUnitId);
+                    if (u.TargetBuildingId >= 0) w.WriteNumber("tbi", u.TargetBuildingId);
+                    if (u.WarcallerAuraTimer > 0.05f) w.WriteNumber("wat", MathF.Round(u.WarcallerAuraTimer, 2));
+                    if (u.HasLieutenantAura) w.WriteBoolean("hla", true);
+                    if (u.IsSummoned && u.SummonLifeRemaining > 0.05f) w.WriteNumber("slr", MathF.Round(u.SummonLifeRemaining, 2));
                     if (!string.IsNullOrEmpty(u.WaypointsCsv)) w.WriteString("wp", u.WaypointsCsv);
                     w.WriteEndObject();
                 }
@@ -699,7 +719,8 @@ namespace ForsakenLords.Core
                 EnemyAlertX = r.TryGetProperty("ealx", out var ealxEl) ? (float)ealxEl.GetDouble() : 0f,
                 EnemyAlertY = r.TryGetProperty("ealy", out var ealyEl) ? (float)ealyEl.GetDouble() : 0f,
                 EnemyAlertCategory = r.TryGetProperty("ealc", out var ealcEl) ? ealcEl.GetInt32() : 0,
-                DepletedTilesCsv = r.TryGetProperty("dt", out var dtEl) ? (dtEl.GetString() ?? "") : ""
+                DepletedTilesCsv = r.TryGetProperty("dt", out var dtEl) ? (dtEl.GetString() ?? "") : "",
+                IncomePerMinCsv = r.TryGetProperty("inc", out var incEl) ? (incEl.GetString() ?? "") : ""
             };
             if (r.TryGetProperty("cmd", out var cmdArr))
             {
@@ -801,6 +822,14 @@ namespace ForsakenLords.Core
                     HasAttackGround = eu.TryGetProperty("agx", out var agxEl) && eu.TryGetProperty("agy", out var agyEl),
                     AttackGroundX = eu.TryGetProperty("agx", out var agxv) ? (float)agxv.GetDouble() : 0f,
                     AttackGroundY = eu.TryGetProperty("agy", out var agyv) ? (float)agyv.GetDouble() : 0f,
+                    HasAttackMove = eu.TryGetProperty("amx", out var amxEl) && eu.TryGetProperty("amy", out var amyEl),
+                    AttackMoveX = eu.TryGetProperty("amx", out var amxv) ? (float)amxv.GetDouble() : 0f,
+                    AttackMoveY = eu.TryGetProperty("amy", out var amyv) ? (float)amyv.GetDouble() : 0f,
+                    TargetUnitId = eu.TryGetProperty("tu", out var tuEl) ? tuEl.GetInt32() : -1,
+                    TargetBuildingId = eu.TryGetProperty("tbi", out var tbiEl) ? tbiEl.GetInt32() : -1,
+                    WarcallerAuraTimer = eu.TryGetProperty("wat", out var watEl) ? (float)watEl.GetDouble() : 0f,
+                    HasLieutenantAura = eu.TryGetProperty("hla", out var hlaEl) && hlaEl.GetBoolean(),
+                    SummonLifeRemaining = eu.TryGetProperty("slr", out var slrEl) ? (float)slrEl.GetDouble() : 0f,
                     WaypointsCsv = eu.TryGetProperty("wp", out var wpEl) ? (wpEl.GetString() ?? "") : ""
                 });
             }
@@ -958,7 +987,8 @@ namespace ForsakenLords.Core
                 EnemyAlertX = w.GetAlertState(FactionId.Enemy).Position.X,
                 EnemyAlertY = w.GetAlertState(FactionId.Enemy).Position.Y,
                 EnemyAlertCategory = (int)w.GetAlertState(FactionId.Enemy).Category,
-                DepletedTilesCsv = FormatIntListCsv(w.Map.DepletedTileIndices)
+                DepletedTilesCsv = FormatIntListCsv(w.Map.DepletedTileIndices),
+                IncomePerMinCsv = $"{w.PlayerTimberIncomePerMin},{w.PlayerOreIncomePerMin},{w.EnemyTimberIncomePerMin},{w.EnemyOreIncomePerMin}"
             };
             for (int i = 0; i < w.Commanders.Count; i++)
             {
@@ -1095,6 +1125,14 @@ namespace ForsakenLords.Core
                     HasAttackGround = u.AttackGroundTarget.HasValue,
                     AttackGroundX = u.AttackGroundTarget?.X ?? 0f,
                     AttackGroundY = u.AttackGroundTarget?.Y ?? 0f,
+                    HasAttackMove = u.AttackMoveTarget.HasValue,
+                    AttackMoveX = u.AttackMoveTarget?.X ?? 0f,
+                    AttackMoveY = u.AttackMoveTarget?.Y ?? 0f,
+                    TargetUnitId = u.TargetUnitId,
+                    TargetBuildingId = u.TargetBuildingId,
+                    WarcallerAuraTimer = u.WarcallerAuraTimer,
+                    HasLieutenantAura = u.HasLieutenantAura,
+                    SummonLifeRemaining = u.IsSummoned ? u.SummonLifeRemaining : 0f,
                     WaypointsCsv = FormatWaypointsCsv(u.WaypointQueue)
                 });
             }
@@ -1209,6 +1247,12 @@ namespace ForsakenLords.Core
                     existing.MilitiaTimer = su.MilitiaTimer;
                     existing.AutoCastEnabled = su.AutoCastEnabled;
                     existing.IsSummoned = su.IsSummoned;
+                    existing.SummonLifeRemaining = su.SummonLifeRemaining;
+                    existing.WarcallerAuraTimer = su.WarcallerAuraTimer;
+                    existing.HasLieutenantAura = su.HasLieutenantAura;
+                    existing.TargetUnitId = su.TargetUnitId;
+                    existing.TargetBuildingId = su.TargetBuildingId;
+                    existing.AttackMoveTarget = su.HasAttackMove ? new Vec2(su.AttackMoveX, su.AttackMoveY) : null;
                     existing.CarriedResourceKind = (TileKind)su.CarriedResourceKind;
                     existing.CarriedAmount = su.CarriedAmount;
                     existing.HeroLineage = (HeroLineage)su.HeroLineage;
@@ -1325,7 +1369,13 @@ namespace ForsakenLords.Core
                         PatrolAnchorA = su.IsPatrolling ? new Vec2(su.PatrolAX, su.PatrolAY) : null,
                         PatrolAnchorB = su.IsPatrolling ? new Vec2(su.PatrolBX, su.PatrolBY) : null,
                         IsSleeping = su.IsSleeping,
-                        AttackGroundTarget = su.HasAttackGround ? new Vec2(su.AttackGroundX, su.AttackGroundY) : null
+                        AttackGroundTarget = su.HasAttackGround ? new Vec2(su.AttackGroundX, su.AttackGroundY) : null,
+                        AttackMoveTarget = su.HasAttackMove ? new Vec2(su.AttackMoveX, su.AttackMoveY) : null,
+                        TargetUnitId = su.TargetUnitId,
+                        TargetBuildingId = su.TargetBuildingId,
+                        WarcallerAuraTimer = su.WarcallerAuraTimer,
+                        HasLieutenantAura = su.HasLieutenantAura,
+                        SummonLifeRemaining = su.SummonLifeRemaining
                     };
                     ApplyWaypointsCsv(su.WaypointsCsv, nu.WaypointQueue);
                     if (su.AttackDamage > 0f) nu.AttackDamage = su.AttackDamage;
@@ -1596,6 +1646,16 @@ namespace ForsakenLords.Core
                     LifeRemaining = 0.25f
                 });
             }
+            if (!string.IsNullOrEmpty(s.IncomePerMinCsv))
+            {
+                var inc = ParseUnitIdsCsv(s.IncomePerMinCsv);
+                if (inc.Count >= 4) w.ApplySyncedIncomePerMin(inc[0], inc[1], inc[2], inc[3]);
+            }
+            w.RefreshPopulation();
+            w.Player.PopUsed = s.PlayerPopUsed;
+            w.Player.PopCap = s.PlayerPopCap;
+            w.Enemy.PopUsed = s.EnemyPopUsed;
+            w.Enemy.PopCap = s.EnemyPopCap;
         }
 
         public static bool ApplyCommandToWorld(SimulationWorld w, FactionId senderFaction, NetCommandMsg cmd)

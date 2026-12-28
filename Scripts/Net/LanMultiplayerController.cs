@@ -373,6 +373,13 @@ namespace ForsakenLords.Net
             RpcId(1, MethodName.RpcSubmitCommand, json);
         }
 
+        public override void _ExitTree()
+        {
+            Disconnect();
+            try { _udpListen?.Close(); } catch { }
+            _udpListen = null;
+        }
+
         private void HandlePeerConnected(long id)
         {
             if (!IsHost) return;
@@ -391,13 +398,27 @@ namespace ForsakenLords.Net
             if (IsHost && pid != ConnectedPeerId) return;
             SetStatus($"Peer #{id} disconnected.");
             bool wasInLobby = IsInLobby;
+            if (IsHost && wasInLobby)
+            {
+                ConnectedPeerId = -1;
+                LocalReady = false;
+                RivalReady = false;
+                BroadcastLobbyState();
+                BroadcastChat("Lobby", "Rival left the lobby.");
+                return;
+            }
             IsConnectedMatch = false;
-            IsInLobby = IsHost && wasInLobby;
+            IsInLobby = false;
             LocalReady = false;
             RivalReady = false;
             ConnectedPeerId = -1;
             OnPeerDisconnected?.Invoke();
-            if (!IsHost && _peer != null)
+            if (IsHost)
+            {
+                Disconnect();
+                return;
+            }
+            if (_peer != null)
             {
                 _peer.Close();
                 _peer = null;

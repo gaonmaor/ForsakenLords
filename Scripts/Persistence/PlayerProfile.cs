@@ -320,8 +320,8 @@ namespace ForsakenLords.Persistence
                 {
                     if (json.Length > 2_000_000) return false;
                     string escaped = EscapeJsString(json);
-                    JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SlotKey(slot)}','{escaped}');");
-                    return true;
+                    var res = JavaScriptBridge.Eval($"window.__flStorageSet?window.__flStorageSet('{SlotKey(slot)}','{escaped}'):false;");
+                    return res.VariantType == Variant.Type.Bool && res.AsBool();
                 }
                 string path = SlotPath(slot);
                 string? dir = Path.GetDirectoryName(path);
@@ -359,6 +359,20 @@ namespace ForsakenLords.Persistence
                         return bak;
                 }
                 return null;
+            }
+            catch { return null; }
+        }
+
+        public string? LoadMatchSlotBackup(int slot)
+        {
+            if (IsWeb) return null;
+            slot = Math.Clamp(slot, 0, SaveSlotCount - 1);
+            try
+            {
+                string bakPath = SlotPath(slot) + ".bak";
+                if (!File.Exists(bakPath)) return null;
+                string bak = File.ReadAllText(bakPath);
+                return !string.IsNullOrWhiteSpace(bak) ? bak : null;
             }
             catch { return null; }
         }

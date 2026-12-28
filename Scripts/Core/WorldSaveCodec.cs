@@ -89,7 +89,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("mp", meta.MapPreset);
                 w.WriteNumber("pr", meta.PlayerRace);
                 w.WriteNumber("er", meta.EnemyRace);
-                w.WriteNumber("el", MathF.Round(meta.ElapsedSec, 2));
+                w.WriteNumber("el", float.IsFinite(meta.ElapsedSec) ? MathF.Round(Math.Max(0f, meta.ElapsedSec), 2) : 0f);
                 w.WriteNumber("au", meta.AliveUnits);
                 w.WriteNumber("sw", meta.SurvivalWave);
                 w.WriteNumber("mid", meta.MissionId);
@@ -179,6 +179,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("ewt", st.EnemyWaveTimer);
                 w.WriteNumber("ewi", st.EnemyWaveIndex);
                 w.WriteNumber("eawc", st.EnemyAttackWaveCount);
+                w.WriteNumber("eapc", st.EnemyArmyProducedCount);
                 w.WriteNumber("eacd", st.EnemyAttackCooldown);
                 w.WriteNumber("etuc", st.EnemyTowersUpgradedCount);
                 w.WriteNumber("erx", st.EnemyRallyPos.X);
@@ -683,7 +684,7 @@ namespace ForsakenLords.Core
                 using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
                 int fv = root.TryGetProperty("fv", out var fvEl) ? fvEl.GetInt32() : FormatVersion;
-                if (fv < 1 || fv > FormatVersion + 1) return null;
+                if (fv < 1 || fv > FormatVersion) return null;
                 var we = root.GetProperty("w");
                 var me = root.GetProperty("map");
 
@@ -737,6 +738,7 @@ namespace ForsakenLords.Core
                 map.FogDirty = true;
 
                 float rawSpd = (float)we.GetProperty("speed").GetDouble();
+                float rawElapsed = (float)we.GetProperty("elapsed").GetDouble();
                 var world = new SimulationWorld(
                     map,
                     seed,
@@ -745,7 +747,7 @@ namespace ForsakenLords.Core
                     we.GetProperty("cmc").GetString() ?? "")
                 {
                     Status = (MatchStatus)we.GetProperty("status").GetInt32(),
-                    ElapsedTime = (float)we.GetProperty("elapsed").GetDouble(),
+                    ElapsedTime = float.IsFinite(rawElapsed) ? Math.Max(0f, rawElapsed) : 0f,
                     SimSpeed = (float.IsFinite(rawSpd) && rawSpd > 0.01f) ? Math.Clamp(rawSpd, 0.5f, 2.0f) : 1.0f,
                     DisableEnemyAi = we.GetProperty("noAi").GetBoolean()
                 };
@@ -815,6 +817,7 @@ namespace ForsakenLords.Core
                     EnemyWaveTimer = (float)we.GetProperty("ewt").GetDouble(),
                     EnemyWaveIndex = we.GetProperty("ewi").GetInt32(),
                     EnemyAttackWaveCount = we.TryGetProperty("eawc", out var eawcEl) ? eawcEl.GetInt32() : 0,
+                    EnemyArmyProducedCount = we.TryGetProperty("eapc", out var eapcEl) ? Math.Max(0, eapcEl.GetInt32()) : 0,
                     EnemyAttackCooldown = we.TryGetProperty("eacd", out var eacdEl) ? (float)eacdEl.GetDouble() : 0f,
                     EnemyTowersUpgradedCount = we.TryGetProperty("etuc", out var etucEl) ? etucEl.GetInt32() : 0,
                     EnemyRallyPos = (we.TryGetProperty("erx", out var erxEl) && we.TryGetProperty("ery", out var eryEl)) ? new Vec2((float)erxEl.GetDouble(), (float)eryEl.GetDouble()) : Vec2.Zero,
@@ -858,18 +861,19 @@ namespace ForsakenLords.Core
                     EnemyRelicsCollectedCount = we.TryGetProperty("ercc", out var erccEl) ? erccEl.GetInt32() : 0,
                     EnemyTotalDamageDealt = we.TryGetProperty("etdd", out var etddEl) ? (float)etddEl.GetDouble() : 0f
                 };
-                if (we.TryGetProperty("lut", out var lutEl) && lutEl.ValueKind == JsonValueKind.Array)
-                { var a = new int[Math.Max(40, lutEl.GetArrayLength())]; int idx = 0; foreach (var x in lutEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerUnitsTrained = a; }
-                if (we.TryGetProperty("lul", out var lulEl) && lulEl.ValueKind == JsonValueKind.Array)
-                { var a = new int[Math.Max(40, lulEl.GetArrayLength())]; int idx = 0; foreach (var x in lulEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerUnitsLost = a; }
-                if (we.TryGetProperty("luk", out var lukEl) && lukEl.ValueKind == JsonValueKind.Array)
-                { var a = new int[Math.Max(40, lukEl.GetArrayLength())]; int idx = 0; foreach (var x in lukEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerKills = a; }
-                if (we.TryGetProperty("elut", out var elutEl) && elutEl.ValueKind == JsonValueKind.Array)
-                { var a = new int[Math.Max(40, elutEl.GetArrayLength())]; int idx = 0; foreach (var x in elutEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.EnemyUnitsTrained = a; }
-                if (we.TryGetProperty("elul", out var elulEl) && elulEl.ValueKind == JsonValueKind.Array)
-                { var a = new int[Math.Max(40, elulEl.GetArrayLength())]; int idx = 0; foreach (var x in elulEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.EnemyUnitsLost = a; }
-                if (we.TryGetProperty("eluk", out var elukEl) && elukEl.ValueKind == JsonValueKind.Array)
-                { var a = new int[Math.Max(40, elukEl.GetArrayLength())]; int idx = 0; foreach (var x in elukEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.EnemyKills = a; }
+                static int[] ReadCappedLedger(JsonElement arr)
+                {
+                    var a = new int[40];
+                    int idx = 0;
+                    foreach (var x in arr.EnumerateArray()) { if (idx >= 40) break; a[idx++] = Math.Max(0, x.GetInt32()); }
+                    return a;
+                }
+                if (we.TryGetProperty("lut", out var lutEl) && lutEl.ValueKind == JsonValueKind.Array) st.PlayerUnitsTrained = ReadCappedLedger(lutEl);
+                if (we.TryGetProperty("lul", out var lulEl) && lulEl.ValueKind == JsonValueKind.Array) st.PlayerUnitsLost = ReadCappedLedger(lulEl);
+                if (we.TryGetProperty("luk", out var lukEl) && lukEl.ValueKind == JsonValueKind.Array) st.PlayerKills = ReadCappedLedger(lukEl);
+                if (we.TryGetProperty("elut", out var elutEl) && elutEl.ValueKind == JsonValueKind.Array) st.EnemyUnitsTrained = ReadCappedLedger(elutEl);
+                if (we.TryGetProperty("elul", out var elulEl) && elulEl.ValueKind == JsonValueKind.Array) st.EnemyUnitsLost = ReadCappedLedger(elulEl);
+                if (we.TryGetProperty("eluk", out var elukEl) && elukEl.ValueKind == JsonValueKind.Array) st.EnemyKills = ReadCappedLedger(elukEl);
                 foreach (var ce in we.GetProperty("camps").EnumerateArray())
                     st.CampStates.Add((new Vec2((float)ce[0].GetDouble(), (float)ce[1].GetDouble()), ce[2].GetBoolean()));
                 if (we.TryGetProperty("tl", out var tlEl) && tlEl.ValueKind == JsonValueKind.Array)
@@ -896,8 +900,8 @@ namespace ForsakenLords.Core
                         Faction = (FactionId)be.GetProperty("f").GetInt32(),
                         Type = (BuildingType)be.GetProperty("t").GetInt32(),
                         TileOrigin = new Int2(be.GetProperty("ox").GetInt32(), be.GetProperty("oy").GetInt32()),
-                        WidthTiles = be.GetProperty("wt").GetInt32(),
-                        HeightTiles = be.GetProperty("ht").GetInt32(),
+                        WidthTiles = Math.Clamp(be.GetProperty("wt").GetInt32(), 1, 6),
+                        HeightTiles = Math.Clamp(be.GetProperty("ht").GetInt32(), 1, 6),
                         Center = new Vec2((float)be.GetProperty("cx").GetDouble(), (float)be.GetProperty("cy").GetDouble()),
                         Hp = (float)be.GetProperty("hp").GetDouble(),
                         MaxHp = (float)be.GetProperty("mhp").GetDouble(),
@@ -1171,7 +1175,7 @@ namespace ForsakenLords.Core
                         TargetBuildingId = pe.GetProperty("tb").GetInt32(),
                         FallbackTarget = new Vec2((float)pe.GetProperty("fx").GetDouble(), (float)pe.GetProperty("fy").GetDouble()),
                         Speed = (float)pe.GetProperty("sp").GetDouble(),
-                        Amount = (float)pe.GetProperty("amt").GetDouble(),
+                        Amount = float.IsFinite((float)pe.GetProperty("amt").GetDouble()) ? Math.Max(0f, (float)pe.GetProperty("amt").GetDouble()) : 0f,
                         SplashRadius = (float)pe.GetProperty("sr").GetDouble(),
                         BuildingDamageMult = (float)pe.GetProperty("bdm").GetDouble(),
                         AppliesSlow = pe.GetProperty("sl").GetBoolean(),
