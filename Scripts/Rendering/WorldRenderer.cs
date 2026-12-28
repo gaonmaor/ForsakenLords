@@ -5467,8 +5467,13 @@ namespace ForsakenLords.Rendering
                 UnitEntity? followU = (b.RallyTargetUnitId >= 0 && _world != null) ? _world.GetUnit(b.RallyTargetUnitId) : null;
                 if (followU != null && (!followU.IsAlive || followU.IsHiddenInside || followU.Faction != LocalFaction)) followU = null;
                 Vector2 rp = followU != null ? new Vector2(followU.Position.X, followU.Position.Y) : new Vector2(b.RallyPoint.X, b.RallyPoint.Y);
-                bool isResRally = followU == null && b.RallyResourceTile.HasValue && _world != null;
-                bool isOre = isResRally && _world!.Map.GetTile(b.RallyResourceTile!.Value.X, b.RallyResourceTile.Value.Y) == TileKind.OreVein;
+                TileKind rallyTileKind = (followU == null && b.RallyResourceTile.HasValue && _world != null)
+                    ? _world.Map.GetTile(b.RallyResourceTile.Value.X, b.RallyResourceTile.Value.Y)
+                    : TileKind.Grass;
+                bool isResRally = followU == null && b.RallyResourceTile.HasValue && _world != null
+                    && (rallyTileKind == TileKind.OreVein || rallyTileKind == TileKind.Forest)
+                    && _world.Map.GetResource(b.RallyResourceTile.Value.X, b.RallyResourceTile.Value.Y) > 0;
+                bool isOre = isResRally && rallyTileKind == TileKind.OreVein;
                 Color lineCol = followU != null ? new Color(0.38f, 0.92f, 1f, 0.86f) : (isResRally ? (isOre ? new Color(1f, 0.84f, 0.24f, 0.88f) : new Color(0.38f, 0.92f, 0.44f, 0.88f)) : new Color(1f, 0.86f, 0.34f, 0.70f));
                 Color flagCol = followU != null ? new Color(0.32f, 0.88f, 1f, 0.96f) : (isResRally ? (isOre ? new Color(1f, 0.78f, 0.16f, 0.96f) : new Color(0.28f, 0.86f, 0.38f, 0.96f)) : new Color(0.32f, 0.72f, 1f, 0.95f));
                 Vector2 delta = rp - c;

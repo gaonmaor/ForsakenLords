@@ -2311,17 +2311,10 @@ namespace ForsakenLords
                     _audio.PlayUiClick();
                     return;
                 }
-                var u = _world?.GetUnit(uid);
-                if (u == null || !u.IsAlive || !u.IsWorker) return;
-                u.AssignedDuty = duty;
-                u.ManualDutyOverride = duty != WorkerDuty.Auto;
-                u.HoldManualPosition = false;
-                u.ManualMoveTarget = null;
-                u.TargetTile = null;
-                u.TargetBuildingId = -1;
-                u.State = UnitState.Idle;
+                if (_world == null || !_world.SetWorkerDuty(uid, duty)) return;
+                var u = _world.GetUnit(uid);
                 _audio.PlayUiClick();
-                _renderer.SpawnCommandPing(new Vector2(u.Position.X, u.Position.Y), new Color(0.55f, 0.94f, 0.48f));
+                if (u != null) _renderer.SpawnCommandPing(new Vector2(u.Position.X, u.Position.Y), new Color(0.55f, 0.94f, 0.48f));
             };
             _hud.OnSelectMapPreset += mp => { _profile.Data.LastMapPreset = (int)mp; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnSelectDifficulty += d => { _profile.Data.LastDifficulty = (int)d; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
@@ -2478,8 +2471,15 @@ namespace ForsakenLords
             _hud.OnToggleAutoTrain += () =>
             {
                 if (_world == null) return;
-                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleAutoTrain }); _audio.PlayUiClick(); return; }
-                var k = _world.GetKeep(_localFaction);
+                BuildingEntity? k = null;
+                if (_selectedBuildingId >= 0)
+                {
+                    var sb = _world.GetBuilding(_selectedBuildingId);
+                    if (sb != null && sb.IsAlive && sb.Faction == _localFaction && sb.Type is BuildingType.Keep or BuildingType.Overhive)
+                        k = sb;
+                }
+                k ??= _world.GetKeep(_localFaction);
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleAutoTrain, EntityId = k?.Id ?? -1 }); _audio.PlayUiClick(); return; }
                 if (k != null) { _world.ToggleAutoTrain(k.Id); _audio.PlayUiClick(); }
             };
             _hud.OnCallToArms += () =>
@@ -4885,7 +4885,8 @@ namespace ForsakenLords
                 {
                     if (_selectedUnitIds.Count > 1)
                     {
-                        if (!bld.IsConstructed || bld.Hp < bld.MaxHp)
+                        bool canWorkBld = (!bld.IsConstructed && !bld.IsMorphing) || (bld.IsConstructed && !bld.Spec.IsOrganic && bld.Hp < bld.MaxHp);
+                        if (canWorkBld)
                         {
                             int sentB = 0;
                             for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
@@ -4926,7 +4927,8 @@ namespace ForsakenLords
                     if (_selectedUnitId >= 0)
                     {
                         var selU = _world.GetUnit(_selectedUnitId);
-                        if (selU != null && selU.IsAlive && selU.IsWorker && (!bld.IsConstructed || bld.Hp < bld.MaxHp))
+                        bool canWorkSelBld = (!bld.IsConstructed && !bld.IsMorphing) || (bld.IsConstructed && !bld.Spec.IsOrganic && bld.Hp < bld.MaxHp);
+                        if (selU != null && selU.IsAlive && selU.IsWorker && canWorkSelBld)
                         {
                             if (IsLanClient)
                             {
@@ -5379,7 +5381,7 @@ namespace ForsakenLords
                         _hud.ShowToast(hostileU.Spec.IsFlying ? "Melee units cannot hit flying units" : "Selected units cannot attack that target", new Color(1f, 0.56f, 0.34f));
                         return;
                     }
-                    if (bld != null && bld.Faction == _localFaction && (!bld.IsConstructed || bld.Hp < bld.MaxHp))
+                    if (bld != null && bld.Faction == _localFaction && ((!bld.IsConstructed && !bld.IsMorphing) || (bld.IsConstructed && !bld.Spec.IsOrganic && bld.Hp < bld.MaxHp)))
                     {
                         int sentB = 0;
                         UnitEntity? voiceW = null;
@@ -5561,7 +5563,7 @@ namespace ForsakenLords
                     {
                         if (bld != null && bld.Faction == _localFaction)
                         {
-                            if (!bld.IsConstructed || bld.Hp < bld.MaxHp)
+                            if ((!bld.IsConstructed && !bld.IsMorphing) || (bld.IsConstructed && !bld.Spec.IsOrganic && bld.Hp < bld.MaxHp))
                             {
                                 if (IsLanClient)
                                 {

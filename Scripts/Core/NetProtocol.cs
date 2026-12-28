@@ -2139,16 +2139,8 @@ namespace ForsakenLords.Core
                     {
                         if (!Enum.IsDefined((WorkerDuty)cmd.IntArg)) return false;
                         var u = w.GetUnit(cmd.EntityId);
-                        if (u == null || !u.IsAlive || u.Faction != senderFaction || !u.IsWorker) return false;
-                        var duty = (WorkerDuty)cmd.IntArg;
-                        u.AssignedDuty = duty;
-                        u.ManualDutyOverride = duty != WorkerDuty.Auto;
-                        u.HoldManualPosition = false;
-                        u.ManualMoveTarget = null;
-                        u.TargetTile = null;
-                        u.TargetBuildingId = -1;
-                        u.State = UnitState.Idle;
-                        return true;
+                        if (u == null || !u.IsAlive || u.Faction != senderFaction) return false;
+                        return w.SetWorkerDuty(u.Id, (WorkerDuty)cmd.IntArg);
                     }
                 case NetCmdKind.SendUnitToBuilding:
                     {

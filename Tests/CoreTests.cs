@@ -547,6 +547,7 @@ namespace ForsakenLords.Tests
             Run("v1.70.0 Wave-58B: SpineCrawler/BroodQueen burrow detection, Xeno Hero CDR stack floor (0.38), live Building HP & Shield/Broodlord chips, Colorblind Shield strip, Detected Lurker badge, true Bombard splash, Tower upgrade glow, Bestiary/Relics/Tooltip parity & Judge v6 Stages 126-128", TestV170Wave58BRenderingBalanceHudAndCodexFixes);
             Run("v1.70.0 Wave-58A: LAN GroupOrder RPC preserves Companies/Formations, New-Co Lieutenant fallback, Key.P expansion routing, NetUnitState ManualMove/TargetTile/Velocity/EvolutionStats, NetSnapshot Timeline/Survival/Campaign sync, Replay sim-time/Velocity/backward-scrub/DrainEvents & SaveCodec Wave-55A AI/CampGuardIds/WarcallerAura", TestV170Wave58ALanGroupOrderReplayAndSaveCodecFidelity);
             Run("v1.70.0 Wave-59B: Mobile WASM stuck hover popover fix, RtsHud focus-loss/scroll-drag & 10Hz voice poll + Tech hash guard, WorldRenderer pre-alloc view cull + dirty shader uniforms + _animTime wrap, terrain textureGrad, WebAudio 96-LRU + pendingNarrationLoads + ambience ramp, FoW CallToArms bell & Replay music/pinch-cancel", TestV170Wave59BWebAudioShadersPerfAndMobileFixes);
+            Run("v1.70.0 Wave-59A: Supply-block never freezes Keep upgrades, SetWorkerDuty refunds EnteringTraining, blocked building/tile cooldown + perimeter preserve, cargo preserved on gather/Dojo, FoW & enemy-unit placement guard + blueprint vision cap, Multi-Keep AutoTrain, Militia no AutoTrain spam, Xeno LAN Overhive deposit, Raid-safe AutoRepair & Resource rally hop/non-lock", TestV170Wave59AEconomyWorkerDojoPlacementAndPopCapFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -14130,6 +14131,101 @@ namespace ForsakenLords.Tests
                 && main.Contains("bool matchOrReplayAudio = _inMatch || _inReplayMode;")
                 && main.Contains("_hud.IsTouchDevice = _isTouchDevice;"),
                 "Main must remove dead need_ore voice, enable battle music/ambience in Replay Theater, and forward IsTouchDevice to RtsHud.");
+        }
+
+        private static void TestV170Wave59AEconomyWorkerDojoPlacementAndPopCapFixes()
+        {
+            // 1. Supply-blocked Keep still completes active Keep Tier Upgrade (zero deadlock!)
+            var w = new SimulationWorld(5901, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            w.Player.Timber = 2000; w.Player.Ore = 2000;
+            var pk = w.GetKeep(FactionId.Player)!;
+            Assert(w.QueuePeasant(pk.Id), "QueuePeasant must succeed.");
+            Assert(w.ResearchUpgrade(FactionId.Player, UpgradeKind.KeepTierUpgrade), "KeepTierUpgrade must start.");
+            // Force supply-block by spawning units up to PopCap and letting queue reach 0s
+            for (int si = 0; si < 30 && w.Player.AliveUnits < w.Player.PopCap; si++)
+            {
+                w.SpawnUnit(FactionId.Player, UnitType.Footman, pk.Center + new Vec2(90f, 0f));
+                w.RefreshPopulation();
+            }
+            pk.CurrentTrainTimer = 0.05f;
+            float upgBefore = pk.UpgradeTimer;
+            StepSeconds(w, 1.5f, 0.1f);
+            Assert(pk.UpgradeTimer < upgBefore - 1.0f, $"Supply-blocked Keep must keep ticking ActiveUpgrade (before={upgBefore:F2}, after={pk.UpgradeTimer:F2}).");
+
+            // 2. SetWorkerDuty refunds 100% when EnteringTraining & rejects TrainingInside
+            var w2 = new SimulationWorld(5902, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            w2.Player.Timber = 1000; w2.Player.Ore = 1000;
+            var pk2 = w2.GetKeep(FactionId.Player)!;
+            var bar2 = w2.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk2.TileOrigin.X + 5, pk2.TileOrigin.Y), true);
+            var p2 = w2.Units.First(u => u.Faction == FactionId.Player && u.IsWorker);
+            p2.Position = pk2.Center + new Vec2(-80f, 0f);
+            p2.CarriedAmount = 14; p2.CarriedResourceKind = TileKind.OreVein;
+            int ore0 = w2.Player.Ore, timb0 = w2.Player.Timber;
+            Assert(w2.SendUnitToBuilding(p2.Id, bar2.Id), "SendUnitToBuilding must succeed.");
+            Assert(p2.State == UnitState.EnteringTraining && p2.CarriedAmount == 14, "EnteringTraining must preserve worker cargo until graduation.");
+            Assert(w2.SetWorkerDuty(p2.Id, WorkerDuty.MineOre), "SetWorkerDuty must succeed on EnteringTraining worker.");
+            Assert(w2.Player.Ore == ore0 && w2.Player.Timber == timb0 && p2.CarriedAmount == 14,
+                $"SetWorkerDuty on EnteringTraining must refund 100% Dojo cost and keep cargo (ore={w2.Player.Ore}/{ore0}, cargo={p2.CarriedAmount}).");
+            p2.State = UnitState.TrainingInside;
+            Assert(!w2.SetWorkerDuty(p2.Id, WorkerDuty.GatherTimber), "SetWorkerDuty must reject workers in TrainingInside.");
+
+            // 3. Cargo preserved when re-tasked to gather a tile (returns cargo first, keeps TargetTile)
+            var w3 = new SimulationWorld(5903, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var p3 = w3.Units.First(u => u.Faction == FactionId.Player && u.IsWorker);
+            p3.CarriedAmount = 12; p3.CarriedResourceKind = TileKind.Forest;
+            Int2? oreTile = w3.Map.FindNearestResourceTile(p3.Position, TileKind.OreVein, 30);
+            Assert(oreTile.HasValue, "Map must have nearby OreVein.");
+            Assert(w3.OrderWorkerToGatherTile(p3.Id, oreTile!.Value), "OrderWorkerToGatherTile must succeed.");
+            Assert(p3.State == UnitState.ReturningResource && p3.CarriedAmount == 12 && p3.TargetTile == oreTile.Value,
+                "Re-tasking carrying worker to gather must deposit cargo first while preserving new TargetTile.");
+
+            // 4. Fog-of-War & enemy-unit building placement guard + unconstructed vision cap
+            var w4 = new SimulationWorld(5904, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            w4.Player.Timber = 1000; w4.Player.Ore = 1000;
+            Int2 unexploredTile = new(w4.Map.EnemyKeepTile.X - 6, w4.Map.EnemyKeepTile.Y);
+            Assert(!w4.CheckPlaceBuilding(FactionId.Player, BuildingType.Hovel, unexploredTile, out string fogReason) && fogReason == "Explore area first",
+                $"CheckPlaceBuilding in Unexplored Fog must fail with 'Explore area first' (got '{fogReason}').");
+            Assert(!w4.PlaceBuilding(FactionId.Player, BuildingType.Hovel, unexploredTile, out _),
+                "PlaceBuilding in Unexplored Fog must be rejected for Player.");
+            var pk4 = w4.GetKeep(FactionId.Player)!;
+            Int2 nearTile = new(pk4.TileOrigin.X + 4, pk4.TileOrigin.Y);
+            w4.Map.RevealCircle(w4.Map.TileToWorldCenter(nearTile.X, nearTile.Y), 6f);
+            w4.SpawnUnit(FactionId.Enemy, UnitType.Footman, w4.Map.TileToWorldCenter(nearTile.X + 1, nearTile.Y + 1));
+            Assert(!w4.CheckPlaceBuilding(FactionId.Player, BuildingType.Hovel, nearTile, out string foeReason) && foeReason == "Blocked by enemy unit",
+                $"CheckPlaceBuilding over hostile unit must fail with 'Blocked by enemy unit' (got '{foeReason}').");
+
+            // 5. Call to Arms (Militia) does NOT make AutoTrain spam replacement Peasants
+            var w5 = new SimulationWorld(5905, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            w5.Player.Ore = 2000;
+            var pk5 = w5.GetKeep(FactionId.Player)!;
+            pk5.AutoTrainPeasants = true;
+            pk5.AutoTrainTarget = w5.CountWorkers(FactionId.Player);
+            int armed = w5.TriggerCallToArms(FactionId.Player);
+            Assert(armed > 0, "TriggerCallToArms must arm Peasants as Militia.");
+            StepSeconds(w5, 0.5f, 0.1f);
+            Assert(pk5.TrainQueue.Count == 0, $"AutoTrainPeasants must NOT spam replacement Peasants while workers are temporary Militia (q={pk5.TrainQueue.Count}).");
+
+            // 6. TryAutoAssignRepair skips buildings under active raid (<260px hostile)
+            var w6 = new SimulationWorld(5906, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk6 = w6.GetKeep(FactionId.Player)!;
+            pk6.Hp = pk6.MaxHp * 0.5f;
+            w6.Player.DesiredBuilderWorkers = 0;
+            var raider = w6.SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, pk6.Center + new Vec2(160f, 0f));
+            raider.HoldManualPosition = true;
+            foreach (var u in w6.Units.Where(x => x.Faction == FactionId.Player && x.IsWorker))
+            { u.AssignedDuty = WorkerDuty.GatherTimber; u.State = UnitState.Idle; u.TargetBuildingId = -1; }
+            StepSeconds(w6, 3.0f, 0.1f);
+            bool anyRepairingKeep = w6.Units.Any(x => x.Faction == FactionId.Player && x.IsWorker && x.State == UnitState.Building && x.TargetBuildingId == pk6.Id);
+            Assert(!anyRepairingKeep, "TryAutoAssignRepair must not feed workers into a Keep under active hostile raid (<260px).");
+
+            // 7. Static checks: Multi-Keep AutoTrain, Xeno LAN damaged Overhive cargo deposit, WorldRenderer depleted rally flag
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(main.Contains("Kind = NetCmdKind.ToggleAutoTrain, EntityId = k?.Id ?? -1")
+                && main.Contains("!bld.Spec.IsOrganic && bld.Hp < bld.MaxHp")
+                && wr.Contains("_world.Map.GetResource(b.RallyResourceTile.Value.X, b.RallyResourceTile.Value.Y) > 0"),
+                "Main & WorldRenderer must support Multi-Keep AutoTrain, Xeno LAN Overhive cargo deposit, and non-depleted rally flags.");
         }
     }
 }
