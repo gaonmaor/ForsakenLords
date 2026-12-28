@@ -70,6 +70,7 @@ namespace ForsakenLords
         private int _pendingBombardUnitId = -1;
         private bool _lassoModeEnabled;
         private readonly System.Collections.Generic.List<int> _selectedUnitIds = new();
+        private UnitType? _activeSubgroupType;
         private FormationKind _groupFormation = FormationKind.Line;
         private int _pendingMoveSquadId = -1;
         private int _pendingRallyBuildingId = -1;
@@ -527,7 +528,13 @@ namespace ForsakenLords
                             GetViewport().SetInputAsHandled();
                             break;
                         }
-                        bool snap = key.ShiftPressed || (_lastSquadKeyIdx == idx && (now - _lastSquadKeyTimeSec) <= 0.45);
+                        if (key.ShiftPressed)
+                        {
+                            AppendToControlGroup(idx);
+                            GetViewport().SetInputAsHandled();
+                            break;
+                        }
+                        bool snap = _lastSquadKeyIdx == idx && (now - _lastSquadKeyTimeSec) <= 0.45;
                         _lastSquadKeyIdx = idx;
                         _lastSquadKeyTimeSec = now;
                         if (!RecallControlGroup(idx, snap, allowSquadFallback: true))
@@ -683,6 +690,30 @@ namespace ForsakenLords
                     break;
                 case Key.Tab:
                     {
+                        // Classic RTS Subgroup Cycling inside multi-unit Warbands or mixed Companies (Shift+Tab reverses)
+                        var activeIds = CollectActiveSelectionUnitIds();
+                        var distinctTypes = new List<UnitType>();
+                        var typeCounts = new Dictionary<UnitType, int>();
+                        for (int ti = 0; ti < activeIds.Count; ti++)
+                        {
+                            var tu = _world.GetUnit(activeIds[ti]);
+                            if (tu == null || !tu.IsAlive || tu.IsHiddenInside || tu.Faction != _localFaction) continue;
+                            if (!typeCounts.ContainsKey(tu.Type)) distinctTypes.Add(tu.Type);
+                            typeCounts[tu.Type] = typeCounts.TryGetValue(tu.Type, out int c) ? c + 1 : 1;
+                        }
+                        if (distinctTypes.Count >= 2)
+                        {
+                            int curIdx = _activeSubgroupType.HasValue ? distinctTypes.IndexOf(_activeSubgroupType.Value) : 0;
+                            if (curIdx < 0) curIdx = 0;
+                            int nextIdx = key.ShiftPressed ? (curIdx - 1 + distinctTypes.Count) % distinctTypes.Count : (curIdx + 1) % distinctTypes.Count;
+                            _activeSubgroupType = distinctTypes[nextIdx];
+                            _hud.SetActiveSubgroup(_activeSubgroupType);
+                            _audio.PlayUiClick();
+                            string sName = GameCatalog.GetUnit(_activeSubgroupType.Value).Name;
+                            _hud.ShowToast($"Subgroup: {sName} (×{typeCounts[_activeSubgroupType.Value]}) [Tab]", new Color(0.56f, 0.88f, 1f));
+                            GetViewport().SetInputAsHandled();
+                            break;
+                        }
                         var workers = new System.Collections.Generic.List<UnitEntity>();
                         for (int i = 0; i < _world.Units.Count; i++)
                         {
@@ -807,19 +838,25 @@ namespace ForsakenLords
                         UnitEntity? cdCaster = null;
                         UnitEntity? readyHero = null;
                         UnitEntity? cdHero = null;
-                        void InspectQ(UnitEntity? cu)
+                        void InspectQ(UnitEntity? cu, bool onlySubgroup)
                         {
                             if (cu == null || !cu.IsAlive || cu.IsHiddenInside || cu.Faction != _localFaction) return;
+                            if (onlySubgroup && _activeSubgroupType.HasValue && cu.Type != _activeSubgroupType.Value) return;
                             if (cu.IsHero) { if (cu.HeroSkillCooldown <= 0.05f) readyHero ??= cu; else cdHero ??= cu; }
                             else if (GameCatalog.HasSpecialSkill1(cu)) { if (cu.SpecialSkill1Cooldown <= 0.05f) readyCaster ??= cu; else cdCaster ??= cu; }
                         }
-                        if (_selectedUnitIds.Count > 0) { for (int qi = 0; qi < _selectedUnitIds.Count; qi++) InspectQ(_world.GetUnit(_selectedUnitIds[qi])); }
-                        else if (_selectedUnitId >= 0) InspectQ(_world.GetUnit(_selectedUnitId));
-                        else if (_selectedSquadId >= 0)
+                        void ScanQ(bool onlySubgroup)
                         {
-                            var sq = _world.GetSquad(_selectedSquadId);
-                            if (sq != null) { InspectQ(_world.GetUnit(sq.LieutenantUnitId)); for (int qi = 0; qi < sq.MemberIds.Count; qi++) InspectQ(_world.GetUnit(sq.MemberIds[qi])); }
+                            if (_selectedUnitIds.Count > 0) { for (int qi = 0; qi < _selectedUnitIds.Count; qi++) InspectQ(_world.GetUnit(_selectedUnitIds[qi]), onlySubgroup); }
+                            else if (_selectedUnitId >= 0) InspectQ(_world.GetUnit(_selectedUnitId), onlySubgroup);
+                            else if (_selectedSquadId >= 0)
+                            {
+                                var sq = _world.GetSquad(_selectedSquadId);
+                                if (sq != null) { InspectQ(_world.GetUnit(sq.LieutenantUnitId), onlySubgroup); for (int qi = 0; qi < sq.MemberIds.Count; qi++) InspectQ(_world.GetUnit(sq.MemberIds[qi]), onlySubgroup); }
+                            }
                         }
+                        if (_activeSubgroupType.HasValue) ScanQ(onlySubgroup: true);
+                        if (readyHero == null && readyCaster == null && cdHero == null && cdCaster == null) ScanQ(onlySubgroup: false);
                         if (readyHero != null || (readyCaster == null && cdHero != null))
                         {
                             var hero = readyHero ?? cdHero!;
@@ -853,19 +890,25 @@ namespace ForsakenLords
                         UnitEntity? cdCaster = null;
                         UnitEntity? readyHero = null;
                         UnitEntity? cdHero = null;
-                        void InspectE(UnitEntity? cu)
+                        void InspectE(UnitEntity? cu, bool onlySubgroup)
                         {
                             if (cu == null || !cu.IsAlive || cu.IsHiddenInside || cu.Faction != _localFaction) return;
+                            if (onlySubgroup && _activeSubgroupType.HasValue && cu.Type != _activeSubgroupType.Value) return;
                             if (cu.IsHero) { if (cu.HeroLevel >= 6 && cu.HeroUltCooldown <= 0.05f) readyHero ??= cu; else cdHero ??= cu; }
                             else if (GameCatalog.HasSpecialSkill2(cu)) { if (cu.SpecialSkill2Cooldown <= 0.05f) readyCaster ??= cu; else cdCaster ??= cu; }
                         }
-                        if (_selectedUnitIds.Count > 0) { for (int ei = 0; ei < _selectedUnitIds.Count; ei++) InspectE(_world.GetUnit(_selectedUnitIds[ei])); }
-                        else if (_selectedUnitId >= 0) InspectE(_world.GetUnit(_selectedUnitId));
-                        else if (_selectedSquadId >= 0)
+                        void ScanE(bool onlySubgroup)
                         {
-                            var sq = _world.GetSquad(_selectedSquadId);
-                            if (sq != null) { InspectE(_world.GetUnit(sq.LieutenantUnitId)); for (int ei = 0; ei < sq.MemberIds.Count; ei++) InspectE(_world.GetUnit(sq.MemberIds[ei])); }
+                            if (_selectedUnitIds.Count > 0) { for (int ei = 0; ei < _selectedUnitIds.Count; ei++) InspectE(_world.GetUnit(_selectedUnitIds[ei]), onlySubgroup); }
+                            else if (_selectedUnitId >= 0) InspectE(_world.GetUnit(_selectedUnitId), onlySubgroup);
+                            else if (_selectedSquadId >= 0)
+                            {
+                                var sq = _world.GetSquad(_selectedSquadId);
+                                if (sq != null) { InspectE(_world.GetUnit(sq.LieutenantUnitId), onlySubgroup); for (int ei = 0; ei < sq.MemberIds.Count; ei++) InspectE(_world.GetUnit(sq.MemberIds[ei]), onlySubgroup); }
+                            }
                         }
+                        if (_activeSubgroupType.HasValue) ScanE(onlySubgroup: true);
+                        if (readyHero == null && readyCaster == null && cdHero == null && cdCaster == null) ScanE(onlySubgroup: false);
                         if (readyHero != null || (readyCaster == null && cdHero != null))
                         {
                             var hero = readyHero ?? cdHero!;
@@ -940,21 +983,44 @@ namespace ForsakenLords
                         break;
                     }
                 case Key.B:
-                    if (_selectedUnitId >= 0 && _world.GetUnit(_selectedUnitId) is { IsAlive: true, Type: UnitType.SporeLurker } lurk)
                     {
-                        if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
-                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = lurk.Id });
+                        var lurkers = new List<UnitEntity>();
+                        var bIds = CollectActiveSelectionUnitIds();
+                        for (int bi = 0; bi < bIds.Count; bi++)
+                        {
+                            var lu = _world.GetUnit(bIds[bi]);
+                            if (lu != null && lu.IsAlive && !lu.IsHiddenInside && lu.Faction == _localFaction && lu.Type == UnitType.SporeLurker)
+                                lurkers.Add(lu);
+                        }
+                        if (lurkers.Count > 0)
+                        {
+                            // Classic RTS group burrow: if any selected Lurker is unburrowed, burrow them; else unburrow all
+                            bool anyUnburrowed = false;
+                            for (int li = 0; li < lurkers.Count; li++)
+                                if (!lurkers[li].IsBurrowed) { anyUnburrowed = true; break; }
+                            int toggled = 0;
+                            for (int li = 0; li < lurkers.Count; li++)
+                            {
+                                var lurk = lurkers[li];
+                                if (anyUnburrowed && lurk.IsBurrowed) continue;
+                                if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = lurk.Id });
+                                else
+                                    _world.ToggleBurrow(lurk.Id);
+                                toggled++;
+                            }
+                            _audio.PlayUiClick();
+                            if (toggled > 0)
+                                _hud.ShowToast(anyUnburrowed ? $"Burrowed {toggled} Spore Lurker{(toggled == 1 ? "" : "s")}" : $"Unburrowed {toggled} Spore Lurker{(toggled == 1 ? "" : "s")}", new Color(0.76f, 0.42f, 1f));
+                        }
                         else
-                            _world.ToggleBurrow(lurk.Id);
-                        _audio.PlayUiClick();
+                        {
+                            _hud.SelectTab(0);
+                            _audio.PlayUiClick();
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
                     }
-                    else
-                    {
-                        _hud.SelectTab(0);
-                        _audio.PlayUiClick();
-                    }
-                    GetViewport().SetInputAsHandled();
-                    break;
                 case Key.C:
                 case Key.N:
                     {
@@ -1564,9 +1630,14 @@ namespace ForsakenLords
                         selCombatIds.Add(cu.Id);
                 }
 
-                // 1. Existing Company in slot idx (when no custom building pin occupies it)
-                bool slotHasCustomBld = cg.BuildingId >= 0 && _world.GetBuilding(cg.BuildingId) is { IsAlive: true };
-                if (!slotHasCustomBld && idx < squads.Count)
+                // 1. Prune stale custom pins first so HUD pins & keyboard [1..4] always stay 100% in sync!
+                cg.UnitIds.RemoveAll(id => { var u = _world.GetUnit(id); return u == null || !u.IsAlive; });
+                if (cg.BuildingId >= 0) { var bd = _world.GetBuilding(cg.BuildingId); if (bd == null || !bd.IsAlive) cg.BuildingId = -1; }
+                if (cg.SquadId >= 0 && _world.GetSquad(cg.SquadId) == null) cg.SquadId = -1;
+
+                // Existing Company in slot idx (only when no custom Ctrl+1..4 pin occupies it)
+                bool slotHasCustomPin = !cg.IsEmpty;
+                if (!slotHasCustomPin && idx < squads.Count)
                 {
                     var targetSq = squads[idx];
                     // Force-bind (Shift+Tap / Right-click) with combat units selected -> ADD them directly into this Group!
@@ -1626,7 +1697,12 @@ namespace ForsakenLords
                     }
                 }
 
-                // 3. Fallback: classic Control Group pin (Buildings, Workers, or custom binds)
+                // 3. Fallback: classic Control Group pin (Buildings, Workers, or custom Ctrl+1..4 binds)
+                if (forceBind && !cg.IsEmpty && (_selectedUnitIds.Count > 0 || _selectedUnitId >= 0))
+                {
+                    AppendToControlGroup(idx);
+                    return;
+                }
                 if (forceBind || (cg.IsEmpty && (_selectedUnitIds.Count > 0 || _selectedUnitId >= 0 || _selectedBuildingId >= 0 || _selectedSquadId >= 0)))
                 {
                     BindControlGroup(idx);
@@ -2958,8 +3034,41 @@ namespace ForsakenLords
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 6, EntityId = uid }); _audio.PlayOrderHorn(); return; }
                 _world.JoinNearestSquad(uid);
             };
-            _hud.OnMinimapJump += pos => _camera.FocusWorldPosition(pos);
-            _hud.OnMinimapOrder += pos => HandleSmartCommand(pos, fromTouchDoubleTap: false);
+            _hud.OnSelectSubgroupType += subType =>
+            {
+                _activeSubgroupType = subType;
+                _hud.SetActiveSubgroup(subType);
+                _audio.PlayUiClick();
+                _hud.ShowToast($"Subgroup: {GameCatalog.GetUnit(subType).Name} [Tab]", new Color(0.56f, 0.88f, 1f));
+            };
+            _hud.OnMinimapJump += pos =>
+            {
+                if (HasPendingTacticalMapOrder())
+                {
+                    Color pingCol = GetPendingTacticalPingColor();
+                    HandleWorldTap(pos);
+                    _hud.AddMinimapPing(new Vec2(pos.X, pos.Y), pingCol);
+                    return;
+                }
+                _camera.FocusWorldPosition(pos);
+            };
+            _hud.OnMinimapOrder += pos =>
+            {
+                if (HasPendingTacticalMapOrder())
+                {
+                    Color pingCol = GetPendingTacticalPingColor();
+                    HandleWorldTap(pos);
+                    _hud.AddMinimapPing(new Vec2(pos.X, pos.Y), pingCol);
+                    return;
+                }
+                bool hadSelection = _selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedSquadId >= 0 || _selectedBuildingId >= 0;
+                HandleSmartCommand(pos, fromTouchDoubleTap: false);
+                if (hadSelection)
+                {
+                    Color pingCol = _selectedBuildingId >= 0 ? new Color(1f, 0.86f, 0.34f) : new Color(0.32f, 0.94f, 0.86f);
+                    _hud.AddMinimapPing(new Vec2(pos.X, pos.Y), pingCol);
+                }
+            };
             _hud.OnCycleIdleWorker += CycleIdleWorkerWithFeedback;
             _hud.OnAssignAllIdleToWork += () =>
             {
@@ -3047,7 +3156,7 @@ namespace ForsakenLords
             SelectBuilding(pick.Id);
             _camera.FocusWorldPosition(new Vector2(pick.Center.X, pick.Center.Y));
             _audio.PlaySelectBuilding();
-            _hud.ShowToast($"{pick.Spec.Name} ({idx + 1}/{prods.Count}) [F6]", new Color(0.96f, 0.84f, 0.42f));
+            _hud.ShowToast($"{pick.Spec.Name} ({idx + 1}/{prods.Count}) [/]", new Color(0.96f, 0.84f, 0.42f));
         }
 
         private void StartNewMatch()
@@ -5427,9 +5536,25 @@ namespace ForsakenLords
             return sb.ToString();
         }
 
-        private void SelectUnit(int id) { _selectedUnitIds.Clear(); _selectedUnitId = id; _selectedBuildingId = -1; _selectedSquadId = -1; SyncSelectionToViews(); }
-        private void SelectBuilding(int id) { _selectedUnitIds.Clear(); _selectedUnitId = -1; _selectedBuildingId = id; _selectedSquadId = -1; SyncSelectionToViews(); }
-        private void SelectSquad(int id) { _selectedUnitIds.Clear(); _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = id; SyncSelectionToViews(); }
+        private void SelectUnit(int id) { _selectedUnitIds.Clear(); _activeSubgroupType = null; _hud?.SetActiveSubgroup(null); _selectedUnitId = id; _selectedBuildingId = -1; _selectedSquadId = -1; SyncSelectionToViews(); }
+        private void SelectBuilding(int id) { _selectedUnitIds.Clear(); _activeSubgroupType = null; _hud?.SetActiveSubgroup(null); _selectedUnitId = -1; _selectedBuildingId = id; _selectedSquadId = -1; SyncSelectionToViews(); }
+        private void SelectSquad(int id) { _selectedUnitIds.Clear(); _activeSubgroupType = null; _hud?.SetActiveSubgroup(null); _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = id; SyncSelectionToViews(); }
+
+        private bool HasPendingTacticalMapOrder() =>
+            _pendingAttackMoveUnitId >= 0 || _pendingMoveUnitId >= 0 || _pendingPatrolUnitId >= 0
+            || _pendingBombardUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0
+            || _pendingOrderType.HasValue;
+
+        private Color GetPendingTacticalPingColor()
+        {
+            if (_pendingAttackMoveUnitId >= 0 || _pendingBombardUnitId >= 0 || _pendingOrderType == SquadOrderType.HuntArea)
+                return new Color(1f, 0.40f, 0.30f);
+            if (_pendingRallyBuildingId >= 0 || _pendingOrderType == SquadOrderType.HoldZone)
+                return new Color(1f, 0.86f, 0.34f);
+            if (_pendingPatrolUnitId >= 0)
+                return new Color(0.42f, 0.84f, 1f);
+            return new Color(0.28f, 0.96f, 0.80f);
+        }
 
         private void SelectAllCombatArmy()
         {
@@ -5537,6 +5662,81 @@ namespace ForsakenLords
             return true;
         }
 
+        public bool AppendToControlGroup(int idx)
+        {
+            if (_world == null || idx < 0 || idx >= _controlGroups.Length) return false;
+            var slot = _controlGroups[idx];
+            slot.UnitIds.RemoveAll(id => { var u = _world.GetUnit(id); return u == null || !u.IsAlive; });
+            if (slot.BuildingId >= 0) { var bd = _world.GetBuilding(slot.BuildingId); if (bd == null || !bd.IsAlive) slot.BuildingId = -1; }
+            if (slot.SquadId >= 0 && _world.GetSquad(slot.SquadId) == null) slot.SquadId = -1;
+
+            var addIds = CollectActiveSelectionUnitIds();
+            if (addIds.Count == 0) return BindControlGroup(idx);
+
+            // If slot has no custom pin and maps to an existing Company, append combat units into that Company!
+            var squads = _world.GetFactionSquads(_localFaction);
+            if (slot.IsEmpty && idx < squads.Count)
+            {
+                var combatIds = new List<int>();
+                for (int i = 0; i < addIds.Count; i++)
+                {
+                    var cu = _world.GetUnit(addIds[i]);
+                    if (cu != null && cu.IsAlive && !cu.IsHiddenInside && cu.Faction == _localFaction && cu.IsCombatUnit && !cu.IsWorker)
+                        combatIds.Add(cu.Id);
+                }
+                if (combatIds.Count > 0)
+                {
+                    var targetSq = squads[idx];
+                    if (IsLanClient)
+                    {
+                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 2, TargetId = targetSq.Id, Text = FormatUnitIdsCsv(combatIds) });
+                        _audio.PlayOrderHorn();
+                        return true;
+                    }
+                    int addedSq = _world.AssignUnitsToSquad(_localFaction, combatIds, targetSq.Id);
+                    if (addedSq > 0)
+                    {
+                        Color sc = WorldRenderer.SquadColors[targetSq.ColorIndex % WorldRenderer.SquadColors.Length];
+                        _audio.PlayOrderHorn();
+                        _hud.ShowToast($"Added {addedSq} troop{(addedSq == 1 ? "" : "s")} -> Group {idx + 1} ({targetSq.Name})", sc);
+                        SyncControlGroupPinsToHud();
+                        return true;
+                    }
+                }
+            }
+
+            if (slot.BuildingId >= 0 || slot.SquadId >= 0)
+            {
+                // Convert squad pin to unit-list union if appending units
+                if (slot.SquadId >= 0)
+                {
+                    var sq = _world.GetSquad(slot.SquadId);
+                    slot.Clear();
+                    if (sq != null)
+                    {
+                        if (_world.GetUnit(sq.LieutenantUnitId) is { IsAlive: true } lt) slot.UnitIds.Add(lt.Id);
+                        for (int i = 0; i < sq.MemberIds.Count; i++)
+                            if (!slot.UnitIds.Contains(sq.MemberIds[i])) slot.UnitIds.Add(sq.MemberIds[i]);
+                    }
+                }
+                else slot.Clear();
+            }
+            int added = 0;
+            for (int i = 0; i < addIds.Count; i++)
+            {
+                var u = _world.GetUnit(addIds[i]);
+                if (u != null && u.IsAlive && u.Faction == _localFaction && !slot.UnitIds.Contains(u.Id))
+                {
+                    slot.UnitIds.Add(u.Id);
+                    added++;
+                }
+            }
+            SyncControlGroupPinsToHud();
+            _hud.ShowToast(added > 0 ? $"Pin {idx + 1}: +{added} unit{(added == 1 ? "" : "s")} ({slot.UnitIds.Count} total)" : $"Pin {idx + 1}: {slot.UnitIds.Count} units", new Color(0.95f, 0.86f, 0.42f));
+            _audio.PlayUiClick();
+            return true;
+        }
+
         public bool RecallControlGroup(int idx, bool snap, bool allowSquadFallback)
         {
             if (_world == null || idx < 0 || idx >= _controlGroups.Length) return false;
@@ -5640,8 +5840,8 @@ namespace ForsakenLords
                     if (cg.BuildingId >= 0) { var bd = _world.GetBuilding(cg.BuildingId); if (bd == null || !bd.IsAlive) cg.BuildingId = -1; }
                     if (cg.SquadId >= 0 && _world.GetSquad(cg.SquadId) == null) cg.SquadId = -1;
                 }
-                bool hasCustomBld = cg.BuildingId >= 0;
-                if (!hasCustomBld && squads != null && i < squads.Count)
+                bool hasCustomPin = !cg.IsEmpty;
+                if (!hasCustomPin && squads != null && i < squads.Count)
                 {
                     var sq = squads[i];
                     int totalTroops = sq.MemberIds.Count + (_world?.GetUnit(sq.LieutenantUnitId) is { IsAlive: true } ? 1 : 0);
@@ -5700,6 +5900,8 @@ namespace ForsakenLords
                 _prevSelTimeSec = Time.GetTicksMsec() * 0.001;
             }
             _selectedUnitIds.Clear();
+            _activeSubgroupType = null;
+            _hud?.SetActiveSubgroup(null);
             _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = -1;
             SyncSelectionToViews();
         }

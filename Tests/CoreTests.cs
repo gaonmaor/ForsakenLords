@@ -505,6 +505,7 @@ namespace ForsakenLords.Tests
             Run("v1.64.0 Wave-35C: Obsidian Caldera Lava GPU shader, Xeno VFX purity, CommandPingKind, Hero HP bar, Tech detail refresh & zero-GC polygons", TestV164Wave35CVisualLavaXenoVfxDangerHudAndTechProgress);
             Run("v1.64.0 Wave-36: Guardian Seal feedback, Survival 2.0 Blessing cards/dedupe/pings, RapidSiege Dojo 2x, FIFO UI, Xeno audio purity & WebAudio race", TestV164Wave36UxAudioGuardianSealSurvival2AndWebFixes);
             Run("v1.64.0 Wave-37: Ground-siege vs air, Leviathan/Boss splash & Heavy armor, Crossbowman counter, IronVanguard/Adrenal, LAN symmetry, Save flags, Replay & MapEditor", TestV164Wave37BalanceAiLanSaveReplayAndMapEditor);
+            Run("v1.65.0 Wave-38A: Minimap tactical orders/objectives, Ctrl+Shift+1-4 pin parity, Tab subgroups, multi-Lurker B, right-click jitter fix, burrowed/tower badges & hotkeys", TestV165Wave38AMinimapControlGroupsSubgroupCameraAndReadability);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9389,7 +9390,7 @@ namespace ForsakenLords.Tests
             string root = FindRepoRoot()!;
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
-            Assert(hud.Contains("key = $\"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}\";")
+            Assert(hud.Contains("key = $\"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_sg")
                 && hud.Contains("curDir == CommanderDirective.GrandAssault ? \"* Assault\" : \"Assault\"")
                 && hud.Contains("GetBuildingUnlocksSummary(card.Type)")
                 && hud.Contains("if (_hudLayer != null && hideHud) _hudLayer.Visible = false;")
@@ -11325,6 +11326,56 @@ namespace ForsakenLords.Tests
 
             string saveJson = WorldSaveCodec.Serialize(wX, new SaveSlotMeta { Slot = 1 });
             Assert(saveJson.Contains("\"fers\":") && saveJson.Contains("\"hrs\":"), "WorldSaveCodec must serialize _forsakenEarlyRaidSent & _holdoutReliefSent.");
+        }
+
+        private static void TestV165Wave38AMinimapControlGroupsSubgroupCameraAndReadability()
+        {
+            string root = FindRepoRoot()!;
+            string mainCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hudCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string camCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string wrCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string loreCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "LoreCatalog.cs"));
+
+            // 1. Minimap tactical targeting, right-click ping feedback, stuck-drag fix & CustomObjectives preview
+            Assert(mainCs.Contains("HasPendingTacticalMapOrder()") && mainCs.Contains("GetPendingTacticalPingColor()")
+                && mainCs.Contains("_hud.AddMinimapPing(new Vec2(pos.X, pos.Y), pingCol)"),
+                "Main.cs must route pending tactical orders through Minimap clicks and emit minimap pings.");
+            Assert(hudCs.Contains("NotificationApplicationFocusOut") && hudCs.Contains("(mm.ButtonMask & MouseButtonMask.Left) == 0")
+                && hudCs.Contains("map.CustomObjectives"),
+                "MinimapControl must clear _dragging on focus-out/mouse-release and draw CustomObjectives.");
+
+            // 2. Control groups Shift+1..4 append, !cg.IsEmpty HUD/key parity & touch 0.38s hold
+            Assert(mainCs.Contains("AppendToControlGroup(idx)") && mainCs.Contains("bool slotHasCustomPin = !cg.IsEmpty;")
+                && mainCs.Contains("bool hasCustomPin = !cg.IsEmpty;"),
+                "Main.cs must support Shift+1..4 append and use !cg.IsEmpty for HUD pin parity.");
+            Assert(hudCs.Contains("_pinHoldElapsed >= 0.38f") && hudCs.Contains("pinBtn.ButtonDown +="),
+                "RtsHud must support touch press-and-hold (0.38s) rebind/append on control group pins.");
+
+            // 3. Tab subgroup cycling, active subgroup Q/E routing, Warband subgroup UI & multi-Lurker Key.B
+            Assert(mainCs.Contains("_activeSubgroupType") && mainCs.Contains("Subgroup:") && mainCs.Contains("onlySubgroup")
+                && mainCs.Contains("Burrowed {toggled} Spore Lurker"),
+                "Main.cs must support Tab subgroup cycling, subgroup-priority Q/E casting, and multi-Lurker Key.B burrow toggle.");
+            Assert(hudCs.Contains("OnSelectSubgroupType") && hudCs.Contains("SetActiveSubgroup") && hudCs.Contains("Sub: {curName}"),
+                "RtsHud must expose active subgroup state and quick-cast tiles in Warband dock.");
+
+            // 4. Right-click micro-jitter camera fix & WASD modifier guard
+            Assert(camCs.Contains("!Godot.Input.IsKeyPressed(Key.Ctrl) && !Godot.Input.IsKeyPressed(Key.Alt)")
+                && camCs.Contains("Prevent micro-jitter from drifting camera"),
+                "CameraTouchController must prevent right-click micro-drift before TapThresholdPx and ignore WASD with Ctrl/Alt.");
+
+            // 5. Burrowed Spore Lurker submerged sprite + no standing shadow + BURROW pill & upgraded tower badges
+            Assert(wrCs.Contains("Submerge burrowed Spore Lurker") && wrCs.Contains("else if (!u.IsBurrowed)")
+                && wrCs.Contains("\"BURROW\"") && wrCs.Contains("Zoom-readable Arcane Frost crest badge")
+                && wrCs.Contains("Zoom-readable Bio-Plasma crest badge"),
+                "WorldRenderer must submerge burrowed Lurker sprites, suppress standing drop shadow, and render zoomed-out tower upgrade badges.");
+
+            // 6. Hotkey toast & Codex/Manual parity
+            Assert(mainCs.Contains("({idx + 1}/{prods.Count}) [/]") && !mainCs.Contains("({idx + 1}/{prods.Count}) [F6]"),
+                "Main.cs production building cycle toast must say [/] instead of [F6].");
+            Assert(!loreCs.Contains("C1–C4") && loreCs.Contains("1–4 / G1–G4")
+                && hudCs.Contains("[M] Move") && hudCs.Contains("[F8] Hold") && hudCs.Contains("[Backspace] Stop"),
+                "LoreCatalog & RtsHud shortcut guides must stay synced with live hotkeys.");
         }
     }
 }

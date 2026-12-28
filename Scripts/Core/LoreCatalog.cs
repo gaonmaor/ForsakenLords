@@ -389,7 +389,7 @@ namespace ForsakenLords.Core
                 Title = "Touch & Mouse Controls",
                 Badge = "GESTURES & SHORTCUTS",
                 Summary = "Use bottom-left CMD to open/hide Unit Commands (auto-selects your army if nothing is selected) and HUD to open/hide Build, Train, Elite, Tech & Duty — tap either active button again to hide it for a full battlefield view. Hold & drag a finger (or mouse) to box-select units! Double-tap to interact, long-press any unit/tower/Keep for its Quick Menu, or long-press ground for the radial wheel. Drag inside any menu or codex to touch-scroll.",
-                Controls = "WASD Pan • A-Move [V] • Patrol [L] • Shift+R-Click Queue • Form [O] • Army [F6] • Ping [K] • Idle [Tab/.]",
+                Controls = "WASD Pan • Move [M] • A-Move [V] • Patrol [L] • Shift+R-Click Queue • Form [O] • Tab Subgroup • Army [F6] • Idle [.] • Ping [K]",
                 UnitIcon = UnitType.Footman
             },
             new()
@@ -421,7 +421,7 @@ namespace ForsakenLords.Core
                 Title = "Squads & Command Hierarchy",
                 Badge = "OFFICERS • COMMANDERS",
                 Summary = "Double-tap any soldier to select all visible same-type troops, then tap New Co., ->Co.#, or Split! Use Gather on any officer or the ground radial wheel to pull nearby free combat units (never workers) under the nearest banner. Use Split 1/2 to divide a company in two. Dojos only auto-recruit idle or surplus Peasants beyond your DUTY quotas.",
-                Controls = "C1–C4 quick-select Companies • ZONE shows squad radii • Double-tap -> New Co. / ->Co.# / Split • Long-press ground -> GATHER",
+                Controls = "1–4 / G1–G4 quick-select Groups (Shift+1–4 add) • ZONE shows squad radii • Double-tap -> New Co. / ->Co.# / Split • Long-press ground -> GATHER",
                 UnitIcon = UnitType.Champion
             },
             new()

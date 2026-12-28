@@ -2706,6 +2706,13 @@ namespace ForsakenLords.Rendering
                 sp.Offset = new Vector2(0, -tex.GetHeight() * 0.24f);
                 sp.Rotation = tilt;
                 sp.Scale = new Vector2(baseScale * (1f - squash * 0.5f) * actScaleX, baseScale * (1f + squash) * dirScaleY * actScaleY);
+                if (u.IsBurrowed)
+                {
+                    // Submerge burrowed Spore Lurker into its ambush mound so standing sprite doesn't float above ground
+                    sp.Position = new Vector2(u.Position.X, u.Position.Y + 14f);
+                    sp.Rotation = 0f;
+                    sp.Scale = new Vector2(baseScale * 0.72f, baseScale * 0.28f);
+                }
 
                 var um = _unitMats[u.Id];
                 if (um != null)
@@ -2730,7 +2737,9 @@ namespace ForsakenLords.Rendering
                     if (isDragon)
                         um.SetShaderParameter("u_emissive_boost", u.CastAnimTimer > 0f ? 1.85f : 0.52f);
                     float unitAlpha = u.IsSummoned ? 0.82f : 1f;
-                    if (u.SlowTimer > 0f)
+                    if (u.IsBurrowed)
+                        sp.Modulate = new Color(0.54f, 0.34f, 0.76f, 0.24f);
+                    else if (u.SlowTimer > 0f)
                         sp.Modulate = new Color(0.68f, 0.86f, 1f, unitAlpha);
                     else if (u.IsSummoned)
                         sp.Modulate = new Color(0.72f, 0.92f, 1f, unitAlpha);
@@ -4614,6 +4623,11 @@ namespace ForsakenLords.Rendering
                             DrawQuad(ci, apex + new Vector2(0, -14), apex + new Vector2(8, 0), apex + new Vector2(0, 12), apex + new Vector2(-8, 0), new Color(0.56f, 0.94f, 1f));
                             ci.DrawArc(c + new Vector2(0, -18f), 34f, _animTime * 1.4f, _animTime * 1.4f + 2.1f, 14, new Color(0.42f, 0.92f, 1f, 0.72f), 2.4f);
                             ci.DrawArc(c + new Vector2(0, -18f), 34f, _animTime * 1.4f + MathF.PI, _animTime * 1.4f + MathF.PI + 2.1f, 14, new Color(0.42f, 0.92f, 1f, 0.72f), 2.4f);
+                            // Zoom-readable Arcane Frost crest badge
+                            Vector2 fb = c + new Vector2(20f, -44f);
+                            ci.DrawCircle(fb, 9.5f, new Color(0.06f, 0.14f, 0.22f, 0.92f));
+                            ci.DrawArc(fb, 9.5f, 0, Mathf.Tau, 14, new Color(0.42f, 0.94f, 1f, 0.95f), 1.8f);
+                            DrawQuad(ci, fb + new Vector2(0, -6), fb + new Vector2(4.5f, 0), fb + new Vector2(0, 6), fb + new Vector2(-4.5f, 0), new Color(0.68f, 0.98f, 1f));
                         }
                         else if (b.TowerMode == TowerUpgradeMode.HeavyCannon)
                         {
@@ -4622,6 +4636,12 @@ namespace ForsakenLords.Rendering
                             ci.DrawRect(new Rect2(deck - new Vector2(18, 6), new Vector2(36, 12)), new Color(0.95f, 0.76f, 0.28f, 0.90f), false, 1.5f);
                             ci.DrawRect(new Rect2(deck + new Vector2(4, -3), new Vector2(22, 6)), new Color(0.46f, 0.42f, 0.36f));
                             ci.DrawCircle(deck + new Vector2(26, 0), 3.6f, new Color(1f, 0.78f, 0.24f));
+                            // Zoom-readable Heavy Cannon crest badge
+                            Vector2 cb = c + new Vector2(20f, -44f);
+                            ci.DrawCircle(cb, 9.5f, new Color(0.20f, 0.10f, 0.05f, 0.92f));
+                            ci.DrawArc(cb, 9.5f, 0, Mathf.Tau, 14, new Color(1f, 0.74f, 0.24f, 0.95f), 1.8f);
+                            ci.DrawCircle(cb, 4.4f, new Color(1f, 0.52f, 0.18f));
+                            ci.DrawCircle(cb + new Vector2(2.6f, -2.6f), 2.0f, new Color(1f, 0.92f, 0.44f));
                         }
                         if (b.FireAnimTimer > 0f)
                         {
@@ -4636,6 +4656,11 @@ namespace ForsakenLords.Rendering
                             float p = 0.72f + 0.28f * MathF.Sin(_animTime * 5.0f + b.Id);
                             ci.DrawArc(c + new Vector2(0, -10f), 32f, 0, Mathf.Tau, 24, new Color(0.48f, 1f, 0.24f, 0.56f * p), 2.8f);
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -32f), 26f * p, new Color(0.46f, 1f, 0.22f, 0.52f));
+                            // Zoom-readable Venom Acid crest badge
+                            Vector2 vb = c + new Vector2(20f, -42f);
+                            ci.DrawCircle(vb, 9.5f, new Color(0.08f, 0.18f, 0.06f, 0.92f));
+                            ci.DrawArc(vb, 9.5f, 0, Mathf.Tau, 14, new Color(0.56f, 1f, 0.24f, 0.95f), 1.8f);
+                            DrawTri(ci, vb + new Vector2(0, -5.5f), vb + new Vector2(4.5f, 3.5f), vb + new Vector2(-4.5f, 3.5f), new Color(0.62f, 1f, 0.28f));
                         }
                         if (b.FireAnimTimer > 0f)
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -32f), 28f * (b.FireAnimTimer / 0.35f) + 8f, new Color(0.46f, 1f, 0.28f, 0.70f));
@@ -4649,6 +4674,16 @@ namespace ForsakenLords.Rendering
                                 Vector2 op = c + new Vector2(MathF.Cos(ang) * 28f, -24f + MathF.Sin(ang) * 14f);
                                 VisualCraft.DrawSoftGlow(ci, op, 16f, new Color(0.36f, 1f, 0.56f, 0.58f));
                                 ci.DrawCircle(op, 4.2f, new Color(0.54f, 1f, 0.44f));
+                            }
+                            if (b.TowerMode == TowerUpgradeMode.BioPlasma)
+                            {
+                                // Zoom-readable Bio-Plasma crest badge
+                                Vector2 pb = c + new Vector2(20f, -42f);
+                                ci.DrawCircle(pb, 9.5f, new Color(0.10f, 0.06f, 0.20f, 0.92f));
+                                ci.DrawArc(pb, 9.5f, 0, Mathf.Tau, 14, new Color(0.44f, 1f, 0.72f, 0.95f), 1.8f);
+                                ci.DrawCircle(pb + new Vector2(0, -3.2f), 2.2f, new Color(0.54f, 1f, 0.68f));
+                                ci.DrawCircle(pb + new Vector2(-3.0f, 2.2f), 2.2f, new Color(0.54f, 1f, 0.68f));
+                                ci.DrawCircle(pb + new Vector2(3.0f, 2.2f), 2.2f, new Color(0.54f, 1f, 0.68f));
                             }
                             if (b.FireAnimTimer > 0f)
                                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -34f), 36f * (b.FireAnimTimer / 0.35f) + 10f, new Color(0.42f, 1f, 0.62f, 0.85f));
@@ -5310,7 +5345,7 @@ namespace ForsakenLords.Rendering
                 if (isSelected || u.State == UnitState.Combat)
                     DrawLine(p + new Vector2(0, 3), p - new Vector2(0, flyLiftB - 10f), new Color(airCol.R, airCol.G, airCol.B, isSelected ? 0.42f : 0.24f), 1.3f);
             }
-            else
+            else if (!u.IsBurrowed)
             {
                 VisualCraft.DrawDropShadow(this, p + new Vector2(1, 8), r * 1.45f, r * 0.72f, 0.50f);
             }
@@ -5385,6 +5420,14 @@ namespace ForsakenLords.Rendering
                     Vector2 st = sb + new Vector2(si * 1.6f, -(14f - MathF.Abs(si) * 2.5f) - bp * 2.2f);
                     ci.DrawLine(sb, st, new Color(0.84f, 0.38f, 0.98f, 0.94f), 2.8f);
                     ci.DrawCircle(st, 1.8f, new Color(0.56f, 1f, 0.34f, 0.90f));
+                }
+                bool isSelLurk = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
+                if (_fontBold != null && (isSelLurk || u.Faction == LocalFaction))
+                {
+                    Vector2 pillPos = p + new Vector2(-28f, r + 6f);
+                    ci.DrawRect(new Rect2(pillPos, new Vector2(56f, 13f)), new Color(0.10f, 0.05f, 0.16f, isSelLurk ? 0.92f : 0.72f));
+                    ci.DrawRect(new Rect2(pillPos, new Vector2(56f, 13f)), new Color(0.76f, 0.36f, 0.98f, isSelLurk ? 0.92f : 0.55f), false, 1f);
+                    ci.DrawString(_fontBold, pillPos + new Vector2(4f, 10f), "BURROW", HorizontalAlignment.Left, -1, 9, new Color(0.86f, 0.62f, 1f, isSelLurk ? 1f : 0.82f));
                 }
             }
 

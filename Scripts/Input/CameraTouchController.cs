@@ -219,7 +219,8 @@ namespace ForsakenLords.Input
                 }
             }
 
-            if (InputEnabled && GetViewport().GuiGetFocusOwner() is not LineEdit and not TextEdit)
+            if (InputEnabled && GetViewport().GuiGetFocusOwner() is not LineEdit and not TextEdit
+                && !Godot.Input.IsKeyPressed(Key.Ctrl) && !Godot.Input.IsKeyPressed(Key.Alt))
             {
                 Vector2 keyDir = Vector2.Zero;
                 if (Godot.Input.IsKeyPressed(Key.W) || Godot.Input.IsKeyPressed(Key.Up)) keyDir.Y -= 1f;
@@ -647,8 +648,13 @@ namespace ForsakenLords.Input
         {
             if (_mousePanning)
             {
-                if (_mousePanIsRight && !_mouseRightDragged && mm.Position.DistanceTo(_mouseDownPos) >= TapThresholdPx)
-                    _mouseRightDragged = true;
+                if (_mousePanIsRight && !_mouseRightDragged)
+                {
+                    if (mm.Position.DistanceTo(_mouseDownPos) >= TapThresholdPx)
+                        _mouseRightDragged = true;
+                    else
+                        return; // Prevent micro-jitter from drifting camera or shifting right-click world coords
+                }
                 Position = ClampToBounds(Position - mm.Relative / Zoom);
             }
             else if (_mouseLeftDown)

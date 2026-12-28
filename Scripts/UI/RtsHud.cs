@@ -111,6 +111,15 @@ namespace ForsakenLords.UI
             _mapTex.Update(_mapImg);
         }
 
+        public override void _Notification(int what)
+        {
+            if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut || what == NotificationVisibilityChanged)
+            {
+                _dragging = false;
+                _dragTouchIndex = -1;
+            }
+        }
+
         public override void _GuiInput(InputEvent @event)
         {
             if (_world == null) return;
@@ -126,7 +135,12 @@ namespace ForsakenLords.UI
             else if (@event is InputEventScreenDrag sd && _dragging && sd.Index == _dragTouchIndex) { EmitJump(sd.Position); AcceptEvent(); }
             else if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left) { _dragging = mb.Pressed; if (mb.Pressed) EmitJump(mb.Position); AcceptEvent(); }
             else if (@event is InputEventMouseButton rmb && rmb.ButtonIndex == MouseButton.Right && rmb.Pressed) { EmitOrder(rmb.Position); AcceptEvent(); }
-            else if (@event is InputEventMouseMotion mm && _dragging) { EmitJump(mm.Position); AcceptEvent(); }
+            else if (@event is InputEventMouseMotion mm && _dragging)
+            {
+                if ((mm.ButtonMask & MouseButtonMask.Left) == 0) { _dragging = false; return; }
+                EmitJump(mm.Position);
+                AcceptEvent();
+            }
         }
 
         private void EmitOrder(Vector2 localPos)
@@ -211,6 +225,39 @@ namespace ForsakenLords.UI
                 DrawCircle(bp, 2.5f, bc);
                 if (cb.CaptureProgress > 0.02f && cb.CapturingFaction != FactionId.Neutral && (cb.CapturingFaction == LocalFaction || cbVisible))
                     DrawArc(bp, 6.4f, -MathF.PI * 0.5f, -MathF.PI * 0.5f + cb.CaptureProgress * Mathf.Tau, 14, new Color(1f, 0.90f, 0.28f), 1.6f);
+            }
+
+            // Custom Map Editor Objectives (preview POIs not yet materialized into runtime Shrines/Beacons)
+            if (map.CustomObjectives != null && map.CustomObjectives.Count > 0)
+            {
+                for (int i = 0; i < map.CustomObjectives.Count; i++)
+                {
+                    var obj = map.CustomObjectives[i];
+                    Vector2 op = new((obj.Tile.X + 0.5f) * sx, (obj.Tile.Y + 0.5f) * sy);
+                    bool alreadyLive = false;
+                    Vec2 objW = map.TileToWorldCenter(obj.Tile.X, obj.Tile.Y);
+                    for (int si = 0; si < _world.Shrines.Count; si++)
+                        if (Vec2.Distance(_world.Shrines[si].Position, objW) <= WorldMap.TileSize * 2.5f) { alreadyLive = true; break; }
+                    if (!alreadyLive)
+                        for (int bi = 0; bi < _world.ControlBeacons.Count; bi++)
+                            if (Vec2.Distance(_world.ControlBeacons[bi].Position, objW) <= WorldMap.TileSize * 2.5f) { alreadyLive = true; break; }
+                    if (alreadyLive) continue;
+                    if (obj.Kind == 2)
+                    {
+                        DrawArc(op, 4.6f, 0, Mathf.Tau, 16, new Color(0.56f, 0.96f, 1f, 0.92f), 1.5f);
+                        DrawCircle(op, 2.4f, new Color(0.42f, 0.94f, 1f));
+                    }
+                    else
+                    {
+                        Color oc = obj.Kind == 0 ? new Color(0.28f, 0.94f, 0.80f) : new Color(1f, 0.86f, 0.34f);
+                        float d = 3.6f;
+                        _shrineDia[0] = op + new Vector2(0, -d);
+                        _shrineDia[1] = op + new Vector2(d, 0);
+                        _shrineDia[2] = op + new Vector2(0, d);
+                        _shrineDia[3] = op + new Vector2(-d, 0);
+                        DrawColoredPolygon(_shrineDia, oc);
+                    }
+                }
             }
 
             for (int i = 0; i < _world.Buildings.Count; i++)
@@ -582,6 +629,12 @@ namespace ForsakenLords.UI
         private Button? _manualBtn;
         private HBoxContainer? _pinStrip;
         private readonly Button[] _pinBtns = new Button[4];
+        private int _pinHoldIdx = -1;
+        private float _pinHoldElapsed;
+        private bool _pinHoldFired;
+        public UnitType? ActiveSubgroupType { get; private set; }
+        public event Action<UnitType>? OnSelectSubgroupType;
+        public void SetActiveSubgroup(UnitType? t) { ActiveSubgroupType = t; _lastContextKey = ""; RefreshContextDock(true); }
         private string _ironTechSelectedDetail = "Tap any building node above to inspect its role, prerequisites & unlocked units.";
         private bool _techTreeFitPhone = true;
 
@@ -2395,6 +2448,17 @@ namespace ForsakenLords.UI
         public override void _Process(double delta)
         {
             _uiAnimTime += (float)delta;
+            if (_pinHoldIdx >= 0)
+            {
+                _pinHoldElapsed += (float)delta;
+                if (_pinHoldElapsed >= 0.38f)
+                {
+                    int heldSlot = _pinHoldIdx;
+                    _pinHoldIdx = -1;
+                    _pinHoldFired = true;
+                    OnTapControlGroupPin?.Invoke(heldSlot, true);
+                }
+            }
             if (_titleOverlay != null && _titleOverlay.Visible)
             {
                 float dtT = (float)delta;
@@ -2581,6 +2645,9 @@ namespace ForsakenLords.UI
             _toastLane.AddChild(pc);
             _toasts.Add(new ToastEntry { Panel = pc, Text = text, Life = 2.85f, MaxLife = 2.85f });
         }
+
+        public void AddMinimapPing(Vec2 worldPos, Color ringColor) =>
+            _minimap?.AddBattlePing(new Vector2(worldPos.X, worldPos.Y), ringColor);
 
         public void ClearToasts()
         {
@@ -5273,32 +5340,39 @@ namespace ForsakenLords.UI
                         if (!wu.IsWorker && wu.IsCombatUnit) hasCombat = true;
                         if (!wu.IsLieutenant && wu.SquadId >= 0) { anyInSquad = true; inSqCount++; }
                     }
-                    key = $"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}";
+                    key = $"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_sg{(ActiveSubgroupType.HasValue ? (int)ActiveSubgroupType.Value : -1)}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
                     var counts = new Dictionary<UnitType, int>();
+                    var orderedTypes = new List<UnitType>();
                     UnitEntity? lead = null;
+                    UnitEntity? subLead = null;
                     for (int i = 0; i < _selectedUnitIds.Count; i++)
                     {
                         var mu = _world.GetUnit(_selectedUnitIds[i]);
                         if (mu == null) continue;
                         lead ??= mu;
+                        if (ActiveSubgroupType.HasValue && mu.Type == ActiveSubgroupType.Value) subLead ??= mu;
+                        if (!counts.ContainsKey(mu.Type)) orderedTypes.Add(mu.Type);
                         counts[mu.Type] = counts.TryGetValue(mu.Type, out int c) ? c + 1 : 1;
                     }
+                    UnitType? effSub = (ActiveSubgroupType.HasValue && counts.ContainsKey(ActiveSubgroupType.Value)) ? ActiveSubgroupType : (orderedTypes.Count > 0 ? orderedTypes[0] : (UnitType?)null);
+                    if (subLead == null) subLead = lead;
 
                     SetContextSelectionVisible(true);
-                    _contextPortrait.Texture = lead != null ? (SpriteVault.ForUnitPortrait(lead.Type) ?? SpriteVault.ForUnit(lead)) : SpriteVault.UnitFootman;
+                    _contextPortrait.Texture = subLead != null ? (SpriteVault.ForUnitPortrait(subLead.Type) ?? SpriteVault.ForUnit(subLead)) : SpriteVault.UnitFootman;
                     _contextTitle.Text = $"WARBAND ×{_selectedUnitIds.Count}";
                     var parts = new List<string>();
-                    foreach (var kv in counts)
+                    foreach (var ut in orderedTypes)
                     {
                         if (parts.Count >= 3) { parts.Add("…"); break; }
-                        string sn = GameCatalog.GetUnit(kv.Key).Name;
+                        string sn = GameCatalog.GetUnit(ut).Name;
                         if (sn.Length > 12) sn = sn[..12];
-                        parts.Add($"{kv.Value}× {sn}");
+                        bool isAct = orderedTypes.Count > 1 && effSub == ut;
+                        parts.Add(isAct ? $"[{counts[ut]}× {sn}]" : $"{counts[ut]}× {sn}");
                     }
-                    _contextSub.Text = string.Join(" • ", parts);
+                    _contextSub.Text = orderedTypes.Count > 1 ? $"{string.Join(" • ", parts)}  [Tab]" : string.Join(" • ", parts);
                     ClearStatChips();
                     _unitStatsRow.Visible = false;
                     _heroXpBar.Visible = false;
@@ -5311,6 +5385,48 @@ namespace ForsakenLords.UI
                     AddCmdTile("A-Move\n[V]", SpriteVault.IconCmdAttack, new Color(0.92f, 0.40f, 0.30f), () => OnGroupAttackMove?.Invoke(), "Attack-Move entire selected group [V].");
                     AddCmdTile("Defend", SpriteVault.IconCmdHold, new Color(0.46f, 0.68f, 0.90f), () => OnGroupHold?.Invoke(), "Defend / Hold current positions.");
                     AddCmdTile("Stop", SpriteVault.IconCmdLeave, new Color(0.76f, 0.40f, 0.40f), () => OnGroupStop?.Invoke(), "Cancel orders & stand ready.");
+                    // Active Subgroup cycling + subgroup caster/burrow quick-cast tiles
+                    if (orderedTypes.Count > 1 && effSub.HasValue)
+                    {
+                        int curSubIdx = orderedTypes.IndexOf(effSub.Value);
+                        UnitType nextSub = orderedTypes[(curSubIdx + 1) % orderedTypes.Count];
+                        string curName = GameCatalog.GetUnit(effSub.Value).Name;
+                        if (curName.Length > 10) curName = curName[..10];
+                        AddCmdTile($"Sub: {curName}\n[Tab]", SpriteVault.ForUnitType(effSub.Value) ?? SpriteVault.IconCmdAssign, new Color(0.48f, 0.72f, 0.96f), () => OnSelectSubgroupType?.Invoke(nextSub), $"Cycle active subgroup [Tab] ({curSubIdx + 1}/{orderedTypes.Count}) to cast subgroup abilities with [Q]/[E].");
+                    }
+                    UnitEntity? subCaster = null;
+                    UnitEntity? subLurker = null;
+                    for (int wi = 0; wi < _selectedUnitIds.Count; wi++)
+                    {
+                        var wu = _world.GetUnit(_selectedUnitIds[wi]);
+                        if (wu == null || !wu.IsAlive || wu.IsHiddenInside) continue;
+                        if (effSub.HasValue && wu.Type != effSub.Value) continue;
+                        if (wu.Type == UnitType.SporeLurker) subLurker ??= wu;
+                        if (wu.IsHero || GameCatalog.HasSpecialSkill1(wu))
+                        {
+                            if (subCaster == null || (wu.IsHero && wu.HeroSkillCooldown <= 0.05f) || (!wu.IsHero && wu.SpecialSkill1Cooldown <= 0.05f))
+                                subCaster = wu;
+                        }
+                    }
+                    if (subCaster != null)
+                    {
+                        int capCasterId = subCaster.Id;
+                        if (subCaster.IsHero)
+                        {
+                            string skNm = GameCatalog.GetHeroSkillName(subCaster.HeroLineage);
+                            AddCmdTile($"{(skNm.Length > 10 ? skNm[..10] : skNm)}\n[Q]", SpriteVault.IconStatMagic, new Color(0.96f, 0.78f, 0.28f), () => OnCastHeroSkill?.Invoke(capCasterId), $"Cast {skNm} [Q] with active subgroup Hero {subCaster.DisplayName}.");
+                        }
+                        else if (GameCatalog.HasSpecialSkill1(subCaster))
+                        {
+                            string skNm = GameCatalog.GetSpecialSkill1Name(subCaster);
+                            AddCmdTile($"{(skNm.Length > 10 ? skNm[..10] : skNm)}\n[Q]", SpriteVault.IconStatMagic, new Color(0.54f, 0.76f, 1f), () => OnCastUnitSpecial1?.Invoke(capCasterId), $"Cast {skNm} [Q] with active subgroup {subCaster.Spec.Name}.");
+                        }
+                    }
+                    if (subLurker != null)
+                    {
+                        int capLurkId = subLurker.Id;
+                        AddCmdTile(subLurker.IsBurrowed ? "Unburrow\n[B]" : "Burrow\n[B]", SpriteVault.ForUnitType(UnitType.SporeLurker) ?? SpriteVault.IconCmdHold, new Color(0.76f, 0.36f, 0.96f), () => OnToggleBurrow?.Invoke(capLurkId), "Toggle Burrow ambush on Spore Lurker(s) [B].");
+                    }
                     if (hasCombat)
                     {
                         bool canFormNew = pSquads.Count < 4;
@@ -6895,12 +7011,18 @@ namespace ForsakenLords.UI
                 int slotIdx = pi;
                 var pinBtn = MakeButton($"{pi + 1}", new Color(0.20f, 0.24f, 0.34f), 44, 11);
                 pinBtn.CustomMinimumSize = new Vector2(48, 44);
-                pinBtn.TooltipText = $"Army Pin {pi + 1} (Ctrl+{pi + 1} or Shift+Tap to bind; Double-tap to snap)";
-                pinBtn.Pressed += () => OnTapControlGroupPin?.Invoke(slotIdx, Godot.Input.IsKeyPressed(Key.Shift));
+                pinBtn.TooltipText = $"Army Pin {pi + 1} (Tap: Select • Double-tap: Center • Hold / Right-click / Shift+{pi + 1}: Add/Bind • Ctrl+{pi + 1}: Rebind)";
+                pinBtn.ButtonDown += () => { _pinHoldIdx = slotIdx; _pinHoldElapsed = 0f; _pinHoldFired = false; };
+                pinBtn.ButtonUp += () => { if (_pinHoldIdx == slotIdx) _pinHoldIdx = -1; };
+                pinBtn.Pressed += () =>
+                {
+                    if (_pinHoldFired) { _pinHoldFired = false; return; }
+                    OnTapControlGroupPin?.Invoke(slotIdx, Godot.Input.IsKeyPressed(Key.Shift));
+                };
                 pinBtn.GuiInput += ev =>
                 {
                     if (ev is InputEventMouseButton rmb && rmb.Pressed && rmb.ButtonIndex == MouseButton.Right)
-                    { OnTapControlGroupPin?.Invoke(slotIdx, true); pinBtn.AcceptEvent(); }
+                    { _pinHoldIdx = -1; OnTapControlGroupPin?.Invoke(slotIdx, true); pinBtn.AcceptEvent(); }
                 };
                 _pinBtns[pi] = pinBtn;
                 _pinStrip.AddChild(pinBtn);
@@ -9779,7 +9901,7 @@ namespace ForsakenLords.UI
 
                 var keysCard = new PanelContainer();
                 keysCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.95f), new Color(0.62f, 0.72f, 0.88f, 0.48f), 1, 12, 8));
-                var kl = new Label { Text = "QUICK SHORTCUTS:  [WASD] Pan   [V] A-Move   [L] Patrol   [Shift+RClick] Queue   [O] Form   [F6] Army   [, / F7] Idle Army   [I] Wounded   [/] Prod   [1–4] Pins   [Q/E] Skill/Ult   [C/N] Items   [K] Ping   [B] Burrow   [H] Keep   [Space] Alert   [Tab/.] Idle Worker   [Alt+B/R/M] Militia/Repair/Mute", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                var kl = new Label { Text = "QUICK SHORTCUTS:  [WASD] Pan   [M] Move   [V] A-Move   [L] Patrol   [F8] Hold   [Backspace] Stop   [R] Rally   [Shift+RClick] Queue   [O] Form   [1–4 / Ctrl+1–4 / Shift+1–4] Groups   [Tab] Subgroup   [Q/E] Skill/Ult   [C/N] Items   [F1–F3] Heroes   [F6] Army   [, / F7] Idle Army   [.] Idle Worker   [/] Prod   [I] Wounded   [B] Burrow/Build   [H] Keep   [Space] Alert   [K] Ping   [F5/F9] Save/Load   [Alt+B/R/M] Militia/Repair/Mute", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 11); kl.AddThemeColorOverride("font_color", new Color(0.94f, 0.86f, 0.56f));
                 keysCard.AddChild(kl);
                 _loreContentBox.AddChild(keysCard);
@@ -10532,7 +10654,7 @@ namespace ForsakenLords.UI
                  "Use bottom-left CMD to open/hide Unit Commands (auto-selects your army if nothing is selected) and HUD to open/hide Build/Train/Elite/Tech/Duty. Tap any unit/building or double-tap ground to gather, build, enter Dojos, or attack. Long-press any friendly unit, tower, or Keep for its floating Quick Menu. Drag inside menus/codex to touch-scroll.",
                  new Color(0.56f, 0.90f, 0.64f)),
                 ("HOTKEYS, SAVES & LAZY WORKERS",
-                 "WASD/Arrows pan · 1–4 & Ctrl+1–4 Pins · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · , / F7 Idle Army · I Wounded · / Prod · O Formation · C/N Items · K Ping · F4 LAN Ping · F5/F9 Save/Load · H Keep · [.] or Tab Idle Worker · Space Alert · L Patrol · B Burrow · V A-Move · Alt+B/R/M Militia/Repair/Mute · ` Pause.",
+                 "WASD/Arrows pan · 1–4 / Ctrl+1–4 / Shift+1–4 Groups · Tab Subgroup · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · , / F7 Idle Army · I Wounded · / Prod · M Move · V A-Move · L Patrol · F8 Hold · Backspace Stop · R Rally · Shift+RClick Queue · O Formation · Q/E Skill/Ult · C/N Items · B Burrow/Build · H Keep · [.] Idle Worker · Space Alert · K Ping · F4 LAN Ping · F5/F9 Save/Load · Alt+B/R/M Militia/Repair/Mute · ` Pause.",
                  new Color(1f, 0.84f, 0.34f)),
                 ("HEROES, FACTIONS & 16-MISSION STORY",
                  "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore) — combat units show a dimmed 'Need Altar' / 'Need Lair' / 'Need T2+' hint tile until ready. Iron Crown cross-trains at Dojos; Xeno Hive morphs Drones on Bio-Creep with Overhive Larva (2× hatch). Includes LAN PvP & Survival 2.0.",
