@@ -6,9 +6,11 @@ shader_type canvas_item;
 // 2560x1440 detail, flowing river caustics, wet shoreline sand, foam lines, and <0.05 ms tile updates.
 
 uniform sampler2D u_splat_tex : filter_linear, repeat_disable;
+uniform sampler2D u_lava_mask : filter_linear, repeat_disable;
 uniform sampler2D u_grass_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D u_dirt_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D u_water_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D u_lava_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D u_stone_tex : filter_linear_mipmap, repeat_enable;
 uniform vec2 u_map_tiles = vec2(64.0, 44.0);
 uniform vec3 u_biome_tint = vec3(1.0, 1.0, 1.0);
@@ -40,6 +42,7 @@ void fragment() {
     float water_w = splat.g;
     float stone_w = splat.b;
     float forest_w = splat.a;
+    float lava_w = texture(u_lava_mask, UV).r;
 
     // Dual-scale sampling eliminates visible tiling repetition across wide camera zooms
     vec2 uv_a = wt * 0.27;
@@ -60,13 +63,18 @@ void fragment() {
         stone = mix(textureGrad(u_stone_tex, uv_a * 1.08, dx_a * 1.08, dy_a * 1.08).rgb, textureGrad(u_stone_tex, uv_b, dx_b, dy_b).rgb, 0.25);
     }
 
-    // Animated dual-counterflow river water (or viscous molten magma on Obsidian Caldera)
+    // Animated dual-counterflow river water & independent viscous molten magma (can coexist on custom maps!)
     vec3 water = vec3(0.0);
     if (water_w > 0.01) {
-        float flow_spd = mix(1.0, 0.44, u_is_lava);
-        vec2 w_uv1 = wt * 0.26 + vec2(u_time * 0.075 * flow_spd, u_time * 0.032 * flow_spd);
-        vec2 w_uv2 = wt * 0.19 - vec2(u_time * 0.048 * flow_spd, -u_time * 0.055 * flow_spd);
+        vec2 w_uv1 = wt * 0.26 + vec2(u_time * 0.075, u_time * 0.032);
+        vec2 w_uv2 = wt * 0.19 - vec2(u_time * 0.048, -u_time * 0.055);
         water = mix(textureGrad(u_water_tex, w_uv1, dx_a * 0.963, dy_a * 0.963).rgb, textureGrad(u_water_tex, w_uv2, dx_a * 0.704, dy_a * 0.704).rgb, 0.44);
+    }
+    vec3 lava = vec3(0.0);
+    if (lava_w > 0.01) {
+        vec2 l_uv1 = wt * 0.26 + vec2(u_time * 0.033, u_time * 0.014);
+        vec2 l_uv2 = wt * 0.19 - vec2(u_time * 0.021, -u_time * 0.024);
+        lava = mix(textureGrad(u_lava_tex, l_uv1, dx_a * 0.963, dy_a * 0.963).rgb, textureGrad(u_lava_tex, l_uv2, dx_a * 0.704, dy_a * 0.704).rgb, 0.44);
     }
 
     // Subtle organic noise modulation along biome blend seams so edges feel hand-painted
@@ -75,6 +83,7 @@ void fragment() {
     float s_m = smoothstep(0.20, 0.58, stone_w + seam_n * 0.8);
     float f_m = smoothstep(0.14, 0.64, forest_w + seam_n * 0.6);
     float w_m = smoothstep(0.24, 0.56, water_w + seam_n * 0.35);
+    float l_m = smoothstep(0.24, 0.56, lava_w + seam_n * 0.35);
 
     // Rich meadow macro dappling (sunlit vs mossy glades)
     float macro = fl_noise(wt * 0.20) * 0.14 + fl_noise(wt * 0.58 + vec2(12.3, 5.7)) * 0.07 - 0.105;
@@ -87,31 +96,35 @@ void fragment() {
     // Highland basalt cliffs/ridges
     col = mix(col, stone * (0.95 + macro * 0.5), s_m);
 
-    // Wet shoreline sand darkening (or dark charred basalt crust around magma)
-    float shore_band = smoothstep(0.05, 0.28, water_w) * (1.0 - smoothstep(0.32, 0.62, water_w));
-    vec3 shore_tint = mix(vec3(0.76, 0.74, 0.64), vec3(0.38, 0.30, 0.28), u_is_lava);
-    col = mix(col, col * shore_tint, shore_band * 0.78);
+    // Independent wet shoreline sand (Water) & charred basalt crust (Lava)
+    float water_shore = smoothstep(0.05, 0.28, water_w) * (1.0 - smoothstep(0.32, 0.62, water_w));
+    col = mix(col, col * vec3(0.76, 0.74, 0.64), water_shore * 0.78);
+    float lava_shore = smoothstep(0.05, 0.28, lava_w) * (1.0 - smoothstep(0.32, 0.62, lava_w));
+    col = mix(col, col * vec3(0.38, 0.30, 0.28), lava_shore * 0.78);
 
-    // Shallow turquoise vs deep cobalt water, or glowing blackbody molten lava core (stays radiant at Night!)
+    // Shallow turquoise vs deep cobalt river water
     float deep_w = smoothstep(0.58, 0.96, water_w);
     vec3 river_col = mix(water * vec3(0.86, 1.12, 1.10), water * vec3(0.62, 0.76, 0.98), deep_w);
-    float lava_pulse = 0.90 + 0.16 * sin(u_time * 2.2 + wt.x * 1.4 + wt.y * 1.1);
-    float night_emissive = 1.0 + u_night * 0.55;
-    vec3 lava_col = mix(water * vec3(1.22, 0.44, 0.08), water * vec3(1.38, 0.86, 0.28), deep_w) * (lava_pulse * night_emissive);
-    vec3 water_col = mix(river_col, lava_col, u_is_lava);
-    col = mix(col, water_col, w_m);
+    col = mix(col, river_col, w_m);
 
     float foam_wave = 0.5 + 0.5 * sin(u_time * 2.8 + wt.x * 2.6 + wt.y * 2.1 + fl_noise(wt * 2.4) * 5.0);
-    float foam = smoothstep(0.24, 0.42, water_w) * (1.0 - smoothstep(0.44, 0.62, water_w)) * smoothstep(0.45, 0.88, foam_wave);
-    vec3 foam_col = mix(vec3(0.78, 0.94, 1.0), vec3(1.0, 0.62, 0.16) * night_emissive, u_is_lava);
-    col = mix(col, foam_col, foam * mix(0.42, 0.62, u_is_lava));
+    float water_foam = smoothstep(0.24, 0.42, water_w) * (1.0 - smoothstep(0.44, 0.62, water_w)) * smoothstep(0.45, 0.88, foam_wave);
+    col = mix(col, vec3(0.78, 0.94, 1.0), water_foam * 0.42);
+
+    // Glowing blackbody molten lava core & glowing magma shore crust (stays radiant at Night!)
+    float deep_l = smoothstep(0.58, 0.96, lava_w);
+    float lava_pulse = 0.90 + 0.16 * sin(u_time * 2.2 + wt.x * 1.4 + wt.y * 1.1);
+    float night_emissive = 1.0 + u_night * 0.55;
+    vec3 lava_col = mix(lava * vec3(1.22, 0.44, 0.08), lava * vec3(1.38, 0.86, 0.28), deep_l) * (lava_pulse * night_emissive);
+    col = mix(col, lava_col, l_m);
+    float lava_foam = smoothstep(0.24, 0.42, lava_w) * (1.0 - smoothstep(0.44, 0.62, lava_w)) * smoothstep(0.45, 0.88, foam_wave);
+    col = mix(col, vec3(1.0, 0.62, 0.16) * night_emissive, lava_foam * 0.62);
 
     // Biome tint for TwinFords / ShatteredHighland / CrownBasin / SunkenCitadel
     col *= u_biome_tint;
 
     // Slight darkening on non-lava ground so bright sprites/projectiles/UI pop effortlessly; keep molten lava glowing!
-    float lava_mask = w_m * u_is_lava;
-    col *= mix(0.82, 1.05, lava_mask);
+    col *= mix(0.82, 1.05, l_m);
 
     // Smooth outer 2.6-tile deep-forest vignette edge (never a hard void border)
     float edge_d = min(min(wt.x, u_map_tiles.x - wt.x), min(wt.y, u_map_tiles.y - wt.y));
@@ -122,7 +135,7 @@ void fragment() {
     }
 
     // Preserve emissive headroom for molten lava & glowing shore crusts so CanvasModulate never dulls lava to purple at Night!
-    float em = clamp(lava_mask + foam * u_is_lava, 0.0, 1.0);
+    float em = clamp(l_m + lava_foam, 0.0, 1.0);
     vec3 night_comp = mix(vec3(1.0), vec3(1.0 + u_night * 1.45, 1.0 + u_night * 0.95, 1.0), em);
     COLOR = vec4(clamp(col * night_comp, vec3(0.0), mix(vec3(1.0), vec3(2.6), em)), 1.0);
 }

@@ -203,6 +203,8 @@ namespace ForsakenLords.Rendering
         private ImageTexture? _terrainTex;
         private Image? _splatImage;
         private ImageTexture? _splatTex;
+        private Image? _lavaMaskImage;
+        private ImageTexture? _lavaMaskTex;
         private Sprite2D? _terrainSprite;
         private ShaderMaterial? _terrainMat;
         private Image? _fogImage;
@@ -226,11 +228,12 @@ namespace ForsakenLords.Rendering
         private readonly Dictionary<int, ShaderMaterial?> _unitMats = new();
         private struct UnitDynShaderState
         {
-            public float SwayAmp, BreathAmp, Bank, AnimMode, WalkAmp, ActionSwing, HitFlash, HealFlash, EmissiveBoost;
+            public float SwayAmp, BreathAmp, Bank, AnimMode, WalkAmp, ActionSwing, HitFlash, HealFlash, EmissiveBoost, WindGust;
         }
         private struct BldgDynShaderState
         {
-            public float BreathAmp, HitFlash, BuildPct, Damage;
+            public float BreathAmp, HitFlash, BuildPct, Damage, WindGust;
+            public bool SeenConstructed;
         }
         private readonly Dictionary<int, (FactionId Faction, FactionId Local, bool Colorblind, bool Emissive, uint EmissiveRgba)> _unitShaderCache = new();
         private readonly Dictionary<int, UnitDynShaderState> _unitDynShaderCache = new();
@@ -963,6 +966,34 @@ namespace ForsakenLords.Rendering
                     case SimEventKind.OrderIssued:
                         {
                             string oTxt = ev.Text ?? "";
+                            if (string.Equals(oTxt, "BOSS_TELEGRAPH_WARN", StringComparison.Ordinal))
+                            {
+                                if (_world == null || _world.Map.GetFog(_world.Map.WorldToTile(ev.Position).X, _world.Map.WorldToTile(ev.Position).Y) == FogState.Visible)
+                                    _spellRings.Add(new SpellRingFx
+                                    {
+                                        Pos = p,
+                                        MaxRadius = 86f,
+                                        Color = ColorblindMode ? new Color(0.96f, 0.28f, 0.86f, 0.92f) : new Color(1f, 0.24f, 0.14f, 0.92f),
+                                        Life = 0.72f,
+                                        MaxLife = 0.72f
+                                    });
+                                break;
+                            }
+                            if (ev.Faction != LocalFaction
+                                || oTxt.StartsWith("TUTORIAL_", StringComparison.Ordinal)
+                                || oTxt.StartsWith("SURVIVAL_", StringComparison.Ordinal)
+                                || oTxt.StartsWith("CONSUMABLE_", StringComparison.Ordinal)
+                                || oTxt.StartsWith("RELIC_DROPPED", StringComparison.Ordinal)
+                                || oTxt.StartsWith("WAR BLESSING", StringComparison.Ordinal)
+                                || oTxt.StartsWith("EARLY_WAVE_", StringComparison.Ordinal)
+                                || oTxt.StartsWith("XENO_BURROW", StringComparison.Ordinal)
+                                || oTxt.StartsWith("FORSAKEN VANGUARD", StringComparison.Ordinal)
+                                || oTxt.StartsWith("WAVE ", StringComparison.Ordinal)
+                                || oTxt.StartsWith("REINFORCEMENTS:", StringComparison.Ordinal)
+                                || oTxt.StartsWith("ALERT:", StringComparison.Ordinal)
+                                || oTxt.StartsWith("HIVE MIND:", StringComparison.Ordinal)
+                                || oTxt.StartsWith("IRON CROWN:", StringComparison.Ordinal))
+                                break;
                             CommandPingKind pKind = oTxt.Contains("Attack-Move", StringComparison.OrdinalIgnoreCase)
                                 ? CommandPingKind.AttackMove
                                 : (oTxt.Contains("ATTACK", StringComparison.OrdinalIgnoreCase)
@@ -2605,12 +2636,15 @@ namespace ForsakenLords.Rendering
                     float bBreath = b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && (b.ActiveTraineeIds.Count > 0 || b.TrainQueue.Count > 0) ? 0.008f : 0.0f);
                     float bHit = bLive && b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f;
                     float bBuild = (bLive || !hadBState) ? b.BuildRatio : prevB.BuildPct;
+                    bool bSeenConstructed = (bLive || !hadBState) ? b.IsConstructed : prevB.SeenConstructed;
                     float bDmg = (bLive || !hadBState) ? (b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f) : prevB.Damage;
+                    float bWind = _currentWindGust * 0.35f;
                     if (!hadBState || MathF.Abs(prevB.BreathAmp - bBreath) > 0.0005f) bm.SetShaderParameter(SnBreathAmp, bBreath);
                     if (!hadBState || MathF.Abs(prevB.HitFlash - bHit) > 0.005f) bm.SetShaderParameter(SnHitFlash, bHit);
                     if (!hadBState || MathF.Abs(prevB.BuildPct - bBuild) > 0.002f) bm.SetShaderParameter(SnBuildPct, bBuild);
                     if (!hadBState || MathF.Abs(prevB.Damage - bDmg) > 0.005f) bm.SetShaderParameter(SnDamage, bDmg);
-                    _buildingDynShaderCache[b.Id] = new BldgDynShaderState { BreathAmp = bBreath, HitFlash = bHit, BuildPct = bBuild, Damage = bDmg };
+                    if (!hadBState || MathF.Abs(prevB.WindGust - bWind) > 0.004f) bm.SetShaderParameter(SnWindGust, bWind);
+                    _buildingDynShaderCache[b.Id] = new BldgDynShaderState { BreathAmp = bBreath, HitFlash = bHit, BuildPct = bBuild, Damage = bDmg, WindGust = bWind, SeenConstructed = bSeenConstructed };
                     bool emissive = b.Spec.IsOrganic || b.Type is BuildingType.ArcaneSanctum or BuildingType.Watchtower or BuildingType.AltarOfLords or BuildingType.Blacksmith or BuildingType.DragonRoost or BuildingType.SiegeWorkshop;
                     Color eCol = b.Spec.IsOrganic
                         ? new Color(0.42f, 0.96f, 0.34f)
@@ -2765,11 +2799,20 @@ namespace ForsakenLords.Rendering
                 }
                 else if (u.AttackAnimTimer > 0.04f)
                 {
-                    bool hasWindupArt = (u.Type == UnitType.Footman && !u.IsHero && !u.IsLieutenant && !facingNorth)
-                        || u.Type is UnitType.ForestGolem or UnitType.VoidStalker or UnitType.BoneColossus or UnitType.MagmaBehemoth;
-                    float normA = Math.Clamp(u.AttackAnimTimer / 0.28f, 0f, 1f);
-                    if (hasWindupArt && normA > 0.62f) inWindup = true;
-                    else inAction = true;
+                    if (u.AttackAnimTimer > 0.30f)
+                    {
+                        // Boss post-telegraph slam follow-through (already detonated — force impact pose, never windup!)
+                        inAction = true;
+                        inWindup = false;
+                    }
+                    else
+                    {
+                        bool hasWindupArt = (u.Type == UnitType.Footman && !u.IsHero && !u.IsLieutenant && !facingNorth)
+                            || u.Type is UnitType.ForestGolem or UnitType.VoidStalker or UnitType.BoneColossus or UnitType.MagmaBehemoth;
+                        float normA = Math.Clamp(u.AttackAnimTimer / 0.28f, 0f, 1f);
+                        if (hasWindupArt && normA > 0.62f) inWindup = true;
+                        else inAction = true;
+                    }
                 }
                 else if (u.CastAnimTimer > 0.04f)
                 {
@@ -2911,6 +2954,19 @@ namespace ForsakenLords.Rendering
                     bool isHeavy = u.IsHero || u.Type is UnitType.Champion or UnitType.Templar or UnitType.KnightRider or UnitType.Ravager or UnitType.HiveLeviathan or UnitType.RoyalGuard or UnitType.Berserker or UnitType.ForestGolem or UnitType.BoneColossus or UnitType.MagmaBehemoth;
                     if (u.AttackAnimTimer > 0f)
                     {
+                        if (u.AttackAnimTimer > 0.30f)
+                        {
+                            // Boss post-telegraph slam strike & shockwave follow-through (forward drive, never backward windup!)
+                            float slamT = Math.Clamp((u.AttackAnimTimer - 0.30f) / 0.15f, 0f, 1f);
+                            float st = 0.55f + 0.45f * MathF.Sin(slamT * MathF.PI);
+                            lunge = new Vector2(dirX, dirY) * (st * 15.5f);
+                            actionSwing = 1.25f * st;
+                            tilt += (sp.FlipH ? -1f : 1f) * st * 0.26f;
+                            actScaleX = 1f + st * 0.13f;
+                            actScaleY = 1f - st * 0.08f;
+                        }
+                        else
+                        {
                         float norm = Math.Clamp(u.AttackAnimTimer / 0.28f, 0f, 1f);
                         if (isHeavy && norm > 0.42f && norm < 0.54f && !_hitStopFired.ContainsKey(u.Id))
                         {
@@ -2943,6 +2999,7 @@ namespace ForsakenLords.Rendering
                             lunge = new Vector2(dirX, dirY) * (rec * 4.5f);
                             actionSwing = 0.35f * rec;
                             tilt += (sp.FlipH ? -1f : 1f) * rec * 0.08f;
+                        }
                         }
                     }
                     else
@@ -3036,7 +3093,7 @@ namespace ForsakenLords.Rendering
                 if (um != null)
                 {
                     um.SetShaderParameter(SnTime, _animTime + u.Id * 0.43f);
-                    um.SetShaderParameter(SnWindGust, _currentWindGust * 0.45f);
+                    float uWind = _currentWindGust * 0.45f;
                     float uSway = u.IsBurrowed ? 0f : (u.IsLieutenant ? 0.015f : 0.008f);
                     float uBreath = u.IsBurrowed ? 0.010f : (isBallista ? 0.0f : 0.018f);
                     float uBank = (isBallista || u.IsBurrowed) ? 0f : bank;
@@ -3046,6 +3103,7 @@ namespace ForsakenLords.Rendering
                     float uHeal = u.HealFlashTimer > 0f ? Math.Clamp(u.HealFlashTimer / 0.45f, 0f, 1f) : 0f;
                     float uEmBoost = isDragon ? (u.CastAnimTimer > 0f ? 1.85f : 0.52f) : -1f;
                     bool hadUState = _unitDynShaderCache.TryGetValue(u.Id, out var prevU);
+                    if (!hadUState || MathF.Abs(prevU.WindGust - uWind) > 0.004f) um.SetShaderParameter(SnWindGust, uWind);
                     if (!hadUState || MathF.Abs(prevU.SwayAmp - uSway) > 0.0005f) um.SetShaderParameter(SnSwayAmp, uSway);
                     if (!hadUState || MathF.Abs(prevU.BreathAmp - uBreath) > 0.0005f) um.SetShaderParameter(SnBreathAmp, uBreath);
                     if (!hadUState || MathF.Abs(prevU.Bank - uBank) > 0.004f) um.SetShaderParameter(SnBank, uBank);
@@ -3059,17 +3117,18 @@ namespace ForsakenLords.Rendering
                     bool emissive = isDragon || u.Type == UnitType.Acolyte || u.IsHero || u.BuffTimer > 0f || u.CastAnimTimer > 0f || u.OnCreep;
                     Color eCol = isDragon ? new Color(1f, 0.48f, 0.10f) : (u.IsHero ? (u.Spec.IsXeno ? new Color(0.84f, 0.36f, 0.98f) : new Color(1f, 0.86f, 0.34f)) : (u.OnCreep ? new Color(0.46f, 0.96f, 0.34f) : new Color(0.45f, 0.96f, 0.88f)));
                     var uKey = (u.Faction, LocalFaction, ColorblindMode, emissive, eCol.ToRgba32());
-                    if (!_unitShaderCache.TryGetValue(u.Id, out var prevUKey) || prevUKey != uKey)
+                    bool uKeyChanged = !_unitShaderCache.TryGetValue(u.Id, out var prevUKey) || prevUKey != uKey;
+                    if (uKeyChanged)
                     {
                         _unitShaderCache[u.Id] = uKey;
                         ApplyFactionShaderParams(um, u.Faction, LocalFaction, emissive, eCol, ColorblindMode);
                     }
-                    if (isDragon && (!hadUState || MathF.Abs(prevU.EmissiveBoost - uEmBoost) > 0.01f))
+                    if (isDragon && (!hadUState || uKeyChanged || MathF.Abs(prevU.EmissiveBoost - uEmBoost) > 0.01f))
                         um.SetShaderParameter(SnEmissiveBoost, uEmBoost);
                     _unitDynShaderCache[u.Id] = new UnitDynShaderState
                     {
                         SwayAmp = uSway, BreathAmp = uBreath, Bank = uBank, AnimMode = animMode,
-                        WalkAmp = uWalkAmp, ActionSwing = actionSwing, HitFlash = uHit, HealFlash = uHeal, EmissiveBoost = uEmBoost
+                        WalkAmp = uWalkAmp, ActionSwing = actionSwing, HitFlash = uHit, HealFlash = uHeal, EmissiveBoost = uEmBoost, WindGust = uWind
                     };
                 }
                 float unitAlpha = u.IsSummoned ? 0.82f : 1f;
@@ -3342,11 +3401,16 @@ namespace ForsakenLords.Rendering
                 && SpriteVault.TileDirt != null && SpriteVault.TileWater != null && SpriteVault.TileStone != null)
             {
                 _splatImage = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgba8);
+                _lavaMaskImage = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.R8);
                 for (int ty = 0; ty < map.Height; ty++)
                     for (int tx = 0; tx < map.Width; tx++)
+                    {
                         _splatImage.SetPixel(tx, ty, EncodeSplatPixel(map, tx, ty));
+                        _lavaMaskImage.SetPixel(tx, ty, EncodeLavaPixel(map, tx, ty));
+                    }
 
                 _splatTex = ImageTexture.CreateFromImage(_splatImage);
+                _lavaMaskTex = ImageTexture.CreateFromImage(_lavaMaskImage);
                 if (_terrainSprite == null)
                 {
                     _terrainSprite = new Sprite2D
@@ -3359,23 +3423,20 @@ namespace ForsakenLords.Rendering
                     AddChild(_terrainSprite);
                 }
                 bool isCaldera = map.Preset == MapPreset.ObsidianCaldera;
-                bool hasLavaTiles = isCaldera;
-                if (!hasLavaTiles)
-                {
-                    for (int ti = 0; ti < map.Tiles.Length; ti++)
-                        if (map.Tiles[ti] == TileKind.Lava) { hasLavaTiles = true; break; }
-                }
                 Texture2D grassTex = (isCaldera && SpriteVault.TileVolcanicRock != null) ? SpriteVault.TileVolcanicRock : SpriteVault.TileGrass;
                 Texture2D dirtTex = SpriteVault.TileDirt;
-                Texture2D waterTex = (hasLavaTiles && SpriteVault.TileLava != null) ? SpriteVault.TileLava : SpriteVault.TileWater;
+                Texture2D waterTex = SpriteVault.TileWater;
+                Texture2D lavaTex = SpriteVault.TileLava ?? SpriteVault.TileWater;
                 _terrainMat = new ShaderMaterial { Shader = SpriteVault.FantasyTerrainShader };
                 _terrainMat.SetShaderParameter("u_splat_tex", _splatTex);
+                _terrainMat.SetShaderParameter("u_lava_mask", _lavaMaskTex);
                 _terrainMat.SetShaderParameter("u_grass_tex", grassTex);
                 _terrainMat.SetShaderParameter("u_dirt_tex", dirtTex);
                 _terrainMat.SetShaderParameter("u_water_tex", waterTex);
+                _terrainMat.SetShaderParameter("u_lava_tex", lavaTex);
                 _terrainMat.SetShaderParameter("u_stone_tex", SpriteVault.TileStone);
                 _terrainMat.SetShaderParameter("u_map_tiles", new Vector2(map.Width, map.Height));
-                _terrainMat.SetShaderParameter("u_is_lava", hasLavaTiles ? 1.0f : 0.0f);
+                _terrainMat.SetShaderParameter("u_is_lava", isCaldera ? 1.0f : 0.0f);
                 _terrainMat.SetShaderParameter("u_night", _world?.NightFactor ?? 0f);
                 Vector3 biomeTint = map.Preset switch
                 {
@@ -3421,7 +3482,7 @@ namespace ForsakenLords.Rendering
         {
             TileKind k = map.GetTile(tx, ty);
             float r = (k == TileKind.Dirt || k == TileKind.Bridge) ? 1f : 0f;
-            float g = (k == TileKind.Water || k == TileKind.Lava) ? 1f : 0f;
+            float g = k == TileKind.Water ? 1f : 0f;
             float b = (k == TileKind.Stone || k == TileKind.Cliff) ? 1f : 0f;
             float a = k == TileKind.Forest ? 1f : 0f;
             // Subtle worn courtyard apron around Player & Enemy Keeps
@@ -3430,6 +3491,12 @@ namespace ForsakenLords.Rendering
             if (dp < 3.2f || de < 3.2f)
                 r = Math.Max(r, Math.Clamp(1f - MathF.Min(dp, de) / 3.2f, 0f, 1f) * 0.72f);
             return new Color(r, g, b, a);
+        }
+
+        private static Color EncodeLavaPixel(WorldMap map, int tx, int ty)
+        {
+            float l = map.GetTile(tx, ty) == TileKind.Lava ? 1f : 0f;
+            return new Color(l, 0f, 0f, 1f);
         }
 
         private void ApplyIncrementalTerrainChanges()
@@ -3446,8 +3513,11 @@ namespace ForsakenLords.Rendering
                     {
                         var ct = map.ChangedTiles[i];
                         _splatImage.SetPixel(ct.X, ct.Y, EncodeSplatPixel(map, ct.X, ct.Y));
+                        _lavaMaskImage?.SetPixel(ct.X, ct.Y, EncodeLavaPixel(map, ct.X, ct.Y));
                     }
                     _splatTex.Update(_splatImage);
+                    if (_lavaMaskImage != null && _lavaMaskTex != null)
+                        _lavaMaskTex.Update(_lavaMaskImage);
                     map.ChangedTiles.Clear();
                 }
                 else if (_terrainImage != null && _terrainTex != null)
@@ -3605,16 +3675,23 @@ namespace ForsakenLords.Rendering
                 bool sealedByGuards = _world.IsObjectiveRelicSealed(rd, out int sealGuards);
                 Vector2 rp = new(rd.Position.X, rd.Position.Y + MathF.Sin(_animTime * 4f + rd.Id) * 4f);
                 float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * (sealedByGuards ? 5.8f : 4.5f) + rd.Id);
-                Color glowCol = sealedByGuards ? new Color(1f, 0.34f, 0.22f, 0.34f + pulse * 0.16f) : new Color(0.28f, 0.92f, 1f, 0.34f + pulse * 0.16f);
-                Color outerRing = sealedByGuards ? new Color(1f, 0.36f, 0.24f, 0.84f) : new Color(0.32f, 0.95f, 1f, 0.80f);
-                Color innerRing = sealedByGuards ? new Color(1f, 0.68f, 0.22f, 0.90f) : new Color(1f, 0.88f, 0.32f, 0.90f);
+                Color glowCol = sealedByGuards
+                    ? (ColorblindMode ? new Color(1f, 0.62f, 0.12f, 0.34f + pulse * 0.16f) : new Color(1f, 0.34f, 0.22f, 0.34f + pulse * 0.16f))
+                    : new Color(0.28f, 0.92f, 1f, 0.34f + pulse * 0.16f);
+                Color outerRing = sealedByGuards
+                    ? (ColorblindMode ? new Color(1f, 0.66f, 0.14f, 0.88f) : new Color(1f, 0.36f, 0.24f, 0.84f))
+                    : new Color(0.32f, 0.95f, 1f, 0.80f);
+                Color innerRing = sealedByGuards
+                    ? (ColorblindMode ? new Color(1f, 0.88f, 0.32f, 0.92f) : new Color(1f, 0.68f, 0.22f, 0.90f))
+                    : new Color(1f, 0.88f, 0.32f, 0.90f);
                 VisualCraft.DrawSoftGlow(ci, rp, 52f + pulse * 10f, glowCol);
                 ci.DrawArc(rp, 34f + pulse * 10f, 0, Mathf.Tau, 28, outerRing, 2.4f);
                 ci.DrawArc(rp, 26f, 0, Mathf.Tau, 24, innerRing, 2.0f);
                 if (_fontBold != null)
                 {
                     string rLbl = sealedByGuards ? $"SEALED ({sealGuards})" : "RELIC";
-                    ci.DrawString(_fontBold, rp + new Vector2(sealedByGuards ? -34f : -20f, -34f - pulse * 4f), rLbl, HorizontalAlignment.Left, -1, 11, sealedByGuards ? new Color(1f, 0.58f, 0.40f) : new Color(0.56f, 0.99f, 1f));
+                    ci.DrawString(_fontBold, rp + new Vector2(sealedByGuards ? -34f : -20f, -34f - pulse * 4f), rLbl, HorizontalAlignment.Left, -1, 11,
+                        sealedByGuards ? (ColorblindMode ? new Color(1f, 0.78f, 0.26f) : new Color(1f, 0.58f, 0.40f)) : new Color(0.56f, 0.99f, 1f));
                 }
             }
             if (_world.SideQuestActive && !_world.SideQuestCompleted)
@@ -3641,10 +3718,13 @@ namespace ForsakenLords.Rendering
                     if (_world.Map.GetFog(bt.X, bt.Y) != FogState.Unexplored) continue;
                     Vector2 bp = new(bd.Center.X, bd.Center.Y);
                     float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.2f + bd.Id);
-                    VisualCraft.DrawSoftGlow(ci, bp, 58f + pulse * 10f, new Color(1f, 0.36f, 0.24f, 0.28f + pulse * 0.14f));
-                    ci.DrawArc(bp, 38f + pulse * 10f, 0, Mathf.Tau, 28, new Color(1f, 0.42f, 0.28f, 0.78f), 2.4f);
+                    Color tgtGlow = ColorblindMode ? new Color(1f, 0.62f, 0.12f, 0.30f + pulse * 0.14f) : new Color(1f, 0.36f, 0.24f, 0.28f + pulse * 0.14f);
+                    Color tgtRing = ColorblindMode ? new Color(1f, 0.70f, 0.14f, 0.86f) : new Color(1f, 0.42f, 0.28f, 0.78f);
+                    Color tgtTxt = ColorblindMode ? new Color(1f, 0.82f, 0.28f) : new Color(1f, 0.64f, 0.44f);
+                    VisualCraft.DrawSoftGlow(ci, bp, 58f + pulse * 10f, tgtGlow);
+                    ci.DrawArc(bp, 38f + pulse * 10f, 0, Mathf.Tau, 28, tgtRing, 2.4f);
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, bp + new Vector2(-24f, -42f - pulse * 4f), "TARGET", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.64f, 0.44f));
+                        ci.DrawString(_fontBold, bp + new Vector2(-24f, -42f - pulse * 4f), "TARGET", HorizontalAlignment.Left, -1, 11, tgtTxt);
                 }
             }
 
@@ -3858,8 +3938,14 @@ namespace ForsakenLords.Rendering
                 Vector2 cp = new(cn.Position.X, cn.Position.Y);
                 float pulse = 0.94f + 0.06f * MathF.Sin(_animTime * 2.8f + cn.PulsePhase);
                 bool hostileCreep = cn.Faction != LocalFaction;
-                VisualCraft.DrawSoftGlow(this, cp, cn.CreepRadius * 0.86f * pulse, hostileCreep ? new Color(0.56f, 0.10f, 0.28f, 0.30f) : new Color(0.36f, 0.08f, 0.42f, 0.30f));
-                DrawOrganicCreepPerimeter(this, cp, cn.CreepRadius * pulse, _animTime * 1.4f + cn.PulsePhase, hostileCreep ? new Color(0.96f, 0.28f, 0.42f, 0.42f) : new Color(0.66f, 0.22f, 0.78f, 0.36f), 2.1f);
+                Color creepGlow = ColorblindMode
+                    ? (hostileCreep ? new Color(0.84f, 0.44f, 0.10f, 0.30f) : new Color(0.14f, 0.56f, 0.78f, 0.30f))
+                    : (hostileCreep ? new Color(0.56f, 0.10f, 0.28f, 0.30f) : new Color(0.36f, 0.08f, 0.42f, 0.30f));
+                Color creepLine = ColorblindMode
+                    ? (hostileCreep ? new Color(1.0f, 0.64f, 0.16f, 0.48f) : new Color(0.24f, 0.86f, 1.0f, 0.42f))
+                    : (hostileCreep ? new Color(0.96f, 0.28f, 0.42f, 0.42f) : new Color(0.66f, 0.22f, 0.78f, 0.36f));
+                VisualCraft.DrawSoftGlow(this, cp, cn.CreepRadius * 0.86f * pulse, creepGlow);
+                DrawOrganicCreepPerimeter(this, cp, cn.CreepRadius * pulse, _animTime * 1.4f + cn.PulsePhase, creepLine, 2.1f);
             }
             for (int i = 0; i < _world.ControlBeacons.Count; i++)
             {
@@ -3998,9 +4084,20 @@ namespace ForsakenLords.Rendering
             {
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
-                if (u.BossTelegraphTimer <= 0f && u.Id != SelectedUnitId && !_selectedUnitSet.Contains(u.Id) && !cullRect.HasPoint(new Vector2(u.Position.X, u.Position.Y))) continue;
+                bool hasTelegraph = u.BossTelegraphTimer > 0f;
+                if (!hasTelegraph && u.Id != SelectedUnitId && !_selectedUnitSet.Contains(u.Id) && !cullRect.HasPoint(new Vector2(u.Position.X, u.Position.Y))) continue;
                 Int2 t = _world.Map.WorldToTile(u.Position);
-                if (!RevealAllUnits && u.Faction != LocalFaction && (_world.Map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction))) continue;
+                bool unitVisible = RevealAllUnits || u.Faction == LocalFaction || (_world.Map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction));
+                if (!unitVisible)
+                {
+                    if (hasTelegraph)
+                    {
+                        Int2 bpt = _world.Map.WorldToTile(u.BossTelegraphPos);
+                        if (_world.Map.GetFog(bpt.X, bpt.Y) == FogState.Visible)
+                            DrawBossTelegraphRing(ci, u);
+                    }
+                    continue;
+                }
                 DrawUnitOverlay(ci, u);
             }
 
@@ -4051,9 +4148,15 @@ namespace ForsakenLords.Rendering
                 {
                     bool sealedByGuards = _world.IsObjectiveRelicSealed(rd, out int sealGuards);
                     float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * (sealedByGuards ? 5.8f : 4.5f) + rd.Id);
-                    Color glowCol = sealedByGuards ? new Color(1f, 0.34f, 0.22f, 0.32f + pulse * 0.16f) : new Color(0.28f, 0.92f, 1f, 0.30f + pulse * 0.16f);
-                    Color outerRing = sealedByGuards ? new Color(1f, 0.36f, 0.24f, 0.80f) : new Color(0.32f, 0.95f, 1f, 0.72f);
-                    Color innerRing = sealedByGuards ? new Color(1f, 0.68f, 0.22f, 0.88f) : new Color(1f, 0.88f, 0.32f, 0.85f);
+                    Color glowCol = sealedByGuards
+                        ? (ColorblindMode ? new Color(1f, 0.62f, 0.12f, 0.34f + pulse * 0.16f) : new Color(1f, 0.34f, 0.22f, 0.32f + pulse * 0.16f))
+                        : new Color(0.28f, 0.92f, 1f, 0.30f + pulse * 0.16f);
+                    Color outerRing = sealedByGuards
+                        ? (ColorblindMode ? new Color(1f, 0.66f, 0.14f, 0.86f) : new Color(1f, 0.36f, 0.24f, 0.80f))
+                        : new Color(0.32f, 0.95f, 1f, 0.72f);
+                    Color innerRing = sealedByGuards
+                        ? (ColorblindMode ? new Color(1f, 0.88f, 0.32f, 0.92f) : new Color(1f, 0.68f, 0.22f, 0.88f))
+                        : new Color(1f, 0.88f, 0.32f, 0.85f);
                     VisualCraft.DrawSoftGlow(ci, rp, 52f + pulse * 10f, glowCol);
                     ci.DrawArc(rp, 34f + pulse * 10f, 0, Mathf.Tau, 28, outerRing, 2.4f);
                     ci.DrawArc(rp, 26f, 0, Mathf.Tau, 24, innerRing, 2.0f);
@@ -4062,7 +4165,8 @@ namespace ForsakenLords.Rendering
                     if (_fontBold != null)
                     {
                         string rLbl = sealedByGuards ? $"SEALED ({sealGuards})" : "RELIC";
-                        ci.DrawString(_fontBold, rp + new Vector2(sealedByGuards ? -34f : -20f, -34f - pulse * 4f), rLbl, HorizontalAlignment.Left, -1, 11, sealedByGuards ? new Color(1f, 0.56f, 0.38f) : new Color(0.52f, 0.98f, 1f));
+                        ci.DrawString(_fontBold, rp + new Vector2(sealedByGuards ? -34f : -20f, -34f - pulse * 4f), rLbl, HorizontalAlignment.Left, -1, 11,
+                            sealedByGuards ? (ColorblindMode ? new Color(1f, 0.78f, 0.26f) : new Color(1f, 0.56f, 0.38f)) : new Color(0.52f, 0.98f, 1f));
                     }
                 }
                 else
@@ -4874,12 +4978,19 @@ namespace ForsakenLords.Rendering
 
             if (b.Spec.IsOrganic)
             {
-                // Pulsing living purple-violet Bio-Creep synced to EXACT simulation buff radius (225px Overhive / 145px organic)!
+                // Pulsing living Bio-Creep synced to EXACT simulation buff radius (225px Overhive / 145px organic)!
                 float simCreepR = b.Type == BuildingType.Overhive ? 225f : 145f;
                 float creepPulse = 0.97f + 0.03f * MathF.Sin(_animTime * 2.2f + b.Id);
                 Vector2 creepC = new(b.Center.X, b.Center.Y + h * 0.10f);
-                VisualCraft.DrawSoftGlow(this, creepC, simCreepR * 0.92f * creepPulse, new Color(0.32f, 0.08f, 0.36f, 0.34f));
-                DrawOrganicCreepPerimeter(this, creepC, simCreepR * creepPulse, _animTime * 1.1f + b.Id * 0.7f, new Color(0.58f, 0.20f, 0.68f, 0.38f), 2.2f);
+                bool hostileBCreep = b.Faction != LocalFaction;
+                Color bcGlow = ColorblindMode
+                    ? (hostileBCreep ? new Color(0.84f, 0.44f, 0.10f, 0.32f) : new Color(0.14f, 0.54f, 0.78f, 0.32f))
+                    : (hostileBCreep ? new Color(0.48f, 0.08f, 0.24f, 0.34f) : new Color(0.32f, 0.08f, 0.36f, 0.34f));
+                Color bcRing = ColorblindMode
+                    ? (hostileBCreep ? new Color(1.0f, 0.64f, 0.16f, 0.46f) : new Color(0.24f, 0.86f, 1.0f, 0.42f))
+                    : (hostileBCreep ? new Color(0.92f, 0.26f, 0.40f, 0.40f) : new Color(0.58f, 0.20f, 0.68f, 0.38f));
+                VisualCraft.DrawSoftGlow(this, creepC, simCreepR * 0.92f * creepPulse, bcGlow);
+                DrawOrganicCreepPerimeter(this, creepC, simCreepR * creepPulse, _animTime * 1.1f + b.Id * 0.7f, bcRing, 2.2f);
             }
             VisualCraft.DrawDropShadow(this, new Vector2(b.Center.X + 4, b.Center.Y + h * 0.28f), w * 0.62f, h * 0.40f, 0.54f);
             Vector2 c = new(b.Center.X, b.Center.Y);
@@ -4980,14 +5091,18 @@ namespace ForsakenLords.Rendering
             Vector2 tl = new(b.TileOrigin.X * WorldMap.TileSize + 3, b.TileOrigin.Y * WorldMap.TileSize + 3);
             Rect2 rect = new(tl, new Vector2(w - 6, h - 6));
             Vector2 c = new(b.Center.X, b.Center.Y);
+            bool bLive = IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b);
+            bool hasCachedB = _buildingDynShaderCache.TryGetValue(b.Id, out var cachedB);
+            bool shownConstructed = (bLive || !hasCachedB) ? b.IsConstructed : cachedB.SeenConstructed;
+            float shownBuildRatio = (bLive || !hasCachedB) ? b.BuildRatio : cachedB.BuildPct;
 
             // Hand-painted construction scaffolding (Iron Crown stone crane) or organic pulsing Bio-Cocoon (Xeno Hive!)
-            if (!b.IsConstructed)
+            if (!shownConstructed)
             {
                 if (_world != null && _world.GetFaction(b.Faction).Race == RaceId.XenoHive)
                 {
                     float pulse = 0.94f + 0.06f * MathF.Sin(_animTime * 4.2f + b.Id);
-                    float cocoonFade = b.BuildRatio > 0.75f ? Math.Clamp(1f - (b.BuildRatio - 0.75f) / 0.25f, 0f, 1f) : 1f;
+                    float cocoonFade = shownBuildRatio > 0.75f ? Math.Clamp(1f - (shownBuildRatio - 0.75f) / 0.25f, 0f, 1f) : 1f;
                     VisualCraft.DrawSoftGlow(ci, c, rect.Size.X * 0.62f * pulse, new Color(0.56f, 0.14f, 0.72f, 0.36f * cocoonFade));
                     if (SpriteVault.BldXenoCocoon != null)
                     {
@@ -4998,11 +5113,11 @@ namespace ForsakenLords.Rendering
                     {
                         ci.DrawCircle(c, rect.Size.X * 0.38f * pulse, new Color(0.32f, 0.10f, 0.38f, 0.92f * cocoonFade));
                     }
-                    if (b.Faction == LocalFaction || IsBuildingFootprintVisible(b))
+                    if (bLive)
                     {
                         Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
                         ci.DrawRect(pBar, new Color(0.08f, 0.04f, 0.10f, 0.92f));
-                        ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * b.BuildRatio, 5)), new Color(0.58f, 0.96f, 0.28f));
+                        ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * shownBuildRatio, 5)), new Color(0.58f, 0.96f, 0.28f));
                         ci.DrawRect(pBar, new Color(0.76f, 0.34f, 0.92f, 0.90f), false, 1.2f);
                     }
                 }
@@ -5022,11 +5137,11 @@ namespace ForsakenLords.Rendering
                     Vector2 lanternPos = new(rect.End.X - 4f, tl.Y - 4f + MathF.Sin(_animTime * 4.5f + b.Id) * 1.6f);
                     VisualCraft.DrawSoftGlow(ci, lanternPos, 24f + (_world?.NightFactor ?? 0f) * 18f, new Color(1f, 0.72f, 0.24f, 0.50f));
                     ci.DrawCircle(lanternPos, 2.6f, new Color(1f, 0.92f, 0.56f));
-                    if (b.Faction == LocalFaction || IsBuildingFootprintVisible(b))
+                    if (bLive)
                     {
                         Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
                         ci.DrawRect(pBar, new Color(0.08f, 0.08f, 0.10f, 0.92f));
-                        ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * b.BuildRatio, 5)), new Color(0.98f, 0.78f, 0.24f));
+                        ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * shownBuildRatio, 5)), new Color(0.98f, 0.78f, 0.24f));
                         ci.DrawRect(pBar, new Color(0.86f, 0.72f, 0.34f, 0.85f), false, 1.2f);
                     }
                 }
@@ -5289,7 +5404,7 @@ namespace ForsakenLords.Rendering
                                 ci.DrawCircle(pb + new Vector2(-3.0f, 2.2f), 2.2f, new Color(0.54f, 1f, 0.68f));
                                 ci.DrawCircle(pb + new Vector2(3.0f, 2.2f), 2.2f, new Color(0.54f, 1f, 0.68f));
                             }
-                            if (b.FireAnimTimer > 0f)
+                            if ((IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b)) && b.FireAnimTimer > 0f)
                                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -34f), 36f * (b.FireAnimTimer / 0.35f) + 10f, new Color(0.42f, 1f, 0.62f, 0.85f));
                             break;
                         }
@@ -5767,7 +5882,8 @@ namespace ForsakenLords.Rendering
                 float selPulse = 1f + MathF.Sin(_animTime * 5.2f) * 0.08f;
                 if (coNum > 0)
                     DrawArc(p + new Vector2(0, 3), r + 11.5f, 0, Mathf.Tau, 24, new Color(coCol.R, coCol.G, coCol.B, 0.92f), 2.8f);
-                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 14.5f) * selPulse, new Color(1f, 0.90f, 0.30f, 0.92f));
+                Color selRingCol = ColorblindMode ? new Color(0.84f, 0.98f, 1.0f, 0.94f) : new Color(1f, 0.90f, 0.30f, 0.92f);
+                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 14.5f) * selPulse, selRingCol);
             }
             else if (u.Faction == LocalFaction && !IsTitleDiorama)
             {
@@ -5781,7 +5897,9 @@ namespace ForsakenLords.Rendering
                 else
                 {
                     // Subtle worker ring for fast readability against dense foliage
-                    Color wrkCol = u.State == UnitState.Idle ? new Color(1f, 0.88f, 0.28f, 0.52f) : (ColorblindMode ? new Color(0.22f, 0.90f, 1f, 0.36f) : new Color(0.56f, 0.92f, 0.68f, 0.34f));
+                    Color wrkCol = u.State == UnitState.Idle
+                        ? (ColorblindMode ? new Color(0.86f, 0.98f, 1f, 0.64f) : new Color(1f, 0.88f, 0.28f, 0.52f))
+                        : (ColorblindMode ? new Color(0.22f, 0.90f, 1f, 0.36f) : new Color(0.56f, 0.92f, 0.68f, 0.34f));
                     VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 8.5f, wrkCol);
                 }
             }
@@ -5797,16 +5915,17 @@ namespace ForsakenLords.Rendering
                         LieutenantArchetype.RunebladeMarshal => new Color(0.32f, 0.86f, 1.0f, isSelected ? 0.84f : 0.44f),
                         LieutenantArchetype.AstralRanger => new Color(0.56f, 0.76f, 1.0f, isSelected ? 0.84f : 0.44f),
                         LieutenantArchetype.StormriderCaptain => new Color(0.28f, 0.82f, 1.0f, isSelected ? 0.88f : 0.50f),
-                        LieutenantArchetype.GrandChampionOfficer => new Color(1.0f, 0.86f, 0.30f, isSelected ? 0.90f : 0.56f),
+                        LieutenantArchetype.GrandChampionOfficer => ColorblindMode ? new Color(0.76f, 0.96f, 1.0f, isSelected ? 0.92f : 0.58f) : new Color(1.0f, 0.86f, 0.30f, isSelected ? 0.90f : 0.56f),
                         _ => u.Spec.IsXeno
-                            ? new Color(0.68f, 0.96f, 0.34f, isSelected ? 0.82f : 0.42f)
-                            : new Color(1f, 0.82f, 0.28f, isSelected ? 0.72f : 0.34f)
+                            ? (ColorblindMode ? new Color(0.24f, 0.92f, 1.0f, isSelected ? 0.84f : 0.44f) : new Color(0.68f, 0.96f, 0.34f, isSelected ? 0.82f : 0.42f))
+                            : (ColorblindMode ? new Color(0.76f, 0.96f, 1.0f, isSelected ? 0.78f : 0.40f) : new Color(1f, 0.82f, 0.28f, isSelected ? 0.72f : 0.34f))
                     };
                     if (auraCol.A > 0.02f)
                         VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 18f) * auraPulse, auraCol);
                 }
                 if (u.IsCommander)
-                    DrawArc(p + new Vector2(0, 3), (r + 22f) * auraPulse, 0f, Mathf.Tau, 28, new Color(1f, 0.88f, 0.30f, isSelected ? 0.88f : 0.50f), 1.8f);
+                    DrawArc(p + new Vector2(0, 3), (r + 22f) * auraPulse, 0f, Mathf.Tau, 28,
+                        ColorblindMode ? new Color(0.84f, 0.98f, 1.0f, isSelected ? 0.90f : 0.54f) : new Color(1f, 0.88f, 0.30f, isSelected ? 0.88f : 0.50f), 1.8f);
             }
 
             // Underfoot Bio-Creep territory indicator for Xeno ground units (+18% speed, +2 HP/s)
@@ -5901,15 +6020,15 @@ namespace ForsakenLords.Rendering
                 }
                 else
                 {
-                    // Tier 0: Hostile Hero crimson/amber ring vs Friendly Gold / Xeno Bio-Ring + 4 runes
+                    // Tier 0: Hostile Hero crimson/amber ring vs Friendly Gold/Cyan-White / Xeno Bio-Ring + 4 runes
                     bool isEnemyHeroUnit = u.Faction != LocalFaction;
                     Color hRingCol = isEnemyHeroUnit
                         ? (ColorblindMode ? new Color(1.0f, 0.64f, 0.10f, baseAlpha) : new Color(1.0f, 0.22f, 0.20f, baseAlpha))
-                        : (xenoHeroAura ? new Color(0.56f, 0.96f, 0.34f, baseAlpha) : new Color(1.0f, 0.84f, 0.30f, baseAlpha));
+                        : (ColorblindMode ? new Color(0.76f, 0.96f, 1.0f, baseAlpha) : (xenoHeroAura ? new Color(0.56f, 0.96f, 0.34f, baseAlpha) : new Color(1.0f, 0.84f, 0.30f, baseAlpha)));
                     DrawArc(ac, hRad, 0, Mathf.Tau, 32, hRingCol, isSelected ? 2.4f : 1.7f);
                     Color hDotCol = isEnemyHeroUnit
                         ? (ColorblindMode ? new Color(1f, 0.78f, 0.24f, 0.92f) : new Color(1f, 0.42f, 0.34f, 0.92f))
-                        : (xenoHeroAura ? new Color(0.76f, 0.36f, 1f, 0.88f) : new Color(1f, 0.94f, 0.56f, 0.90f));
+                        : (ColorblindMode ? new Color(0.28f, 0.94f, 1.0f, 0.92f) : (xenoHeroAura ? new Color(0.76f, 0.36f, 1f, 0.88f) : new Color(1f, 0.94f, 0.56f, 0.90f)));
                     for (int ri = 0; ri < 4; ri++)
                     {
                         float a = _animTime * 1.4f + ri * (Mathf.Tau / 4f);
@@ -5935,61 +6054,61 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // Manual Move & Attack-Move Waypoint Paths
-            if (u.ManualMoveTarget.HasValue && u.Faction == LocalFaction && !IsTitleDiorama)
+            // Manual Move, Attack-Move, Patrol & Waypoint Paths (only when selected or Shift held — eliminates unselected DrawLine overhead!)
+            bool showOrderPaths = u.Faction == LocalFaction && !IsTitleDiorama && (isSelected || Godot.Input.IsKeyPressed(Key.Shift));
+            if (showOrderPaths && u.ManualMoveTarget.HasValue)
             {
                 Vector2 targetPt = new(u.ManualMoveTarget.Value.X, u.ManualMoveTarget.Value.Y);
                 Vector2 delta = targetPt - p;
                 float total = delta.Length();
-                bool sel = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
-                Color mc = new(0.32f, 0.94f, 0.82f, sel ? 0.82f : 0.38f);
+                Color mc = new(0.32f, 0.94f, 0.82f, isSelected ? 0.82f : 0.44f);
                 if (total > 12f)
                 {
                     Vector2 dir = delta / total;
-                    for (float d = 10f; d < total - 10f; d += 16f)
-                        DrawLine(p + dir * d, p + dir * MathF.Min(d + 8f, total - 10f), mc, sel ? 2.4f : 1.6f);
+                    float step = MathF.Max(16f, (total - 20f) / 48f);
+                    for (float d = 10f; d < total - 10f; d += step)
+                        DrawLine(p + dir * d, p + dir * MathF.Min(d + step * 0.5f, total - 10f), mc, isSelected ? 2.4f : 1.6f);
                 }
-                DrawArc(targetPt, sel ? 10f : 7f, 0, Mathf.Tau, 18, mc, 2.0f);
+                DrawArc(targetPt, isSelected ? 10f : 7f, 0, Mathf.Tau, 18, mc, 2.0f);
             }
-            if (u.AttackMoveTarget.HasValue && u.Faction == LocalFaction && !IsTitleDiorama)
+            if (showOrderPaths && u.AttackMoveTarget.HasValue)
             {
                 Vector2 targetPt = new(u.AttackMoveTarget.Value.X, u.AttackMoveTarget.Value.Y);
                 Vector2 delta = targetPt - p;
                 float total = delta.Length();
-                bool sel = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
-                Color ac = ColorblindMode ? new Color(1f, 0.68f, 0.14f, sel ? 0.88f : 0.44f) : new Color(1f, 0.30f, 0.26f, sel ? 0.86f : 0.42f);
+                Color ac = ColorblindMode ? new Color(1f, 0.68f, 0.14f, isSelected ? 0.88f : 0.48f) : new Color(1f, 0.30f, 0.26f, isSelected ? 0.86f : 0.46f);
                 if (total > 12f)
                 {
                     Vector2 dir = delta / total;
-                    for (float d = 10f; d < total - 10f; d += 16f)
-                        DrawLine(p + dir * d, p + dir * MathF.Min(d + 8f, total - 10f), ac, sel ? 2.6f : 1.7f);
+                    float step = MathF.Max(16f, (total - 20f) / 48f);
+                    for (float d = 10f; d < total - 10f; d += step)
+                        DrawLine(p + dir * d, p + dir * MathF.Min(d + step * 0.5f, total - 10f), ac, isSelected ? 2.6f : 1.7f);
                 }
-                float cr = sel ? 11f : 7.5f;
+                float cr = isSelected ? 11f : 7.5f;
                 DrawArc(targetPt, cr, 0, Mathf.Tau, 18, ac, 2.2f);
                 DrawLine(targetPt + new Vector2(-cr * 0.65f, 0f), targetPt + new Vector2(cr * 0.65f, 0f), ac, 1.8f);
                 DrawLine(targetPt + new Vector2(0f, -cr * 0.65f), targetPt + new Vector2(0f, cr * 0.65f), ac, 1.8f);
             }
-            if (u.IsPatrolling && u.PatrolAnchorA.HasValue && u.PatrolAnchorB.HasValue && u.Faction == LocalFaction && !IsTitleDiorama)
+            if (showOrderPaths && u.IsPatrolling && u.PatrolAnchorA.HasValue && u.PatrolAnchorB.HasValue)
             {
-                bool sel = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
                 Vector2 pa = new(u.PatrolAnchorA.Value.X, u.PatrolAnchorA.Value.Y);
                 Vector2 pb = new(u.PatrolAnchorB.Value.X, u.PatrolAnchorB.Value.Y);
-                Color pc = new(0.38f, 0.80f, 1.0f, sel ? 0.84f : 0.36f);
+                Color pc = new(0.38f, 0.80f, 1.0f, isSelected ? 0.84f : 0.42f);
                 Vector2 delta = pb - pa;
                 float total = delta.Length();
                 if (total > 12f)
                 {
                     Vector2 dir = delta / total;
-                    for (float d = 0f; d < total; d += 18f)
-                        DrawLine(pa + dir * d, pa + dir * MathF.Min(d + 9f, total), pc, sel ? 2.2f : 1.4f);
+                    float step = MathF.Max(18f, total / 44f);
+                    for (float d = 0f; d < total; d += step)
+                        DrawLine(pa + dir * d, pa + dir * MathF.Min(d + step * 0.5f, total), pc, isSelected ? 2.2f : 1.4f);
                 }
-                float ds = sel ? 6.5f : 4.5f;
+                float ds = isSelected ? 6.5f : 4.5f;
                 DrawQuad(this, pa + new Vector2(0, -ds), pa + new Vector2(ds, 0), pa + new Vector2(0, ds), pa + new Vector2(-ds, 0), pc);
                 DrawQuad(this, pb + new Vector2(0, -ds), pb + new Vector2(ds, 0), pb + new Vector2(0, ds), pb + new Vector2(-ds, 0), pc);
             }
-            if (u.WaypointQueue.Count > 0 && u.Faction == LocalFaction && !IsTitleDiorama)
+            if (showOrderPaths && u.WaypointQueue.Count > 0)
             {
-                bool sel = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
                 Vector2 prev = u.ManualMoveTarget.HasValue
                     ? new Vector2(u.ManualMoveTarget.Value.X, u.ManualMoveTarget.Value.Y)
                     : (u.AttackMoveTarget.HasValue ? new Vector2(u.AttackMoveTarget.Value.X, u.AttackMoveTarget.Value.Y) : p);
@@ -5998,17 +6117,18 @@ namespace ForsakenLords.Rendering
                     var wp = u.WaypointQueue[wi];
                     Vector2 next = new(wp.Pos.X, wp.Pos.Y);
                     Color wc = wp.AttackMove
-                        ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, sel ? 0.84f : 0.36f) : new Color(1f, 0.36f, 0.28f, sel ? 0.82f : 0.34f))
-                        : (ColorblindMode ? new Color(0.22f, 0.92f, 1f, sel ? 0.84f : 0.36f) : new Color(0.36f, 0.96f, 0.62f, sel ? 0.82f : 0.34f));
+                        ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, isSelected ? 0.84f : 0.42f) : new Color(1f, 0.36f, 0.28f, isSelected ? 0.82f : 0.40f))
+                        : (ColorblindMode ? new Color(0.22f, 0.92f, 1f, isSelected ? 0.84f : 0.42f) : new Color(0.36f, 0.96f, 0.62f, isSelected ? 0.82f : 0.40f));
                     Vector2 delta = next - prev;
                     float total = delta.Length();
                     if (total > 10f)
                     {
                         Vector2 dir = delta / total;
-                        for (float d = 0f; d < total; d += 14f)
-                            DrawLine(prev + dir * d, prev + dir * MathF.Min(d + 7f, total), wc, sel ? 2.0f : 1.3f);
+                        float step = MathF.Max(14f, total / 36f);
+                        for (float d = 0f; d < total; d += step)
+                            DrawLine(prev + dir * d, prev + dir * MathF.Min(d + step * 0.5f, total), wc, isSelected ? 2.0f : 1.3f);
                     }
-                    DrawCircle(next, sel ? 5.0f : 3.5f, wc);
+                    DrawCircle(next, isSelected ? 5.0f : 3.5f, wc);
                     prev = next;
                 }
             }
@@ -6094,20 +6214,7 @@ namespace ForsakenLords.Rendering
             }
             // Telegraphed Neutral Boss ground danger ring (dodgeable! Exact hit radius + Colorblind high-contrast hazard ring)
             if (u.BossTelegraphTimer > 0f)
-            {
-                Vector2 bp = new(u.BossTelegraphPos.X, u.BossTelegraphPos.Y);
-                float br = Math.Max(60f, u.BossTelegraphRadius) + (u.Type == UnitType.MagmaBehemoth ? 14f : 0f);
-                float prog = Math.Clamp(1f - u.BossTelegraphTimer / 1.15f, 0f, 1f);
-                float pulse = 0.65f + 0.35f * MathF.Sin(_animTime * 18f);
-                Color fillC = ColorblindMode ? new Color(0.95f, 0.24f, 0.84f, 0.26f + prog * 0.24f) : new Color(1f, 0.22f, 0.12f, 0.24f + prog * 0.22f);
-                Color ringC = ColorblindMode ? new Color(1f, 0.92f, 0.42f, 0.95f * pulse) : new Color(1f, 0.36f, 0.14f, 0.88f * pulse);
-                ci.DrawCircle(bp, br * prog, fillC);
-                ci.DrawArc(bp, br, 0, Mathf.Tau, 40, ringC, 3.2f);
-                if (ColorblindMode)
-                    ci.DrawArc(bp, br - 4.5f, 0, Mathf.Tau, 40, new Color(0.98f, 0.28f, 0.88f, 0.92f), 2.2f);
-                if (_fontBold != null)
-                    ci.DrawString(_fontBold, bp + new Vector2(-5f, 6f), "!", HorizontalAlignment.Left, -1, 22, new Color(1f, 0.96f, 0.56f, 0.98f));
-            }
+                DrawBossTelegraphRing(ci, u);
 
             // Campaign Hero Battlefield Regalia crown/crest badge above named story heroes
             if (u.CampaignHeroId != CampaignHeroId.None && !IsTitleDiorama)
@@ -6764,10 +6871,46 @@ namespace ForsakenLords.Rendering
             return p.FallbackTarget;
         }
 
-        private static void DrawProjectile(CanvasItem ci, ProjectileEntity p, float animTime, SimulationWorld world)
+        private void DrawBossTelegraphRing(CanvasItem ci, UnitEntity u)
         {
-            Vector2 pos = new(p.Position.X, p.Position.Y);
+            Vector2 bp = new(u.BossTelegraphPos.X, u.BossTelegraphPos.Y);
+            float br = Math.Max(72f, u.BossTelegraphRadius) + (u.Type == UnitType.MagmaBehemoth ? 14f : 0f);
+            float prog = Math.Clamp(1f - u.BossTelegraphTimer / 1.15f, 0f, 1f);
+            float pulse = 0.65f + 0.35f * MathF.Sin(_animTime * 18f);
+            Color fillC = ColorblindMode ? new Color(0.95f, 0.24f, 0.84f, 0.26f + prog * 0.24f) : new Color(1f, 0.22f, 0.12f, 0.24f + prog * 0.22f);
+            Color ringC = ColorblindMode ? new Color(1f, 0.92f, 0.42f, 0.95f * pulse) : new Color(1f, 0.36f, 0.14f, 0.88f * pulse);
+            ci.DrawCircle(bp, br * prog, fillC);
+            ci.DrawArc(bp, br, 0, Mathf.Tau, 40, ringC, 3.2f);
+            if (ColorblindMode)
+                ci.DrawArc(bp, br - 4.5f, 0, Mathf.Tau, 40, new Color(0.98f, 0.28f, 0.88f, 0.92f), 2.2f);
+            if (_fontBold != null)
+                ci.DrawString(_fontBold, bp + new Vector2(-5f, 6f), "!", HorizontalAlignment.Left, -1, 22, new Color(1f, 0.96f, 0.56f, 0.98f));
+        }
+
+        private void DrawProjectile(CanvasItem ci, ProjectileEntity p, float animTime, SimulationWorld world)
+        {
+            Vector2 groundPos = new(p.Position.X, p.Position.Y);
             Vec2 liveTarget = ResolveLiveTarget(p, world);
+            float startLift = 0f;
+            if (p.ShooterUnitId >= 0)
+            {
+                var su = world.GetUnit(p.ShooterUnitId);
+                if (su != null && su.Spec.IsFlying)
+                    startLift = _unitAnimStates.TryGetValue(su.Id, out var sas) ? sas.FlyLift : 30f;
+            }
+            float endLift = 0f;
+            if (p.TargetUnitId >= 0)
+            {
+                var tu = world.GetUnit(p.TargetUnitId);
+                if (tu != null && tu.Spec.IsFlying)
+                    endLift = _unitAnimStates.TryGetValue(tu.Id, out var tas) ? tas.FlyLift : 30f;
+            }
+            float totalDistAll = Math.Max(30f, Vec2.Distance(p.StartPos, liveTarget));
+            float doneDistAll = Vec2.Distance(p.StartPos, p.Position);
+            float fracAll = Math.Clamp(doneDistAll / totalDistAll, 0f, 1f);
+            float liftY = Mathf.Lerp(startLift, endLift, fracAll);
+            float liftSlope = (endLift - startLift) / totalDistAll;
+            Vector2 pos = new(groundPos.X, groundPos.Y - liftY);
             Vector2 d = new Vector2(p.Velocity.X, p.Velocity.Y).Normalized();
             if (d.LengthSquared() < 0.01f)
             {
@@ -6780,16 +6923,15 @@ namespace ForsakenLords.Rendering
                 case ProjectileKind.TowerBolt:
                     {
                         bool isTower = p.Kind == ProjectileKind.TowerBolt;
-                        float totalDist = Math.Max(30f, Vec2.Distance(p.StartPos, liveTarget));
-                        float doneDist = Vec2.Distance(p.StartPos, p.Position);
-                        float frac = Math.Clamp(doneDist / totalDist, 0f, 1f);
+                        float totalDist = totalDistAll;
+                        float frac = fracAll;
                         float peak = MathF.Min(isTower ? 40f : 36f, totalDist * 0.16f);
                         float arcH = MathF.Sin(frac * MathF.PI) * peak;
-                        float arcSlope = MathF.Cos(frac * MathF.PI) * MathF.PI * (peak / totalDist);
+                        float arcSlope = MathF.Cos(frac * MathF.PI) * MathF.PI * (peak / totalDist) + liftSlope;
                         Vector2 airPos = pos + new Vector2(0, -arcH);
                         Vector2 tang = new Vector2(d.X, d.Y - arcSlope).Normalized();
                         Vector2 perp = new(-tang.Y, tang.X);
-                        VisualCraft.DrawDropShadow(ci, pos + new Vector2(0, 4f), isTower ? 7.5f : 5.2f, 3f, 0.34f);
+                        VisualCraft.DrawDropShadow(ci, groundPos + new Vector2(0, 4f), isTower ? 7.5f : 5.2f, 3f, 0.34f);
                         ci.DrawLine(airPos - tang * 18f, airPos, new Color(isTower ? 1f : 0.95f, isTower ? 0.70f : 0.90f, isTower ? 0.28f : 0.72f, 0.42f), isTower ? 4.2f : 3f);
                         ci.DrawLine(airPos - tang * 11f, airPos + tang * 7f, isTower ? new Color(1f, 0.84f, 0.36f) : new Color(0.96f, 0.92f, 0.80f), 2.5f);
                         // Crisp fletching feathers + glowing tip
@@ -6840,7 +6982,7 @@ namespace ForsakenLords.Rendering
                         Vector2 airPos = pos + new Vector2(0, -arcH);
                         Vector2 tang = new Vector2(d.X, d.Y - arcSlope).Normalized();
                         Vector2 perp = new(-tang.Y, tang.X);
-                        VisualCraft.DrawDropShadow(ci, pos + new Vector2(0, 6f), 16f, 6f, 0.40f);
+                        VisualCraft.DrawDropShadow(ci, groundPos + new Vector2(0, 6f), 16f, 6f, 0.40f);
                         // Smoke wake + sonic air-wake chevrons
                         ci.DrawLine(airPos - tang * 38f, airPos - tang * 10f, new Color(0.76f, 0.72f, 0.66f, 0.38f), 8.5f);
                         ci.DrawLine(airPos - tang * 10f, airPos - tang * 20f + perp * 9f, new Color(1f, 0.96f, 0.86f, 0.45f), 1.8f);
@@ -6896,7 +7038,7 @@ namespace ForsakenLords.Rendering
                         float arcSlope = MathF.Cos(frac * MathF.PI) * MathF.PI * peak / totalDist;
                         Vector2 tang = new Vector2(d.X, d.Y - arcSlope).Normalized();
                         Vector2 airPos = pos + new Vector2(0, -arcH);
-                        VisualCraft.DrawDropShadow(ci, pos + new Vector2(0, 6f), 14f, 6.5f, 0.42f);
+                        VisualCraft.DrawDropShadow(ci, groundPos + new Vector2(0, 6f), 14f, 6.5f, 0.42f);
                         ci.DrawCircle(airPos - tang * 26f, 5.5f, new Color(0.26f, 0.20f, 0.16f, 0.26f));
                         ci.DrawCircle(airPos - tang * 15f, 8.2f, new Color(0.22f, 0.16f, 0.14f, 0.44f));
                         VisualCraft.DrawSoftGlow(ci, airPos, 28f, new Color(1f, 0.46f, 0.10f, 0.72f));
@@ -6926,7 +7068,7 @@ namespace ForsakenLords.Rendering
                         float peak = totalDist > 120f ? MathF.Min(42f, totalDist * 0.14f) : 0f;
                         float arcH = MathF.Sin(frac * MathF.PI) * peak;
                         Vector2 airPos = pos + new Vector2(0, -arcH);
-                        if (peak > 4f) VisualCraft.DrawDropShadow(ci, pos + new Vector2(0, 5f), 7f, 3.5f, 0.34f);
+                        if (peak > 4f) VisualCraft.DrawDropShadow(ci, groundPos + new Vector2(0, 5f), 7f, 3.5f, 0.34f);
                         float ps = 0.88f + 0.16f * MathF.Sin(animTime * 16f + p.Id);
                         ci.DrawLine(airPos - d * 20f, airPos, new Color(0.32f, 0.90f, 0.20f, 0.48f), 6.2f);
                         VisualCraft.DrawSoftGlow(ci, airPos, 22f * ps, new Color(0.38f, 0.96f, 0.24f, 0.78f));
@@ -6953,7 +7095,7 @@ namespace ForsakenLords.Rendering
                         float peak = MathF.Min(28f, totalDist * 0.12f);
                         float arcH = MathF.Sin(frac * MathF.PI) * peak;
                         Vector2 airPos = pos + new Vector2(0, -arcH);
-                        VisualCraft.DrawDropShadow(ci, pos + new Vector2(0, 5f), 8f, 3.8f, 0.36f);
+                        VisualCraft.DrawDropShadow(ci, groundPos + new Vector2(0, 5f), 8f, 3.8f, 0.36f);
                         ci.DrawLine(airPos - d * 20f, airPos, new Color(1f, 0.58f, 0.16f, 0.58f), 5.6f);
                         VisualCraft.DrawSoftGlow(ci, airPos, 20f, new Color(1f, 0.48f, 0.10f, 0.65f));
                         ci.DrawCircle(airPos, 6.4f, new Color(0.18f, 0.18f, 0.22f));

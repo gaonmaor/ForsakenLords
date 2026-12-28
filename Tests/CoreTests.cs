@@ -562,6 +562,8 @@ namespace ForsakenLords.Tests
             Run("v1.71.0 Wave-65B: Survival Blessing Overlay mobile safe-zones, Map Editor portrait fit, DisplaySafeArea insets, QuickMenu minimap/drawer avoidance, 44px phone touch targets, Colorblind EndModal/Lasso/Supply parity, LongPressWobblePx/ghost-touch/editor-touch/scroll-unpress & Judge v6 Stage 131", TestV171Wave65BMobileErgonomicsSafeAreaTouchAndJudgeStage131);
             Run("v1.71.0 Wave-66A: Xeno Mercenary voice isolation, Ambience suspend/ResetMatchAudio/_ExitTree teardown, WebAudio pendingNarration/unlock/visibilitychange/ducking fixes, Web localStorage eviction & mobile CSS, Xeno Hive Regen & tooltip/copy parity", TestV171Wave66AAudioWebBridgeAndTooltipHygieneFixes);
             Run("v1.71.0 Wave-66B: Instant dead Commander prune on quick Hero revive, worker-blocked dictionary prune & manual override clear, Commander AttachedSquadIds atomic sync, AI T2 Ore reserve & frontline combat-abduction guard, Survival unstick recovery, full perimeter pathing & custom map objective validation", TestV171Wave66BLifecycleAiSurvivalPathingAndMapFixes);
+            Run("v1.72.0 Wave-67A: Selected/Shift dashed paths & WindGust shader cache, in-fog Boss Telegraph ring & 72f floor + OrderIssued system ping filter, Terrain mipmaps & independent Lava/Water splat, SporeCannon/Building fog-leak guard, Boss post-telegraph slam & Dragon EmissiveBoost, Anti-air FlyLift projectile interpolation & Colorblind Bio-Creep/Over-Fog/Rings", TestV172Wave67AVisualsShadersFlyLiftAndColorblindFixes);
+            Run("v1.72.0 Wave-67B: M4/M6 Xeno queue throttle & siege vanguard, M5/M8/X5/X6/X8 Forsaken fortifications & X8 Aldric boss, 16-mission frontier caches & Veteran scout raids, FlushActiveMatchTelemetry & Hero tutorial guard, Timeline even downsampling & time-proportional X-axis, Dojo UnitsTrained/Building damage/Accolades & End Modal Progression Rewards strip", TestV172Wave67BCampaignBalanceTimelineTelemetryAndPostMatchFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7205,7 +7207,7 @@ namespace ForsakenLords.Tests
                 "WorldRenderer SyncEntitySprites must gate enemy units with IsUnitDetected.");
             Assert(wr.Contains("map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction)"),
                 "WorldRenderer _Draw must gate enemy units with IsUnitDetected.");
-            Assert(wr.Contains("_world.Map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction)"),
+            Assert(wr.Contains("_world.Map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction)"),
                 "WorldRenderer DrawTopFxOverlay must gate enemy units with IsUnitDetected.");
             Assert(main.Contains("_world.Map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, _localFaction)"),
                 "Main.FindHostileUnitAt must reject undetected burrowed enemies.");
@@ -13536,7 +13538,7 @@ namespace ForsakenLords.Tests
                 && wr.Contains("if (SpriteVault.BldWatchtowerFrost == null)")
                 && wr.Contains("Vec2.DistanceSquared(u.Position, ht.Position) <= 320f * 320f"),
                 "WorldRenderer must skip carry pose on Militia, guard windup split, remove crude Watchtower placeholders, and range-guard HealBeam.");
-            Assert(main.Contains("private void PersistLiveAccoladeDeltas()")
+            Assert(main.Contains("private void PersistLiveAccoladeDeltas(bool evaluateAndSave = true)")
                 && np.Contains("if (!wasHero && existing.IsHero)"),
                 "Main & NetProtocol must persist live accolade deltas and emit HeroAscended on LAN client snapshot promotion.");
         }
@@ -15161,6 +15163,129 @@ namespace ForsakenLords.Tests
             string badObjCode = "FLMAP2:0:777:|0,0,0;1,1,1"; // border stone tiles (0,0) and (1,1) must be rejected!
             Assert(wm.TryApplyCustomMapCode(badObjCode, out _, out _), "FLMAP2 code must parse cleanly.");
             Assert(wm.CustomObjectives.Count == 0, $"Border/unwalkable decoded objectives must be rejected (got {wm.CustomObjectives.Count}).");
+        }
+
+        private static void TestV172Wave67AVisualsShadersFlyLiftAndColorblindFixes()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
+
+            // 1. All 6 terrain tile .import files have mipmaps enabled
+            string[] tiles = { "tile_grass", "tile_dirt", "tile_water", "tile_stone", "tile_lava", "tile_volcanic_rock" };
+            foreach (var t in tiles)
+            {
+                string imp = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Assets", "Sprites", "tiles", t + ".png.import"));
+                Assert(imp.Contains("mipmaps/generate=true"), $"{t}.png.import must have mipmaps/generate=true.");
+            }
+
+            // 2. Independent Lava & Water terrain splat shader + renderer mask
+            Assert(sh.Contains("uniform sampler2D u_lava_mask") && sh.Contains("uniform sampler2D u_lava_tex") && sh.Contains("float lava_w = texture(u_lava_mask, UV).r;"),
+                "fantasy_terrain.gdshader must sample independent u_lava_mask and u_lava_tex.");
+            Assert(wr.Contains("EncodeLavaPixel") && wr.Contains("_lavaMaskImage") && wr.Contains("_lavaMaskTex.Update(_lavaMaskImage)"),
+                "WorldRenderer must maintain _lavaMaskImage/_lavaMaskTex independently from Water tiles.");
+
+            // 3. Perf, Fog, Boss Slam, Dragon Emissive, Anti-Air FlyLift, Boss Telegraph & Colorblind checks
+            Assert(wr.Contains("bool showOrderPaths = u.Faction == LocalFaction && !IsTitleDiorama && (isSelected || Godot.Input.IsKeyPressed(Key.Shift));")
+                && wr.Contains("MathF.Abs(prevU.WindGust - uWind) > 0.004f")
+                && wr.Contains("MathF.Abs(prevB.WindGust - bWind) > 0.004f"),
+                "WorldRenderer must gate dashed order paths to selected/Shift and cache WindGust for both units and buildings.");
+            Assert(wr.Contains("DrawBossTelegraphRing(ci, u);") && wr.Contains("Math.Max(72f, u.BossTelegraphRadius)")
+                && wr.Contains("string.Equals(oTxt, \"BOSS_TELEGRAPH_WARN\", StringComparison.Ordinal)")
+                && wr.Contains("oTxt.StartsWith(\"TUTORIAL_\", StringComparison.Ordinal)"),
+                "WorldRenderer must draw Boss Telegraph ring when target tile is visible with 72f floor and filter non-local/system OrderIssued pings.");
+            Assert(wr.Contains("bool shownConstructed = (bLive || !hasCachedB) ? b.IsConstructed : cachedB.SeenConstructed;")
+                && wr.Contains("if (u.AttackAnimTimer > 0.30f)")
+                && wr.Contains("bool uKeyChanged = !_unitShaderCache.TryGetValue(u.Id, out var prevUKey) || prevUKey != uKey;")
+                && wr.Contains("float liftY = Mathf.Lerp(startLift, endLift, fracAll);")
+                && wr.Contains("Color selRingCol = ColorblindMode ? new Color(0.84f, 0.98f, 1.0f, 0.94f)"),
+                "WorldRenderer must cache enemy building construction in fog, handle boss post-telegraph slam (>0.30f), preserve Dragon EmissiveBoost, interpolate projectile FlyLift, and separate Colorblind friendly rings/creep.");
+        }
+
+        private static void TestV172Wave67BCampaignBalanceTimelineTelemetryAndPostMatchFixes()
+        {
+            // 1. Timeline downsampling preserves uniform temporal distribution past 48 samples (no index-1 stall!)
+            var wt = new SimulationWorld(1726701, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            wt.Timeline.Clear();
+            for (int i = 0; i < 96; i++)
+            {
+                wt.Timeline.Add(new MatchTimelinePoint(i * 15f, i * 10, i * 10, 100, 100));
+                if (wt.Timeline.Count > 48)
+                {
+                    wt.Timeline.RemoveAt(wt.Timeline.Count - 1);
+                    wt.Step(0.01f);
+                }
+            }
+            // Directly exercise SampleTimelinePoint over 100 calls
+            var wt2 = new SimulationWorld(1726702, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            wt2.Timeline.Clear();
+            for (int k = 0; k < 80; k++)
+            {
+                StepSeconds(wt2, 1.0f, 0.2f);
+                wt2.SampleTimelinePoint();
+            }
+            Assert(wt2.Timeline.Count == 48, $"Timeline must cap at 48 points (got {wt2.Timeline.Count}).");
+            float firstGap = wt2.Timeline[1].TimeSec - wt2.Timeline[0].TimeSec;
+            float maxGap = 0f;
+            for (int i = 1; i < wt2.Timeline.Count; i++)
+                maxGap = MathF.Max(maxGap, wt2.Timeline[i].TimeSec - wt2.Timeline[i - 1].TimeSec);
+            Assert(firstGap <= 10f && maxGap <= 10f,
+                $"Timeline downsampling must stay evenly spaced without eating index 1 (firstGap={firstGap:F1}s, maxGap={maxGap:F1}s).");
+
+            // 2. Iron Crown Dojo graduation increments UnitsTrainedCount AND hostile building damage credits TotalDamageDealt
+            var wd = new SimulationWorld(1726703, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = wd.GetKeep(FactionId.Player)!;
+            var ek = wd.GetKeep(FactionId.Enemy)!;
+            var bar = wd.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y), true);
+            wd.Player.Ore = 500; wd.Player.Timber = 500;
+            var pea = wd.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(28f, 0f));
+            int trainedBefore = wd.UnitsTrainedCount;
+            Assert(wd.OrderEvolveUnit(bar.Id), "Peasant must enter Barracks.");
+            StepSeconds(wd, 12.0f, 0.1f);
+            Assert(wd.UnitsTrainedCount >= trainedBefore + 1,
+                $"Dojo graduation must increment UnitsTrainedCount (before={trainedBefore}, after={wd.UnitsTrainedCount}).");
+            float dmgBefore = wd.TotalDamageDealt;
+            var fg = wd.SpawnUnit(FactionId.Player, UnitType.Footman, ek.Center + new Vec2(-42f, 0f));
+            wd.IssueUnitAttackBuilding(fg.Id, ek.Id);
+            StepSeconds(wd, 2.5f, 0.1f);
+            Assert(wd.TotalDamageDealt > dmgBefore,
+                $"Hostile building attacks must credit TotalDamageDealt (before={dmgBefore:F1}, after={wd.TotalDamageDealt:F1}).");
+
+            // 3. X8 Forsaken spawns Commander Aldric boss & fortified Citadel; M6 Lord gets RoyalGuard + Sapper + Catapult
+            var wx8 = SimulationWorld.CreateCampaignWorld(16, SkirmishDifficulty.Forsaken);
+            bool hasAldricBoss = false;
+            for (int i = 0; i < wx8.Units.Count; i++)
+                if (wx8.Units[i].Faction == FactionId.Enemy && wx8.Units[i].CampaignHeroId == CampaignHeroId.Aldric)
+                { hasAldricBoss = true; break; }
+            Assert(hasAldricBoss, "X8 Forsaken must spawn Commander Aldric as Enemy Boss Hero.");
+
+            var wm6 = SimulationWorld.CreateCampaignWorld(6, SkirmishDifficulty.Lord);
+            bool hasRg = false, hasSap = false, hasCat = false;
+            for (int i = 0; i < wm6.Units.Count; i++)
+            {
+                if (wm6.Units[i].Faction != FactionId.Player) continue;
+                if (wm6.Units[i].Type == UnitType.RoyalGuard) hasRg = true;
+                if (wm6.Units[i].Type == UnitType.Sapper) hasSap = true;
+                if (wm6.Units[i].Type == UnitType.Catapult) hasCat = true;
+            }
+            Assert(hasRg && hasSap && hasCat, "M6 Veteran must start with RoyalGuard, Sapper, and Catapult.");
+
+            // 4. Static checks for FlushActiveMatchTelemetry, SyncMasteryArmory, End Rewards banner, Time-proportional graph & Accolades
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(main.Contains("FlushActiveMatchTelemetry(evaluateAndSave: true)")
+                && main.Contains("NotificationWMCloseRequest")
+                && main.Contains("PersistLiveAccoladeDeltas(evaluateAndSave: false)")
+                && main.Contains("_hud.SyncMasteryArmory(_profile.Data)")
+                && main.Contains("if (!_world.IsTutorialMode && !_lan.IsSpectator)"),
+                "Main.cs must flush telemetry on close/exit/load/restart, avoid double-eval at match end, sync Mastery Armory, and guard Hero ascension in tutorial/spectator.");
+            Assert(hud.Contains("_endRewardsBanner")
+                && hud.Contains("PROGRESSION & REWARDS:")
+                && hud.Contains("* Boss Slayer")
+                && hud.Contains("* Relic Hunter")
+                && hud.Contains("(_pts[i].TimeSec - t0) / tSpan"),
+                "RtsHud must render Progression & Rewards strip, Boss Slayer/Relic Hunter accolades, and time-proportional War Timeline X-axis.");
         }
     }
 }

@@ -811,6 +811,8 @@ namespace ForsakenLords.UI
         private Control _howToPlayModal = null!;
         private Control _endModal = null!;
         private Label? _endEpilogueLbl;
+        private PanelContainer? _endRewardsBanner;
+        private Label? _endRewardsLbl;
         private PanelContainer _campaignModal = null!;
         private VBoxContainer _campaignListBox = null!;
         private string _campaignArc = "IronCrown";
@@ -4921,7 +4923,7 @@ namespace ForsakenLords.UI
             _endWarLedgerBox != null ? _endWarLedgerBox.GetChildCount() : 0,
             _minimap != null && _minimap.ColorblindMode);
 
-        public void ShowEndModal(MatchStatus status, float elapsedSeconds, int activeMissionId = 0, SimulationWorld? world = null)
+        public void ShowEndModal(MatchStatus status, float elapsedSeconds, int activeMissionId = 0, SimulationWorld? world = null, IReadOnlyList<string>? rewards = null)
         {
             if (status == MatchStatus.Playing && world != null && world.Status != MatchStatus.Playing)
             {
@@ -5071,6 +5073,8 @@ namespace ForsakenLords.UI
                     var acc = new List<string>();
                     var accSt = world.GetFactionStats(LocalFaction);
                     var accExt = world.GetFactionAccoladeStats(LocalFaction);
+                    if (accExt.Bosses >= 1) acc.Add($"* Boss Slayer ({accExt.Bosses})");
+                    if (accExt.Relics >= 2) acc.Add($"* Relic Hunter ({accExt.Relics})");
                     if (accExt.Beacons >= 1) acc.Add($"* Relay Warden ({accExt.Beacons})");
                     if (accSt.Razed >= 3) acc.Add($"* Siege Breaker ({accSt.Razed})");
                     if (accSt.Slain >= 15) acc.Add($"* Master Tactician ({accSt.Slain}K)");
@@ -5085,6 +5089,18 @@ namespace ForsakenLords.UI
                 }
             }
             SetEndModalTab(showLedger: false);
+            if (_endRewardsBanner != null && _endRewardsLbl != null)
+            {
+                if (rewards != null && rewards.Count > 0)
+                {
+                    _endRewardsLbl.Text = "PROGRESSION & REWARDS:  " + string.Join("   •   ", rewards);
+                    _endRewardsBanner.Visible = true;
+                }
+                else
+                {
+                    _endRewardsBanner.Visible = false;
+                }
+            }
             if (_endEpilogueLbl != null)
             {
                 var ms = activeMissionId > 0 ? CampaignCatalog.GetMission(activeMissionId) : null;
@@ -11228,12 +11244,14 @@ namespace ForsakenLords.UI
                     if (p.EnemyArmy > maxArmy) maxArmy = p.EnemyArmy;
                 }
                 bool flip = _localFaction == FactionId.Enemy;
+                float t0 = _pts[0].TimeSec;
+                float tSpan = MathF.Max(1f, _pts[_pts.Count - 1].TimeSec - t0);
                 void DrawCurve(Func<MatchTimelinePoint, int> getter, float maxScale, Color col, float width)
                 {
                     for (int i = 0; i < _pts.Count - 1; i++)
                     {
-                        float x0 = padL + (i / (float)(_pts.Count - 1)) * pw;
-                        float x1 = padL + ((i + 1) / (float)(_pts.Count - 1)) * pw;
+                        float x0 = padL + Math.Clamp((_pts[i].TimeSec - t0) / tSpan, 0f, 1f) * pw;
+                        float x1 = padL + Math.Clamp((_pts[i + 1].TimeSec - t0) / tSpan, 0f, 1f) * pw;
                         float y0 = padT + ph * (1f - Math.Clamp(getter(_pts[i]) / maxScale, 0f, 1f));
                         float y1 = padT + ph * (1f - Math.Clamp(getter(_pts[i + 1]) / maxScale, 0f, 1f));
                         DrawLine(new Vector2(x0, y0), new Vector2(x1, y1), col, width, true);
@@ -12483,6 +12501,13 @@ namespace ForsakenLords.UI
             endRootBox.AddChild(WrapScrollableBody(box));
             _endStats = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _endStats.AddThemeFontOverride("font", _fontSemi); _endStats.AddThemeFontSizeOverride("font_size", 15); box.AddChild(_endStats);
+            _endRewardsBanner = new PanelContainer { Visible = false, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _endRewardsBanner.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.16f, 0.12f, 0.04f, 0.94f), new Color(1f, 0.84f, 0.30f, 0.78f), 1, 10, 6));
+            _endRewardsLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _endRewardsLbl.AddThemeFontOverride("font", _fontBold); _endRewardsLbl.AddThemeFontSizeOverride("font_size", 12);
+            _endRewardsLbl.AddThemeColorOverride("font_color", new Color(1f, 0.92f, 0.46f));
+            _endRewardsBanner.AddChild(_endRewardsLbl);
+            box.AddChild(_endRewardsBanner);
             _endReportGrid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _endReportGrid.AddThemeConstantOverride("h_separation", 8); _endReportGrid.AddThemeConstantOverride("v_separation", 8);
             box.AddChild(_endReportGrid);

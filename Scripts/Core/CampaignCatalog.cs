@@ -281,7 +281,7 @@ namespace ForsakenLords.Core
                 Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 360, StartOre = 380, StartKeepTier = 2,
-                BonusForgeAndCavalry = true, EnemyBonusOre = 80, Seed = 2303,
+                BonusForgeAndCavalry = true, EnemyBonusOre = 40, Seed = 2303,
                 AllowedBuildingsMask = CrownM4Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = XenoX3Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 5, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,

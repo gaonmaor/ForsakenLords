@@ -1285,6 +1285,8 @@ namespace ForsakenLords
             }
             else if (what == NotificationApplicationResumed || what == NotificationWMWindowFocusIn)
                 _audio?.SetMuted(false);
+            else if (what == NotificationWMCloseRequest)
+                FlushActiveMatchTelemetry(evaluateAndSave: true);
             else if (what == NotificationWMGoBackRequest && !_splash.IsPlaying)
                 HandleBackOrMenuAction();
         }
@@ -2293,7 +2295,11 @@ namespace ForsakenLords
                 _inMatch = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
                 CancelPendingModes(); _audio.ResetMatchAudio(); _hud.ClearSubtitle(); _hud.HideAll(); SyncSplashSize(); _splash.StartSplash();
             };
-            _hud.OnExitGame += () => GetTree().Quit();
+            _hud.OnExitGame += () =>
+            {
+                FlushActiveMatchTelemetry(evaluateAndSave: true);
+                GetTree().Quit();
+            };
             _hud.OnTogglePauseMenu += () =>
             {
                 if (_inReplayMode || _inMapEditor)
@@ -3219,7 +3225,15 @@ namespace ForsakenLords
             {
                 if (_world == null) return;
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AscendHero, EntityId = uid }); _audio.PlayOrderHorn(); return; }
-                if (_world.AscendToHero(uid)) { _profile.Data.TotalHeroesAscended++; CheckAndToastNewMedals(); SelectUnit(uid); }
+                if (_world.AscendToHero(uid))
+                {
+                    if (!_world.IsTutorialMode && !_lan.IsSpectator)
+                    {
+                        _profile.Data.TotalHeroesAscended++;
+                        CheckAndToastNewMedals();
+                    }
+                    SelectUnit(uid);
+                }
                 else { _audio.PlayError(); _hud.ShowToast($"Cannot ascend Hero (need {GameCatalog.HeroAscendCostOre} Ore, Altar/Lair & <3 Heroes).", new Color(1f, 0.46f, 0.36f)); }
             };
             _hud.OnJoinNearestSquad += uid =>
@@ -3363,6 +3377,7 @@ namespace ForsakenLords
 
         private void StartNewMatch()
         {
+            FlushActiveMatchTelemetry(evaluateAndSave: true);
             _localFaction = FactionId.Player;
             var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
@@ -3377,6 +3392,7 @@ namespace ForsakenLords
 
         private void StartSurvivalMatch()
         {
+            FlushActiveMatchTelemetry(evaluateAndSave: true);
             _localFaction = FactionId.Player;
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var doc = (CommanderDoctrine)Math.Clamp(_profile.Data.LastDoctrine, 0, 4);
@@ -3434,6 +3450,7 @@ namespace ForsakenLords
 
         private void StartTutorialMatch()
         {
+            FlushActiveMatchTelemetry(evaluateAndSave: true);
             _localFaction = FactionId.Player;
             _world = SimulationWorld.CreateTutorialWorld(4401);
             ActivateMatchWorld();
@@ -3512,6 +3529,7 @@ namespace ForsakenLords
 
         private void StartCustomMatch(string mapCode)
         {
+            FlushActiveMatchTelemetry(evaluateAndSave: true);
             _localFaction = FactionId.Player;
             var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
@@ -3576,6 +3594,7 @@ namespace ForsakenLords
                 _hud.ShowToast("Could not load save file.", new Color(1f, 0.46f, 0.36f));
                 return false;
             }
+            FlushActiveMatchTelemetry(evaluateAndSave: true);
             if (_lan != null && (_lan.IsHost || _lan.IsClient || _lan.IsSpectator))
             {
                 _lan.Disconnect();
@@ -3842,6 +3861,7 @@ namespace ForsakenLords
 
         private void StartCampaignMission(int missionId)
         {
+            FlushActiveMatchTelemetry(evaluateAndSave: true);
             _localFaction = FactionId.Player;
             var spec = CampaignCatalog.GetMission(missionId);
             int priorMastery = spec != null ? _profile.Data.CountArcMasteredMissions(spec.CampaignArc) : 0;
@@ -3879,7 +3899,7 @@ namespace ForsakenLords
                 _hud.ShowToast($"* {unlocked.Count} Medals Unlocked: {unlocked[0]} & more!", new Color(1f, 0.88f, 0.30f));
         }
 
-        private void PersistLiveAccoladeDeltas()
+        private void PersistLiveAccoladeDeltas(bool evaluateAndSave = true)
         {
             if (_world == null || _world.IsTutorialMode || _lan.IsSpectator || _profile == null) return;
             int curSlain = _world.GetFactionStats(_localFaction).Slain;
@@ -3895,18 +3915,25 @@ namespace ForsakenLords
                 _persistedSlain = Math.Max(_persistedSlain, curSlain);
                 _persistedBosses = Math.Max(_persistedBosses, acc.Bosses);
                 _persistedRelics = Math.Max(_persistedRelics, acc.Relics);
-                CheckAndToastNewMedals();
+                if (evaluateAndSave) CheckAndToastNewMedals();
             }
         }
 
-        private void PersistLiveSurvivalProgress()
+        private void PersistLiveSurvivalProgress(bool evaluateAndSave = true)
         {
             if (_world == null || !_world.IsSurvivalMode || _lan.IsSpectator || _profile == null) return;
             bool changed = false;
             if (_world.SurvivalWave > _profile.Data.BestSurvivalWave) { _profile.Data.BestSurvivalWave = _world.SurvivalWave; changed = true; }
             if (_world.SurvivalScore > _profile.Data.BestSurvivalScore) { _profile.Data.BestSurvivalScore = _world.SurvivalScore; changed = true; }
-            PersistLiveAccoladeDeltas();
-            if (changed) CheckAndToastNewMedals();
+            PersistLiveAccoladeDeltas(evaluateAndSave);
+            if (changed && evaluateAndSave) CheckAndToastNewMedals();
+        }
+
+        private void FlushActiveMatchTelemetry(bool evaluateAndSave = true)
+        {
+            if (!_inMatch || _inReplayMode || _inMapEditor || _world == null || _lan.IsSpectator || _profile == null) return;
+            PersistLiveSurvivalProgress(evaluateAndSave);
+            PersistLiveAccoladeDeltas(evaluateAndSave);
         }
 
         private void RestartCurrentMode()
@@ -4420,8 +4447,12 @@ namespace ForsakenLords
                 _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world.NightFactor, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world.Preset);
                 _endModalShown = true; _pauseMenuOpen = false; _camera.InputEnabled = false;
                 SaveCurrentReplayIfMeaningful();
+                List<string>? endRewards = null;
                 if (!_lan.IsSpectator)
                 {
+                int preStars = _profile.Data.CountTotalCampaignStars();
+                bool[] preAuras = { _profile.Data.IsAuraUnlocked(0), _profile.Data.IsAuraUnlocked(1), _profile.Data.IsAuraUnlocked(2), _profile.Data.IsAuraUnlocked(3) };
+                bool[] preBanners = { _profile.Data.IsBannerUnlocked(0), _profile.Data.IsBannerUnlocked(1), _profile.Data.IsBannerUnlocked(2), _profile.Data.IsBannerUnlocked(3) };
                 if (!_world.IsTutorialMode && !_world.IsSurvivalMode) _profile.Data.MatchesPlayed++;
                 if (localStatus == MatchStatus.Victory && !_world.IsTutorialMode)
                 {
@@ -4454,7 +4485,7 @@ namespace ForsakenLords
                 }
                 if (_world.IsTutorialMode && localStatus == MatchStatus.Victory)
                     _profile.Data.TutorialCompleted = true;
-                PersistLiveAccoladeDeltas();
+                PersistLiveAccoladeDeltas(evaluateAndSave: false);
                 if (localStatus == MatchStatus.Victory && !_world.IsTutorialMode)
                 {
                     if (localRace == RaceId.XenoHive) _profile.Data.XenoWins++;
@@ -4463,6 +4494,18 @@ namespace ForsakenLords
                 var newMedalNames = _profile.Data.EvaluateAchievementsDetailed();
                 int newMedals = newMedalNames.Count;
                 _profile.Save();
+                _hud.SyncMasteryArmory(_profile.Data);
+                int earnedStars = Math.Max(0, _profile.Data.CountTotalCampaignStars() - preStars);
+                endRewards = new List<string>();
+                if (earnedStars > 0) endRewards.Add($"+{earnedStars} Mastery Star{(earnedStars == 1 ? "" : "s")} ({_profile.Data.CountTotalCampaignStars()}/48)");
+                for (int ai = 1; ai < 4; ai++)
+                    if (!preAuras[ai] && _profile.Data.IsAuraUnlocked(ai))
+                        endRewards.Add($"Aura Unlocked: {PlayerProfileData.GetAuraName(ai)}");
+                for (int bi = 1; bi < 4; bi++)
+                    if (!preBanners[bi] && _profile.Data.IsBannerUnlocked(bi))
+                        endRewards.Add($"Banner Unlocked: {PlayerProfileData.GetBannerName(bi)}");
+                for (int mi = 0; mi < newMedalNames.Count; mi++)
+                    endRewards.Add($"Medal: {newMedalNames[mi]}");
                 if (newMedals == 1)
                     _hud.ShowToast($"* Medal Unlocked: {newMedalNames[0]}!", new Color(1f, 0.88f, 0.30f));
                 else if (newMedals > 1)
@@ -4488,7 +4531,7 @@ namespace ForsakenLords
                         _hud.ShowSubtitle(endSub, 4.5f);
                     }
                 }
-                _hud.ShowEndModal(localStatus, _world.ElapsedTime, _world.ActiveMissionId, _world);
+                _hud.ShowEndModal(localStatus, _world.ElapsedTime, _world.ActiveMissionId, _world, endRewards);
             }
         }
 
