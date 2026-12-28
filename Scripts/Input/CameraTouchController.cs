@@ -50,7 +50,6 @@ namespace ForsakenLords.Input
         private Vector2 _mouseDownPos;
         private bool _mouseLeftDown;
         private bool _mouseLeftDragged;
-        private bool _mouseLeftLongPressFired;
         private double _mouseLeftDownTimeSec = -10.0;
         private bool _lassoActive;
         private bool _holdDragLasso;
@@ -149,7 +148,6 @@ namespace ForsakenLords.Input
                 _touchLongPressFired = false;
                 _mouseLeftDown = false;
                 _mouseLeftDragged = false;
-                _mouseLeftLongPressFired = false;
                 _mousePanning = false;
                 _mousePanIsRight = false;
                 _mouseRightPressedInWorld = false;
@@ -205,7 +203,6 @@ namespace ForsakenLords.Input
                 _touchLongPressFired = false;
                 _mouseLeftDown = false;
                 _mouseLeftDragged = false;
-                _mouseLeftLongPressFired = false;
                 _mousePanning = false;
                 _mousePanIsRight = false;
                 _mouseRightPressedInWorld = false;
@@ -308,7 +305,6 @@ namespace ForsakenLords.Input
                 bool wasHoldDrag = _holdDragLasso;
                 _mouseLeftDown = false;
                 _mouseLeftDragged = false;
-                _mouseLeftLongPressFired = false;
                 _holdDragLasso = false;
                 _lassoActive = false;
                 Rect2 wr = MakeWorldRect(_lassoStartScreen, lmb.Position);
@@ -321,10 +317,10 @@ namespace ForsakenLords.Input
             // Intercept hold-then-drag box selection even after a full-screen Quick Menu / Radial Wheel overlay opens
             if (@event is InputEventScreenTouch st)
             {
-                if (st.Pressed && (_holdDragLasso || _touchLongPressFired) && st.Index != _primaryTouchId)
+                if (st.Pressed && (_holdDragLasso || _lassoActive || _touchLongPressFired || _activeTouches.Count >= 1) && st.Index != _primaryTouchId)
                 {
-                    // Second finger cancels hold-drag/Quick Menu and hands off cleanly to pinch zoom
-                    bool wasHoldDrag = _holdDragLasso;
+                    // Second finger cancels active lasso/hold-drag/Quick Menu and hands off cleanly to pinch zoom
+                    bool hadMenuOrLasso = _holdDragLasso || _lassoActive || _touchLongPressFired;
                     _holdDragLasso = false;
                     _lassoActive = false;
                     _touchLongPressFired = false;
@@ -332,9 +328,12 @@ namespace ForsakenLords.Input
                     _touchIsDragging = true;
                     _activeTouches[st.Index] = st.Position;
                     _prevPinchDist = ComputePinchDistance();
-                    OnPinchCancelMenu?.Invoke();
-                    OnLassoUpdate?.Invoke(null);
-                    GetViewport().SetInputAsHandled();
+                    if (hadMenuOrLasso)
+                    {
+                        OnPinchCancelMenu?.Invoke();
+                        OnLassoUpdate?.Invoke(null);
+                        GetViewport().SetInputAsHandled();
+                    }
                     return;
                 }
                 if (!st.Pressed && (_holdDragLasso || _lassoActive) && st.Index == _primaryTouchId)
@@ -422,24 +421,8 @@ namespace ForsakenLords.Input
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (@event is InputEventMouseMotion mmL && _mouseLeftDown && (_holdDragLasso || _mouseLeftLongPressFired))
+            if (@event is InputEventMouseMotion mmL && _mouseLeftDown && _holdDragLasso)
             {
-                Vector2 downAnchor = _mouseDownPos;
-                if (!_holdDragLasso)
-                {
-                    if (mmL.Position.DistanceTo(downAnchor) >= HoldDragStartThresholdPx)
-                    {
-                        _holdDragLasso = true;
-                        _lassoActive = true;
-                        _mouseLeftDragged = true;
-                        _lassoStartScreen = downAnchor;
-                        OnHoldDragStart?.Invoke();
-                        OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mmL.Position));
-                        GetViewport().SetInputAsHandled();
-                    }
-                    GetViewport().SetInputAsHandled();
-                    return;
-                }
                 OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mmL.Position));
                 GetViewport().SetInputAsHandled();
                 return;
@@ -466,7 +449,6 @@ namespace ForsakenLords.Input
                     {
                         _mouseLeftDown = false;
                         _mouseLeftDragged = false;
-                        _mouseLeftLongPressFired = false;
                         return;
                     }
                 }
@@ -484,7 +466,6 @@ namespace ForsakenLords.Input
                     _mousePanIsRight = false;
                     _mouseRightPressedInWorld = false;
                     _mouseRightDragged = false;
-                    _mouseLeftLongPressFired = false;
                     _mouseRightLongPressFired = false;
                     if (!hadLasso && hadAnyLasso) OnLassoUpdate?.Invoke(null);
                     if (hadLasso)
@@ -723,7 +704,6 @@ namespace ForsakenLords.Input
                 {
                     _mouseLeftDown = true;
                     _mouseLeftDragged = false;
-                    _mouseLeftLongPressFired = false;
                     _mouseLeftDownTimeSec = Time.GetTicksMsec() * 0.001;
                     _mouseDownPos = mb.Position;
                     if (LassoModeEnabled)
@@ -735,9 +715,7 @@ namespace ForsakenLords.Input
                 }
                 else if (_mouseLeftDown)
                 {
-                    bool wasLongLeftHold = _mouseLeftLongPressFired;
                     _mouseLeftDown = false;
-                    _mouseLeftLongPressFired = false;
                     if (_lassoActive)
                     {
                         _lassoActive = false;
@@ -794,7 +772,6 @@ namespace ForsakenLords.Input
                 {
                     _mouseLeftDown = false;
                     _mouseLeftDragged = false;
-                    _mouseLeftLongPressFired = false;
                     if (_lassoActive) { _lassoActive = false; OnLassoUpdate?.Invoke(null); }
                     return;
                 }

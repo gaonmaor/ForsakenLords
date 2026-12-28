@@ -366,6 +366,8 @@ namespace ForsakenLords.Core
                         w.WriteNumber("rrx", b.RallyResourceTile.Value.X);
                         w.WriteNumber("rry", b.RallyResourceTile.Value.Y);
                     }
+                    if (b.RallyResourceKind is TileKind.Forest or TileKind.OreVein)
+                        w.WriteNumber("rrk", (int)b.RallyResourceKind);
                     if (b.RallyTargetUnitId >= 0) w.WriteNumber("rtu", b.RallyTargetUnitId);
                     w.WriteNumber("au", (int)b.ActiveUpgrade);
                     w.WriteNumber("ut", b.UpgradeTimer);
@@ -408,6 +410,7 @@ namespace ForsakenLords.Core
                     w.WriteNumber("acd", u.AttackCooldownTimer);
                     w.WriteNumber("hcd", u.HealCooldownTimer);
                     w.WriteNumber("sl", u.SlowTimer);
+                    if (u.SlowIsAcid && u.SlowTimer > 0f) w.WriteBoolean("sia", true);
                     w.WriteNumber("bf", u.BuffTimer);
                     if (u.WarcallerAuraTimer > 0.01f) w.WriteNumber("wat", u.WarcallerAuraTimer);
                     w.WriteBoolean("sum", u.IsSummoned);
@@ -837,10 +840,10 @@ namespace ForsakenLords.Core
                     we.TryGetProperty("phm", out var phmEl) ? (float)phmEl.GetDouble() : 1f);
                 world.ActiveBlessings.Clear();
                 if (we.TryGetProperty("sbl", out var sblArr) && sblArr.ValueKind == JsonValueKind.Array)
-                    foreach (var el in sblArr.EnumerateArray()) world.ActiveBlessings.Add((SurvivalBlessingKind)el.GetInt32());
+                    foreach (var el in sblArr.EnumerateArray()) { int bv = el.GetInt32(); if (Enum.IsDefined((SurvivalBlessingKind)bv)) world.ActiveBlessings.Add((SurvivalBlessingKind)bv); }
                 world.PendingBlessingChoices.Clear();
                 if (we.TryGetProperty("sbp", out var sbpArr) && sbpArr.ValueKind == JsonValueKind.Array)
-                    foreach (var el in sbpArr.EnumerateArray()) world.PendingBlessingChoices.Add((SurvivalBlessingKind)el.GetInt32());
+                    foreach (var el in sbpArr.EnumerateArray()) { int bv = el.GetInt32(); if (Enum.IsDefined((SurvivalBlessingKind)bv)) world.PendingBlessingChoices.Add((SurvivalBlessingKind)bv); }
                 world.RestoreQueuedBlessingDrafts(we.TryGetProperty("qbd", out var qbdEl) ? qbdEl.GetInt32() : 0);
                 world.RestoreSideQuestState(
                     we.TryGetProperty("sqA", out var sqAE) && sqAE.GetBoolean(),
@@ -999,6 +1002,13 @@ namespace ForsakenLords.Core
                     float bhp = (float)be.GetProperty("hp").GetDouble();
                     float bmhp = (float)be.GetProperty("mhp").GetDouble();
                     if (!float.IsFinite(bcx) || !float.IsFinite(bcy) || !float.IsFinite(bhp) || !float.IsFinite(bmhp) || bmhp <= 0f) return null;
+                    Int2? parsedRallyResTile = be.TryGetProperty("rrx", out var rrxEl) ? new Int2(rrxEl.GetInt32(), be.GetProperty("rry").GetInt32()) : null;
+                    int parsedRallyResKindRaw = be.TryGetProperty("rrk", out var rrkEl) ? rrkEl.GetInt32() : 0;
+                    TileKind parsedRallyResKind = parsedRallyResKindRaw == (int)TileKind.Forest || parsedRallyResKindRaw == (int)TileKind.OreVein
+                        ? (TileKind)parsedRallyResKindRaw
+                        : (parsedRallyResTile.HasValue && map.GetTile(parsedRallyResTile.Value.X, parsedRallyResTile.Value.Y) is TileKind.Forest or TileKind.OreVein
+                            ? map.GetTile(parsedRallyResTile.Value.X, parsedRallyResTile.Value.Y)
+                            : TileKind.Grass);
                     var b = new BuildingEntity
                     {
                         Id = be.GetProperty("id").GetInt32(),
@@ -1021,7 +1031,8 @@ namespace ForsakenLords.Core
                         AutoTrainPeasants = be.GetProperty("atp").GetBoolean(),
                         AutoTrainTarget = be.GetProperty("att").GetInt32(),
                         RallyPoint = new Vec2((float)be.GetProperty("rx").GetDouble(), (float)be.GetProperty("ry").GetDouble()),
-                        RallyResourceTile = be.TryGetProperty("rrx", out var rrxEl) ? new Int2(rrxEl.GetInt32(), be.GetProperty("rry").GetInt32()) : null,
+                        RallyResourceTile = parsedRallyResTile,
+                        RallyResourceKind = parsedRallyResKind,
                         RallyTargetUnitId = be.TryGetProperty("rtu", out var rtuEl) ? rtuEl.GetInt32() : -1,
                         ActiveUpgrade = (UpgradeKind)be.GetProperty("au").GetInt32(),
                         UpgradeTimer = (float)be.GetProperty("ut").GetDouble(),
@@ -1065,6 +1076,7 @@ namespace ForsakenLords.Core
                         AttackCooldownTimer = (float)ue.GetProperty("acd").GetDouble(),
                         HealCooldownTimer = (float)ue.GetProperty("hcd").GetDouble(),
                         SlowTimer = (float)ue.GetProperty("sl").GetDouble(),
+                        SlowIsAcid = ue.TryGetProperty("sia", out var siaEl) && siaEl.GetBoolean(),
                         BuffTimer = (float)ue.GetProperty("bf").GetDouble(),
                         WarcallerAuraTimer = ue.TryGetProperty("wat", out var watEl) ? (float)watEl.GetDouble() : 0f,
                         IsSummoned = ue.GetProperty("sum").GetBoolean(),

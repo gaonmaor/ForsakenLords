@@ -131,6 +131,7 @@ namespace ForsakenLords.Core
         public float CreepNodeCd { get; set; }
         public float BuffTimer { get; set; }
         public float SlowTimer { get; set; }
+        public bool SlowIsAcid { get; set; }
         public int Disciplines { get; set; }
         public string Name { get; set; } = "";
         public float ShieldTimer { get; set; }
@@ -237,6 +238,7 @@ namespace ForsakenLords.Core
         public int RallyTargetUnitId { get; set; } = -1;
         public int RallyResX { get; set; } = -1;
         public int RallyResY { get; set; } = -1;
+        public int RallyResKind { get; set; }
         public int LarvaCharges { get; set; }
         public float LarvaTimer { get; set; }
         public bool AutoTrainPeasants { get; set; }
@@ -345,6 +347,11 @@ namespace ForsakenLords.Core
         public int MissionRelicsCollected { get; set; }
         public int MissionTargetsDestroyed { get; set; }
         public bool SideQuestCompleted { get; set; }
+        public bool HasSideQuestPos { get; set; }
+        public float SideQuestTargetX { get; set; }
+        public float SideQuestTargetY { get; set; }
+        public int MissionWaveIndex { get; set; }
+        public int TutorialStep { get; set; }
         public List<NetCommanderState> Commanders { get; } = new();
         public List<NetFallenHeroState> PlayerFallenHeroes { get; } = new();
         public List<NetFallenHeroState> EnemyFallenHeroes { get; } = new();
@@ -436,6 +443,9 @@ namespace ForsakenLords.Core
                 if (s.MissionRelicsCollected > 0) w.WriteNumber("mrc", s.MissionRelicsCollected);
                 if (s.MissionTargetsDestroyed > 0) w.WriteNumber("mtd", s.MissionTargetsDestroyed);
                 if (s.SideQuestCompleted) w.WriteBoolean("sqc", true);
+                if (s.HasSideQuestPos) { w.WriteNumber("sqx", MathF.Round(s.SideQuestTargetX, 1)); w.WriteNumber("sqy", MathF.Round(s.SideQuestTargetY, 1)); }
+                if (s.MissionWaveIndex > 0) w.WriteNumber("mwi", s.MissionWaveIndex);
+                if (s.TutorialStep > 0) w.WriteNumber("tut", s.TutorialStep);
 
                 w.WriteStartArray("u");
                 for (int i = 0; i < s.Units.Count; i++)
@@ -486,6 +496,7 @@ namespace ForsakenLords.Core
                     if (u.CreepNodeCd > 0f) w.WriteNumber("cnc", MathF.Round(u.CreepNodeCd, 2));
                     if (u.BuffTimer > 0f) w.WriteNumber("bft", MathF.Round(u.BuffTimer, 2));
                     if (u.SlowTimer > 0f) w.WriteNumber("slt", MathF.Round(u.SlowTimer, 2));
+                    if (u.SlowIsAcid && u.SlowTimer > 0f) w.WriteBoolean("sia", true);
                     if (u.Disciplines > 0) w.WriteNumber("dis", u.Disciplines);
                     if (!string.IsNullOrEmpty(u.Name)) w.WriteString("nm", u.Name);
                     if (u.ShieldTimer > 0.05f) w.WriteNumber("sht", MathF.Round(u.ShieldTimer, 2));
@@ -558,6 +569,7 @@ namespace ForsakenLords.Core
                     if (b.RallyX != 0f || b.RallyY != 0f) { w.WriteNumber("rx", MathF.Round(b.RallyX, 1)); w.WriteNumber("ry", MathF.Round(b.RallyY, 1)); }
                     if (b.RallyTargetUnitId >= 0) w.WriteNumber("rtu", b.RallyTargetUnitId);
                     if (b.RallyResX >= 0 && b.RallyResY >= 0) { w.WriteNumber("rrx", b.RallyResX); w.WriteNumber("rry", b.RallyResY); }
+                    if (b.RallyResKind == (int)TileKind.Forest || b.RallyResKind == (int)TileKind.OreVein) w.WriteNumber("rrk", b.RallyResKind);
                     if (b.LarvaCharges > 0) w.WriteNumber("lv", b.LarvaCharges);
                     if (b.LarvaTimer > 0.05f) w.WriteNumber("lt", MathF.Round(b.LarvaTimer, 2));
                     if (b.AutoTrainPeasants) w.WriteBoolean("atp", true);
@@ -781,7 +793,12 @@ namespace ForsakenLords.Core
                 MissionGoalTimer = r.TryGetProperty("mgt", out var mgtEl) ? (float)mgtEl.GetDouble() : 0f,
                 MissionRelicsCollected = r.TryGetProperty("mrc", out var mrcEl) ? mrcEl.GetInt32() : 0,
                 MissionTargetsDestroyed = r.TryGetProperty("mtd", out var mtdEl) ? mtdEl.GetInt32() : 0,
-                SideQuestCompleted = r.TryGetProperty("sqc", out var sqcEl) && sqcEl.GetBoolean()
+                SideQuestCompleted = r.TryGetProperty("sqc", out var sqcEl) && sqcEl.GetBoolean(),
+                HasSideQuestPos = r.TryGetProperty("sqx", out var sqxHas) && r.TryGetProperty("sqy", out var sqyHas),
+                SideQuestTargetX = r.TryGetProperty("sqx", out var sqxEl) ? (float)sqxEl.GetDouble() : 0f,
+                SideQuestTargetY = r.TryGetProperty("sqy", out var sqyEl) ? (float)sqyEl.GetDouble() : 0f,
+                MissionWaveIndex = r.TryGetProperty("mwi", out var mwiEl) ? mwiEl.GetInt32() : 0,
+                TutorialStep = r.TryGetProperty("tut", out var tutStepEl) ? tutStepEl.GetInt32() : 0
             };
             if (r.TryGetProperty("cmd", out var cmdArr))
             {
@@ -863,6 +880,7 @@ namespace ForsakenLords.Core
                     CreepNodeCd = eu.TryGetProperty("cnc", out var cncEl) ? (float)cncEl.GetDouble() : 0f,
                     BuffTimer = eu.TryGetProperty("bft", out var bftEl) ? (float)bftEl.GetDouble() : 0f,
                     SlowTimer = eu.TryGetProperty("slt", out var sltEl) ? (float)sltEl.GetDouble() : 0f,
+                    SlowIsAcid = eu.TryGetProperty("sia", out var siaEl) && siaEl.GetBoolean(),
                     Disciplines = eu.TryGetProperty("dis", out var disEl) ? disEl.GetInt32() : 0,
                     Name = eu.TryGetProperty("nm", out var nmEl) ? (nmEl.GetString() ?? "") : "",
                     ShieldTimer = eu.TryGetProperty("sht", out var shtEl) ? (float)shtEl.GetDouble() : 0f,
@@ -922,6 +940,7 @@ namespace ForsakenLords.Core
                     RallyTargetUnitId = eb.TryGetProperty("rtu", out var rtuEl) ? rtuEl.GetInt32() : -1,
                     RallyResX = eb.TryGetProperty("rrx", out var rrxEl) ? rrxEl.GetInt32() : -1,
                     RallyResY = eb.TryGetProperty("rry", out var rryEl) ? rryEl.GetInt32() : -1,
+                    RallyResKind = eb.TryGetProperty("rrk", out var rrkEl) ? rrkEl.GetInt32() : 0,
                     LarvaCharges = eb.TryGetProperty("lv", out var lvEl) ? lvEl.GetInt32() : 0,
                     LarvaTimer = eb.TryGetProperty("lt", out var ltEl) ? (float)ltEl.GetDouble() : 0f,
                     AutoTrainPeasants = eb.TryGetProperty("atp", out var atpEl) && atpEl.GetBoolean(),
@@ -1068,7 +1087,12 @@ namespace ForsakenLords.Core
                 MissionGoalTimer = w.ActiveMissionId > 0 ? w.MissionGoalTimer : 0f,
                 MissionRelicsCollected = w.ActiveMissionId > 0 ? w.MissionRelicsCollectedCount : 0,
                 MissionTargetsDestroyed = w.ActiveMissionId > 0 ? w.MissionTargetsDestroyedCount : 0,
-                SideQuestCompleted = w.ActiveMissionId > 0 && w.SideQuestCompleted
+                SideQuestCompleted = w.ActiveMissionId > 0 && w.SideQuestCompleted,
+                HasSideQuestPos = w.ActiveMissionId > 0 && w.SideQuestActive && !w.SideQuestCompleted && w.SideQuestTargetPos.LengthSquared() > 1f,
+                SideQuestTargetX = w.ActiveMissionId > 0 && w.SideQuestActive && !w.SideQuestCompleted ? w.SideQuestTargetPos.X : 0f,
+                SideQuestTargetY = w.ActiveMissionId > 0 && w.SideQuestActive && !w.SideQuestCompleted ? w.SideQuestTargetPos.Y : 0f,
+                MissionWaveIndex = w.ActiveMissionId > 0 && w.ActiveMissionGoalKind == MissionGoalKind.SurviveTimer ? w.MissionWaveIndex : 0,
+                TutorialStep = w.IsTutorialMode ? w.TutorialStep : 0
             };
             for (int i = 0; i < w.Commanders.Count; i++)
             {
@@ -1185,6 +1209,7 @@ namespace ForsakenLords.Core
                     CreepNodeCd = u.CreepNodeCooldown,
                     BuffTimer = u.BuffTimer,
                     SlowTimer = u.SlowTimer,
+                    SlowIsAcid = u.SlowIsAcid && u.SlowTimer > 0f,
                     Disciplines = (int)u.Disciplines,
                     Name = u.Name,
                     ShieldTimer = u.ShieldTimer,
@@ -1246,6 +1271,7 @@ namespace ForsakenLords.Core
                     RallyTargetUnitId = b.RallyTargetUnitId,
                     RallyResX = b.RallyResourceTile.HasValue ? b.RallyResourceTile.Value.X : -1,
                     RallyResY = b.RallyResourceTile.HasValue ? b.RallyResourceTile.Value.Y : -1,
+                    RallyResKind = (int)b.RallyResourceKind,
                     LarvaCharges = b.LarvaCharges,
                     LarvaTimer = b.LarvaTimer,
                     AutoTrainPeasants = b.AutoTrainPeasants,
@@ -1400,6 +1426,7 @@ namespace ForsakenLords.Core
                     existing.CreepNodeCooldown = su.CreepNodeCd;
                     existing.BuffTimer = su.BuffTimer;
                     existing.SlowTimer = su.SlowTimer;
+                    existing.SlowIsAcid = su.SlowIsAcid && su.SlowTimer > 0f;
                     existing.Disciplines = (TrainingDiscipline)su.Disciplines;
                     if (!string.IsNullOrEmpty(su.Name)) existing.Name = su.Name;
                     existing.ShieldTimer = su.ShieldTimer;
@@ -1477,6 +1504,7 @@ namespace ForsakenLords.Core
                         CreepNodeCooldown = su.CreepNodeCd,
                         BuffTimer = su.BuffTimer,
                         SlowTimer = su.SlowTimer,
+                        SlowIsAcid = su.SlowIsAcid && su.SlowTimer > 0f,
                         Disciplines = (TrainingDiscipline)su.Disciplines,
                         Name = su.Name ?? "",
                         ShieldTimer = su.ShieldTimer,
@@ -1547,6 +1575,7 @@ namespace ForsakenLords.Core
                     if (sb.RallyX != 0f || sb.RallyY != 0f) existing.RallyPoint = new Vec2(sb.RallyX, sb.RallyY);
                     existing.RallyTargetUnitId = sb.RallyTargetUnitId;
                     existing.RallyResourceTile = (sb.RallyResX >= 0 && sb.RallyResY >= 0) ? new Int2(sb.RallyResX, sb.RallyResY) : null;
+                    existing.RallyResourceKind = ResolveSyncedRallyResourceKind(w.Map, existing.RallyResourceTile, sb.RallyResKind);
                     existing.LarvaCharges = sb.LarvaCharges;
                     existing.LarvaTimer = sb.LarvaTimer;
                     existing.AutoTrainPeasants = sb.AutoTrainPeasants;
@@ -1590,6 +1619,7 @@ namespace ForsakenLords.Core
                         RallyPoint = (sb.RallyX != 0f || sb.RallyY != 0f) ? new Vec2(sb.RallyX, sb.RallyY) : new Vec2((sb.TileX + bSpec.WidthTiles * 0.5f) * WorldMap.TileSize, (sb.TileY + bSpec.HeightTiles * 0.5f) * WorldMap.TileSize),
                         RallyTargetUnitId = sb.RallyTargetUnitId,
                         RallyResourceTile = (sb.RallyResX >= 0 && sb.RallyResY >= 0) ? new Int2(sb.RallyResX, sb.RallyResY) : null,
+                        RallyResourceKind = ResolveSyncedRallyResourceKind(w.Map, (sb.RallyResX >= 0 && sb.RallyResY >= 0) ? new Int2(sb.RallyResX, sb.RallyResY) : null, sb.RallyResKind),
                         LarvaCharges = sb.LarvaCharges,
                         LarvaTimer = sb.LarvaTimer,
                         AutoTrainPeasants = sb.AutoTrainPeasants,
@@ -1827,7 +1857,7 @@ namespace ForsakenLords.Core
             }
             if (!string.IsNullOrEmpty(s.TimelineCsv))
                 ApplyTimelineCsv(s.TimelineCsv, w.Timeline);
-            if (w.IsSurvivalMode || w.ActiveMissionId > 0)
+            if (w.IsSurvivalMode || w.ActiveMissionId > 0 || w.IsTutorialMode)
             {
                 List<SurvivalBlessingKind>? bl = null;
                 if (w.IsSurvivalMode)
@@ -1841,7 +1871,8 @@ namespace ForsakenLords.Core
                     }
                 }
                 w.ApplySyncedModeProgress(s.SurvivalWave, s.SurvivalScore, s.SurvivalWaveTimer, bl,
-                    s.MissionGoalTimer, s.MissionRelicsCollected, s.MissionTargetsDestroyed, s.SideQuestCompleted);
+                    s.MissionGoalTimer, s.MissionRelicsCollected, s.MissionTargetsDestroyed, s.SideQuestCompleted,
+                    s.HasSideQuestPos, s.SideQuestTargetX, s.SideQuestTargetY, s.MissionWaveIndex, s.TutorialStep);
             }
             w.RefreshPopulation();
             w.Player.PopUsed = s.PlayerPopUsed;
@@ -2448,10 +2479,22 @@ namespace ForsakenLords.Core
                     BonusTomeDamage = fh.BonusTomeDamage,
                     BonusTomeArmor = fh.BonusTomeArmor,
                     BonusTomeWisdomCount = fh.BonusTomeWisdomCount,
-                    RelicsCsv = fh.Relics.Count > 0 ? string.Join(",", fh.Relics.ConvertAll(rk => ((int)rk).ToString())) : "",
+                    RelicsCsv = FormatRelicsCsv(fh.Relics),
                     ConsumablesCsv = FormatConsumablesCsv(fh.Consumables)
                 });
             }
+        }
+
+        private static TileKind ResolveSyncedRallyResourceKind(WorldMap map, Int2? tile, int rawKind)
+        {
+            if (rawKind == (int)TileKind.Forest || rawKind == (int)TileKind.OreVein)
+                return (TileKind)rawKind;
+            if (tile.HasValue)
+            {
+                var tk = map.GetTile(tile.Value.X, tile.Value.Y);
+                if (tk is TileKind.Forest or TileKind.OreVein) return tk;
+            }
+            return TileKind.Grass;
         }
 
         private static void WriteFallenHeroesJson(Utf8JsonWriter w, string key, List<NetFallenHeroState> list)

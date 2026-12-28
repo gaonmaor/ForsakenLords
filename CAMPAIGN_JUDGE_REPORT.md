@@ -1,12 +1,12 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.72.0`)
 
-> **Generated:** `2026-12-28 20:23:06` | **Wall Runtime:** `9.5s` | **Runs:** `48` (`47` W / `1` L / `0` Timeout)
+> **Generated:** `2026-12-28 20:45:54` | **Wall Runtime:** `10.0s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
 
-## Composite Playtest Score: **`92 / 100`**
+## Composite Playtest Score: **`93 / 100`**
 
 | Pillar | Score | Max | Summary |
 | :--- | :---: | :---: | :--- |
-| Difficulty & Pacing Curve | `90` | 100 | Across all 16 campaign missions & difficulties |
+| Difficulty & Pacing Curve | `93` | 100 | Across all 16 campaign missions & difficulties |
 | Fun, Action & Engagement | `81` | 100 | Combat density, unit diversity, skills, tension & side-quests |
 | Story, Voices & Narrative | `100` | 100 | Cutscene beats, speaker diversity, `.ogg` coverage & unlocks |
 | Game Features & Modes | `100` | 100 | Tutorial `5/5`, Survival Crown W`7` (`1` boss, `2` bless) & Xeno W`5`, Skirmish C:`True` X:`True` |
@@ -43,7 +43,7 @@
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | :---: | ---: | ---: | :---: | :---: | :---: | :--- |
 | `M1` Lumber & Steel | Iron Crown | DestroyStronghold | Story | `Victory` | 47s | 100% | 6/1 | 10 | 2 | 100 | 71 | 94 |  |
 | `M1` Lumber & Steel | Iron Crown | DestroyStronghold | Veteran | `Victory` | 87s | 100% | 10/5 | 14 | 2 | 100 | 78 | 94 |  |
-| `M1` Lumber & Steel | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 50s | 100% | 7/1 | 10 | 2 | 100 | 70 | 62 | Forsaken too easy |
+| `M1` Lumber & Steel | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 72s | 100% | 11/5 | 10 | 2 | 100 | 74 | 62 | Forsaken too easy |
 | `M2` Twin Fords Vanguard | Iron Crown | DestroyStronghold | Story | `Victory` | 103s | 100% | 18/2 | 17 | 4 | 100 | 70 | 94 |  |
 | `M2` Twin Fords Vanguard | Iron Crown | DestroyStronghold | Veteran | `Victory` | 125s | 100% | 24/5 | 19 | 4 | 100 | 68 | 94 |  |
 | `M2` Twin Fords Vanguard | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 147s | 100% | 24/9 | 20 | 4 | 100 | 82 | 94 |  |
@@ -55,7 +55,7 @@
 | `M4` First Contact — The Overhive | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 89s | 100% | 26/7 | 16 | 9 | 100 | 80 | 94 |  |
 | `M5` Relics of the Ancients | Iron Crown | CollectRelics | Story | `Victory` | 42s | 100% | 7/0 | 14 | 7 | 100 | 78 | 94 |  |
 | `M5` Relics of the Ancients | Iron Crown | CollectRelics | Veteran | `Victory` | 44s | 100% | 10/0 | 13 | 6 | 100 | 78 | 94 |  |
-| `M5` Relics of the Ancients | Iron Crown | CollectRelics | Forsaken | `Victory` | 75s | 100% | 26/9 | 9 | 7 | 100 | 80 | 62 | Forsaken too easy |
+| `M5` Relics of the Ancients | Iron Crown | CollectRelics | Forsaken | `Victory` | 128s | 100% | 32/12 | 16 | 8 | 100 | 80 | 94 |  |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Story | `Victory` | 51s | 100% | 11/0 | 19 | 11 | 100 | 80 | 94 |  |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Veteran | `Victory` | 55s | 100% | 15/4 | 16 | 10 | 100 | 80 | 94 |  |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Forsaken | `Victory` | 98s | 100% | 21/11 | 16 | 10 | 100 | 90 | 94 |  |
@@ -67,10 +67,10 @@
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 80s | 100% | 29/6 | 19 | 13 | 100 | 90 | 94 |  |
 | `X1` First Hatching | Xeno Hive | DestroyStronghold | Story | `Victory` | 64s | 100% | 7/2 | 9 | 3 | 100 | 71 | 94 |  |
 | `X1` First Hatching | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 78s | 100% | 10/4 | 11 | 3 | 100 | 79 | 94 |  |
-| `X1` First Hatching | Xeno Hive | DestroyStronghold | Forsaken | `Victory` | 38s | 100% | 5/1 | 10 | 3 | 100 | 71 | 62 | Forsaken too easy |
+| `X1` First Hatching | Xeno Hive | DestroyStronghold | Forsaken | `Victory` | 99s | 100% | 18/2 | 12 | 3 | 100 | 77 | 94 |  |
 | `X2` Brood Awakening | Xeno Hive | DestroyStronghold | Story | `Victory` | 79s | 100% | 16/2 | 22 | 5 | 100 | 77 | 94 |  |
 | `X2` Brood Awakening | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 61s | 100% | 10/12 | 12 | 5 | 100 | 69 | 94 |  |
-| `X2` Brood Awakening | Xeno Hive | DestroyStronghold | Forsaken | `Defeat` | 218s | 1% | 16/64 | 12 | 5 | 100 | 81 | 77 | Hard Forsaken defeat |
+| `X2` Brood Awakening | Xeno Hive | DestroyStronghold | Forsaken | `Victory` | 98s | 100% | 18/17 | 12 | 5 | 100 | 77 | 94 |  |
 | `X3` Defend the Spawning Grounds | Xeno Hive | SurviveTimer | Story | `Victory` | 180s | 100% | 35/8 | 44 | 7 | 100 | 80 | 94 |  |
 | `X3` Defend the Spawning Grounds | Xeno Hive | SurviveTimer | Veteran | `Victory` | 180s | 100% | 39/6 | 44 | 7 | 100 | 80 | 94 |  |
 | `X3` Defend the Spawning Grounds | Xeno Hive | SurviveTimer | Forsaken | `Victory` | 180s | 100% | 54/21 | 40 | 7 | 100 | 90 | 94 |  |
@@ -79,10 +79,10 @@
 | `X4` Harvest of Relics | Xeno Hive | CollectRelics | Forsaken | `Victory` | 75s | 100% | 16/1 | 16 | 7 | 100 | 86 | 94 |  |
 | `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Story | `Victory` | 66s | 100% | 11/0 | 9 | 7 | 100 | 89 | 94 |  |
 | `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Veteran | `Victory` | 63s | 100% | 16/1 | 9 | 8 | 100 | 90 | 94 |  |
-| `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Forsaken | `Victory` | 67s | 100% | 18/4 | 9 | 8 | 100 | 90 | 62 | Forsaken too easy |
+| `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Forsaken | `Victory` | 76s | 100% | 20/4 | 9 | 8 | 100 | 90 | 94 |  |
 | `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Story | `Victory` | 50s | 100% | 12/0 | 16 | 8 | 100 | 80 | 94 |  |
 | `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 53s | 100% | 19/2 | 16 | 9 | 100 | 80 | 94 |  |
-| `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Forsaken | `Victory` | 70s | 100% | 24/9 | 16 | 10 | 100 | 80 | 62 | Forsaken too easy |
+| `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Forsaken | `Victory` | 79s | 100% | 26/9 | 16 | 10 | 100 | 90 | 94 |  |
 | `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Story | `Victory` | 68s | 100% | 9/0 | 19 | 8 | 100 | 84 | 94 |  |
 | `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Veteran | `Victory` | 48s | 100% | 1/1 | 14 | 8 | 100 | 71 | 94 |  |
 | `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Forsaken | `Victory` | 90s | 100% | 30/6 | 19 | 8 | 100 | 90 | 94 |  |
@@ -92,16 +92,15 @@
 
 ## Compressed Retrospective Highlights (`judge_output/retrospectives/`)
 
-> **Total SSD Footprint:** **`427.1 KB`** / `10 MB` cap (raw `8350.7 KB` -> **`94.9%` gzip reduction**)
+> **Total SSD Footprint:** **`366.4 KB`** / `10 MB` cap (raw `7484.1 KB` -> **`95.1%` gzip reduction**)
 
 | Highlight | File | Mission | Diff | Outcome | Time | Raw | GZip | Saved |
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: |
-| Failure / Anomaly | `highlight_anomaly.flrep.gz` | `X2` | Forsaken | `Defeat` | 218s | 1209.8 KB | 72.3 KB | 94.0% |
-| Closest Victory | `highlight_closest_win.flrep.gz` | `M1` | Story | `Victory` | 47s | 688.4 KB | 32.6 KB | 95.3% |
-| Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2675.0 KB | 130.8 KB | 95.1% |
-| Fastest Clear | `highlight_fastest.flrep.gz` | `X1` | Forsaken | `Victory` | 38s | 650.4 KB | 35.8 KB | 94.5% |
-| Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Forsaken | `Victory` | 123s | 1603.7 KB | 90.8 KB | 94.3% |
-| Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1523.3 KB | 64.9 KB | 95.7% |
+| Closest Victory | `highlight_closest_win.flrep.gz` | `M1` | Story | `Victory` | 47s | 689.3 KB | 32.6 KB | 95.3% |
+| Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2678.3 KB | 130.9 KB | 95.1% |
+| Fastest Clear | `highlight_fastest.flrep.gz` | `M5` | Veteran | `Victory` | 44s | 985.3 KB | 46.9 KB | 95.2% |
+| Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Forsaken | `Victory` | 123s | 1606.0 KB | 90.9 KB | 94.3% |
+| Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1525.2 KB | 65.0 KB | 95.7% |
 
 ## Actionable Improvement Suggestions
 - Increase early-game neutral skirmish pickups and side-quest rewards to boost action density in the first 90 seconds.

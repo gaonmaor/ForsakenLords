@@ -1680,7 +1680,8 @@ namespace ForsakenLords.UI
                 _sawTouchInput = true;
                 if (st.Pressed)
                 {
-                    if (!_touchScrollActive && !IsPointOnVisibleTouchSlider(st.Position))
+                    if (!_touchScrollActive && !IsPointOnVisibleTouchSlider(st.Position)
+                        && !(_lassoVisual != null && _lassoVisual.Visible) && !IsRadialOrQuickMenuOpen)
                     {
                         var sc = FindTopTouchScrollAt(st.Position);
                         if (sc != null)
@@ -3204,7 +3205,7 @@ namespace ForsakenLords.UI
                     : (raw.EndsWith('+')
                         ? $"Tap to form Group {i + 1} from selected troops!"
                         : (raw.StartsWith('G')
-                            ? $"Group {i + 1} (Tap: select • Double-tap: center • Right-click/Shift+Tap: add selected troops)"
+                            ? $"Group {i + 1} (Tap: select • Double-tap: center • Hold / Right-click / Shift+Tap: add selected troops)"
                             : $"Group / Pin {i + 1} (Select troops & tap to form Group {i + 1})"));
                 string pKey = $"{txt}|{(isFilled ? 1 : 0)}|{col.ToRgba32()}|{tip}";
                 if (pKey == _lastPinStateKey[i]) continue;
@@ -3257,7 +3258,10 @@ namespace ForsakenLords.UI
             {
                 _lassoBadge.Text = string.IsNullOrEmpty(badgeText) ? "BOX SELECT" : badgeText;
                 _lassoBadge.Visible = r.Size.X >= 28f && r.Size.Y >= 20f;
-                _lassoBadge.Position = r.Position.Y >= 78f ? new Vector2(0f, -22f) : new Vector2(5f, 4f);
+                float vpW = GetViewport()?.GetVisibleRect().Size.X ?? 1280f;
+                float badgeW = Math.Max(96f, _lassoBadge.Text.Length * 7.2f + 18f);
+                float bx = Math.Clamp(r.Position.Y >= 78f ? 0f : 5f, -r.Position.X + 8f, Math.Max(-r.Position.X + 8f, vpW - badgeW - r.Position.X - 8f));
+                _lassoBadge.Position = r.Position.Y >= 78f ? new Vector2(bx, -22f) : new Vector2(bx, 4f);
             }
         }
 
@@ -4085,6 +4089,8 @@ namespace ForsakenLords.UI
         private void OpenTopModal(Control modal, bool preservePauseReturn = true)
         {
             ResetHudTooltipState();
+            HideRadialWheel(restoreContext: false);
+            SetLassoRect(null);
             if (!preservePauseReturn)
                 _modalReturnStack.Clear();
             if (_activeTopModal != null && _activeTopModal != modal)
@@ -5014,6 +5020,8 @@ namespace ForsakenLords.UI
             if (visible)
             {
                 HideCutscene();
+                HideRadialWheel(restoreContext: false);
+                SetLassoRect(null);
                 TryCloseInMatchChat();
                 ResetPinHold();
                 if (_activeTopModal != null) { _activeTopModal.Visible = false; _activeTopModal = null; }
@@ -8600,7 +8608,7 @@ namespace ForsakenLords.UI
             topRow.AddChild(_idleBtn);
             _lassoBtn = MakeButton("BOX", new Color(0.24f, 0.48f, 0.62f), 44, 11);
             _lassoBtn.CustomMinimumSize = new Vector2(40, 44);
-            _lassoBtn.TooltipText = "Box-Select Units (also: Hold & Drag on touch/mouse, or Shift+Drag)";
+            _lassoBtn.TooltipText = "Box-Select Units (also: Hold & Drag on touch, or Left-Drag / Shift+Drag on mouse)";
             _lassoBtn.Pressed += () => OnToggleLassoMode?.Invoke(true);
             topRow.AddChild(_lassoBtn);
             _manualBtn = MakeButton("?", new Color(0.42f, 0.28f, 0.66f), 44, 15);
@@ -12033,8 +12041,8 @@ namespace ForsakenLords.UI
                 tree.Nodes.Add(new TechNode { Label = "EVO CHAMBER", SubLabel = "Bio-Upgrades", CostTimber = GameCatalog.EvoChamber.CostTimber, CostOre = GameCatalog.EvoChamber.CostOre, Pos = new(324, 318), Icon = SpriteVault.BldXenoEvoChamber, Accent = bio, Detail = "Evolution Chamber — Researches sharp Chitin/Claw weapons, Carapace armor, and Hive brood upgrades." });
                 tree.Nodes.Add(new TechNode { Label = "SPINE CRAWLER", SubLabel = "Venom Upgrade", CostTimber = GameCatalog.SpineCrawler.CostTimber, CostOre = GameCatalog.SpineCrawler.CostOre, Pos = new(540, 102), Icon = SpriteVault.BldXenoSpineCrawler, Accent = acid, Detail = "Spine Crawler — Living ground defense tentacle. Upgrades into dripping Venom Acid Crown against heavy armor." });
                 tree.Nodes.Add(new TechNode { Label = "SPORE CANNON", SubLabel = "Anti-Air Plasma", CostTimber = GameCatalog.SporeCannon.CostTimber, CostOre = GameCatalog.SporeCannon.CostOre, Pos = new(540, 198), Icon = SpriteVault.BldXenoSporeCannon, Accent = acid, Detail = "Spore Cannon — Priority anti-air spire (1.6× Air bonus). Upgrades into Bio-Plasma Spire (1.85× vs Dragons/Griffins)." });
-                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesper • Stinger", CostTimber = GameCatalog.BioSpire.CostTimber, CostOre = GameCatalog.BioSpire.CostOre, Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Lair T2) — Hatches flying Vesperwings (bouncing Bio-Glaive) & swift Void Stinger Chaos backline assassins." });
-                tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Brood • Lev", CostTimber = GameCatalog.AbyssalDen.CostTimber, CostOre = GameCatalog.AbyssalDen.CostOre, Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Lair T2) — Hatches Brood Queens, flying Spore Broodlords (spawn Scythelings!) & colossal Hive Leviathans." });
+                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesper • Stinger", CostTimber = GameCatalog.BioSpire.CostTimber, CostOre = GameCatalog.BioSpire.CostOre, Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Tier 2 Overhive + Spawning Pool) — Hatches flying Vesperwings (bouncing Bio-Glaive) & swift Void Stinger Chaos backline assassins." });
+                tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Brood • Lev", CostTimber = GameCatalog.AbyssalDen.CostTimber, CostOre = GameCatalog.AbyssalDen.CostOre, Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Tier 2 Overhive + Spawning Pool) — Hatches Brood Queens, flying Spore Broodlords (spawn Scythelings!) & colossal Hive Leviathans." });
 
                 tree.Edges.AddRange(new[] { (0,1),(0,2),(0,5),(2,3),(2,4),(3,6),(2,7),(2,8) });
                 var detailLbl = new Label { Text = _xenoTechSelectedDetail, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -12068,9 +12076,9 @@ namespace ForsakenLords.UI
                     ("Spawning Pool (T2+)", "Void Stinger (Chaos)", UnitType.VoidStinger),
                     ("Spore Nest (T2)", "Spore Lurker ([B] Burrow)", UnitType.SporeLurker),
                     ("Spawning Pool", "Bile Bomber (3× Siege)", UnitType.BileBomber),
-                    ("Bio-Spire (Lair T2)", "Vesperwing (Bio-Glaive)", UnitType.Mutalisk),
-                    ("Abyssal Den (Lair T2)", "Spore Broodlord (Siege Air)", UnitType.Broodlord),
-                    ("Abyssal Den (Lair T2)", "Hive Leviathan (Behemoth)", UnitType.HiveLeviathan)
+                    ("Bio-Spire (T2 Overhive + Pool)", "Vesperwing (Bio-Glaive)", UnitType.Mutalisk),
+                    ("Abyssal Den (T2 Overhive + Pool)", "Spore Broodlord (Siege Air)", UnitType.Broodlord),
+                    ("Abyssal Den (T2 Overhive + Pool)", "Hive Leviathan (Behemoth)", UnitType.HiveLeviathan)
                 };
                 foreach (var (fm, rs, ut) in xMutations)
                 {

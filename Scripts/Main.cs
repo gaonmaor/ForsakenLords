@@ -38,6 +38,7 @@ namespace ForsakenLords
         private int _editorBrushRadius = 1;
         private int _editorStampKind = -1; // -1 = terrain brush, 0=Heal, 1=Shop, 2=Relay
         private bool _editorDragging;
+        private double _lastEditorPaintClickSec = -10.0;
         private int _editorTouchId = -1;
         private bool _editorTouchDown;
         private Vector2 _editorTouchPos;
@@ -119,7 +120,7 @@ namespace ForsakenLords
             _camera.OnWorldLongPress += HandleWorldLongPress;
             _camera.OnHoldDragStart += () =>
             {
-                _hud.HideRadialWheel(restoreContext: false);
+                _hud.HideRadialWheel(restoreContext: true);
                 _audio.PlayUiClick();
             };
             _camera.OnPinchCancelMenu += () =>
@@ -426,15 +427,15 @@ namespace ForsakenLords
             if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit || _hud.IsChatInputFocused) return;
             if (_inMapEditor && key.CtrlPressed && _world != null && (key.Keycode == Key.Y || (key.Keycode == Key.Z && key.ShiftPressed)))
             {
-                if (_world.Map.RedoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Redid map edit", new Color(0.68f, 0.96f, 0.56f)); _audio.PlayUiClick(); }
-                else _hud.ShowToast("Nothing to redo", new Color(0.76f, 0.78f, 0.84f));
+                if (_world.Map.RedoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); SyncMapEditorUndoRedoUi(); _hud.ShowToast("Redid map edit", new Color(0.68f, 0.96f, 0.56f)); _audio.PlayUiClick(); }
+                else { _audio.PlayError(); _hud.ShowToast("Nothing to redo", new Color(0.76f, 0.78f, 0.84f)); }
                 GetViewport().SetInputAsHandled();
                 return;
             }
             if (_inMapEditor && key.Keycode == Key.Z && key.CtrlPressed && _world != null)
             {
-                if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
-                else _hud.ShowToast("Nothing to undo", new Color(0.76f, 0.78f, 0.84f));
+                if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); SyncMapEditorUndoRedoUi(); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
+                else { _audio.PlayError(); _hud.ShowToast("Nothing to undo", new Color(0.76f, 0.78f, 0.84f)); }
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -1558,15 +1559,15 @@ namespace ForsakenLords
             {
                 if (!_inMapEditor || _world == null) return;
                 _hud.ClearMapEditorCodeFocus();
-                if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
-                else _hud.ShowToast("Nothing to undo", new Color(0.76f, 0.78f, 0.84f));
+                if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); SyncMapEditorUndoRedoUi(); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
+                else { _audio.PlayError(); _hud.ShowToast("Nothing to undo", new Color(0.76f, 0.78f, 0.84f)); }
             };
             _hud.OnMapEditorRedo += () =>
             {
                 if (!_inMapEditor || _world == null) return;
                 _hud.ClearMapEditorCodeFocus();
-                if (_world.Map.RedoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Redid edit", new Color(0.54f, 0.92f, 0.74f)); _audio.PlayUiClick(); }
-                else _hud.ShowToast("Nothing to redo", new Color(0.76f, 0.78f, 0.84f));
+                if (_world.Map.RedoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); SyncMapEditorUndoRedoUi(); _hud.ShowToast("Redid edit", new Color(0.54f, 0.92f, 0.74f)); _audio.PlayUiClick(); }
+                else { _audio.PlayError(); _hud.ShowToast("Nothing to redo", new Color(0.76f, 0.78f, 0.84f)); }
             };
             _hud.OnMapEditorStampSelect += kind =>
             {
@@ -2180,7 +2181,7 @@ namespace ForsakenLords
                     }
                 }
             };
-            _hud.OnMapEditorBrushChanged += (kind, rad) => { _editorBrush = kind; _editorBrushRadius = rad; _editorStampKind = -1; };
+            _hud.OnMapEditorBrushChanged += (kind, rad) => { _editorBrush = kind; _editorBrushRadius = rad; _editorStampKind = -1; _audio.PlayUiClick(); };
             _hud.OnMapEditorPresetCycle += () =>
             {
                 if (!_inMapEditor || _world == null) return;
@@ -2195,6 +2196,8 @@ namespace ForsakenLords
                 _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
                 _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
                 _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                SyncMapEditorUndoRedoUi();
+                _audio.PlayUiClick();
                 _hud.ShowToast($"Preset: {next} ({_world.Map.Width}×{_world.Map.Height})", new Color(0.56f, 0.90f, 1f));
             };
             _hud.OnMapEditorNewSeed += () =>
@@ -2209,6 +2212,8 @@ namespace ForsakenLords
                 _renderer.BindWorld(_world);
                 _hud.BindWorld(_world, _camera);
                 _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                SyncMapEditorUndoRedoUi();
+                _audio.PlayUiClick();
                 _hud.ShowToast($"Seed: {newSeed}", new Color(0.84f, 0.72f, 1f));
             };
             _hud.OnMapEditorCopyCode += () =>
@@ -2226,6 +2231,7 @@ namespace ForsakenLords
                     DisplayServer.ClipboardSet(code);
                 }
                 _hud.SetMapEditorCode(code);
+                _audio.PlayUiClick();
                 _hud.ShowToast("Map code copied to clipboard!", new Color(0.54f, 0.94f, 0.62f));
             };
             _hud.OnMapEditorLoadCode += code =>
@@ -2237,6 +2243,7 @@ namespace ForsakenLords
                 var testMap = new WorldMap(tw, th);
                 if (!testMap.TryApplyCustomMapCode(code, out int s, out MapPreset mp, targetMp))
                 {
+                    _audio.PlayError();
                     _hud.ShowToast("Invalid map code or seed.", new Color(1f, 0.44f, 0.38f));
                     return;
                 }
@@ -2250,6 +2257,8 @@ namespace ForsakenLords
                 _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
                 _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
                 _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                SyncMapEditorUndoRedoUi();
+                _audio.PlayUiClick();
                 _hud.ShowToast($"Loaded {mp} ({_world.Map.Width}×{_world.Map.Height}, seed {s})!", new Color(0.54f, 0.94f, 0.62f));
             };
             _hud.OnMapEditorPlay += code =>
@@ -2262,7 +2271,7 @@ namespace ForsakenLords
                     if (!_world.Map.ValidateCustomMap(out string valErr))
                     {
                         _hud.ShowToast(valErr, new Color(1f, 0.42f, 0.36f));
-                        _audio.PlayUiClick();
+                        _audio.PlayError();
                         return;
                     }
                 }
@@ -2274,7 +2283,7 @@ namespace ForsakenLords
                     if (!tmpMap.TryApplyCustomMapCode(finalCode, out int parsedSeed, out _, valMp) || !tmpMap.ValidateCustomMap(out string valErr))
                     {
                         _hud.ShowToast("Invalid or unplayable map code!", new Color(1f, 0.42f, 0.36f));
-                        _audio.PlayUiClick();
+                        _audio.PlayError();
                         return;
                     }
                     if (!finalCode.StartsWith("FLMAP", StringComparison.OrdinalIgnoreCase))
@@ -3046,9 +3055,18 @@ namespace ForsakenLords
                             return;
                         }
                     }
+                    _audio.PlayError();
+                    bool hasFlyerOrSiegeOnly = srcIds.Count > 0;
+                    for (int si = 0; si < srcIds.Count; si++)
+                    {
+                        var su = _world.GetUnit(srcIds[si]);
+                        if (su != null && su.IsAlive && su.IsCombatUnit && !su.IsWorker && !su.Spec.IsFlying && !su.Spec.IsSiege && !su.IsSummoned) { hasFlyerOrSiegeOnly = false; break; }
+                    }
                     _hud.ShowToast(_world.GetFactionSquads(_localFaction).Count >= 4
                         ? "Max 4/4 Groups active — tap ->Co.# or Split!"
-                        : "Select combat troops (non-workers) to form a Group.", new Color(1f, 0.66f, 0.34f));
+                        : (hasFlyerOrSiegeOnly
+                            ? "Include a ground warrior to lead the Company (flyers/siege can join via ->Co.#)."
+                            : "Select combat troops (non-workers) to form a Group."), new Color(1f, 0.66f, 0.34f));
                 }
             };
             _hud.OnAssignSelectionToSquad += sqId =>
@@ -3071,6 +3089,7 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    _audio.PlayError();
                     _hud.ShowToast(sq != null && sq.MemberIds.Count >= GameCatalog.MaxSquadMembers
                         ? $"{sq.Name} is full ({GameCatalog.MaxSquadMembers + 1}/{GameCatalog.MaxSquadMembers + 1})."
                         : "No eligible troops to assign.", new Color(1f, 0.66f, 0.34f));
@@ -3113,6 +3132,7 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    _audio.PlayError();
                     _hud.ShowToast(sq != null && sq.MemberIds.Count >= GameCatalog.MaxSquadMembers
                         ? $"{sq.Name} is full!"
                         : "No free combat units nearby (workers excluded).", new Color(0.86f, 0.88f, 0.94f));
@@ -3138,6 +3158,7 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    _audio.PlayError();
                     _hud.ShowToast(dst != null ? $"{dst.Name} has no room." : "No valid target company.", new Color(0.86f, 0.88f, 0.94f));
                 }
             };
@@ -3483,7 +3504,8 @@ namespace ForsakenLords
             {
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != _localFaction) continue;
-                if (wr.HasPoint(new Vector2(u.Position.X, u.Position.Y)))
+                Vector2 gp = new(u.Position.X, u.Position.Y);
+                if (wr.HasPoint(gp) || (u.Spec.IsFlying && wr.HasPoint(gp - new Vector2(0f, 30f))))
                 {
                     if (u.IsWorker) workers++;
                     else combat++;
@@ -3504,7 +3526,8 @@ namespace ForsakenLords
             {
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != _localFaction) continue;
-                if (worldRect.HasPoint(new Vector2(u.Position.X, u.Position.Y)))
+                Vector2 gp = new(u.Position.X, u.Position.Y);
+                if (worldRect.HasPoint(gp) || (u.Spec.IsFlying && worldRect.HasPoint(gp - new Vector2(0f, 30f))))
                 {
                     if (u.IsWorker) workers.Add(u.Id);
                     else combat.Add(u.Id);
@@ -3517,6 +3540,8 @@ namespace ForsakenLords
                 bool additive = Godot.Input.IsKeyPressed(Key.Shift);
                 if (!additive)
                     _selectedUnitIds.Clear();
+                else if (_selectedUnitIds.Count == 0 && (_selectedUnitId >= 0 || _selectedSquadId >= 0))
+                    _selectedUnitIds.AddRange(CollectActiveSelectionUnitIds());
                 for (int pi = 0; pi < picked.Count; pi++)
                     if (!_selectedUnitIds.Contains(picked[pi])) _selectedUnitIds.Add(picked[pi]);
                 _selectedUnitId = _selectedUnitIds[0];
@@ -3749,6 +3774,7 @@ namespace ForsakenLords
             _hud.SetMapEditorMode(true);
             _hud.SetActiveBrush(_editorBrush, _editorBrushRadius);
             _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+            SyncMapEditorUndoRedoUi();
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
             _camera.InputEnabled = true;
             _camera.SetZoomImmediate(0.76f);
@@ -3790,8 +3816,15 @@ namespace ForsakenLords
             }
         }
 
+        private void SyncMapEditorUndoRedoUi()
+        {
+            if (_world == null) return;
+            _hud.UpdateMapEditorUndoRedoState(_world.Map.EditorUndoCount > 0, _world.Map.EditorRedoCount > 0);
+        }
+
         private void ExitMapEditorToTitle()
         {
+            _audio.PlayUiClick();
             _inMapEditor = false; _editorDragging = false; _editorTouchDown = false; _editorTouchId = -1; _editorStampKind = -1;
             _camera.SuppressSingleFingerDrag = false;
             _hud.ClearMapEditorCodeFocus();
@@ -4197,7 +4230,16 @@ namespace ForsakenLords
                     {
                         if (!_editorDragging) { _world.Map.PushEditorUndo(); _editorDragging = true; }
                         if (_world.Map.PaintTileBrush(dtile.X, dtile.Y, _editorBrush, _editorBrushRadius))
+                        {
                             _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                            SyncMapEditorUndoRedoUi();
+                            double nowSec = Time.GetTicksMsec() * 0.001;
+                            if (nowSec - _lastEditorPaintClickSec >= 0.09)
+                            {
+                                _lastEditorPaintClickSec = nowSec;
+                                _audio.PlayUiClick();
+                            }
+                        }
                     }
                 }
                 else _editorDragging = false;
@@ -4576,12 +4618,13 @@ namespace ForsakenLords
                     {
                         _audio.PlayBuildPlace();
                         _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                        SyncMapEditorUndoRedoUi();
                         string nm = _editorStampKind == 0 ? "Healing Fountain" : (_editorStampKind == 1 ? "Merchant Camp" : "Starwarden Relay");
                         _hud.ShowToast($"Stamped {nm}!", new Color(0.56f, 0.94f, 0.62f));
                     }
                     else
                     {
-                        _audio.PlayUiClick();
+                        _audio.PlayError();
                         _hud.ShowToast("Cannot stamp here — pick walkable open ground!", new Color(1f, 0.56f, 0.42f));
                     }
                     return;
@@ -4594,6 +4637,7 @@ namespace ForsakenLords
                     {
                         _audio.PlayUiClick();
                         _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                        SyncMapEditorUndoRedoUi();
                     }
                 }
                 return;
@@ -5373,7 +5417,7 @@ namespace ForsakenLords
             _selectedSquadId = -1;
             SyncSelectionToViews();
             _audio.PlaySelectUnit();
-            string suffix = u.IsWorker ? " • Right-Click Ore/Timber/Build" : " • Tap New Co. / ->Co.# / Split";
+            string suffix = u.IsWorker ? " • Right-Click Ore/Timber/Build" : " • Tap New Co. / ->Co.# or Hold G#";
             _hud.ShowToast($"Selected ×{sameType.Count} {u.Spec.Name}{suffix}", new Color(0.46f, 0.88f, 1f));
             return true;
         }
@@ -6446,9 +6490,10 @@ namespace ForsakenLords
             var addIds = CollectActiveSelectionUnitIds();
             if (addIds.Count == 0) return BindControlGroup(idx);
 
-            // If slot has no custom pin and maps to an existing Company, append combat units into that Company!
+            // If this slot maps to an existing Company (via ResolveSlotSquad), append combat units into that Company!
             var squads = _world.GetFactionSquads(_localFaction);
-            if (slot.IsEmpty && idx < squads.Count)
+            var targetSq = ResolveSlotSquad(idx, squads);
+            if (targetSq != null)
             {
                 var combatIds = new List<int>();
                 for (int i = 0; i < addIds.Count; i++)
@@ -6459,7 +6504,6 @@ namespace ForsakenLords
                 }
                 if (combatIds.Count > 0)
                 {
-                    var targetSq = squads[idx];
                     if (IsLanClient)
                     {
                         _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 2, TargetId = targetSq.Id, Text = FormatUnitIdsCsv(combatIds) });
@@ -6620,7 +6664,7 @@ namespace ForsakenLords
                     labels[i] = $"G{i + 1}:{totalTroops}";
                     filled[i] = true;
                     colors[i] = WorldRenderer.GetSquadColor(sqSlot.ColorIndex, _profile.Data.ColorblindMode);
-                    tooltips[i] = $"{sqSlot.Name} ({totalTroops} troops • {sqSlot.Order})\nTap: Select • Double-tap: Center • Shift/Right-click: Add selected";
+                    tooltips[i] = $"{sqSlot.Name} ({totalTroops} troops • {sqSlot.Order})\nTap: Select • Double-tap: Center • Hold / Shift / Right-click: Add selected";
                 }
                 else if (cg.UnitIds.Count > 1)
                 {

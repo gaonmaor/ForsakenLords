@@ -6634,16 +6634,17 @@ namespace ForsakenLords.Rendering
                     ci.DrawString(_fontBold, poleTop + new Vector2(3, 10.5f), _coDigits[ltCoNum], HorizontalAlignment.Left, -1, 10, new Color(0.05f, 0.05f, 0.08f, 0.95f));
             }
 
-            // Crisp Company Number Crest beside every assigned player combat soldier
+            // Crisp high-contrast Company Number Crest beside every assigned player combat soldier (legible even at mobile zoom)
             if (!IsTitleDiorama && u.Faction == LocalFaction && u.SquadId >= 0 && u.IsCombatUnit)
             {
                 int coNum = GetPlayerCompanyNumber(u.SquadId, out Color coCol);
                 if (coNum > 0 && coNum < _coDigits.Length && _fontBold != null)
                 {
-                    Vector2 bp = pAir + new Vector2(r + 7f, 4f);
-                    ci.DrawCircle(bp, 7.2f, new Color(0.05f, 0.06f, 0.10f, 0.92f));
-                    ci.DrawArc(bp, 7.2f, 0, Mathf.Tau, 14, coCol, 1.8f);
-                    ci.DrawString(_fontBold, bp + new Vector2(-3.2f, 3.8f), _coDigits[coNum], HorizontalAlignment.Left, -1, 10, coCol);
+                    Vector2 bp = pAir + new Vector2(r + 6f, -5f);
+                    ci.DrawCircle(bp, 8.8f, new Color(coCol.R * 0.72f, coCol.G * 0.72f, coCol.B * 0.72f, 0.94f));
+                    ci.DrawArc(bp, 8.8f, 0, Mathf.Tau, 16, new Color(0.05f, 0.06f, 0.10f, 0.95f), 2.0f);
+                    ci.DrawArc(bp, 7.6f, 0, Mathf.Tau, 16, coCol, 1.3f);
+                    ci.DrawString(_fontBold, bp + new Vector2(-3.8f, 4.4f), _coDigits[coNum], HorizontalAlignment.Left, -1, 12, new Color(0.99f, 0.97f, 0.92f, 0.98f));
                 }
             }
 

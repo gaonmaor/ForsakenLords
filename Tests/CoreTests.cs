@@ -573,6 +573,8 @@ namespace ForsakenLords.Tests
             Run("v1.72.0 Wave-71: Terrain/Fog shader branch & 4-tap bilinear optimization, Fog GPU diff-upload, Judge Stage 33 skipFrame parity, M5/M8/X2/X6 Forsaken fortification & Skirmish CrownBasin expansion/reserve", TestV172Wave71ShaderFogDiffJudgeStage33AndCampaignPacingFixes);
             Run("v1.73.0 Wave-72A: Enemy AI HoldManualPosition Relic Guard leash (M5 48/48), weighted building/siege targeting, squadless tower self-defense, BileBomber cluster/overkill, 360° MeleeSurround & stuck pivot, Hold scoring, Starfall/Plague targeting, CreepNode attribution & CoreTypes Overhive/tooltip parity", TestV173Wave72ACombatMicroM5GuardsAndAbilityFixes);
             Run("v1.73.0 Wave-72B: Acid vs Frost SlowIsAcid visuals, formatted centered floating ability text, BossTelegraph pos/radius parity, Awaiting Builder/Drone & bio-lime morph bars, Rally Follow pill & Lurker EXPOSED badge, Replay/Briefing/Editor/Boss music, Xeno UI click & onboarding hotkey sync", TestV173Wave72BVisualJuiceAudioMusicAndOnboardingFixes);
+            Run("v1.73.0 Wave-73A: NetProtocol & SaveCodec SlowIsAcid/RallyResourceKind parity, Replay SideQuestTargetPos/MissionWaveIndex/TutorialStep sync, SlowIsAcid expiry clear & Campaign Forsaken M1/X1/X2/M5/X5/X6 tuning", TestV173Wave73ANetSaveReplayParityAndCampaign);
+            Run("v1.73.0 Wave-73B: MapEditor SyncMapEditorUndoRedoUi & audio polish, Shift additive/flying box-select, ResolveSlotSquad Shift+1-4, modal/pinch/scroll lasso guards, Xeno Tech Tree wording, mobile Company crest & LoreCatalog sync", TestV173Wave73BTouchLassoCompanyAndEditorUx);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5775,7 +5777,6 @@ namespace ForsakenLords.Tests
                 && cam.Contains("private bool _holdDragLasso;")
                 && cam.Contains("HoldDragStartThresholdPx")
                 && cam.Contains("public override void _Input(InputEvent @event)")
-                && cam.Contains("_mouseLeftLongPressFired")
                 && cam.Contains("_activeTouches.Clear();")
                 && cam.Contains("_touchLongPressFired = false;")
                 && hud.Contains("_lassoBadge")
@@ -8488,12 +8489,12 @@ namespace ForsakenLords.Tests
                 && hud.Contains("ApplyDrawerCompactSizing(_compactHudMode") && hud.Contains("SetLassoRect(null);"),
                 "RtsHud must enforce C2-C4 cap, unclamped portrait width, phone idle hide, HideRadialWheel(restoreContext), chrome re-sizing, and lasso reset.");
             string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
-            Assert(cam.Contains("bool wasLongLeftHold = _mouseLeftLongPressFired;") && cam.Contains("_mousePanning && _mouseRightLongPressFired")
-                && cam.Contains("(_holdDragLasso || _touchLongPressFired) && st.Index != _primaryTouchId"),
-                "CameraTouchController must guard left-hold stray tap, right-hold drag, and 2nd-finger stationary hold.");
+            Assert(cam.Contains("_mousePanning && _mouseRightLongPressFired")
+                && cam.Contains("(_holdDragLasso || _lassoActive || _touchLongPressFired || _activeTouches.Count >= 1) && st.Index != _primaryTouchId"),
+                "CameraTouchController must guard right-hold drag and 2nd-finger pinch/lasso cancel.");
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
-            Assert(main.Contains("_hud.HideRadialWheel(restoreContext: false);") && main.Contains("_lassoModeEnabled = false;"),
-                "Main.cs must keep context hidden on hold-drag start and reset lasso mode in CancelPendingModes.");
+            Assert(main.Contains("_hud.HideRadialWheel(restoreContext: true);") && main.Contains("_lassoModeEnabled = false;"),
+                "Main.cs must restore hidden drawer on hold-drag start and reset lasso mode in CancelPendingModes.");
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("SelectedUnitId = -1;") && wr.Contains("SelectedUnitIds.Clear();"),
                 "WorldRenderer.BindWorld must clear stale selection IDs.");
@@ -9082,8 +9083,8 @@ namespace ForsakenLords.Tests
             Assert(evalIdx > specIdx && showIdx > evalIdx, "EvaluateAchievements() must execute inside if (!_lan.IsSpectator) block before ShowEndModal.");
 
             string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
-            Assert(cam.Contains("_mouseLeftDragged = false;\n                _mouseLeftLongPressFired = false;\n                _holdDragLasso = false;")
-                || cam.Contains("_mouseLeftDragged = false;\r\n                _mouseLeftLongPressFired = false;\r\n                _holdDragLasso = false;"),
+            Assert(cam.Contains("_mouseLeftDragged = false;\n                _holdDragLasso = false;")
+                || cam.Contains("_mouseLeftDragged = false;\r\n                _holdDragLasso = false;"),
                 "CameraTouchController LMB _Input release must reset _holdDragLasso and _mouseLeftDragged.");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
@@ -11819,7 +11820,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("mSpec.TrainCostTimber, mSpec.TrainCostOre"),
                 "Mounted promotion must resolve Stormrider via unit overload, Spellbow must say Starweaver, and Forge/Stables Dojo tiles must show costs.");
             Assert(hud.Contains("tree.Edges.AddRange(new[] { (0,1),(0,2),(0,5),(2,3),(2,4),(3,6),(2,7),(2,8) });")
-                && hud.Contains("Abyssal Den (Lair T2)")
+                && hud.Contains("Abyssal Den (T2 Overhive + Pool)")
                 && hud.Contains("var filterRow = new HFlowContainer")
                 && hud.Contains("var shRow = new GridContainer { Columns = manualCols == 1 ? 1 : 3")
                 && hud.Contains("landscapeCrownTrainDrawer ? -192 : -180")
@@ -15721,6 +15722,111 @@ namespace ForsakenLords.Tests
                 && hud.Contains("IsCampaignBriefingVisible")
                 && !hud.Contains("\"Hatchery  •"),
                 "RtsHud must document Hold+Drag/MapEditor/Mercenaries, expose IsCampaignBriefingVisible, and use Overhive label.");
+        }
+
+        private static void TestV173Wave73ANetSaveReplayParityAndCampaign()
+        {
+            // 1. SlowIsAcid & RallyResourceKind round-trip through NetProtocol AND WorldSaveCodec
+            var wSrc = new SimulationWorld(1737301, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = wSrc.GetKeep(FactionId.Player)!;
+            Int2 forestTile = new(pk.TileOrigin.X, pk.TileOrigin.Y);
+            for (int y = 0; y < wSrc.Map.Height; y++)
+                for (int x = 0; x < wSrc.Map.Width; x++)
+                    if (wSrc.Map.GetTile(x, y) == TileKind.Forest) { forestTile = new Int2(x, y); goto FoundForest; }
+            FoundForest:
+            wSrc.SetBuildingRallyPoint(pk.Id, wSrc.Map.TileToWorldCenter(forestTile.X, forestTile.Y));
+            Assert(pk.RallyResourceKind == TileKind.Forest, $"Expected Keep RallyResourceKind=Forest, got {pk.RallyResourceKind}.");
+            var targetUnit = wSrc.SpawnUnit(FactionId.Player, UnitType.Footman, pk.Center + new Vec2(160f, 0f));
+            targetUnit.SlowTimer = 2.4f;
+            targetUnit.SlowIsAcid = true;
+
+            // NetProtocol round-trip
+            var snap = NetProtocol.BuildSnapshot(wSrc);
+            string snapJson = NetProtocol.SerializeSnapshot(snap);
+            var parsedSnap = NetProtocol.DeserializeSnapshot(snapJson);
+            Assert(parsedSnap != null, "NetProtocol snapshot must deserialize cleanly.");
+            var wNet = new SimulationWorld(1737301, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            NetProtocol.ApplySnapshot(wNet, parsedSnap!);
+            var netUnit = wNet.GetUnit(targetUnit.Id);
+            var netKeep = wNet.GetKeep(FactionId.Player);
+            Assert(netUnit != null && netUnit.SlowIsAcid && netUnit.SlowTimer > 2f,
+                "NetProtocol must preserve SlowIsAcid on slowed units for LAN & Replay Theater.");
+            Assert(netKeep != null && netKeep.RallyResourceKind == TileKind.Forest,
+                $"NetProtocol must preserve RallyResourceKind=Forest (got {netKeep?.RallyResourceKind}).");
+
+            // WorldSaveCodec round-trip
+            string saveJson = WorldSaveCodec.Serialize(wSrc, new SaveSlotMeta());
+            var wLoaded = WorldSaveCodec.Deserialize(saveJson);
+            Assert(wLoaded != null, "WorldSaveCodec must deserialize cleanly.");
+            var loadedUnit = wLoaded!.GetUnit(targetUnit.Id);
+            var loadedKeep = wLoaded.GetKeep(FactionId.Player);
+            Assert(loadedUnit != null && loadedUnit.SlowIsAcid && loadedUnit.SlowTimer > 2f,
+                "WorldSaveCodec must preserve SlowIsAcid across Save -> Load.");
+            Assert(loadedKeep != null && loadedKeep.RallyResourceKind == TileKind.Forest,
+                $"WorldSaveCodec must preserve RallyResourceKind=Forest (got {loadedKeep?.RallyResourceKind}).");
+
+            // SlowIsAcid clears when SlowTimer expires
+            StepSeconds(wSrc, 3.0f);
+            Assert(targetUnit.SlowTimer <= 0f && !targetUnit.SlowIsAcid,
+                "SlowIsAcid must clear to false once SlowTimer ticks down to 0.");
+
+            // 2. Replay SideQuestTargetPos, MissionWaveIndex & TutorialStep sync through NetProtocol
+            var wTut = SimulationWorld.CreateTutorialWorld();
+            wTut.ApplySyncedModeProgress(0, 0, 0f, null, 0f, 0, 0, false, false, 0f, 0f, 0, 3);
+            var tutSnap = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(wTut)))!;
+            var wTutDst = SimulationWorld.CreateTutorialWorld();
+            NetProtocol.ApplySnapshot(wTutDst, tutSnap);
+            Assert(wTutDst.TutorialStep == 3, $"NetProtocol must sync TutorialStep (got {wTutDst.TutorialStep}).");
+
+            var wM3 = SimulationWorld.CreateCampaignWorld(3, SkirmishDifficulty.Lord);
+            wM3.ApplySyncedModeProgress(0, 0, 0f, null, 180f, 0, 0, false, true, 1234f, 765f, 4, 0);
+            var m3Snap = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(wM3)))!;
+            var wM3Dst = SimulationWorld.CreateCampaignWorld(3, SkirmishDifficulty.Lord);
+            NetProtocol.ApplySnapshot(wM3Dst, m3Snap);
+            Assert(wM3Dst.MissionWaveIndex == 4 && MathF.Abs(wM3Dst.SideQuestTargetPos.X - 1234f) < 2f && MathF.Abs(wM3Dst.SideQuestTargetPos.Y - 765f) < 2f,
+                $"NetProtocol must sync MissionWaveIndex & SideQuestTargetPos (got wave={wM3Dst.MissionWaveIndex}, pos={wM3Dst.SideQuestTargetPos}).");
+
+            // 3. Campaign Forsaken tuning sanity checks (M1, X1, X2, X5)
+            var wm1f = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Forsaken);
+            var wx1f = SimulationWorld.CreateCampaignWorld(9, SkirmishDifficulty.Forsaken);
+            var wx5f = SimulationWorld.CreateCampaignWorld(13, SkirmishDifficulty.Forsaken);
+            Assert(wm1f.GetKeep(FactionId.Enemy)!.MaxHp > GameCatalog.Keep.MaxHp * 1.2f, "M1 Forsaken Keep must be fortified.");
+            Assert(wx1f.GetKeep(FactionId.Enemy)!.MaxHp > GameCatalog.Keep.MaxHp * 1.6f, "X1 Forsaken Keep must be fortified.");
+            int x5FortTowers = 0;
+            for (int i = 0; i < wx5f.Buildings.Count; i++)
+                if (wx5f.Buildings[i].IsAlive && wx5f.Buildings[i].Faction == FactionId.Enemy && wx5f.Buildings[i].Type == BuildingType.Watchtower && wx5f.Buildings[i].MaxHp > GameCatalog.Watchtower.MaxHp * 1.7f)
+                    x5FortTowers++;
+            Assert(x5FortTowers >= 4, $"X5 Forsaken must fortify all 4 objective Watchtowers (got {x5FortTowers}).");
+        }
+
+        private static void TestV173Wave73BTouchLassoCompanyAndEditorUx()
+        {
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string ren = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string lore = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "LoreCatalog.cs"));
+
+            Assert(main.Contains("private void SyncMapEditorUndoRedoUi()")
+                && main.Contains("_hud.UpdateMapEditorUndoRedoState(_world.Map.EditorUndoCount > 0, _world.Map.EditorRedoCount > 0);")
+                && main.Contains("else { _audio.PlayError(); _hud.ShowToast(\"Nothing to undo\"")
+                && main.Contains("var targetSq = ResolveSlotSquad(idx, squads);")
+                && main.Contains("else if (_selectedUnitIds.Count == 0 && (_selectedUnitId >= 0 || _selectedSquadId >= 0))")
+                && main.Contains("u.Spec.IsFlying && worldRect.HasPoint(gp - new Vector2(0f, 30f))")
+                && main.Contains("Include a ground warrior to lead the Company"),
+                "Main.cs must wire SyncMapEditorUndoRedoUi, MapEditor PlayError/click polish, ResolveSlotSquad Shift+1-4, additive/flying box-select, and flyer/siege lead toast.");
+            Assert(hud.Contains("Requires Tier 2 Overhive + Spawning Pool")
+                && hud.Contains("!(_lassoVisual != null && _lassoVisual.Visible) && !IsRadialOrQuickMenuOpen")
+                && hud.Contains("float badgeW = Math.Max(96f, _lassoBadge.Text.Length * 7.2f + 18f);")
+                && (hud.Contains("HideRadialWheel(restoreContext: false);\r\n            SetLassoRect(null);") || hud.Contains("HideRadialWheel(restoreContext: false);\n            SetLassoRect(null);")),
+                "RtsHud must fix Xeno Tech Tree prerequisites, guard touch-scroll during lasso/quick-menu, clamp _lassoBadge, and clear quick-menu/lasso on modals.");
+            Assert(cam.Contains("(_holdDragLasso || _lassoActive || _touchLongPressFired || _activeTouches.Count >= 1)")
+                && !cam.Contains("_mouseLeftLongPressFired"),
+                "CameraTouchController must cancel active lasso/hold on 2nd-finger pinch and remove dead _mouseLeftLongPressFired.");
+            Assert(ren.Contains("ci.DrawCircle(bp, 8.8f,")
+                && lore.Contains("Shift+1-4 Add Group"),
+                "WorldRenderer must render 8.8px/12pt mobile Company crests and LoreCatalog must document Shift+1-4 and mouse/touch gestures.");
         }
     }
 }

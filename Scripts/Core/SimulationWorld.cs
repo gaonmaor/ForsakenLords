@@ -205,6 +205,7 @@ namespace ForsakenLords.Core
         }
         public MissionGoalKind ActiveMissionGoalKind { get; private set; } = MissionGoalKind.DestroyStronghold;
         public float MissionGoalTimer { get; private set; }
+        public int MissionWaveIndex => _enemyWaveIndex;
         public int MissionGoalTargetCount { get; private set; }
         public BuildingType MissionGoalTargetBuilding { get; private set; } = BuildingType.SporeNest;
         public int MissionRelicsCollectedCount { get; private set; }
@@ -834,7 +835,8 @@ namespace ForsakenLords.Core
 
         internal void ApplySyncedModeProgress(
             int survivalWave, int survivalScore, float survivalWaveTimer, List<SurvivalBlessingKind>? blessings,
-            float missionGoalTimer, int missionRelicsCollected, int missionTargetsDestroyed, bool sideQuestCompleted)
+            float missionGoalTimer, int missionRelicsCollected, int missionTargetsDestroyed, bool sideQuestCompleted,
+            bool hasSideQuestPos = false, float sideQuestX = 0f, float sideQuestY = 0f, int missionWaveIndex = 0, int tutorialStep = 0)
         {
             if (IsSurvivalMode)
             {
@@ -853,7 +855,11 @@ namespace ForsakenLords.Core
                 MissionRelicsCollectedCount = missionRelicsCollected;
                 MissionTargetsDestroyedCount = missionTargetsDestroyed;
                 SideQuestCompleted = sideQuestCompleted;
+                if (hasSideQuestPos) SideQuestTargetPos = new Vec2(sideQuestX, sideQuestY);
+                if (missionWaveIndex > 0) _enemyWaveIndex = missionWaveIndex;
             }
+            if (IsTutorialMode)
+                TutorialStep = Math.Max(0, tutorialStep);
         }
 
         internal SavedInternalState ExportInternalState()
@@ -1137,7 +1143,8 @@ namespace ForsakenLords.Core
                     }
                     else
                     {
-                        starterEnemyKeep.MaxHp = MathF.Round(starterEnemyKeep.MaxHp * 0.68f);
+                        float forsakenKeepMult = spec.Id == 9 ? 1.75f : (spec.Id == 1 ? 1.50f : 0.68f);
+                        starterEnemyKeep.MaxHp = MathF.Round(starterEnemyKeep.MaxHp * forsakenKeepMult);
                         starterEnemyKeep.Hp = starterEnemyKeep.MaxHp;
                     }
                     var guardType = Enemy.Race == RaceId.XenoHive ? UnitType.Scytheling : UnitType.Footman;
@@ -1158,11 +1165,20 @@ namespace ForsakenLords.Core
                     }
                     if (!starterForgiving)
                     {
-                        if (spec.Id != 1)
+                        if (spec.Id == 1)
+                        {
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, starterEnemyKeep.Center + new Vec2(-108f, 34f));
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, starterEnemyKeep.Center + new Vec2(-92f, 96f));
+                        }
+                        else
+                        {
                             SpawnCampaignUnitSafe(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-108f, 34f));
+                        }
                         if (spec.Id == 9)
                         {
                             SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, starterEnemyKeep.Center + new Vec2(-118f, 76f));
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, starterEnemyKeep.Center + new Vec2(-94f, -34f));
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, starterEnemyKeep.Center + new Vec2(-68f, 114f));
                         }
                     }
                 }
@@ -1211,11 +1227,13 @@ namespace ForsakenLords.Core
                 {
                     if (effDiff == SkirmishDifficulty.Forsaken)
                     {
-                        eKeepScale.MaxHp = MathF.Round(eKeepScale.MaxHp * 1.75f);
+                        eKeepScale.MaxHp = MathF.Round(eKeepScale.MaxHp * 1.55f);
                         eKeepScale.Hp = eKeepScale.MaxHp;
-                        SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.Watchtower, new Int2(eKeepScale.TileOrigin.X - 4, eKeepScale.TileOrigin.Y + 3), true);
-                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, eKeepScale.Center + new Vec2(-92f, 36f));
-                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Archer, eKeepScale.Center + new Vec2(-74f, -40f));
+                        if (pKeep != null)
+                        {
+                            SpawnCampaignUnitSafe(FactionId.Player, UnitType.BileBomber, pKeep.Center + new Vec2(142f, -18f));
+                            SpawnCampaignUnitSafe(FactionId.Player, UnitType.BileBomber, pKeep.Center + new Vec2(158f, 12f));
+                        }
                     }
                 }
                 else
@@ -1228,7 +1246,7 @@ namespace ForsakenLords.Core
                     }
                     if (effDiff == SkirmishDifficulty.Forsaken && spec.Id is 8 or 14 or 16)
                     {
-                        float mult = spec.Id == 14 ? 3.45f : (spec.Id == 16 ? 3.15f : 3.05f);
+                        float mult = spec.Id == 14 ? 4.10f : (spec.Id == 16 ? 3.15f : 3.05f);
                         eKeepScale.MaxHp = MathF.Round(eKeepScale.MaxHp * mult);
                     }
                     eKeepScale.Hp = eKeepScale.MaxHp;
@@ -1394,9 +1412,9 @@ namespace ForsakenLords.Core
                         if (eKeepX6 != null)
                         {
                             var tX6a = SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.Watchtower, new Int2(eKeepX6.TileOrigin.X - 4, eKeepX6.TileOrigin.Y - 2), true);
-                            if (tX6a != null) { tX6a.TowerMode = TowerUpgradeMode.HeavyCannon; tX6a.MaxHp = MathF.Round(tX6a.MaxHp * 1.45f); tX6a.Hp = tX6a.MaxHp; }
+                            if (tX6a != null) { tX6a.TowerMode = TowerUpgradeMode.HeavyCannon; tX6a.MaxHp = MathF.Round(tX6a.MaxHp * 1.65f); tX6a.Hp = tX6a.MaxHp; }
                             var tX6b = SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.Watchtower, new Int2(eKeepX6.TileOrigin.X + 4, eKeepX6.TileOrigin.Y + 2), true);
-                            if (tX6b != null) { tX6b.TowerMode = TowerUpgradeMode.ArcaneFrost; tX6b.MaxHp = MathF.Round(tX6b.MaxHp * 1.45f); tX6b.Hp = tX6b.MaxHp; }
+                            if (tX6b != null) { tX6b.TowerMode = TowerUpgradeMode.ArcaneFrost; tX6b.MaxHp = MathF.Round(tX6b.MaxHp * 1.65f); tX6b.Hp = tX6b.MaxHp; }
                             SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.RoyalGuard, eKeepX6.Center + new Vec2(-115f, 32f));
                             SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.PaladinRider, eKeepX6.Center + new Vec2(-128f, -14f));
                             SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.KnightRider, eKeepX6.Center + new Vec2(-95f, -55f));
@@ -1502,7 +1520,7 @@ namespace ForsakenLords.Core
                     gu.ManualGuardPos = gu.Position;
                     if (effDiff == SkirmishDifficulty.Forsaken && spec.Id == 5)
                     {
-                        gu.MaxHp = MathF.Round(gu.MaxHp * 1.20f);
+                        gu.MaxHp = MathF.Round(gu.MaxHp * 1.30f);
                         gu.Hp = gu.MaxHp;
                     }
                 }
@@ -1658,13 +1676,10 @@ namespace ForsakenLords.Core
                         {
                             var tb = Buildings[bi];
                             if (!tb.IsAlive || tb.Faction != FactionId.Enemy || tb.Type != BuildingType.Watchtower) continue;
-                            if (fortified < 3)
-                            {
-                                tb.TowerMode = TowerUpgradeMode.HeavyCannon;
-                                tb.MaxHp = MathF.Round(tb.MaxHp * 1.55f);
-                                tb.Hp = tb.MaxHp;
-                                fortified++;
-                            }
+                            tb.TowerMode = fortified < 3 ? TowerUpgradeMode.HeavyCannon : TowerUpgradeMode.ArcaneFrost;
+                            tb.MaxHp = MathF.Round(tb.MaxHp * 1.85f);
+                            tb.Hp = tb.MaxHp;
+                            fortified++;
                         }
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.RoyalGuard, eKeep.Center + new Vec2(-95f, 35f));
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.RoyalGuard, eKeep.Center + new Vec2(-120f, -15f));
@@ -7876,7 +7891,11 @@ namespace ForsakenLords.Core
                     u.CastAnimTimer = Math.Max(0f, u.CastAnimTimer - dt);
                     if (u.CastAnimTimer <= 0f) u.LastHealTargetId = -1;
                 }
-                if (u.SlowTimer > 0f) u.SlowTimer = Math.Max(0f, u.SlowTimer - dt);
+                if (u.SlowTimer > 0f)
+                {
+                    u.SlowTimer = Math.Max(0f, u.SlowTimer - dt);
+                    if (u.SlowTimer <= 0f) u.SlowIsAcid = false;
+                }
                 if (u.BuffTimer > 0f) u.BuffTimer = Math.Max(0f, u.BuffTimer - dt);
                 if (u.WarcallerAuraTimer > 0f) u.WarcallerAuraTimer = Math.Max(0f, u.WarcallerAuraTimer - dt);
                 float swiftCdMult = 1f;
