@@ -1394,11 +1394,11 @@ namespace ForsakenLords.Core
         {
             if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer)
                 return $"HYBRID (MELEE + {(int)u.Spec.AttackRange})";
-            if (u.LtArchetype == LieutenantArchetype.VanguardCaptain)
+            if (u.LtArchetype == LieutenantArchetype.VanguardCaptain && u.Type == UnitType.Warden)
                 return $"HYBRID (MELEE + {(int)u.Spec.AttackRange})";
-            if (u.LtArchetype == LieutenantArchetype.RunebladeMarshal)
+            if (u.LtArchetype == LieutenantArchetype.RunebladeMarshal && u.Type == UnitType.Templar)
                 return "MELEE • RUNIC";
-            if (u.LtArchetype == LieutenantArchetype.AstralRanger)
+            if (u.LtArchetype == LieutenantArchetype.AstralRanger && u.Spec.IsRanged)
                 return $"RANGED ({(int)u.Spec.AttackRange}) • TWIN";
             return GetCombatStyleLabel(u.Type);
         }
@@ -1423,20 +1423,23 @@ namespace ForsakenLords.Core
                 };
                 parts.Add($"Hero: {skDesc} — Auto or tap Skill");
             }
-            if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer)
-                parts.Add("Archon Slam + Astral Storm + Cleave + FrostBolt + 1.85× Siege");
-            else if (u.IsCommander)
+            if (u.IsCommander)
                 parts.Add(u.Spec.IsXeno
                     ? "Commander: Hive Pulse (Swarm Buff+Shield) & Hive Call (Heal + 2 Broodguards)"
                     : "Commander: Warhorn (Army Buff+Shield) & War Banner (Heal + 2 Oathguards)");
             else if (u.LtArchetype == LieutenantArchetype.StormriderCaptain)
                 parts.Add("Mounted Officer • Aura: +16% Move Speed & +15% Attack Dmg");
             else if (u.LtArchetype == LieutenantArchetype.VanguardCaptain)
-                parts.Add("Aura: +16% Attack Haste (Passive)");
+                parts.Add("Officer Aura: +16% Attack Haste (Passive)");
             else if (u.LtArchetype == LieutenantArchetype.RunebladeMarshal)
-                parts.Add("Shockwave + Heal Pulse • Aura: +2.5 HP/s & +22% Armor");
+                parts.Add(u.Type == UnitType.Warlock
+                    ? "Officer Aura: +2.5 HP/s & +22% Armor"
+                    : "Shockwave + Heal Pulse • Aura: +2.5 HP/s & +22% Armor");
             else if (u.LtArchetype == LieutenantArchetype.AstralRanger)
                 parts.Add("Twin FrostBolt (Slows) • Aura: +28 Range & Frost");
+
+            if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer)
+                parts.Add("Archon Slam + Astral Storm + Cleave + FrostBolt + 1.85× Siege");
             else if (u.Type == UnitType.Dragon)
                 parts.Add("Flying: Crosses water/forests, immune to ground melee • Splash Dragonfire (1.65× Siege)");
             else if (u.Type == UnitType.Ballista)

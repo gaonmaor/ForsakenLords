@@ -3079,7 +3079,7 @@ namespace ForsakenLords.UI
             {
                 _hidContextForQuickPopup = false;
                 if (restoreContext) ApplyResponsiveBottomLayout();
-                else { _contextCollapsed = true; ApplyToolsVisibility(); }
+                else ApplyToolsVisibility();
             }
         }
 
@@ -3778,7 +3778,13 @@ namespace ForsakenLords.UI
             _musicVolLbl.Text = $"{(int)MathF.Round(profile.MusicVolume * 100f)}%";
             _sfxVolLbl.Text = $"{(int)MathF.Round(profile.SfxVolume * 100f)}%";
             if (_ambVolLbl != null) _ambVolLbl.Text = $"{(int)MathF.Round(profile.AmbienceVolume * 100f)}%";
-            if (_voiceVolLbl != null) _voiceVolLbl.Text = $"{(int)MathF.Round(profile.VoiceVolume * 100f)}%";
+            if (_voiceVolLbl != null)
+            {
+                bool sfxBlocksVoices = profile.SfxMuted || profile.SfxVolume <= 0.001f;
+                _voiceVolLbl.Text = sfxBlocksVoices ? "MUTED (SFX)" : $"{(int)MathF.Round(profile.VoiceVolume * 100f)}%";
+                _voiceVolLbl.AddThemeColorOverride("font_color", sfxBlocksVoices ? new Color(1f, 0.56f, 0.44f) : new Color(0.98f, 0.90f, 0.62f));
+                if (_voiceSlider != null) _voiceSlider.Modulate = sfxBlocksVoices ? new Color(0.60f, 0.60f, 0.64f, 0.72f) : Colors.White;
+            }
             _syncingSliders = false;
             _uiLayoutOverride = Math.Clamp(profile.UiLayoutOverride, 0, 2);
             UpdateHudModeButtonLabel();
@@ -4043,7 +4049,10 @@ namespace ForsakenLords.UI
             if (_replayBar == null || !_replayBar.Visible) return;
             string pTag = world.Player.Race == RaceId.XenoHive ? "Xeno" : "Crown";
             string eTag = world.Enemy.Race == RaceId.XenoHive ? "Xeno" : "Crown";
-            _replayEconLbl.Text = $"REPLAY  •  {pTag}: {world.Player.Timber} Timb / {world.Player.Ore} Ore ({world.Player.PopUsed}/{world.Player.PopCap})   vs   {eTag}: {world.Enemy.Timber} Timb / {world.Enemy.Ore} Ore ({world.Enemy.PopUsed}/{world.Enemy.PopCap})";
+            float vpW = GetViewport().GetVisibleRect().Size.X;
+            _replayEconLbl.Text = vpW < 780f
+                ? $"{pTag}: {world.Player.Timber} Timb / {world.Player.Ore} Ore vs {eTag}: {world.Enemy.Timber} Timb / {world.Enemy.Ore} Ore"
+                : $"REPLAY  •  {pTag}: {world.Player.Timber} Timb / {world.Player.Ore} Ore ({world.Player.PopUsed}/{world.Player.PopCap})   vs   {eTag}: {world.Enemy.Timber} Timb / {world.Enemy.Ore} Ore ({world.Enemy.PopUsed}/{world.Enemy.PopCap})";
             _replayTimeLbl.Text = $"{(int)(cur / 60f):00}:{(int)(cur % 60f):00} / {(int)(dur / 60f):00}:{(int)(dur % 60f):00}";
             _replayPlayBtn.Text = playing ? "||" : "›";
             _replaySpeedBtn.Text = $"{speed:0.#}×";
@@ -4490,34 +4499,79 @@ namespace ForsakenLords.UI
                 var btnRow = new HBoxContainer { Alignment = narrowSaveCard ? BoxContainer.AlignmentMode.End : BoxContainer.AlignmentMode.Center };
                 btnRow.AddThemeConstantOverride("separation", 8);
 
+                Action? disarmSlotConfirm = null;
+                void DisarmAllSlotConfirms()
+                {
+                    disarmSlotConfirm?.Invoke();
+                    disarmSlotConfirm = null;
+                }
+
                 if (_saveLoadAllowSave && !isAuto)
                 {
                     var saveBtn = MakeButton(meta != null ? "OVERWRITE" : "SAVE", new Color(0.30f, 0.60f, 0.36f), 44, 12);
                     saveBtn.CustomMinimumSize = new Vector2(narrowSaveCard ? 96 : 102, 44);
-                    saveBtn.Pressed += () => OnSaveSlot?.Invoke(capSlot);
+                    double ovArmedUntil = 0;
+                    saveBtn.Pressed += () =>
+                    {
+                        if (meta != null)
+                        {
+                            double nowS = Time.GetTicksMsec() * 0.001;
+                            if (nowS > ovArmedUntil)
+                            {
+                                DisarmAllSlotConfirms();
+                                ovArmedUntil = nowS + 4.0;
+                                saveBtn.Text = "CONFIRM?";
+                                saveBtn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.86f, 0.52f, 0.16f), false, false, 8, 5));
+                                disarmSlotConfirm = () =>
+                                {
+                                    ovArmedUntil = 0;
+                                    if (IsInstanceValid(saveBtn))
+                                    {
+                                        saveBtn.Text = "OVERWRITE";
+                                        saveBtn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.30f, 0.60f, 0.36f), false, false, 8, 5));
+                                    }
+                                };
+                                return;
+                            }
+                            DisarmAllSlotConfirms();
+                        }
+                        OnSaveSlot?.Invoke(capSlot);
+                    };
                     btnRow.AddChild(saveBtn);
                 }
 
                 var loadBtn = MakeButton("LOAD", new Color(0.30f, 0.52f, 0.84f), 44, 12);
                 loadBtn.CustomMinimumSize = new Vector2(narrowSaveCard ? 76 : 82, 44);
                 loadBtn.Disabled = meta == null;
-                loadBtn.Pressed += () => OnLoadSlot?.Invoke(capSlot);
+                loadBtn.Pressed += () => { DisarmAllSlotConfirms(); OnLoadSlot?.Invoke(capSlot); };
                 btnRow.AddChild(loadBtn);
 
                 if (meta != null)
                 {
                     var delBtn = MakeButton("DEL", new Color(0.60f, 0.24f, 0.24f), 44, 12);
                     delBtn.CustomMinimumSize = new Vector2(64, 44);
-                    bool delArmed = false;
+                    double delArmedUntil = 0;
                     delBtn.Pressed += () =>
                     {
-                        if (!delArmed)
+                        double nowS = Time.GetTicksMsec() * 0.001;
+                        if (nowS > delArmedUntil)
                         {
-                            delArmed = true;
+                            DisarmAllSlotConfirms();
+                            delArmedUntil = nowS + 4.0;
                             delBtn.Text = "SURE?";
                             delBtn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.88f, 0.22f, 0.18f), false, false, 8, 5));
+                            disarmSlotConfirm = () =>
+                            {
+                                delArmedUntil = 0;
+                                if (IsInstanceValid(delBtn))
+                                {
+                                    delBtn.Text = "DEL";
+                                    delBtn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.60f, 0.24f, 0.24f), false, false, 8, 5));
+                                }
+                            };
                             return;
                         }
+                        DisarmAllSlotConfirms();
                         OnDeleteSlot?.Invoke(capSlot);
                     };
                     btnRow.AddChild(delBtn);
@@ -4622,7 +4676,7 @@ namespace ForsakenLords.UI
             OpenTopModal(_pauseModal, preservePauseReturn: false);
         }
 
-        public void SetPauseMenuVisible(bool visible)
+        public void SetPauseMenuVisible(bool visible, bool isLanLive = false)
         {
             if (visible)
             {
@@ -4646,9 +4700,12 @@ namespace ForsakenLords.UI
                 if (_pauseDoneBtn != null) _pauseDoneBtn.Visible = false;
                 if (_pauseRestartBtn != null && _world != null)
                 {
-                    SetIconButtonLabel(_pauseRestartBtn, _world.ActiveMissionId > 0
-                        ? "RESTART MISSION"
-                        : (_world.IsTutorialMode ? "RESTART TUTORIAL" : (_world.IsSurvivalMode ? "RESTART SURVIVAL" : "RESTART SKIRMISH")));
+                    _pauseRestartBtn.Disabled = isLanLive;
+                    SetIconButtonLabel(_pauseRestartBtn, isLanLive
+                        ? "RESTART (SOLO)"
+                        : (_world.ActiveMissionId > 0
+                            ? "RESTART MISSION"
+                            : (_world.IsTutorialMode ? "RESTART TUTORIAL" : (_world.IsSurvivalMode ? "RESTART SURVIVAL" : "RESTART SKIRMISH"))));
                 }
                 SelectPauseTab(0);
                 _pauseModal.MoveToFront();
@@ -8233,7 +8290,7 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_inMatchChatBar);
 
             // Replay Theater Bottom Bar
-            _replayBar = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, GrowVertical = Control.GrowDirection.Begin };
+            _replayBar = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, GrowVertical = Control.GrowDirection.Begin, ClipContents = true };
             _replayBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.78f, 0.96f, 0.98f), 44, 18, 12));
             _replayBar.AnchorLeft = 0; _replayBar.AnchorRight = 1; _replayBar.AnchorTop = 1; _replayBar.AnchorBottom = 1;
             _replayBar.OffsetLeft = 10; _replayBar.OffsetRight = -10; _replayBar.OffsetTop = -140; _replayBar.OffsetBottom = -8;
@@ -8242,6 +8299,8 @@ namespace ForsakenLords.UI
             _replayEconLbl = MakeStatLabel("REPLAY THEATER", new Color(0.96f, 0.88f, 0.54f));
             _replayEconLbl.AddThemeFontSizeOverride("font_size", 13);
             _replayEconLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _replayEconLbl.ClipText = true;
+            _replayEconLbl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             _replayTimeLbl = MakeStatLabel("00:00 / 00:00", new Color(0.80f, 0.92f, 1f));
             _replayTimeLbl.AddThemeFontSizeOverride("font_size", 13);
             rpInfo.AddChild(_replayEconLbl); rpInfo.AddChild(_replayTimeLbl); rpBox.AddChild(rpInfo);
@@ -11796,7 +11855,7 @@ namespace ForsakenLords.UI
             var saveLoadPauseBtn = MakeAppleButton("SAVE / LOAD", new Color(0.20f, 0.36f, 0.56f), 48, 14, false, SpriteVault.IconMenuSave, 18);
             saveLoadPauseBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             saveLoadPauseBtn.Pressed += () => OnOpenSaveLoad?.Invoke(true);
-            var lorePauseBtn = MakeAppleButton("MANUAL & LORE", new Color(0.40f, 0.24f, 0.56f), 48, 14, false, SpriteVault.IconMenuDisplay, 18);
+            var lorePauseBtn = MakeAppleButton("LORE CODEX", new Color(0.40f, 0.24f, 0.56f), 48, 14, false, SpriteVault.IconMenuDisplay, 18);
             lorePauseBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             lorePauseBtn.Pressed += () => ShowLoreCodex(5);
             var howBtn = MakeAppleButton("HOW TO PLAY", new Color(0.18f, 0.44f, 0.32f), 48, 14, false, SpriteVault.IconMenuMedals, 18);

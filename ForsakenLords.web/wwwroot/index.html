@@ -63,8 +63,8 @@
         (function () {
             let ctx = null, masterGain = null, appMuted = false, tabHidden = false, activeSfx = 0;
             const isAudioBlocked = () => appMuted || tabHidden || document.hidden;
-            let musicNode = null, musicGainNode = null, fadingMusicNode = null, musicId = null, pendingMusic = null;
-            let pendingAmbience = null, sfxVoiceSeq = 0, narrSeq = 0;
+            let musicNode = null, musicGainNode = null, fadingMusicNode = null, musicId = null, pendingMusic = null, musicFadeUntil = 0;
+            let pendingAmbience = null, pendingNarration = null, sfxVoiceSeq = 0, narrSeq = 0;
             let voiceNode = null, voiceGainNode = null, activeVoiceId = null;
             let narrationNode = null, narrationGainNode = null, activeNarrationId = null;
             let pendingVoiceLoads = 0, pendingNarrationLoads = 0;
@@ -130,6 +130,7 @@
                 const targetGain = Math.max(0.0001, gain);
                 gn.gain.setValueAtTime(0.0001, now);
                 gn.gain.linearRampToValueAtTime(targetGain, now + 1.8);
+                musicFadeUntil = now + 1.8;
                 src.connect(gn);
                 gn.connect(masterGain);
                 src.start(now);
@@ -145,6 +146,14 @@
 
             function tryStartPendingMusic() {
                 tryStartPendingAmbience();
+                if (pendingNarration && !isAudioBlocked()) {
+                    const cN = ensureCtx();
+                    if (cN && cN.state === 'running' && window.__flWebAudio) {
+                        const pn = pendingNarration;
+                        pendingNarration = null;
+                        window.__flWebAudio.playVoice(pn.id, pn.gain, true);
+                    }
+                }
                 if (!pendingMusic || isAudioBlocked()) return;
                 const c = ensureCtx();
                 if (!c || c.state !== 'running') return;
@@ -417,7 +426,7 @@
                         const isCur = () => seq === (useNarr ? narrSeq : sfxVoiceSeq);
                         const startBuf = buf => {
                             if (!isCur()) return;
-                            if (!useNarr && narrationNode) return; // Never talk over active cutscene/lore narration
+                            if (!useNarr && (narrationNode || pendingNarrationLoads > 0)) return; // Never talk over active/loading cutscene/lore narration
                             stopCurrent();
                             trackStreamLru(id);
                             const src = c.createBufferSource();
@@ -443,8 +452,11 @@
                             pendingVoiceLoads++;
                             if (useNarr) pendingNarrationLoads++;
                             fetchAsset(id, url).then(b => {
-                                if (isCur() && b && !isAudioBlocked() && c.state === 'running' && (performance.now() - t0) < maxFetchMs) {
+                                if (!isCur()) return;
+                                if (b && !isAudioBlocked() && c.state === 'running' && (performance.now() - t0) < maxFetchMs) {
                                     startBuf(b);
+                                } else if (useNarr && c.state !== 'running') {
+                                    pendingNarration = { id, gain };
                                 }
                             }).finally(() => {
                                 pendingVoiceLoads = Math.max(0, pendingVoiceLoads - 1);
@@ -455,9 +467,13 @@
                         if (c.state === 'running') {
                             startBuf(buf);
                         } else if (c.state === 'suspended' || c.state === 'interrupted') {
+                            if (useNarr) pendingNarration = { id, gain };
                             const t0 = performance.now();
                             c.resume().then(() => {
-                                if (isCur() && !isAudioBlocked() && c.state === 'running' && (performance.now() - t0) < 350) startBuf(buf);
+                                if (isCur() && !isAudioBlocked() && c.state === 'running' && (performance.now() - t0) < 350) {
+                                    if (useNarr) pendingNarration = null;
+                                    startBuf(buf);
+                                }
                             }).catch(() => { });
                         }
                     } catch (_) { }
@@ -465,6 +481,7 @@
                 stopVoice() {
                     try {
                         sfxVoiceSeq++; narrSeq++;
+                        pendingNarration = null;
                         if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; activeVoiceId = null; }
                         if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; narrationGainNode = null; activeNarrationId = null; }
                     } catch (_) { }
@@ -559,13 +576,18 @@
                         }
                         if (!ctx || !musicGainNode || !musicNode) return;
                         const now = ctx.currentTime;
+                        const targetGain = Math.max(0.0001, gain);
                         if (typeof musicGainNode.gain.cancelAndHoldAtTime === 'function') {
                             musicGainNode.gain.cancelAndHoldAtTime(now);
                         } else {
                             musicGainNode.gain.cancelScheduledValues(now);
                             musicGainNode.gain.setValueAtTime(Math.max(0.0001, musicGainNode.gain.value), now);
                         }
-                        musicGainNode.gain.setTargetAtTime(Math.max(0.0001, gain), now, 0.08);
+                        if (now < musicFadeUntil) {
+                            musicGainNode.gain.linearRampToValueAtTime(targetGain, musicFadeUntil);
+                        } else {
+                            musicGainNode.gain.setTargetAtTime(targetGain, now, 0.08);
+                        }
                         musicNode.playbackRate.setTargetAtTime(Math.max(0.5, Math.min(2.0, pitch || 1.0)), now, 0.08);
                     } catch (_) { }
                 },

@@ -789,15 +789,17 @@ namespace ForsakenLords.Core
 
         public bool HasWalkableLineOfSight(Vec2 a, Vec2 b)
         {
+            Int2 prev = WorldToTile(a);
+            Int2 endTile = WorldToTile(b);
+            if (!IsWalkable(endTile.X, endTile.Y)) return false;
+            if (prev == endTile) return IsWalkable(prev.X, prev.Y);
             Vec2 d = b - a;
             float dist = d.Length();
-            if (dist <= TileSize * 0.5f) return true;
             int steps = Math.Max(2, (int)MathF.Ceiling(dist / (TileSize * 0.45f)));
-            Int2 prev = WorldToTile(a);
-            for (int i = 1; i < steps; i++)
+            for (int i = 1; i <= steps; i++)
             {
                 float t = i / (float)steps;
-                Int2 tile = WorldToTile(new Vec2(a.X + d.X * t, a.Y + d.Y * t));
+                Int2 tile = i == steps ? endTile : WorldToTile(new Vec2(a.X + d.X * t, a.Y + d.Y * t));
                 if (!IsWalkable(tile.X, tile.Y)) return false;
                 if (tile.X != prev.X && tile.Y != prev.Y)
                 {

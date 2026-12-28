@@ -447,6 +447,27 @@ namespace ForsakenLords
                 GetViewport().SetInputAsHandled();
                 return;
             }
+            if (_inReplayMode && _replayPlayer != null && !_pauseMenuOpen && !_hud.HasOpenSubModal)
+            {
+                if (key.Keycode == Key.Space)
+                {
+                    _replayPlayer.Playing = !_replayPlayer.Playing;
+                    _audio.PlayUiClick();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+                if (key.Keycode is Key.Bracketleft or Key.Bracketright)
+                {
+                    float[] spds = { 0.5f, 1f, 2f, 4f };
+                    int ci = 1;
+                    for (int si = 0; si < spds.Length; si++) if (MathF.Abs(_replayPlayer.Speed - spds[si]) < 0.1f) { ci = si; break; }
+                    ci = key.Keycode == Key.Bracketright ? Math.Min(spds.Length - 1, ci + 1) : Math.Max(0, ci - 1);
+                    _replayPlayer.Speed = spds[ci];
+                    _audio.PlayUiClick();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+            }
             if ((_inMatch || _inReplayMode || _inMapEditor) && !_pauseMenuOpen && !_hud.HasOpenSubModal && !_hud.IsBlockingCutsceneVisible)
             {
                 if (key.Keycode is Key.Equal or Key.KpAdd)
@@ -1301,7 +1322,7 @@ namespace ForsakenLords
                 if (!isLanLive) _world.SimSpeed = _wasTacticallyPausedBeforeMenu ? 0f : (_prePauseSpeed > 0.01f ? _prePauseSpeed : 1.0f);
                 _camera.InputEnabled = _inMatch || _inReplayMode || _inMapEditor;
             }
-            _hud.SetPauseMenuVisible(open);
+            _hud.SetPauseMenuVisible(open, isLanLive);
         }
 
         private void WireHudEvents()
@@ -4834,7 +4855,7 @@ namespace ForsakenLords
                     {
                         if (!SimulationWorld.CanAttackUnit(selU, enemy))
                         {
-                            _hud.ShowToast("Melee units cannot hit flying Dragons", new Color(1f, 0.56f, 0.34f));
+                            _hud.ShowToast("Melee units cannot hit flying targets", new Color(1f, 0.56f, 0.34f));
                             return;
                         }
                         if (IsLanClient)
@@ -4993,6 +5014,34 @@ namespace ForsakenLords
 
                     // Left-tap smart Dojo dispatch is reserved for Peasants (touch-friendly 1-tap training);
                     // combat soldiers & Lieutenants use Right-Click / Quick Menu / Dojo dock so clicking your own buildings never steals them!
+                    if (_selectedUnitIds.Count > 1 && bld.IsConstructed)
+                    {
+                        int sentW = 0;
+                        for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                        {
+                            var gu = _world.GetUnit(_selectedUnitIds[gi]);
+                            if (gu == null || !gu.IsAlive || !gu.IsWorker) continue;
+                            if (IsLanClient)
+                            {
+                                if (bld.Spec.EvolvesTo.HasValue)
+                                {
+                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SendUnitToBuilding, EntityId = gu.Id, TargetId = bld.Id });
+                                    sentW++;
+                                }
+                            }
+                            else if (_world.CanSendUnitToBuilding(gu.Id, bld.Id, out _) && _world.SendUnitToBuilding(gu.Id, bld.Id))
+                            {
+                                sentW++;
+                            }
+                        }
+                        if (sentW > 0)
+                        {
+                            _audio.PlayBuildClick();
+                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.98f, 0.84f, 0.36f), CommandPingKind.Gather);
+                            _hud.ShowToast($"Sent {sentW} worker{(sentW == 1 ? "" : "s")} -> {bld.Spec.ShortName}", new Color(0.98f, 0.86f, 0.42f));
+                            return;
+                        }
+                    }
                     var directU = _selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null;
                     if (directU != null && directU.IsWorker && TrySmartTrainAtBuilding(directU.Id, bld))
                         return;
@@ -5020,6 +5069,16 @@ namespace ForsakenLords
                             }
                         }
                     }
+                }
+                // Snapshot prior combat selection before selecting a friendly Dojo/Stables so Touch Double-Tap Tap 2 can train them!
+                if (bld.Faction == _localFaction && (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedSquadId >= 0))
+                {
+                    _prevSelUnitId = _selectedUnitId;
+                    _prevSelUnitIds.Clear();
+                    _prevSelUnitIds.AddRange(_selectedUnitIds);
+                    _prevSelBuildingId = _selectedBuildingId;
+                    _prevSelSquadId = _selectedSquadId;
+                    _prevSelTimeSec = Time.GetTicksMsec() * 0.001;
                 }
                 _audio.PlaySelectBuilding(); SelectBuilding(bld.Id); return;
             }
@@ -5252,15 +5311,27 @@ namespace ForsakenLords
             if (HasPendingMode()) { CancelPendingModes(); return; }
 
             double now = Time.GetTicksMsec() * 0.001;
-            // On touch double-tap, tap 1 on empty ground/resource/enemy may have just cleared selection — restore ALL selected units cleanly!
-            if (fromTouchDoubleTap && _selectedUnitId < 0 && _selectedUnitIds.Count == 0 && _selectedBuildingId < 0 && _selectedSquadId < 0 && (now - _prevSelTimeSec) <= 0.48)
+            // On touch double-tap, tap 1 on empty ground/resource/enemy may have just cleared selection — OR tap 1 on a friendly Dojo/Stables may have replaced a combat selection!
+            if (fromTouchDoubleTap && (now - _prevSelTimeSec) <= 0.48)
             {
-                _selectedUnitId = _prevSelUnitId;
-                _selectedUnitIds.Clear();
-                _selectedUnitIds.AddRange(_prevSelUnitIds);
-                _selectedBuildingId = _prevSelBuildingId;
-                _selectedSquadId = _prevSelSquadId;
-                SyncSelectionToViews();
+                bool restoreForEmpty = _selectedUnitId < 0 && _selectedUnitIds.Count == 0 && _selectedBuildingId < 0 && _selectedSquadId < 0;
+                bool restoreForFriendlyDojo = false;
+                if (!restoreForEmpty && _selectedBuildingId >= 0 && (_prevSelUnitId >= 0 || _prevSelUnitIds.Count > 0 || _prevSelSquadId >= 0))
+                {
+                    var tappedB = FindBuildingAt(worldPos);
+                    if (tappedB != null && tappedB.Id == _selectedBuildingId && tappedB.Faction == _localFaction && tappedB.IsConstructed
+                        && (tappedB.Spec.EvolvesTo.HasValue || tappedB.Type is BuildingType.Stables or BuildingType.Blacksmith))
+                        restoreForFriendlyDojo = true;
+                }
+                if (restoreForEmpty || restoreForFriendlyDojo)
+                {
+                    _selectedUnitId = _prevSelUnitId;
+                    _selectedUnitIds.Clear();
+                    _selectedUnitIds.AddRange(_prevSelUnitIds);
+                    _selectedBuildingId = _prevSelBuildingId;
+                    _selectedSquadId = _prevSelSquadId;
+                    SyncSelectionToViews();
+                }
             }
 
             // Touch double-tap selects all visible same-type units (including Workers!) or focuses lone unit without interrupting orders
@@ -5319,8 +5390,34 @@ namespace ForsakenLords
             // 2. Selected Squad smart order
             if (_selectedSquadId >= 0)
             {
-                var ltId = _world.GetSquad(_selectedSquadId)?.LieutenantUnitId ?? -1;
-                if (bld != null && bld.Faction == _localFaction && ltId >= 0 && TrySmartTrainAtBuilding(ltId, bld)) return;
+                var sqObj = _world.GetSquad(_selectedSquadId);
+                if (bld != null && bld.Faction == _localFaction && bld.IsConstructed && sqObj != null)
+                {
+                    int sentSq = 0;
+                    if (sqObj.LieutenantUnitId >= 0 && TrySmartTrainAtBuilding(sqObj.LieutenantUnitId, bld)) sentSq++;
+                    for (int mi = 0; mi < sqObj.MemberIds.Count; mi++)
+                    {
+                        int mid = sqObj.MemberIds[mi];
+                        var mu = _world.GetUnit(mid);
+                        if (mu == null || !mu.IsAlive || mu.IsHiddenInside) continue;
+                        if (IsLanClient)
+                        {
+                            if (bld.Spec.EvolvesTo.HasValue || bld.Type is BuildingType.Stables or BuildingType.Blacksmith)
+                            { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SendUnitToBuilding, EntityId = mid, TargetId = bld.Id }); sentSq++; }
+                        }
+                        else if (_world.CanSendUnitToBuilding(mid, bld.Id, out _) && _world.SendUnitToBuilding(mid, bld.Id))
+                        {
+                            sentSq++;
+                        }
+                    }
+                    if (sentSq > 0)
+                    {
+                        _audio.PlayBuildClick();
+                        _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.98f, 0.84f, 0.36f), CommandPingKind.Gather);
+                        _hud.ShowToast($"Company sending {sentSq} unit{(sentSq == 1 ? "" : "s")} -> {bld.Spec.ShortName}", new Color(0.98f, 0.86f, 0.42f));
+                        return;
+                    }
+                }
                 if (hostileU != null)
                 {
                     if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, TargetId = hostileU.Id, X = hostileU.Position.X, Y = hostileU.Position.Y });

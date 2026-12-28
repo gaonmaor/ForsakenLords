@@ -1465,7 +1465,7 @@ namespace ForsakenLords.Audio
                                 : ev.Text.Contains("Defend") ? "officer_order_hold"
                                 : ev.Text.Contains("Expand") ? "officer_order_move"
                                 : "officer_order_hunt";
-                            PlayVoiceId(dirVoice, -1f, priority: 1);
+                            PlayVoiceId(PickVoice(dirVoice, dirVoice), -1f, priority: 1);
                         }
                         break;
                     case SimEventKind.UnderAttack:
@@ -1960,6 +1960,7 @@ namespace ForsakenLords.Audio
 
         public void UpdateAmbience(bool inMatch, bool paused, bool isNight, WeatherKind weather, MapPreset preset, RaceId playerRace)
         {
+            if (_suspended) return;
             if (IsWeb)
             {
                 if (!inMatch || _suspended || (MusicMuted && SfxMuted) || _ambienceVolume <= 0.005f)

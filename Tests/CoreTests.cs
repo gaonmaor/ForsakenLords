@@ -552,6 +552,8 @@ namespace ForsakenLords.Tests
             Run("v1.70.0 Wave-60B: Map Editor lasso/long-press/code-focus/numeric-seed/custom-objective strip fixes, AutoSave timer reset & Tutorial skip, Briefing difficulty sync, DeserializeMeta FormatVersion/Web guard, Tutorial/Survival objective pill & _unitsById cleanup, RevealAllUnits reset & _ExitTree profile flush", TestV170Wave60BMapEditorSetupProfileAndSaveUiFixes);
             Run("v1.70.0 Wave-61A: Iron Crown AI HeroicAwakening/Boss hero deadlock fix, Survival SporeLurker unburrow re-order & range hysteresis, Forsaken AI fallen-hero revive priority, X4/X6/X8 Squire fairness parity, Survival VanguardChampion multi-hero/3-card draft, StripEnemyStarterTowers index cleanup & Xeno Overhive T2 Revive parity", TestV170Wave61AAiSurvivalCampaignAndReviveFixes);
             Run("v1.70.0 Wave-61B: Unified popover/long-press on Relics/StatChips/Queues/Blessings/Doctrines/Mutators/CallWave + RemoveChild flash fix, MissionPill touch-up long-press fix, Hero-Commander/Officer/BroodQueen CMD vs QuickMenu parity, Altar/Barracks campaign guards, Hero-Officer ring declutter & bespoke carry art, Judge v6 Stage 129", TestV170Wave61BHudTooltipsVisualsAndJudgeStage129Fixes);
+            Run("v1.71.0 Wave-62A: Tower-range/Hero/T2-caster stealth detection parity, IssueGroupAttackUnit mixed-army air advance & undetected guard, Hold auto-cast/building-reach & GroupStop detach, preShieldDmg thorns/splash, ArcaneMastery physical-bow/VenomMatriarch/building fixes, FindHostilesInRadius distance-priority & CanAttackUnit, LOS endpoint & AttackGround unblock, Officer tooltips & Box Move/Patrol ring split", TestV171Wave62ACombatDetectionPathingAndAbilityFixes);
+            Run("v1.71.0 Wave-62B: Commander directive PickVoice cycling, Focus-loss ambience pause & WebAudio pendingNarration/musicFadeUntil, Touch pinch-to-drag/pinch-cancel/CMD-preserve, Company/multi-worker/touch-doubletap Dojo training, Replay phone overflow & Space/speed hotkeys, Save Overwrite 2-tap confirm, Pause SFX->Voices cue & LAN restart guard", TestV171Wave62BAudioWebInputReplaySaveAndPauseFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3552,6 +3554,7 @@ namespace ForsakenLords.Tests
             var killer = w.SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, h.Position + new Vec2(28f, 0f));
             h.HoldManualPosition = true;
             h.Hp = 1f; h.ShieldHp = 0f;
+            h.HeroUltCooldown = 99f; h.HeroSkillCooldown = 99f;
             killer.AttackCooldownTimer = 0f;
             w.IssueUnitAttackUnit(killer.Id, h.Id);
             StepSeconds(w, 1.5f);
@@ -8576,7 +8579,7 @@ namespace ForsakenLords.Tests
                 "RtsHud must expose SyncCmdToggleButtonText and Judge parity getters.");
             int syncCalls = hud.Split(new[] { "SyncCmdToggleButtonText();" }, StringSplitOptions.None).Length - 1;
             Assert(syncCalls >= 5, $"Expected SyncCmdToggleButtonText() at >= 5 CMD visibility sites, found {syncCalls}.");
-            Assert(hud.Contains("else { _contextCollapsed = true; ApplyToolsVisibility(); }"),
+            Assert(hud.Contains("else { _contextCollapsed = true; ApplyToolsVisibility(); }") || hud.Contains("else ApplyToolsVisibility();"),
                 "HideRadialWheel(false) must call ApplyToolsVisibility() so CMD label updates immediately.");
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("float visTopY = sqCam != null") && wr.Contains("lp.Y = MathF.Min(visTopY + 14f"),
@@ -12685,7 +12688,7 @@ namespace ForsakenLords.Tests
             // 4. WebAudio crossfade stop, voice gain sync, narration overlap guard & async subtitle pause
             Assert(html.Contains("fadingMusicNode") && html.Contains("fadingAmbNode")
                 && html.Contains("setVoiceGain(g)") && html.Contains("isVoiceLoading()")
-                && html.Contains("if (!useNarr && narrationNode) return;"),
+                && (html.Contains("if (!useNarr && narrationNode) return;") || html.Contains("if (!useNarr && (narrationNode || pendingNarrationLoads > 0)) return;")),
                 "index.html must stop fading music/ambience on mute, expose setVoiceGain/isVoiceLoading, and prevent voice-over-narration overlap.");
             Assert(aud.Contains("SyncLiveVoiceGain()") && aud.Contains("IsWebVoiceLoading()")
                 && hud.Contains("if (!webVoiceLoading) _cineTimer -= cdt;"),
@@ -12964,8 +12967,10 @@ namespace ForsakenLords.Tests
 
             // 5. ArcaneMastery boosts Warlock SunfireOrb, excludes SpineCrawler & SporeLurker; BileBomber uses SiegeEngineering
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Core", "SimulationWorld.cs"));
-            Assert(sim.Contains("kind == ProjectileKind.SunfireOrb && shooterU?.Type == UnitType.Warlock")
-                && sim.Contains("bool isSiegeShooter = shooterU != null && (shooterU.Type is UnitType.SporeLurker or UnitType.Broodlord);")
+            Assert((sim.Contains("kind == ProjectileKind.SunfireOrb && shooterU?.Type == UnitType.Warlock")
+                    || sim.Contains("bool isArcaneCaster = shooterU != null && shooterU.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock"))
+                && (sim.Contains("bool isSiegeShooter = shooterU != null && (shooterU.Type is UnitType.SporeLurker or UnitType.Broodlord);")
+                    || sim.Contains("bool? forceArcaneScale = null"))
                 && sim.Contains("float bldgBlastDmg = scaledDmg * u.Spec.BuildingDamageMult * (1f + GetFaction(u.Faction).SiegeEngineeringLevel * 0.30f);")
                 && sim.Contains("RecalculateHeroStats(candidate, fullHeal: true);")
                 && sim.Contains("bool xenoT2AllowedForAi = !(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire)"),
@@ -13579,7 +13584,8 @@ namespace ForsakenLords.Tests
                 && sim.Contains("_enemyNeedsDetection = pLurkers >= 1;")
                 && sim.Contains("if (!QueueGryphon(FactionId.Enemy)) QueueDragon(FactionId.Enemy);")
                 && sim.Contains("if (eAlertT > 0f && eAlertCat is AlertCategory.Workers or AlertCategory.Keep or AlertCategory.Expansion or AlertCategory.BaseBuilding)")
-                && sim.Contains("u.Type is UnitType.Cerebrate or UnitType.Acolyte or UnitType.BroodQueen ? 185f : 95f"),
+                && (sim.Contains("u.Type is UnitType.Cerebrate or UnitType.Acolyte or UnitType.BroodQueen ? 185f : 95f")
+                    || sim.Contains("u.Type is UnitType.Cerebrate or UnitType.BroodQueen or UnitType.Acolyte")),
                 "SimulationWorld must contain all Wave-55A strategic AI counterplay and macro fixes.");
         }
 
@@ -14113,7 +14119,7 @@ namespace ForsakenLords.Tests
 
             // 4. CameraTouchController second-finger pinch cancel sets _touchIsDragging & fires OnPinchCancelMenu
             Assert(cam.Contains("public event Action? OnPinchCancelMenu;")
-                && cam.Contains("else OnPinchCancelMenu?.Invoke();")
+                && (cam.Contains("else OnPinchCancelMenu?.Invoke();") || cam.Contains("OnPinchCancelMenu?.Invoke();"))
                 && main.Contains("_camera.OnPinchCancelMenu += () =>"),
                 "CameraTouchController & Main must handle pinch-cancel without spurious tap or collapsing CMD dock.");
 
@@ -14535,6 +14541,145 @@ namespace ForsakenLords.Tests
                 && judge.Contains("_stage <= 129")
                 && judge.Contains("if (_stage > 129)"),
                 "RtsAiJudge must include Stage 129 (Desktop_HeroCmdrAndRelicPopover_1280x720).");
+        }
+
+        private static void TestV171Wave62ACombatDetectionPathingAndAbilityFixes()
+        {
+            // 1. Tower detection scales with GetEffectiveTowerRange & Hero/T2-caster detection never shrinks on Hero ascension or Dojo evolution
+            var w1 = new SimulationWorld(1716201, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = w1.GetKeep(FactionId.Player)!;
+            var wt = w1.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y), true);
+            w1.Player.MasonryUpgradeLevel = 2; // Watchtower range expands well past old 220px cap!
+            float tRange = w1.GetEffectiveTowerRange(wt);
+            var lurk = w1.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, wt.Center + new Vec2(tRange - 10f, 0f));
+            lurk.Position = wt.Center + new Vec2(tRange - 10f, 0f);
+            lurk.IsBurrowed = true;
+            Assert(w1.IsUnitDetected(lurk, FactionId.Player), $"Watchtower must detect burrowed SporeLurker inside its own firing range ({tRange:F0}px).");
+            var lurkFar = w1.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, pk.Center + new Vec2(450f, 260f));
+            lurkFar.Position = pk.Center + new Vec2(450f, 260f);
+            lurkFar.IsBurrowed = true;
+            var warlock = w1.SpawnUnit(FactionId.Player, UnitType.Warlock, lurkFar.Position + new Vec2(160f, 0f));
+            warlock.Position = lurkFar.Position + new Vec2(160f, 0f);
+            Assert(w1.IsUnitDetected(lurkFar, FactionId.Player), "Iron Crown T2 caster (Warlock) must retain 185px mobile burrow detection.");
+            warlock.IsHero = true;
+            Assert(w1.IsUnitDetected(lurkFar, FactionId.Player), "Ascending a caster to Hero must never shrink its burrow detection.");
+
+            // 2. IssueGroupAttackUnit advances melee units toward flying targets & does NOT mutate officer squads on undetected targets
+            var w2 = new SimulationWorld(1716202, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk2 = w2.GetKeep(FactionId.Player)!;
+            var fm = w2.SpawnUnit(FactionId.Player, UnitType.Footman, pk2.Center + new Vec2(80f, 0f));
+            var ar = w2.SpawnUnit(FactionId.Player, UnitType.Archer, pk2.Center + new Vec2(100f, 0f));
+            var mut = w2.SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, pk2.Center + new Vec2(420f, 0f));
+            int issuedAir = w2.IssueGroupAttackUnit(new[] { fm.Id, ar.Id }, mut.Id);
+            Assert(issuedAir == 1 && fm.AttackMoveTarget.HasValue && ar.TargetUnitId == mut.Id,
+                "IssueGroupAttackUnit on flying enemy must advance melee units via AttackMove while ranged focuses the flyer.");
+            var bur = w2.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, pk2.Center + new Vec2(700f, 0f));
+            bur.IsBurrowed = true;
+            Assert(w2.IssueGroupAttackUnit(new[] { fm.Id, ar.Id }, bur.Id) == 0, "IssueGroupAttackUnit must return 0 on undetected burrowed unit.");
+
+            // 3. IssueGroupStop detaches non-officer squad members when their Lieutenant is not in selection
+            var w3 = new SimulationWorld(1716203, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var sq3 = w3.GetFactionSquads(FactionId.Player).FirstOrDefault();
+            var m3 = w3.SpawnUnit(FactionId.Player, UnitType.Footman, w3.GetKeep(FactionId.Player)!.Center + new Vec2(95f, 0f));
+            if (sq3 != null)
+            {
+                w3.AssignUnitToSquad(m3.Id, sq3.Id);
+                Assert(m3.SquadId == sq3.Id, "Setup: soldier must join squad.");
+                w3.IssueGroupStop(new[] { m3.Id });
+                Assert(m3.SquadId < 0, "IssueGroupStop must detach non-officer member when Lieutenant is not stopped.");
+            }
+
+            // 4. Barrier Shield must NOT zero out RoyalGuard thorns or RunebladeOfDawn cleave on adjacent unshielded enemies
+            var w4 = new SimulationWorld(1716204, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            var pk4 = w4.GetKeep(FactionId.Player)!;
+            var rg = w4.SpawnUnit(FactionId.Player, UnitType.RoyalGuard, pk4.Center + new Vec2(120f, 0f));
+            rg.ShieldHp = 200f; rg.ShieldTimer = 10f;
+            var eHero = w4.SpawnUnit(FactionId.Enemy, UnitType.Champion, rg.Position + new Vec2(22f, 0f));
+            eHero.IsHero = true; eHero.Relics.Add(RelicKind.RunebladeOfDawn);
+            eHero.AttackDamage = 60f; eHero.HoldManualPosition = true; rg.HoldManualPosition = true;
+            var adjAlly = w4.SpawnUnit(FactionId.Player, UnitType.Footman, rg.Position + new Vec2(0f, 24f));
+            adjAlly.HoldManualPosition = true;
+            float eHeroHp0 = eHero.Hp, adjHp0 = adjAlly.Hp;
+            eHero.AttackCooldownTimer = 0f;
+            w4.IssueUnitAttackUnit(eHero.Id, rg.Id);
+            w4.Step(0.1f);
+            Assert(eHero.Hp < eHeroHp0 - 5f, $"Shielded RoyalGuard must still reflect pre-shield melee damage (lost {eHeroHp0 - eHero.Hp:F1}).");
+            Assert(adjAlly.Hp < adjHp0 - 8f, $"RunebladeOfDawn must cleave pre-shield damage onto adjacent unshielded foes (lost {adjHp0 - adjAlly.Hp:F1}).");
+
+            // 5. ArcaneMastery does NOT leak to physical Archers with FrostbiteOrb, and DOES scale SporeLurker VenomMatriarch Acid Volley
+            var w5 = new SimulationWorld(1716205, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk5 = w5.GetKeep(FactionId.Player)!;
+            w5.Player.ArcaneUpgradeLevel = 2; // +50% arcane mastery
+            var bowHero = w5.SpawnUnit(FactionId.Player, UnitType.Archer, pk5.Center + new Vec2(100f, 0f));
+            bowHero.IsHero = true; bowHero.HeroLineage = HeroLineage.Shadowstalker; bowHero.Relics.Add(RelicKind.FrostbiteOrb);
+            var dummy5 = w5.SpawnUnit(FactionId.Enemy, UnitType.Ravager, bowHero.Position + new Vec2(120f, 0f));
+            bowHero.AttackCooldownTimer = 0f;
+            w5.Projectiles.Clear();
+            w5.IssueUnitAttackUnit(bowHero.Id, dummy5.Id);
+            w5.Step(0.1f);
+            Assert(w5.Projectiles.Count > 0 && w5.Projectiles[0].Amount <= bowHero.AttackDamage * 1.15f,
+                $"Physical Archer with FrostbiteOrb must not gain +50% ArcaneMastery on FrostBolt (proj={w5.Projectiles.FirstOrDefault()?.Amount:F1}, atk={bowHero.AttackDamage:F1}).");
+
+            var slHero = w5.SpawnUnit(FactionId.Player, UnitType.SporeLurker, pk5.Center + new Vec2(130f, 40f));
+            slHero.IsHero = true; slHero.HeroLevel = 1; slHero.HeroLineage = HeroLineage.VenomMatriarch;
+            w5.Projectiles.Clear();
+            Assert(w5.CastHeroSkill(slHero.Id), "SporeLurker VenomMatriarch Acid Volley must cast.");
+            Assert(w5.Projectiles.Count > 0 && w5.Projectiles[0].Amount >= 42f * 1.45f,
+                $"SporeLurker VenomMatriarch Acid Volley must scale with ArcaneMastery (+50% -> >=60, got {w5.Projectiles.FirstOrDefault()?.Amount:F1}).");
+
+            // 6. WorldMap.HasWalkableLineOfSight checks endpoints & short segments (never skips unwalkable tile b!)
+            var map6 = w1.Map;
+            var waterTile = new Int2(-1, -1);
+            for (int y = 2; y < map6.Height - 2 && waterTile.X < 0; y++)
+                for (int x = 2; x < map6.Width - 2; x++)
+                    if (!map6.IsWalkable(x, y) && map6.IsWalkable(x - 1, y)) { waterTile = new Int2(x, y); break; }
+            if (waterTile.X > 0)
+            {
+                Vec2 aPt = map6.TileToWorldCenter(waterTile.X - 1, waterTile.Y) + new Vec2(12f, 0f);
+                Vec2 bPt = map6.TileToWorldCenter(waterTile.X, waterTile.Y) - new Vec2(12f, 0f);
+                Assert(!map6.HasWalkableLineOfSight(aPt, bPt), "HasWalkableLineOfSight must return false when endpoint b is on an unwalkable tile even if dist <= TileSize*0.5f.");
+            }
+
+            // 7. Promoted Warlock officer tooltip keeps RANGED style and Meteor/Ignite without false "Shockwave + Heal Pulse"
+            var wlCap = new UnitEntity { Type = UnitType.Warlock, Rank = OfficerRank.Lieutenant, LtArchetype = LieutenantArchetype.RunebladeMarshal };
+            Assert(GameCatalog.GetCombatStyleLabel(wlCap).Contains("RANGED"), $"Promoted Warlock style must remain RANGED (got {GameCatalog.GetCombatStyleLabel(wlCap)}).");
+            string wlSum = GameCatalog.GetUnitMagicSummary(wlCap);
+            Assert(wlSum.Contains("Meteor") && !wlSum.Contains("Shockwave"), $"Promoted Warlock summary must keep Meteor and omit Shockwave (got {wlSum}).");
+        }
+
+        private static void TestV171Wave62BAudioWebInputReplaySaveAndPauseFixes()
+        {
+            string root = FindRepoRoot()!;
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string web = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(aud.Contains("PlayVoiceId(PickVoice(dirVoice, dirVoice), -1f, priority: 1);")
+                && (aud.Contains("if (_suspended) return;\r\n            if (IsWeb)") || aud.Contains("if (_suspended) return;\n            if (IsWeb)")),
+                "RtsAudioEngine must cycle Commander directive voices via PickVoice and pause ambience cleanly while _suspended.");
+            Assert(web.Contains("pendingNarration = { id, gain };")
+                && web.Contains("musicFadeUntil = now + 1.8;")
+                && web.Contains("if (now < musicFadeUntil)")
+                && web.Contains("(narrationNode || pendingNarrationLoads > 0)"),
+                "WebAudio index.html must retry suspended narrations, preserve 1.8s music fade-in during voice ducking, and guard loading narrations.");
+            Assert(cam.Contains("_touchStartPos = remPos;")
+                && cam.Contains("_hasZoomAnchor = false;")
+                && !cam.Contains("if (wasHoldDrag) OnHoldDragStart?.Invoke();"),
+                "CameraTouchController must reset _touchStartPos/_inertia/_hasZoomAnchor on 2->1 pinch lift and invoke OnPinchCancelMenu on 2nd-finger pinch cancel.");
+            Assert(main.Contains("if (_inReplayMode && _replayPlayer != null && !_pauseMenuOpen && !_hud.HasOpenSubModal)")
+                && main.Contains("Melee units cannot hit flying targets")
+                && !main.Contains("Melee units cannot hit flying Dragons")
+                && main.Contains("bool restoreForFriendlyDojo = false;")
+                && main.Contains("Company sending {sentSq} unit"),
+                "Main.cs must support Replay Space/speed hotkeys, generic flying target toast, touch double-tap Dojo training & Company multi-member Dojo training.");
+            Assert(hud.Contains("saveBtn.Text = \"CONFIRM?\";")
+                && hud.Contains("_replayEconLbl.ClipText = true;")
+                && hud.Contains("MUTED (SFX)")
+                && hud.Contains("\"LORE CODEX\"")
+                && hud.Contains("_pauseRestartBtn.Disabled = isLanLive;"),
+                "RtsHud must guard Save Overwrite with 2-tap CONFIRM?, clip Replay bar on phones, surface SFX->Voices coupling, distinguish LORE CODEX, and disable Restart in LAN.");
         }
     }
 }

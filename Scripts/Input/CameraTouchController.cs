@@ -310,8 +310,7 @@ namespace ForsakenLords.Input
                     _touchIsDragging = true;
                     _activeTouches[st.Index] = st.Position;
                     _prevPinchDist = ComputePinchDistance();
-                    if (wasHoldDrag) OnHoldDragStart?.Invoke();
-                    else OnPinchCancelMenu?.Invoke();
+                    OnPinchCancelMenu?.Invoke();
                     OnLassoUpdate?.Invoke(null);
                     GetViewport().SetInputAsHandled();
                     return;
@@ -350,6 +349,12 @@ namespace ForsakenLords.Input
                     {
                         _primaryTouchId = -1;
                         foreach (var kv in _activeTouches) { _primaryTouchId = kv.Key; break; }
+                    }
+                    if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && _activeTouches.TryGetValue(_primaryTouchId, out Vector2 remPos))
+                    {
+                        _touchStartPos = remPos;
+                        _inertia = Vector2.Zero;
+                        _hasZoomAnchor = false;
                     }
                     if (_activeTouches.Count < 2) _prevPinchDist = 0f;
                     if (_activeTouches.Count == 0)

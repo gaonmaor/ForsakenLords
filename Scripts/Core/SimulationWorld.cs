@@ -4237,12 +4237,12 @@ namespace ForsakenLords.Core
                     return true;
 
                 case HeroLineage.VenomMatriarch: // Acid Volley (5 corrosive slow globs)
-                    var vTargets = FindHostilesInRadius(h.Faction, h.Position, 260f, 5);
+                    var vTargets = FindHostilesInRadius(h.Faction, h.Position, 260f, 5, h);
                     if (vTargets.Count == 0) return false;
                     h.HeroSkillCooldown = 8.0f * vigorCdMult;
                     h.CastAnimTimer = 0.48f;
                     foreach (var vt in vTargets)
-                        SpawnProjectile(ProjectileKind.AcidGlob, h.Faction, h.Position, vt.Id, -1, vt.Position, 400f, 42f * dmgScale, true, h.Id, 46f, 1.25f);
+                        SpawnProjectile(ProjectileKind.AcidGlob, h.Faction, h.Position, vt.Id, -1, vt.Position, 400f, 42f * dmgScale, true, h.Id, 46f, 1.25f, forceArcaneScale: true);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 150f, "ACID_VOLLEY!"));
                     return true;
 
@@ -4298,7 +4298,7 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < 7; i++)
                     {
                         var t = targets[i % targets.Count];
-                        SpawnProjectile(ProjectileKind.FrostBolt, h.Faction, h.Position, t.Id, -1, t.Position, 480f, 46f * dmgScale, true, h.Id);
+                        SpawnProjectile(ProjectileKind.FrostBolt, h.Faction, h.Position, t.Id, -1, t.Position, 480f, 46f * dmgScale, true, h.Id, forceArcaneScale: false);
                     }
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 190f, "BARRAGE! [ULT]"));
                     return true;
@@ -4863,9 +4863,16 @@ namespace ForsakenLords.Core
             var keptSquads = CollectGroupOfficerSquads(unitIds, worldPos, SquadOrderType.HoldZone);
             var sorted = SortUnitsForFormation(unitIds, out Vec2 centroid);
             Vec2 fwd = (worldPos - centroid).LengthSquared() > 4f ? (worldPos - centroid).Normalized() : new Vec2(1f, 0f);
+            int meleeTotal = 0, backTotal = 0;
+            if (formation == FormationKind.Box)
+                for (int i = 0; i < sorted.Count; i++) if (GetUnitFormationRoleTier(sorted[i]) == 0) meleeTotal++; else backTotal++;
+            int meleeIdx = 0, backIdx = 0;
             for (int i = 0; i < sorted.Count; i++)
             {
-                Vec2 offset = ComputeFormationOffset(formation, i, sorted.Count, fwd, GetUnitFormationRoleTier(sorted[i]));
+                int tier = GetUnitFormationRoleTier(sorted[i]);
+                Vec2 offset = formation == FormationKind.Box
+                    ? ComputeFormationOffset(formation, tier == 0 ? meleeIdx++ : backIdx++, tier == 0 ? meleeTotal : backTotal, fwd, tier)
+                    : ComputeFormationOffset(formation, i, sorted.Count, fwd, tier);
                 bool keepSq = keptSquads != null && sorted[i].SquadId >= 0 && keptSquads.Contains(sorted[i].SquadId);
                 Vec2 goal = ResolveGroupFormationGoal(sorted[i], worldPos, worldPos + offset);
                 if (IssueUnitMoveInternal(sorted[i].Id, goal, keepSq)) issued++;
@@ -4945,9 +4952,16 @@ namespace ForsakenLords.Core
             var keptSquads = CollectGroupOfficerSquads(unitIds, worldPos, SquadOrderType.HuntArea);
             var sorted = SortUnitsForFormation(unitIds, out Vec2 centroid);
             Vec2 fwd = (worldPos - centroid).LengthSquared() > 4f ? (worldPos - centroid).Normalized() : new Vec2(1f, 0f);
+            int meleeTotal = 0, backTotal = 0;
+            if (formation == FormationKind.Box)
+                for (int i = 0; i < sorted.Count; i++) if (GetUnitFormationRoleTier(sorted[i]) == 0) meleeTotal++; else backTotal++;
+            int meleeIdx = 0, backIdx = 0;
             for (int i = 0; i < sorted.Count; i++)
             {
-                Vec2 offset = ComputeFormationOffset(formation, i, sorted.Count, fwd, GetUnitFormationRoleTier(sorted[i]));
+                int tier = GetUnitFormationRoleTier(sorted[i]);
+                Vec2 offset = formation == FormationKind.Box
+                    ? ComputeFormationOffset(formation, tier == 0 ? meleeIdx++ : backIdx++, tier == 0 ? meleeTotal : backTotal, fwd, tier)
+                    : ComputeFormationOffset(formation, i, sorted.Count, fwd, tier);
                 bool keepSq = keptSquads != null && sorted[i].SquadId >= 0 && keptSquads.Contains(sorted[i].SquadId);
                 Vec2 goal = ResolveGroupFormationGoal(sorted[i], worldPos, worldPos + offset);
                 if (IssueUnitPatrolInternal(sorted[i].Id, goal, keepSq)) issued++;
@@ -5073,14 +5087,30 @@ namespace ForsakenLords.Core
         {
             var target = GetUnit(targetUnitId);
             if (target == null || !target.IsAlive || target.IsHiddenInside) return 0;
+            bool anyValid = false;
+            for (int i = 0; i < unitIds.Count; i++)
+            {
+                var cu = GetUnit(unitIds[i]);
+                if (cu != null && cu.IsAlive && !cu.IsHiddenInside && cu.IsCombatUnit && AreHostile(cu.Faction, target.Faction) && IsUnitDetected(target, cu.Faction))
+                { anyValid = true; break; }
+            }
+            if (!anyValid) return 0;
             var keptSquads = CollectGroupOfficerSquads(unitIds, target.Position, SquadOrderType.AttackTarget);
             int issued = 0;
             for (int i = 0; i < unitIds.Count; i++)
             {
                 var u = GetUnit(unitIds[i]);
-                if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit || !CanAttackUnit(u, target)) continue;
+                if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit || !AreHostile(u.Faction, target.Faction) || !IsUnitDetected(target, u.Faction)) continue;
                 bool keepSq = keptSquads != null && u.SquadId >= 0 && keptSquads.Contains(u.SquadId);
-                if (IssueUnitAttackUnitInternal(u.Id, targetUnitId, keepSq)) issued++;
+                if (CanAttackUnit(u, target))
+                {
+                    if (IssueUnitAttackUnitInternal(u.Id, targetUnitId, keepSq)) issued++;
+                }
+                else
+                {
+                    // Mixed-army advance: melee/siege units march to battle zone instead of standing idle when right-clicking a flyer!
+                    IssueUnitAttackMoveInternal(u.Id, target.Position, keepSq);
+                }
             }
             return issued;
         }
@@ -5139,6 +5169,17 @@ namespace ForsakenLords.Core
         public int IssueGroupStop(IReadOnlyList<int> unitIds)
         {
             int issued = 0;
+            HashSet<int>? keptSquads = null;
+            for (int i = 0; i < unitIds.Count; i++)
+            {
+                var lu = GetUnit(unitIds[i]);
+                if (lu != null && lu.IsAlive && !lu.IsHiddenInside && lu.IsLieutenant && lu.SquadId >= 0)
+                {
+                    keptSquads ??= new HashSet<int>();
+                    keptSquads.Add(lu.SquadId);
+                    SyncOfficerSquadAnchor(lu, lu.Position, SquadOrderType.HoldZone);
+                }
+            }
             for (int i = 0; i < unitIds.Count; i++)
             {
                 var u = GetUnit(unitIds[i]);
@@ -5150,8 +5191,8 @@ namespace ForsakenLords.Core
                 u.TargetUnitId = -1;
                 u.TargetBuildingId = -1;
                 u.MoveGoal = u.Position;
-                if (u.IsLieutenant && u.SquadId >= 0)
-                    SyncOfficerSquadAnchor(u, u.Position, SquadOrderType.HoldZone);
+                bool keepSq = keptSquads != null && u.SquadId >= 0 && keptSquads.Contains(u.SquadId);
+                if (!u.IsLieutenant && !keepSq && u.SquadId >= 0) RemoveUnitFromSquad(u);
                 if (u.IsWorker)
                 {
                     u.TargetTile = null;
@@ -7620,7 +7661,7 @@ namespace ForsakenLords.Core
             if (u.TargetUnitId >= 0)
             {
                 var focusU = GetUnit(u.TargetUnitId);
-                if (focusU != null && focusU.IsAlive && !focusU.IsHiddenInside && AreHostile(u.Faction, focusU.Faction) && CanAttackUnit(u, focusU))
+                if (focusU != null && focusU.IsAlive && !focusU.IsHiddenInside && AreHostile(u.Faction, focusU.Faction) && CanAttackUnit(u, focusU) && IsUnitDetected(focusU, u.Faction))
                 {
                     if (TryCombatAutoSupportAndSkills(u, focusU)) return;
                     ExecuteCombatAgainstUnit(u, focusU, dt);
@@ -8448,11 +8489,12 @@ namespace ForsakenLords.Core
                 if (inRange != null)
                 {
                     u.Velocity = Vec2.Zero;
+                    if (TryCombatAutoSupportAndSkills(u, inRange)) return;
                     ExecuteCombatAgainstUnit(u, inRange, dt);
                     return;
                 }
                 float bldReach = effR + u.Spec.Radius + 12f;
-                BuildingEntity? bInRange = FindNearestHostileBuilding(u.Faction, u.Position, bldReach + 48f);
+                BuildingEntity? bInRange = FindNearestHostileBuilding(u.Faction, u.Position, bldReach + 0.01f);
                 if (bInRange != null && DistanceToBuildingFootprint(u.Position, bInRange) <= bldReach)
                 {
                     u.Velocity = Vec2.Zero;
@@ -8970,8 +9012,12 @@ namespace ForsakenLords.Core
                     }
                     else if (u.Spec.IsRanged)
                     {
-                        var pk = u.Type == UnitType.Acolyte ? ProjectileKind.ArcaneBolt : ProjectileKind.Arrow;
-                        if (pk == ProjectileKind.ArcaneBolt) { u.CastAnimTimer = 0.38f; Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction)); }
+                        var pk = u.Type == UnitType.Acolyte
+                            ? ProjectileKind.ArcaneBolt
+                            : ((u.Type is UnitType.Spellbow or UnitType.Champion || u.LtArchetype == LieutenantArchetype.AstralRanger)
+                                ? ProjectileKind.FrostBolt
+                                : ProjectileKind.Arrow);
+                        if (pk is ProjectileKind.ArcaneBolt or ProjectileKind.FrostBolt) { u.CastAnimTimer = 0.38f; Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction)); }
                         else Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction));
                         SpawnProjectile(pk, u.Faction, u.Position, -1, target.Id, target.Center, 390f, dmg, false, u.Id);
                     }
@@ -9146,6 +9192,7 @@ namespace ForsakenLords.Core
             float mitigation = (target.Armor + vanguardArmorBonus + (target.BuffTimer > 0f ? 3f : 0f)) * armorMult * 0.55f * armorPierce;
             float dmg = Math.Max(2f, rawDamage - mitigation);
             if (target.HasRelic(RelicKind.CloakOfShadows)) dmg *= 0.80f;
+            float preShieldDmg = dmg;
             if (target.ShieldHp > 0f && target.ShieldTimer > 0f)
             {
                 float absorbed = Math.Min(target.ShieldHp, dmg);
@@ -9156,12 +9203,13 @@ namespace ForsakenLords.Core
             }
             target.Hp -= dmg;
             target.HitFlashTimer = 0.14f;
-            if (!_inThorns && target.Type == UnitType.RoyalGuard && attackerUnitId >= 0)
+            if (!_inThorns && allowOnHitSplash && target.Type == UnitType.RoyalGuard && attackerUnitId >= 0)
             {
                 var atkReflect = GetUnit(attackerUnitId);
-                if (atkReflect != null && atkReflect.IsAlive && !atkReflect.Spec.IsRanged && atkReflect.Faction != target.Faction && atkReflect.Type != UnitType.BileBomber)
+                if (atkReflect != null && atkReflect.IsAlive && atkReflect.Faction != target.Faction && atkReflect.Type != UnitType.BileBomber
+                    && (!atkReflect.Spec.IsRanged || Vec2.Distance(atkReflect.Position, target.Position) <= atkReflect.Spec.Radius + target.Spec.Radius + 56f))
                 {
-                    float thorn = MathF.Max(2f, dmg * 0.22f);
+                    float thorn = MathF.Max(2f, preShieldDmg * 0.22f);
                     _inThorns = true;
                     try { ApplyDamageToUnit(atkReflect, thorn, target.Faction, false, target.Id, allowOnHitSplash: false); }
                     finally { _inThorns = false; }
@@ -9192,11 +9240,11 @@ namespace ForsakenLords.Core
                         try
                         {
                             if (atk.HasRelic(RelicKind.RunebladeOfDawn))
-                                DamageEnemiesInRadius(attackerFaction, target.Position, 54f, dmg * 0.35f, applySlow: false, hitsAir: false, excludeUnitId: target.Id, attackerUnitId: atk.Id);
+                                DamageEnemiesInRadius(attackerFaction, target.Position, 54f, preShieldDmg * 0.35f, applySlow: false, hitsAir: false, excludeUnitId: target.Id, attackerUnitId: atk.Id);
                             if (atk.HasVenomOrb)
                             {
                                 target.SlowTimer = Math.Max(target.SlowTimer, 3.0f);
-                                DamageEnemiesInRadius(attackerFaction, target.Position, 44f, dmg * 0.35f, applySlow: true, hitsAir: true, excludeUnitId: target.Id, attackerUnitId: atk.Id);
+                                DamageEnemiesInRadius(attackerFaction, target.Position, 44f, preShieldDmg * 0.35f, applySlow: true, hitsAir: true, excludeUnitId: target.Id, attackerUnitId: atk.Id);
                             }
                         }
                         finally { _inOnHitSplash = false; }
@@ -9569,16 +9617,20 @@ namespace ForsakenLords.Core
         }
 
         private void SpawnProjectile(ProjectileKind kind, FactionId faction, Vec2 pos, int targetUnitId, int targetBuildingId,
-            Vec2 fallback, float speed, float amount, bool appliesSlow = false, int shooterUnitId = -1, float splashRadius = 0f, float buildingDamageMult = 1.0f)
+            Vec2 fallback, float speed, float amount, bool appliesSlow = false, int shooterUnitId = -1, float splashRadius = 0f, float buildingDamageMult = 1.0f, bool? forceArcaneScale = null)
         {
             float amt = amount;
-            if (shooterUnitId >= 0)
+            if (forceArcaneScale == true)
+            {
+                amt *= 1f + GetFaction(faction).ArcaneUpgradeLevel * 0.25f;
+            }
+            else if (forceArcaneScale == null && shooterUnitId >= 0)
             {
                 var shooterU = GetUnit(shooterUnitId);
-                bool isCasterProj = (kind is ProjectileKind.ArcaneBolt or ProjectileKind.FrostBolt or ProjectileKind.AcidGlob)
-                    || (kind == ProjectileKind.SunfireOrb && shooterU?.Type == UnitType.Warlock);
-                bool isSiegeShooter = shooterU != null && (shooterU.Type is UnitType.SporeLurker or UnitType.Broodlord);
-                if (isCasterProj && !isSiegeShooter)
+                bool isArcaneCaster = shooterU != null && shooterU.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock
+                    or UnitType.Champion or UnitType.AcidSpitter or UnitType.Cerebrate or UnitType.BroodQueen;
+                bool isCasterProj = kind is ProjectileKind.ArcaneBolt or ProjectileKind.FrostBolt or ProjectileKind.AcidGlob or ProjectileKind.SunfireOrb;
+                if (isArcaneCaster && isCasterProj)
                     amt *= 1f + GetFaction(faction).ArcaneUpgradeLevel * 0.25f;
             }
             if (kind != ProjectileKind.HealOrb && targetUnitId >= 0)
@@ -9999,6 +10051,7 @@ namespace ForsakenLords.Core
                                 // Unreachable destination: release move & combat target orders instead of stalling forever
                                 u.ManualMoveTarget = null;
                                 u.AttackMoveTarget = null;
+                                u.AttackGroundTarget = null;
                                 u.TargetUnitId = -1;
                                 u.TargetBuildingId = -1;
                                 if (!AdvanceWaypointOrPatrol(u))
@@ -10202,6 +10255,7 @@ namespace ForsakenLords.Core
             {
                 var foe = Units[i];
                 if (foe.IsAlive && !foe.IsHiddenInside && AreHostile(hero.Faction, foe.Faction)
+                    && IsUnitDetected(foe, hero.Faction)
                     && Vec2.DistanceSquared(hero.Position, foe.Position) <= evalR2)
                 {
                     closeFoes++;
@@ -13175,34 +13229,50 @@ namespace ForsakenLords.Core
                 var b = Buildings[i];
                 if (!b.IsAlive || !b.IsConstructed || b.Faction != viewerFaction) continue;
                 if (b.Type is not (BuildingType.Watchtower or BuildingType.SporeCannon or BuildingType.SpineCrawler)) continue;
-                float tr = b.TowerMode is TowerUpgradeMode.ArcaneFrost or TowerUpgradeMode.BioPlasma
+                float minModeR = b.TowerMode is TowerUpgradeMode.ArcaneFrost or TowerUpgradeMode.BioPlasma
                     ? 265f
-                    : (b.TowerMode == TowerUpgradeMode.VenomAcid ? 250f : 220f);
+                    : (b.TowerMode == TowerUpgradeMode.VenomAcid ? 255f : 225f);
+                float tr = MathF.Max(minModeR, GetEffectiveTowerRange(b));
                 if (Vec2.DistanceSquared(b.Center, target.Position) <= tr * tr) return true;
             }
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != viewerFaction) continue;
-                float dr = u.IsHero ? 170f : (u.Type is UnitType.Cerebrate or UnitType.Acolyte or UnitType.BroodQueen ? 185f : 95f);
+                float casterR = u.Type is UnitType.Cerebrate or UnitType.BroodQueen or UnitType.Acolyte
+                    or UnitType.Warlock or UnitType.Champion or UnitType.Spellbow or UnitType.Templar or UnitType.PaladinRider
+                    ? 185f : 95f;
+                float dr = u.IsHero ? MathF.Max(195f, casterR) : casterR;
                 if (Vec2.DistanceSquared(u.Position, target.Position) <= dr * dr) return true;
             }
             return false;
         }
 
-        private List<UnitEntity> FindHostilesInRadius(FactionId myFaction, Vec2 origin, float radius, int max)
+        private List<UnitEntity> FindHostilesInRadius(FactionId myFaction, Vec2 origin, float radius, int max, UnitEntity? attacker = null)
         {
             _hostilesScratch.Clear();
             float r2 = radius * radius;
-            for (int i = 0; i < Units.Count && _hostilesScratch.Count < max; i++)
+            for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || !AreHostile(myFaction, u.Faction)) continue;
+                if (attacker != null && !CanAttackUnit(attacker, u)) continue;
                 float d2 = Vec2.DistanceSquared(origin, u.Position);
                 if (d2 > r2) continue;
                 if (!IsUnitDetected(u, myFaction)) continue;
                 _hostilesScratch.Add(u);
             }
+            if (_hostilesScratch.Count > 1)
+            {
+                _hostilesScratch.Sort((a, b) =>
+                {
+                    float sa = Vec2.DistanceSquared(origin, a.Position) + (a.IsWorker ? 40000f : 0f);
+                    float sb = Vec2.DistanceSquared(origin, b.Position) + (b.IsWorker ? 40000f : 0f);
+                    return sa.CompareTo(sb);
+                });
+            }
+            if (_hostilesScratch.Count > max)
+                _hostilesScratch.RemoveRange(max, _hostilesScratch.Count - max);
             return _hostilesScratch;
         }
 
