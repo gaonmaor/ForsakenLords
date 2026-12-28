@@ -66,6 +66,7 @@ namespace ForsakenLords.Core
             Array.Copy(snap.Resources, TileResource, Math.Min(snap.Resources.Length, TileResource.Length));
             CustomObjectives.Clear();
             CustomObjectives.AddRange(snap.Objectives);
+            BuildElevationMap();
             TerrainDirty = true;
             FullTerrainRebuildNeeded = true;
             return true;
@@ -82,6 +83,7 @@ namespace ForsakenLords.Core
             Array.Copy(snap.Resources, TileResource, Math.Min(snap.Resources.Length, TileResource.Length));
             CustomObjectives.Clear();
             CustomObjectives.AddRange(snap.Objectives);
+            BuildElevationMap();
             TerrainDirty = true;
             FullTerrainRebuildNeeded = true;
             return true;
@@ -90,6 +92,7 @@ namespace ForsakenLords.Core
         public bool StampObjective(int tx, int ty, byte kind)
         {
             if (tx <= 2 || ty <= 2 || tx >= Width - 3 || ty >= Height - 3) return false;
+            if (!IsWalkable(tx, ty) || IsProtectedSpawnTile(tx, ty)) return false;
             PushEditorUndo();
             for (int i = CustomObjectives.Count - 1; i >= 0; i--)
                 if (Math.Abs(CustomObjectives[i].Tile.X - tx) <= 2 && Math.Abs(CustomObjectives[i].Tile.Y - ty) <= 2)
@@ -911,11 +914,30 @@ namespace ForsakenLords.Core
             return true;
         }
 
+        public bool CanPaintTileBrushChange(int cx, int cy, TileKind kind, int radius = 0)
+        {
+            int r = Math.Clamp(radius, 0, 3);
+            int resAmt = kind == TileKind.Forest ? 180 : (kind == TileKind.OreVein ? 320 : 0);
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    int tx = cx + dx, ty = cy + dy;
+                    if (tx <= 1 || ty <= 1 || tx >= Width - 2 || ty >= Height - 2) continue;
+                    if (IsProtectedSpawnTile(tx, ty)) continue;
+                    int idx = Index(tx, ty);
+                    if (Tiles[idx] != kind || TileResource[idx] != resAmt) return true;
+                }
+            }
+            return false;
+        }
+
         public bool PaintTileBrush(int cx, int cy, TileKind kind, int radius = 0)
         {
             int r = Math.Clamp(radius, 0, 3);
             int resAmt = kind == TileKind.Forest ? 180 : (kind == TileKind.OreVein ? 320 : 0);
             bool changed = false;
+            bool elevChanged = false;
             for (int dy = -r; dy <= r; dy++)
             {
                 for (int dx = -r; dx <= r; dx++)
@@ -925,6 +947,10 @@ namespace ForsakenLords.Core
                     if (IsProtectedSpawnTile(tx, ty)) continue;
                     int idx = Index(tx, ty);
                     if (Tiles[idx] == kind && TileResource[idx] == resAmt) continue;
+                    TileKind prev = Tiles[idx];
+                    if (prev is TileKind.Water or TileKind.Lava or TileKind.Cliff
+                        || kind is TileKind.Water or TileKind.Lava or TileKind.Cliff)
+                        elevChanged = true;
                     Tiles[idx] = kind;
                     TileResource[idx] = resAmt;
                     changed = true;
@@ -932,6 +958,7 @@ namespace ForsakenLords.Core
             }
             if (changed)
             {
+                if (elevChanged) BuildElevationMap();
                 TerrainDirty = true;
                 FullTerrainRebuildNeeded = true;
             }
@@ -1062,6 +1089,7 @@ namespace ForsakenLords.Core
                     CustomObjectives.Add((new Int2(tx, ty), okind));
                 }
             }
+            BuildElevationMap();
             TerrainDirty = true;
             FullTerrainRebuildNeeded = true;
             return true;

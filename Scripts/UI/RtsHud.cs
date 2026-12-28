@@ -3786,12 +3786,21 @@ namespace ForsakenLords.UI
                     TileKind.Forest => new Color(0.22f, 0.48f, 0.24f),
                     TileKind.OreVein => new Color(0.68f, 0.52f, 0.16f),
                     TileKind.Water => new Color(0.18f, 0.40f, 0.68f),
+                    TileKind.Bridge => new Color(0.58f, 0.42f, 0.24f),
                     TileKind.Stone => new Color(0.32f, 0.34f, 0.40f),
+                    TileKind.Cliff => new Color(0.42f, 0.34f, 0.30f),
+                    TileKind.Lava => new Color(0.84f, 0.30f, 0.14f),
                     TileKind.Dirt => new Color(0.46f, 0.36f, 0.24f),
                     _ => new Color(0.28f, 0.46f, 0.28f)
                 }, kv.Key == kind);
             if (_editorBrushSizeBtn != null)
                 _editorBrushSizeBtn.Text = radius <= 0 ? "1×1" : (radius == 1 ? "3×3" : "5×5");
+        }
+
+        public void ClearMapEditorCodeFocus()
+        {
+            if (_editorCodeEdit != null && _editorCodeEdit.HasFocus())
+                _editorCodeEdit.ReleaseFocus();
         }
 
         public void SetMapEditorCode(string code)
@@ -7440,7 +7449,8 @@ namespace ForsakenLords.UI
             (string bl, TileKind tk)[] brushes =
             {
                 ("GRASS", TileKind.Grass), ("DIRT", TileKind.Dirt), ("FOREST", TileKind.Forest),
-                ("ORE", TileKind.OreVein), ("WATER", TileKind.Water), ("STONE", TileKind.Stone)
+                ("ORE", TileKind.OreVein), ("WATER", TileKind.Water), ("BRIDGE", TileKind.Bridge),
+                ("STONE", TileKind.Stone), ("CLIFF", TileKind.Cliff), ("LAVA", TileKind.Lava)
             };
             foreach (var (bl, tk) in brushes)
             {

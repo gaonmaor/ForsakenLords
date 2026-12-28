@@ -192,6 +192,7 @@ namespace ForsakenLords
             };
             _lan.OnPeerDisconnected += () =>
             {
+                _hud.SetLanLobbyControls(false, false, false, false);
                 if (_inMatch)
                 {
                     _inMatch = false; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
@@ -207,6 +208,11 @@ namespace ForsakenLords
                     _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
                     _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
                     _hud.ShowToast("Rival disconnected from LAN match.", new Color(1f, 0.56f, 0.42f));
+                }
+                else
+                {
+                    _hud.SetSpectatorMode(false);
+                    _hud.ShowToast("Disconnected from LAN host.", new Color(1f, 0.56f, 0.42f));
                 }
             };
             _hud.SyncTitleConfig(_profile.Data);
@@ -3459,7 +3465,7 @@ namespace ForsakenLords
             else if (data.Header.IsSurvivalMode)
                 _world = SimulationWorld.CreateSurvivalWorld(repPRace, (CommanderDoctrine)0, data.Header.Seed);
             else
-                _world = new SimulationWorld(data.Header.Seed, repPreset, repDiff, repPRace, repERace, data.Header.CustomMapCode);
+                _world = new SimulationWorld(data.Header.Seed, repPreset, repDiff, repPRace, repERace, data.Header.CustomMapCode, disableEnemyAi: data.Header.DisableEnemyAi);
             _world.DisableEnemyAi = true;
             // Clear pre-spawned match entities so snapshot Seek reconstructs exact recorded Factions/Types/TileOrigins
             _world.Units.Clear();
@@ -3843,10 +3849,14 @@ namespace ForsakenLords
                 bool mouseDown = (_editorTouchDown || Godot.Input.IsMouseButtonPressed(MouseButton.Left)) && _editorStampKind < 0 && GetViewport().GuiGetHoveredControl() == null;
                 if (mouseDown)
                 {
-                    if (!_editorDragging) { _world.Map.PushEditorUndo(); _editorDragging = true; }
+                    _hud.ClearMapEditorCodeFocus();
                     Int2 dtile = _world.Map.WorldToTile(new Vec2(mWorld.X, mWorld.Y));
-                    if (_world.Map.PaintTileBrush(dtile.X, dtile.Y, _editorBrush, _editorBrushRadius))
-                        _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                    if (_world.Map.CanPaintTileBrushChange(dtile.X, dtile.Y, _editorBrush, _editorBrushRadius))
+                    {
+                        if (!_editorDragging) { _world.Map.PushEditorUndo(); _editorDragging = true; }
+                        if (_world.Map.PaintTileBrush(dtile.X, dtile.Y, _editorBrush, _editorBrushRadius))
+                            _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                    }
                 }
                 else _editorDragging = false;
                 _hud.Refresh(0f, false);
@@ -4131,6 +4141,7 @@ namespace ForsakenLords
         {
             if (_inMapEditor && _world != null)
             {
+                _hud.ClearMapEditorCodeFocus();
                 Int2 tile = _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y));
                 if (_editorStampKind >= 0)
                 {
@@ -4141,10 +4152,15 @@ namespace ForsakenLords
                         string nm = _editorStampKind == 0 ? "Healing Fountain" : (_editorStampKind == 1 ? "Merchant Camp" : "Starwarden Relay");
                         _hud.ShowToast($"Stamped {nm}!", new Color(0.56f, 0.94f, 0.62f));
                     }
+                    else
+                    {
+                        _audio.PlayUiClick();
+                        _hud.ShowToast("Cannot stamp here — pick walkable open ground!", new Color(1f, 0.56f, 0.42f));
+                    }
                     return;
                 }
                 // Single-click brush painting is already pushed + painted on press by _Process; avoid double undo push on tap release!
-                if (!_editorDragging && _world.Map.GetTile(tile.X, tile.Y) != _editorBrush)
+                if (!_editorDragging && _world.Map.CanPaintTileBrushChange(tile.X, tile.Y, _editorBrush, _editorBrushRadius))
                 {
                     _world.Map.PushEditorUndo();
                     if (_world.Map.PaintTileBrush(tile.X, tile.Y, _editorBrush, _editorBrushRadius))

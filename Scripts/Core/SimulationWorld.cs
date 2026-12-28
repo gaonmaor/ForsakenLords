@@ -2413,7 +2413,8 @@ namespace ForsakenLords.Core
             for (int oi = 0; oi < Map.CustomObjectives.Count; oi++)
             {
                 var (ot, okind) = Map.CustomObjectives[oi];
-                Vec2 wp = Map.TileToWorldCenter(ot.X, ot.Y);
+                Int2 safeOt = Map.IsWalkable(ot.X, ot.Y) ? ot : Map.FindNearestWalkableTile(ot.X, ot.Y, 8);
+                Vec2 wp = Map.TileToWorldCenter(safeOt.X, safeOt.Y);
                 if (okind == 0) Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.HealingFountain, Position = wp, Radius = 145f });
                 else if (okind == 1) Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.MerchantCamp, Position = wp, Radius = 195f });
                 else ControlBeacons.Add(new ControlBeaconEntity { Id = _nextId++, Label = $"Custom Relay {oi + 1}", Position = wp, PulsePhase = oi * 1.1f });

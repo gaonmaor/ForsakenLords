@@ -516,6 +516,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-42A: Shift+Click/Lasso tap fallback, stuck touch/mouse self-heal, minimap tactical order lock, Colorblind live sync, Escape/modal pause & warband quick-menu", TestV166Wave42AControlsTouchMinimapColorblindAndEscape);
             Run("v1.66.0 Wave-42B: Flyer/Shrine/Relay Z-order, LocalFaction/Xeno/Colorblind shaders, Night lava emissive, exact organic Bio-Creep, burrowed Lurker art & forge pulse", TestV166Wave42BVisualCraftZOrderShadersCreepAndVfx);
             Run("v1.66.0 Wave-43A: Zero summon bounty/XP, no melee-cleave double/air hit, no AoE O(N^2) splash, AcidGlob/Bile scaling, persistent TomeOfWisdom, Leviathan/RoyalGuard/Forge progression, Officer-Hero revival & Xeno self-aura", TestV166Wave43ACombatSummonsCleaveSplashAcidWisdomAndProgression);
+            Run("v1.66.0 Wave-43B: SaveCodec IsCustomScaledBoss, LAN ground AttackTarget & lobby disconnect, Replay beacon fallback & decimated interp, MapEditor walkability/elevation/brushes/focus/undo", TestV166Wave43BSaveReplayLanAndMapEditor);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7100,8 +7101,8 @@ namespace ForsakenLords.Tests
 
             string? repoRoot = FindRepoRoot();
             string mr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "MatchReplay.cs"));
-            Assert(mr.Contains("if (d2 <= 320f * 320f)"),
-                "ReplayPlayer.Seek must skip interpolation on teleports (> 320px).");
+            Assert(mr.Contains("if (d2 <= maxInterpDist * maxInterpDist)") && mr.Contains("MathF.Max(320f, span * 260f)"),
+                "ReplayPlayer.Seek must skip interpolation on teleports (> max(320px, span*260px)).");
         }
 
         private static void TestXenoUpgradeNameConsistency()
@@ -12091,6 +12092,101 @@ namespace ForsakenLords.Tests
             w5.IssueUnitAttackGround(sap.Id, eHov.Center + new Vec2(10, 0));
             StepSeconds(w5, 2.5f);
             Assert(eHov.Hp < eHovHp0, $"Sapper SunfireOrb Attack-Ground must splash hostile buildings (hp {eHov.Hp:F0}/{eHovHp0:F0}).");
+        }
+
+        private static void TestV166Wave43BSaveReplayLanAndMapEditor()
+        {
+            // 1. Save/Load preserves UnitEntity.IsCustomScaledBoss (campaign bosses keep 2x stats & never revive in FallenHeroes)
+            var cw = SimulationWorld.CreateCampaignWorld(6, SkirmishDifficulty.Lord);
+            var ekp6 = cw.GetKeep(FactionId.Enemy)!;
+            var boss = cw.SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, ekp6.Center + new Vec2(-80, 0));
+            cw.PromoteScriptedBoss(boss, CampaignHeroId.Vexara, "Vex'ara", 6, 2.2f, 1.4f, 4f);
+            Assert(boss.IsCustomScaledBoss, "PromoteScriptedBoss must set IsCustomScaledBoss.");
+            string cJson = WorldSaveCodec.Serialize(cw, new SaveSlotMeta { Slot = 2, Label = "Wave43B_M6" });
+            var cLoaded = WorldSaveCodec.Deserialize(cJson)!;
+            var bossLoaded = cLoaded.GetUnit(boss.Id)!;
+            Assert(bossLoaded.IsCustomScaledBoss, "WorldSaveCodec must round-trip UnitEntity.IsCustomScaledBoss.");
+            float bossHpBefore = bossLoaded.MaxHp;
+            cLoaded.RecalculateHeroStats(bossLoaded);
+            Assert(MathF.Abs(bossLoaded.MaxHp - bossHpBefore) < 0.1f, "RecalculateHeroStats must not overwrite loaded custom boss HP.");
+
+            // 2. LAN Client ground SquadOrder AttackTarget routes via IssueSquadAttackTarget and clears stale Hold/Patrol/Waypoints
+            var lw = new SimulationWorld(seed: 4310, disableEnemyAi: true);
+            var ekp = lw.GetKeep(FactionId.Enemy)!;
+            var e1 = lw.SpawnUnit(FactionId.Enemy, UnitType.Footman, ekp.Center + new Vec2(-120, 0));
+            var e2 = lw.SpawnUnit(FactionId.Enemy, UnitType.Footman, ekp.Center + new Vec2(-145, 0));
+            var eSq = lw.FormCompanyFromUnits(FactionId.Enemy, new[] { e1.Id, e2.Id }, out _)!;
+            e2.HoldManualPosition = true;
+            e2.IsPatrolling = true;
+            e2.WaypointQueue.Add((ekp.Center, false));
+            var cmd = new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = eSq.Id, IntArg = (int)SquadOrderType.AttackTarget, TargetId = -1, X = ekp.Center.X - 300f, Y = ekp.Center.Y };
+            Assert(NetProtocol.ApplyCommandToWorld(lw, FactionId.Enemy, cmd), "LAN ground AttackTarget SquadOrder must succeed.");
+            Assert(!e2.HoldManualPosition && !e2.IsPatrolling && e2.WaypointQueue.Count == 0,
+                "LAN ground AttackTarget SquadOrder must clear transient Hold/Patrol/Waypoint orders on squad members.");
+
+            // 3. LAN Replay Header preserves DisableEnemyAi & ApplySnapshot aligns Beacons even on shifted IDs
+            var rec = new ReplayRecorder();
+            rec.Begin(lw, "1.66.0");
+            lw.Step(0.1f);
+            lw.ControlBeacons[0].Owner = FactionId.Player;
+            lw.ControlBeacons[0].CaptureProgress = 1.0f;
+            lw.ControlBeacons[2].Owner = FactionId.Enemy;
+            lw.ControlBeacons[2].CaptureProgress = 0.75f;
+            var repData = rec.FinalizeMatch(lw);
+            string repJson = MatchReplayCodec.Serialize(repData);
+            var repParsed = MatchReplayCodec.Deserialize(repJson)!;
+            Assert(repParsed.Header.DisableEnemyAi, "ReplayHeader must serialize and restore DisableEnemyAi.");
+            // Simulate legacy replay opened without disableEnemyAi=true (shifted beacon IDs by -1)
+            var rw = new SimulationWorld(lw.Seed, lw.Preset, lw.Difficulty, lw.Player.Race, lw.Enemy.Race);
+            NetProtocol.ApplySnapshot(rw, repParsed.Frames[repParsed.Frames.Count - 1]);
+            Assert(rw.ControlBeacons[0].Owner == FactionId.Player && rw.ControlBeacons[2].Owner == FactionId.Enemy,
+                $"Beacon positional fallback must preserve Relay ownership even when IDs shift (b0={rw.ControlBeacons[0].Owner}, b2={rw.ControlBeacons[2].Owner}).");
+
+            // 4. ReplayPlayer.Seek scales interpolation guard with decimated keyframe span (fast units >320px in 4s still interpolate smoothly)
+            var f0 = NetProtocol.BuildSnapshot(lw);
+            f0.ElapsedTime = 240f;
+            var f1 = NetProtocol.BuildSnapshot(lw);
+            f1.ElapsedTime = 244f; // 4s decimated span
+            var uSnap0 = f0.Units[0];
+            var uSnap1 = f1.Units[0];
+            uSnap1.X = uSnap0.X + 600f; // 150 px/s * 4s = 600px (>320px!)
+            var longRep = new MatchReplayData { Header = new ReplayHeader { DurationSec = 244f } };
+            longRep.Frames.Add(f0);
+            longRep.Frames.Add(f1);
+            var player = new ReplayPlayer(longRep);
+            player.Seek(242f, lw);
+            var interpU = lw.GetUnit(uSnap0.Id)!;
+            Assert(MathF.Abs(interpU.Position.X - (uSnap0.X + 300f)) < 2f,
+                $"Decimated 4s keyframe must interpolate fast unit smoothly to midpoint ({uSnap0.X + 300f:F0}), got {interpU.Position.X:F0}.");
+
+            // 5. Map Editor 2.0: StampObjective rejects non-walkable/spawn tiles, Paint/Undo/Redo/Load rebuild Elevation, and CanPaintTileBrushChange prevents no-op undo
+            var map = new WorldMap(64, 48);
+            map.GenerateSkirmishMap(4311, MapPreset.TwinFords);
+            Assert(!map.StampObjective(map.PlayerKeepTile.X, map.PlayerKeepTile.Y, 0),
+                "StampObjective must reject protected Keep spawn tiles.");
+            // Paint Water tile & reject stamping on it, while checking Elevation rebuilds to 0
+            int tx = 32, ty = 12;
+            Assert(map.CanPaintTileBrushChange(tx, ty, TileKind.Water, 0), "Unpainted open tile should report paintable.");
+            map.PushEditorUndo();
+            Assert(map.PaintTileBrush(tx, ty, TileKind.Water, 0), "Paint Water should succeed.");
+            Assert(map.Elevation[map.Index(tx, ty)] == 0, "Painting Water must rebuild Elevation lowland (0).");
+            Assert(!map.StampObjective(tx, ty, 2), "StampObjective must reject Water tiles.");
+            Assert(!map.CanPaintTileBrushChange(tx, ty, TileKind.Water, 0), "Already-Water tile must report no-op to protect Undo/Redo.");
+            Assert(map.UndoEditorStroke(), "Undo should restore tile and rebuild Elevation.");
+            Assert(map.GetTile(tx, ty) != TileKind.Water, "Undo must revert Water tile.");
+            Assert(map.RedoEditorStroke() && map.GetTile(tx, ty) == TileKind.Water && map.Elevation[map.Index(tx, ty)] == 0,
+                "Redo must restore Water tile and rebuild Elevation.");
+
+            // 6. Static UI/Main guards: Bridge/Cliff/Lava brushes, ClearMapEditorCodeFocus, and LAN lobby disconnect cleanup
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(hud.Contains("(\"BRIDGE\", TileKind.Bridge)") && hud.Contains("(\"CLIFF\", TileKind.Cliff)") && hud.Contains("(\"LAVA\", TileKind.Lava)")
+                && hud.Contains("public void ClearMapEditorCodeFocus()")
+                && main.Contains("_hud.ClearMapEditorCodeFocus();")
+                && main.Contains("Disconnected from LAN host.")
+                && main.Contains("_world.Map.CanPaintTileBrushChange("),
+                "Map Editor must expose Bridge/Cliff/Lava brushes, release code-box focus on paint, avoid no-op Undo, and LAN lobby must clean up on Host disconnect.");
         }
     }
 }

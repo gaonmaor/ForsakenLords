@@ -469,6 +469,7 @@ namespace ForsakenLords.Core
                     w.WriteNumber("tal1", (int)u.TalentTier1);
                     w.WriteNumber("tal2", (int)u.TalentTier2);
                     w.WriteBoolean("vorb", u.HasVenomOrb);
+                    if (u.IsCustomScaledBoss) w.WriteBoolean("csb", true);
                     if (u.BonusTomeHp > 0f) w.WriteNumber("bth", u.BonusTomeHp);
                     if (u.BonusTomeDamage > 0f) w.WriteNumber("btd", u.BonusTomeDamage);
                     if (u.BonusTomeArmor > 0f) w.WriteNumber("bta", u.BonusTomeArmor);
@@ -997,6 +998,7 @@ namespace ForsakenLords.Core
                         TalentTier1 = ue.TryGetProperty("tal1", out var t1El) ? (HeroTalent)t1El.GetInt32() : HeroTalent.None,
                         TalentTier2 = ue.TryGetProperty("tal2", out var t2El) ? (HeroTalent)t2El.GetInt32() : HeroTalent.None,
                         HasVenomOrb = ue.TryGetProperty("vorb", out var vbEl) && vbEl.GetBoolean(),
+                        IsCustomScaledBoss = ue.TryGetProperty("csb", out var csbEl) && csbEl.GetBoolean(),
                         BonusTomeHp = ue.TryGetProperty("bth", out var bthEl) ? (float)bthEl.GetDouble() : 0f,
                         BonusTomeDamage = ue.TryGetProperty("btd", out var btdEl) ? (float)btdEl.GetDouble() : 0f,
                         BonusTomeArmor = ue.TryGetProperty("bta", out var btaEl) ? (float)btaEl.GetDouble() : 0f,

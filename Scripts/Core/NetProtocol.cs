@@ -1619,18 +1619,25 @@ namespace ForsakenLords.Core
                     w.Squads.Add(sq);
                 }
             }
+            bool sameBeaconCount = s.Beacons.Count == w.ControlBeacons.Count;
             for (int i = 0; i < s.Beacons.Count; i++)
             {
                 var sb = s.Beacons[i];
-                for (int j = 0; j < w.ControlBeacons.Count; j++)
+                ControlBeaconEntity? match = sameBeaconCount ? w.ControlBeacons[i] : null;
+                if (match == null)
                 {
-                    if (w.ControlBeacons[j].Id == sb.Id)
+                    for (int j = 0; j < w.ControlBeacons.Count; j++)
                     {
-                        w.ControlBeacons[j].Owner = (FactionId)sb.Owner;
-                        w.ControlBeacons[j].CapturingFaction = (FactionId)sb.CapturingFaction;
-                        w.ControlBeacons[j].CaptureProgress = sb.CaptureProgress;
-                        break;
+                        if (w.ControlBeacons[j].Id == sb.Id) { match = w.ControlBeacons[j]; break; }
                     }
+                    if (match == null && i < w.ControlBeacons.Count)
+                        match = w.ControlBeacons[i];
+                }
+                if (match != null)
+                {
+                    match.Owner = (FactionId)sb.Owner;
+                    match.CapturingFaction = (FactionId)sb.CapturingFaction;
+                    match.CaptureProgress = sb.CaptureProgress;
                 }
             }
             if (s.CreepNodes.Count > 0 || w.CreepNodes.Count > 0)
@@ -1725,14 +1732,18 @@ namespace ForsakenLords.Core
                         var sq = w.GetSquad(cmd.EntityId);
                         if (sq == null || sq.Faction != senderFaction) return false;
                         var orderType = (SquadOrderType)cmd.IntArg;
-                        if (orderType == SquadOrderType.AttackTarget && cmd.TargetId > 0)
+                        if (orderType == SquadOrderType.AttackTarget)
                         {
-                            var tb = w.GetBuilding(cmd.TargetId);
-                            if (tb != null && tb.IsAlive && tb.Faction != senderFaction)
-                                return w.IssueSquadAttackTarget(sq.Id, tb.Center, targetBuildingId: tb.Id);
-                            var tu = w.GetUnit(cmd.TargetId);
-                            if (tu != null && tu.IsAlive && tu.Faction != senderFaction)
-                                return w.IssueSquadAttackTarget(sq.Id, tu.Position, targetUnitId: tu.Id);
+                            if (cmd.TargetId > 0)
+                            {
+                                var tb = w.GetBuilding(cmd.TargetId);
+                                if (tb != null && tb.IsAlive && tb.Faction != senderFaction)
+                                    return w.IssueSquadAttackTarget(sq.Id, tb.Center, targetBuildingId: tb.Id);
+                                var tu = w.GetUnit(cmd.TargetId);
+                                if (tu != null && tu.IsAlive && tu.Faction != senderFaction)
+                                    return w.IssueSquadAttackTarget(sq.Id, tu.Position, targetUnitId: tu.Id);
+                            }
+                            return w.IssueSquadAttackTarget(sq.Id, new Vec2(cmd.X, cmd.Y));
                         }
                         return w.IssueSquadOrder(sq.Id, orderType, new Vec2(cmd.X, cmd.Y));
                     }

@@ -21,6 +21,7 @@ namespace ForsakenLords.Core
         public int Difficulty { get; set; } = 1;
         public int MissionId { get; set; }
         public bool IsSurvivalMode { get; set; }
+        public bool DisableEnemyAi { get; set; }
     }
 
     public sealed class ReplayBookmark
@@ -71,7 +72,8 @@ namespace ForsakenLords.Core
                     WinnerStatus = (int)world.Status,
                     Difficulty = (int)world.Difficulty,
                     MissionId = world.ActiveMissionId,
-                    IsSurvivalMode = world.IsSurvivalMode
+                    IsSurvivalMode = world.IsSurvivalMode,
+                    DisableEnemyAi = world.DisableEnemyAi
                 }
             };
             _sampleInterval = 1.0f;
@@ -169,6 +171,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("df", data.Header.Difficulty);
                 w.WriteNumber("mid", data.Header.MissionId);
                 w.WriteBoolean("srv", data.Header.IsSurvivalMode);
+                if (data.Header.DisableEnemyAi) w.WriteBoolean("noAi", true);
                 w.WriteEndObject();
 
                 w.WriteStartArray("bm");
@@ -259,7 +262,8 @@ namespace ForsakenLords.Core
                         WinnerStatus = h.GetProperty("w").GetInt32(),
                         Difficulty = h.TryGetProperty("df", out var dfp) ? dfp.GetInt32() : 1,
                         MissionId = h.TryGetProperty("mid", out var midp) ? midp.GetInt32() : 0,
-                        IsSurvivalMode = h.TryGetProperty("srv", out var srvp) && srvp.GetBoolean()
+                        IsSurvivalMode = h.TryGetProperty("srv", out var srvp) && srvp.GetBoolean(),
+                        DisableEnemyAi = h.TryGetProperty("noAi", out var noAiP) && noAiP.GetBoolean()
                     }
                 };
                 if (root.TryGetProperty("bm", out var bmEl) && bmEl.ValueKind == JsonValueKind.Array)
@@ -401,7 +405,8 @@ namespace ForsakenLords.Core
                             float dx = nb.X - ap.X;
                             float dy = nb.Y - ap.Y;
                             float d2 = dx * dx + dy * dy;
-                            if (d2 <= 320f * 320f)
+                            float maxInterpDist = MathF.Max(320f, span * 260f);
+                            if (d2 <= maxInterpDist * maxInterpDist)
                             {
                                 u.Position = new Vec2(ap.X + dx * frac, ap.Y + dy * frac);
                                 if (d2 > 1f)
