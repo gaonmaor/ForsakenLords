@@ -159,7 +159,7 @@ namespace ForsakenLords.Core
             HeroLineage.ApexBehemoth => "Apex Behemoth",
             HeroLineage.VenomMatriarch => "Venom Matriarch",
             HeroLineage.BroodSovereign => "Brood Sovereign",
-            HeroLineage.ElderCerebrate => "Elder Cerebrate",
+            HeroLineage.ElderCerebrate => "Elder Synapse",
             _ => lineage.ToString()
         };
 
@@ -181,7 +181,7 @@ namespace ForsakenLords.Core
                     ? Rank switch
                     {
                         OfficerRank.Lieutenant => "Brood Alpha ",
-                        OfficerRank.Commander => "Overlord ",
+                        OfficerRank.Commander => "Hive Marshal ",
                         _ => ""
                     }
                     : Rank switch

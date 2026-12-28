@@ -1935,7 +1935,8 @@ namespace ForsakenLords.UI
                 bool needsExtraTallPortraitDrawer = portraitPhone && (_activeTab == 1 || _activeTab == 2);
                 bool xenoCompactSixTab = portraitPhone && _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive && (_activeTab == 1 || _activeTab == 2);
                 bool needsTallPortraitDrawer = portraitPhone && ((_activeTab == 0 && visBld > 8) || _activeTab == 3);
-                _drawerPanel.OffsetTop = xenoCompactSixTab ? -204 : (needsExtraTallPortraitDrawer ? -278 : (needsTallPortraitDrawer ? -238 : -180));
+                bool landscapeCrownTrainDrawer = !portraitPhone && _activeTab == 1 && (_world == null || _world.GetFaction(LocalFaction).Race != RaceId.XenoHive);
+                _drawerPanel.OffsetTop = xenoCompactSixTab ? -204 : (needsExtraTallPortraitDrawer ? -278 : (needsTallPortraitDrawer ? -238 : (landscapeCrownTrainDrawer ? -192 : -180)));
                 _drawerPanel.OffsetBottom = -8;
                 // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
                 _contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;
@@ -3198,12 +3199,16 @@ namespace ForsakenLords.UI
             }
             else if (b.Type == BuildingType.Blacksmith)
             {
+                bool popFull = pfK.PopFree <= 0;
+                string pfTip = $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)";
                 if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Berserker))
-                    AddQuickPopupTile("Ironbreak", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre);
+                    AddQuickPopupTile("Ironbreak", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre, tooltip: GameCatalog.GetUnitTooltip(UnitType.Berserker));
                 if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Crossbowman))
-                    AddQuickPopupTile("Arbalest", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.Crossbowman.TrainCostTimber, GameCatalog.Crossbowman.TrainCostOre);
+                    AddQuickPopupTile("Arbalest", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.Crossbowman.TrainCostTimber, GameCatalog.Crossbowman.TrainCostOre, tooltip: GameCatalog.GetUnitTooltip(UnitType.Crossbowman));
                 if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Warlock))
-                    AddQuickPopupTile("Pyromancr", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
+                    AddQuickPopupTile("Pyromancr", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre, tooltip: GameCatalog.GetUnitTooltip(UnitType.Warlock));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Ballista))
+                    AddQuickPopupTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ballista));
             }
             else if (b.Type == BuildingType.SiegeWorkshop)
             {
@@ -3277,56 +3282,59 @@ namespace ForsakenLords.UI
                 AddQuickPopupTile("Broodlord", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Broodlord));
                 AddQuickPopupTile("Leviathan", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan));
             }
+            void AddQuickUpgradeTile(UpgradeKind uk, string shortLbl, Color accent)
+            {
+                int curLvl = pfK.GetUpgradeLevel(uk);
+                if (curLvl >= GameCatalog.GetMaxUpgradeLevel(uk) || !_world.IsUpgradeUnlockedInCampaign(LocalFaction, uk)) return;
+                var (ut, uo) = GameCatalog.GetUpgradeCost(uk, curLvl);
+                AddQuickPopupTile(shortLbl, SpriteVault.ForUpgrade(uk), accent, () => OnResearchUpgrade?.Invoke(uk), ut, uo, tooltip: GameCatalog.GetUpgradeTooltip(uk, curLvl, pfK.Race));
+            }
             switch (b.Type)
             {
+                case BuildingType.Barracks:
+                    AddQuickUpgradeTile(UpgradeKind.BattleTactics, "Drums", new Color(0.94f, 0.66f, 0.28f));
+                    break;
+                case BuildingType.Blacksmith:
+                    AddQuickUpgradeTile(UpgradeKind.Weapons, "Weapons", new Color(0.86f, 0.44f, 0.32f));
+                    AddQuickUpgradeTile(UpgradeKind.Armor, "Armor", new Color(0.46f, 0.74f, 0.94f));
+                    AddQuickUpgradeTile(UpgradeKind.SiegeEngineering, "Siege", new Color(0.88f, 0.62f, 0.30f));
+                    break;
+                case BuildingType.ArcaneSanctum:
+                    AddQuickUpgradeTile(UpgradeKind.ArcaneMastery, "Arcane", new Color(0.62f, 0.48f, 0.96f));
+                    break;
+                case BuildingType.Stables:
+                    AddQuickUpgradeTile(UpgradeKind.WarBarding, "Barding", new Color(0.56f, 0.78f, 0.96f));
+                    break;
+                case BuildingType.DragonRoost:
+                    AddQuickUpgradeTile(UpgradeKind.DragonfireScale, "Scales", new Color(0.96f, 0.48f, 0.24f));
+                    break;
                 case BuildingType.LumberMill:
-                    if (pfK.TimberAxesLevel < GameCatalog.MaxBuildingMagicLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.TimberAxes))
-                    {
-                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.TimberAxes, pfK.TimberAxesLevel);
-                        AddQuickPopupTile("Keen Axes", SpriteVault.IconUpgAxes ?? SpriteVault.IconTimber, new Color(0.44f, 0.78f, 0.46f), () => OnResearchUpgrade?.Invoke(UpgradeKind.TimberAxes), ut, uo, tooltip: "Keen Axes — +25% Timber & Ore harvest speed.");
-                    }
-                    if (pfK.MasonryUpgradeLevel < GameCatalog.MaxBuildingMagicLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.FortifiedMasonry))
-                    {
-                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.FortifiedMasonry, pfK.MasonryUpgradeLevel);
-                        AddQuickPopupTile("Masonry", SpriteVault.IconUpgMasonry ?? SpriteVault.IconStatArmor, new Color(0.56f, 0.72f, 0.88f), () => OnResearchUpgrade?.Invoke(UpgradeKind.FortifiedMasonry), ut, uo, tooltip: "Fortified Masonry — +25% building HP & Tower damage.");
-                    }
+                    AddQuickUpgradeTile(UpgradeKind.TimberAxes, "Keen Axes", new Color(0.44f, 0.78f, 0.46f));
+                    AddQuickUpgradeTile(UpgradeKind.FortifiedMasonry, "Masonry", new Color(0.56f, 0.72f, 0.88f));
                     break;
                 case BuildingType.AltarOfLords:
                     if (pfK.FallenHeroes.Count > 0)
                     {
                         var fh = pfK.FallenHeroes[0];
-                        AddQuickPopupTile("Revive", SpriteVault.IconRelicCrown, new Color(0.98f, 0.78f, 0.32f), () => OnReviveHero?.Invoke(0), 0, fh.ReviveCostOre, tooltip: $"Revive fallen Hero {fh.Name} (Lv.{fh.Level})");
+                        AddQuickPopupTile("Revive", SpriteVault.IconRelicCrown, new Color(0.98f, 0.78f, 0.32f), () => OnReviveHero?.Invoke(0), 0, fh.ReviveCostOre, tooltip: $"Revive fallen Hero {fh.Name} (Lv.{fh.Level} {UnitEntity.FormatHeroLineage(fh.Lineage)})");
                     }
-                    if (pfK.SanctuaryUpgradeLevel < GameCatalog.MaxBuildingMagicLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.SacredVigor))
-                    {
-                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.SacredVigor, pfK.SanctuaryUpgradeLevel);
-                        AddQuickPopupTile("Vigor", SpriteVault.IconUpgSanctuary ?? SpriteVault.IconStatMagic, new Color(0.86f, 0.68f, 0.96f), () => OnResearchUpgrade?.Invoke(UpgradeKind.SacredVigor), ut, uo, tooltip: "Sacred Vigor — faster Hero cooldowns, regen & XP.");
-                    }
-                    if (pfK.BattleTacticsLevel < GameCatalog.MaxBuildingMagicLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.BattleTactics))
-                    {
-                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.BattleTactics, pfK.BattleTacticsLevel);
-                        AddQuickPopupTile("Drums", SpriteVault.IconUpgTactics ?? SpriteVault.IconCmdCrown, new Color(0.94f, 0.66f, 0.28f), () => OnResearchUpgrade?.Invoke(UpgradeKind.BattleTactics), ut, uo, tooltip: "War Drums — wider officer auras & faster special skills.");
-                    }
+                    AddQuickUpgradeTile(UpgradeKind.SacredVigor, "Vigor", new Color(0.86f, 0.68f, 0.96f));
+                    break;
+                case BuildingType.SpawningPool:
+                    AddQuickUpgradeTile(UpgradeKind.BattleTactics, "Adrenal", new Color(0.84f, 0.42f, 0.94f));
                     break;
                 case BuildingType.EvoChamber:
-                    if (pfK.WeaponUpgradeLevel < GameCatalog.MaxUpgradeLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.Weapons))
-                    {
-                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.Weapons, pfK.WeaponUpgradeLevel);
-                        AddQuickPopupTile("Claws", SpriteVault.IconUpgWeapon, new Color(0.86f, 0.42f, 0.34f), () => OnResearchUpgrade?.Invoke(UpgradeKind.Weapons), ut, uo, tooltip: "Razor Carapace Weapons — +18% unit damage.");
-                    }
-                    if (pfK.ArmorUpgradeLevel < GameCatalog.MaxUpgradeLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.Armor))
-                    {
-                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.Armor, pfK.ArmorUpgradeLevel);
-                        AddQuickPopupTile("Carapace", SpriteVault.IconUpgArmor, new Color(0.46f, 0.84f, 0.56f), () => OnResearchUpgrade?.Invoke(UpgradeKind.Armor), ut, uo, tooltip: "Hardened Carapace — +2 armor to all units.");
-                    }
-                    if (pfK.MasonryUpgradeLevel < GameCatalog.MaxBuildingMagicLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.FortifiedMasonry))
-                    {
-                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.FortifiedMasonry, pfK.MasonryUpgradeLevel);
-                        AddQuickPopupTile("Chitin", SpriteVault.IconUpgMasonry ?? SpriteVault.IconStatArmor, new Color(0.68f, 0.44f, 0.88f), () => OnResearchUpgrade?.Invoke(UpgradeKind.FortifiedMasonry), ut, uo, tooltip: "Reinforced Chitin — +25% Hive structure HP & tower damage.");
-                    }
+                    AddQuickUpgradeTile(UpgradeKind.Weapons, "Claws", new Color(0.86f, 0.42f, 0.34f));
+                    AddQuickUpgradeTile(UpgradeKind.Armor, "Carapace", new Color(0.46f, 0.84f, 0.56f));
+                    AddQuickUpgradeTile(UpgradeKind.ArcaneMastery, "Acid", new Color(0.52f, 0.94f, 0.34f));
+                    AddQuickUpgradeTile(UpgradeKind.FortifiedMasonry, "Chitin", new Color(0.68f, 0.44f, 0.88f));
+                    AddQuickUpgradeTile(UpgradeKind.TimberAxes, "Harvest", new Color(0.44f, 0.82f, 0.48f));
+                    AddQuickUpgradeTile(UpgradeKind.SiegeEngineering, "Siege", new Color(0.86f, 0.54f, 0.32f));
+                    AddQuickUpgradeTile(UpgradeKind.SacredVigor, "Vigor", new Color(0.86f, 0.68f, 0.96f));
+                    AddQuickUpgradeTile(UpgradeKind.DragonfireScale, "Wings", new Color(0.76f, 0.44f, 0.96f));
                     break;
             }
-            if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Stables or BuildingType.SiegeWorkshop or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen)
+            if (b.SupportsRallyPoint)
                 AddQuickPopupTile("Rally", SpriteVault.IconCmdRally, new Color(0.92f, 0.74f, 0.30f), () => OnBeginSetRally?.Invoke(b.Id));
 
             if (_quickUnitGrid.GetChildCount() == 0)
@@ -4958,7 +4966,7 @@ namespace ForsakenLords.UI
                 _reviveCardSub.Visible = !phoneTech;
                 _reviveCardSub.AddThemeColorOverride("font_color", canRev ? new Color(1f, 0.88f, 0.42f) : new Color(1f, 0.46f, 0.40f));
                 _reviveCardBtn.Modulate = canRev ? new Color(1.06f, 0.96f, 0.78f) : new Color(0.68f, 0.62f, 0.62f);
-                _reviveCardBtn.TooltipText = $"Revive fallen Hero {fh.Name} (Lv.{fh.Level} {fh.Lineage}) keeping level & relics.";
+                _reviveCardBtn.TooltipText = $"Revive fallen Hero {fh.Name} (Lv.{fh.Level} {UnitEntity.FormatHeroLineage(fh.Lineage)}) keeping level & relics.";
             }
             else
             {
@@ -5790,7 +5798,7 @@ namespace ForsakenLords.UI
                         {
                             if (u.CanPromoteToLieutenant)
                             {
-                                var targetArch = GameCatalog.ResolveLieutenantArchetype(u.Disciplines);
+                                var targetArch = GameCatalog.ResolveLieutenantArchetype(u);
                                 string ltShort = targetArch switch
                                 {
                                     LieutenantArchetype.VanguardCaptain => "Marshal",
@@ -5905,12 +5913,16 @@ namespace ForsakenLords.UI
                         }
                         if (b.Type == BuildingType.Blacksmith)
                         {
+                            bool popFull = pf.PopFree <= 0;
+                            string pfTip = $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)";
                             if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Berserker))
                                 AddCmdTile("Ironbreaker", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.GetUnitTooltip(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre);
                             if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Crossbowman))
                                 AddCmdTile("Arbalest", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.GetUnitTooltip(UnitType.Crossbowman), GameCatalog.Crossbowman.TrainCostTimber, GameCatalog.Crossbowman.TrainCostOre);
                             if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Warlock))
                                 AddCmdTile("Pyromancer", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.GetUnitTooltip(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Ballista))
+                                AddCmdTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ballista), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre, dimmed: popFull);
                             AddUpgradeCmdTile(UpgradeKind.Weapons);
                             AddUpgradeCmdTile(UpgradeKind.Armor);
                             AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);
@@ -6045,6 +6057,7 @@ namespace ForsakenLords.UI
                             AddUpgradeCmdTile(UpgradeKind.TimberAxes);
                             AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);
                             AddUpgradeCmdTile(UpgradeKind.SacredVigor);
+                            AddUpgradeCmdTile(UpgradeKind.DragonfireScale);
                         }
                         else if (b.Type == BuildingType.ArcaneSanctum)
                             AddUpgradeCmdTile(UpgradeKind.ArcaneMastery);
@@ -6235,10 +6248,10 @@ namespace ForsakenLords.UI
                     ? "Counter Intel: Flying unit — immune to ground melee. Use Archers, Arbalests, Acid Spitters, or Brood Queens."
                     : aType switch
                     {
-                        ArmorType.Heavy => "Counter Intel: Heavy armor takes +35% bonus damage from Magic attacks (Sunpriests, Dawnblades, Pyromancers, Bio-Lords).",
-                        ArmorType.Light => "Counter Intel: Light armor takes +25% bonus damage from Normal melee attacks (Shieldguards, Scythelings, Knights).",
-                        ArmorType.Unarmored => "Counter Intel: Unarmored takes +30% bonus damage from Pierce attacks (Longbowmen, Acid Spitters, Watchtowers).",
-                        ArmorType.Fortified => "Counter Intel: Fortified armor takes +45% bonus damage from Siege weapons (Ballistas, Trebuchets, Ravagers).",
+                        ArmorType.Heavy => "Counter Intel: Heavy armor takes +25% bonus damage from Magic attacks (Sunpriests, Starweavers, Pyromancers, Synapse Lords).",
+                        ArmorType.Light => "Counter Intel: Light armor takes +25% bonus from Pierce & +15% from Normal attacks (Longbowmen, Shieldguards, Scythelings, Sunlances).",
+                        ArmorType.Unarmored => "Counter Intel: Unarmored takes +20% bonus damage from Pierce attacks (Longbowmen, Acid Spitters, Watchtowers).",
+                        ArmorType.Fortified => "Counter Intel: Fortified armor takes +35% bonus damage from Siege weapons (Ballistas, Trebuchets, Sappers, Bile Bombers, Hive Leviathans).",
                         _ => "Counter Intel: Hero armor resists generic bursts — focus fire with mixed damage or disable with slows/stuns."
                     };
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdAttack, counterShort, new Color(1f, 0.62f, 0.34f), counterTip));
@@ -6330,7 +6343,7 @@ namespace ForsakenLords.UI
         {
             if (u.CanAscendToHero && canAscendMore)
             {
-                AddCmdTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), $"Ascend veteran to {GameCatalog.LineageForUnit(u.Type)} Hero", 0, GameCatalog.HeroAscendCostOre);
+                AddCmdTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), $"Ascend veteran to {UnitEntity.FormatHeroLineage(GameCatalog.LineageForUnit(u.Type))} Hero", 0, GameCatalog.HeroAscendCostOre);
                 return;
             }
             if (!u.IsHeroAscendCandidate) return;
@@ -6518,7 +6531,7 @@ namespace ForsakenLords.UI
                     UnitType.Champion => "-> Archon",
                     UnitType.Warden => "-> Warden",
                     UnitType.Templar => "-> Dawnbld",
-                    UnitType.Spellbow => "-> Starfall",
+                    UnitType.Spellbow => "-> Starweaver",
                     _ => $"-> {nextSpec.Name}"
                 };
                 int uid = u.Id;
@@ -6535,9 +6548,11 @@ namespace ForsakenLords.UI
                 if (forge != null && specType.HasValue)
                 {
                     int uid = u.Id;
-                    AddCmdTile($"-> {GameCatalog.GetUnit(specType.Value).Name}", SpriteVault.ForUnitType(specType.Value), new Color(0.88f, 0.52f, 0.28f),
+                    var fSpec = GameCatalog.GetUnit(specType.Value);
+                    AddCmdTile($"-> {fSpec.Name}", SpriteVault.ForUnitType(specType.Value), new Color(0.88f, 0.52f, 0.28f),
                         () => OnSendUnitToBuilding?.Invoke(uid, BuildingType.Blacksmith),
-                        $"Forge-train at Blacksmith -> {GameCatalog.GetUnit(specType.Value).Name}");
+                        $"Forge-train at Blacksmith -> {fSpec.Name}\n{GameCatalog.GetUnitTooltip(specType.Value)}",
+                        fSpec.TrainCostTimber, fSpec.TrainCostOre);
                 }
             }
             if (GameCatalog.CanMountAtStables(u))
@@ -6547,9 +6562,11 @@ namespace ForsakenLords.UI
                 if (stables != null && mounted.HasValue)
                 {
                     int uid = u.Id;
+                    var mSpec = GameCatalog.GetUnit(mounted.Value);
                     AddCmdTile("-> Stables", SpriteVault.ForUnitType(mounted.Value), new Color(0.46f, 0.72f, 0.96f),
                         () => OnSendUnitToBuilding?.Invoke(uid, BuildingType.Stables),
-                        $"Mount at Warhorse Stables -> {GameCatalog.GetUnit(mounted.Value).Name}");
+                        $"Mount at Warhorse Stables -> {mSpec.Name}\n{GameCatalog.GetUnitTooltip(mounted.Value)}",
+                        mSpec.TrainCostTimber, mSpec.TrainCostOre);
                 }
             }
         }
@@ -6991,7 +7008,7 @@ namespace ForsakenLords.UI
             _idleBtn = MakeButton("IDLE ×0", new Color(0.82f, 0.54f, 0.12f), 44, 11, SpriteVault.UnitPeasant ?? SpriteVault.IconTimber, 18);
             _idleBtn.Visible = false;
             _idleBtn.CustomMinimumSize = new Vector2(88, 44);
-            _idleBtn.TooltipText = "Lazy Peasants/Drones — Click or press [.] / [Tab] to find";
+            _idleBtn.TooltipText = "Lazy Peasants/Drones — Click or press [.] to cycle idle workers";
             _idleBtn.Pressed += () => OnCycleIdleWorker?.Invoke();
             var icCenter = _idleBtn.GetChildCount() > 0 ? _idleBtn.GetChild(0) : null;
             if (icCenter != null && icCenter.GetChildCount() > 0)
@@ -7927,7 +7944,7 @@ namespace ForsakenLords.UI
                 {
                     var fh = p.FallenHeroes[0];
                     bool canRev = hasAltar && p.Ore >= fh.ReviveCostOre;
-                    _techDetailTitle.Text = $"Revive {fh.Name} (Lv.{fh.Level} {fh.Lineage})  •  {fh.ReviveCostOre} Ore";
+                    _techDetailTitle.Text = $"Revive {fh.Name} (Lv.{fh.Level} {UnitEntity.FormatHeroLineage(fh.Lineage)})  •  {fh.ReviveCostOre} Ore";
                     _techDetailEffect.Text = "Restores fallen Hero keeping level, XP & Relics.";
                     _techDetailActionBtn.Text = hasAltar ? "REVIVE" : (p.Race == RaceId.XenoHive ? "NEED LAIR" : "NEED ALTAR");
                     _techDetailActionBtn.Disabled = !canRev;
@@ -10076,7 +10093,7 @@ namespace ForsakenLords.UI
                     BgColor = new Color(0.055f, 0.025f, 0.078f, 0.98f)
                 };
                 Color bio = new(0.76f, 0.44f, 0.98f), acid = new(0.46f, 0.96f, 0.48f), apex = new(1f, 0.40f, 0.56f);
-                tree.Nodes.Add(new TechNode { Label = "OVERHIVE", SubLabel = "Drone • Larva ×2", CostText = "Base / Lair -> Apex", Pos = new(108, 178), Icon = SpriteVault.BldXenoOverhiveT2 ?? SpriteVault.BldXenoOverhive, Accent = bio, Detail = "Overhive (T1) -> Lair (T2) -> Apex Overhive (T3). Spawns Drones with Larva speed boost, spreads Bio-Creep & ascends Xeno Heroes." });
+                tree.Nodes.Add(new TechNode { Label = "OVERHIVE", SubLabel = "Drone • Larva ×2", CostTimber = GameCatalog.Overhive.CostTimber, CostOre = GameCatalog.Overhive.CostOre, CostText = "Base / Lair -> Apex", Pos = new(108, 178), Icon = SpriteVault.BldXenoOverhiveT2 ?? SpriteVault.BldXenoOverhive, Accent = bio, Detail = "Overhive (T1) -> Lair (T2) -> Apex Overhive (T3). Spawns Drones with Larva speed boost, spreads Bio-Creep & ascends Xeno Heroes." });
                 tree.Nodes.Add(new TechNode { Label = "BROOD PIT", SubLabel = $"+{GameCatalog.BroodPit.PopBonus} Pop • Creep", CostTimber = GameCatalog.BroodPit.CostTimber, CostOre = GameCatalog.BroodPit.CostOre, Pos = new(324, 68), Icon = SpriteVault.BldXenoBroodPit, Accent = bio, Detail = $"Brood Pit — Drone morphs permanently into a living sac adding +{GameCatalog.BroodPit.PopBonus} Population cap and pulsing Bio-Creep." });
                 tree.Nodes.Add(new TechNode { Label = "SPAWNING POOL", SubLabel = "Scythe • Stinger", CostTimber = GameCatalog.SpawningPool.CostTimber, CostOre = GameCatalog.SpawningPool.CostOre, Pos = new(324, 152), Icon = SpriteVault.BldXenoSpawningPool, Accent = acid, Detail = "Spawning Pool — Hatches swift Scythelings, Bile Bombers (3× structure detonation), Ravagers & Lair T2 Void Stinger Chaos assassins." });
                 tree.Nodes.Add(new TechNode { Label = "SPORE NEST", SubLabel = "Spitter • Lurker", CostTimber = GameCatalog.SporeNest.CostTimber, CostOre = GameCatalog.SporeNest.CostOre, Pos = new(324, 238), Icon = SpriteVault.BldXenoSporeNest, Accent = acid, Detail = "Spore Nest — Hatches anti-air Acid Spitters and Tier 2 ambushing Spore Lurkers ([B] Burrow)." });
@@ -10086,7 +10103,7 @@ namespace ForsakenLords.UI
                 tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesper • Stinger", CostTimber = GameCatalog.BioSpire.CostTimber, CostOre = GameCatalog.BioSpire.CostOre, Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Lair T2) — Hatches flying Vesperwings (bouncing Bio-Glaive) & swift Void Stinger Chaos backline assassins." });
                 tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Brood • Lev", CostTimber = GameCatalog.AbyssalDen.CostTimber, CostOre = GameCatalog.AbyssalDen.CostOre, Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Lair T2) — Hatches Brood Queens, flying Spore Broodlords (spawn Scythelings!) & colossal Hive Leviathans." });
 
-                tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(3,6),(2,7),(2,8) });
+                tree.Edges.AddRange(new[] { (0,1),(0,2),(0,5),(2,3),(2,4),(3,6),(2,7),(2,8) });
                 var detailLbl = new Label { Text = _xenoTechSelectedDetail, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 detailLbl.AddThemeFontOverride("font", _fontBold); detailLbl.AddThemeFontSizeOverride("font_size", 12); detailLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.96f, 0.60f));
                 tree.OnSelectDetail += msg => { _xenoTechSelectedDetail = msg; detailLbl.Text = msg; };
@@ -10106,11 +10123,12 @@ namespace ForsakenLords.UI
                 ruleCard.AddChild(rl);
                 _loreContentBox.AddChild(ruleCard);
 
-                // Visual 3x2 Xeno Specialist Mutations Matrix (matching Iron Crown Dojo Matrix)
-                var xMatTitle = new Label { Text = "XENO SPECIALIST MUTATIONS & APEX STRAINS" };
+                // Visual Xeno Specialist Mutations Matrix (responsive columns matching Iron Crown Dojo Matrix)
+                var xMatTitle = new Label { Text = "XENO SPECIALIST MUTATIONS & APEX STRAINS", AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 xMatTitle.AddThemeFontOverride("font", _fontBold); xMatTitle.AddThemeFontSizeOverride("font_size", 11); xMatTitle.AddThemeColorOverride("font_color", new Color(0.78f, 0.54f, 1f));
                 _loreContentBox.AddChild(xMatTitle);
-                var xGrid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                int xCols = vpSz.X < 520f ? 1 : (vpSz.X < 880f ? 2 : 3);
+                var xGrid = new GridContainer { Columns = xCols, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 xGrid.AddThemeConstantOverride("h_separation", 6); xGrid.AddThemeConstantOverride("v_separation", 6);
                 (string formula, string result, UnitType ut)[] xMutations =
                 {
@@ -10118,8 +10136,8 @@ namespace ForsakenLords.UI
                     ("Spore Nest (T2)", "Spore Lurker ([B] Burrow)", UnitType.SporeLurker),
                     ("Spawning Pool", "Bile Bomber (3× Siege)", UnitType.BileBomber),
                     ("Bio-Spire (Lair T2)", "Vesperwing (Bio-Glaive)", UnitType.Mutalisk),
-                    ("Abyssal Den (T3)", "Spore Broodlord (Siege Air)", UnitType.Broodlord),
-                    ("Abyssal Den (T3)", "Hive Leviathan (Behemoth)", UnitType.HiveLeviathan)
+                    ("Abyssal Den (Lair T2)", "Spore Broodlord (Siege Air)", UnitType.Broodlord),
+                    ("Abyssal Den (Lair T2)", "Hive Leviathan (Behemoth)", UnitType.HiveLeviathan)
                 };
                 foreach (var (fm, rs, ut) in xMutations)
                 {
@@ -10129,8 +10147,8 @@ namespace ForsakenLords.UI
                     var ic = SpriteVault.ForUnitPortrait(ut) ?? SpriteVault.ForUnitType(ut);
                     if (ic != null) rr.AddChild(new TextureRect { Texture = ic, CustomMinimumSize = new Vector2(36, 36), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
                     var vc = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                    var fl = new Label { Text = fm }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.78f, 0.92f, 0.72f));
-                    var rLbl = new Label { Text = rs }; rLbl.AddThemeFontOverride("font", _fontBold); rLbl.AddThemeFontSizeOverride("font_size", 11); rLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.72f, 1f));
+                    var fl = new Label { Text = fm, AutowrapMode = TextServer.AutowrapMode.WordSmart }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.78f, 0.92f, 0.72f));
+                    var rLbl = new Label { Text = rs, AutowrapMode = TextServer.AutowrapMode.WordSmart }; rLbl.AddThemeFontOverride("font", _fontBold); rLbl.AddThemeFontSizeOverride("font_size", 11); rLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.72f, 1f));
                     vc.AddChild(fl); vc.AddChild(rLbl); rr.AddChild(vc); cc.AddChild(rr); xGrid.AddChild(cc);
                 }
                 _loreContentBox.AddChild(xGrid);
@@ -10138,8 +10156,10 @@ namespace ForsakenLords.UI
             else if (_activeLoreTab == 3) // 39-UNIT FILTERABLE BESTIARY WITH STAT BARS & COUNTERS
             {
                 _activeLoreVoiceId = "lore_caldera_finale";
-                var filterRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-                filterRow.AddThemeConstantOverride("separation", 8);
+                Vector2 bVpSz = GetViewport().GetVisibleRect().Size;
+                var filterRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                filterRow.AddThemeConstantOverride("h_separation", 8);
+                filterRow.AddThemeConstantOverride("v_separation", 6);
                 int totCnt = 0, crownCnt = 0, xenoCnt = 0, bossCnt = 0;
                 foreach (UnitType cu in Enum.GetValues<UnitType>())
                 {
@@ -10151,11 +10171,12 @@ namespace ForsakenLords.UI
                     else crownCnt++;
                 }
                 string[] fNames = { $"ALL ({totCnt})", $"IRON CROWN ({crownCnt})", $"XENO HIVE ({xenoCnt})", $"BOSSES ({bossCnt})" };
+                float fBtnW = bVpSz.X < 520f ? 124f : 146f;
                 for (int fi = 0; fi < 4; fi++)
                 {
                     int idx = fi;
-                    var fb = MakeButton(fNames[fi], fi == 2 ? new Color(0.46f, 0.24f, 0.56f) : (fi == 3 ? new Color(0.62f, 0.28f, 0.24f) : new Color(0.28f, 0.40f, 0.58f)), 44, 11);
-                    fb.CustomMinimumSize = new Vector2(146, 44);
+                    var fb = MakeButton(fNames[fi], fi == 2 ? new Color(0.46f, 0.24f, 0.56f) : (fi == 3 ? new Color(0.62f, 0.28f, 0.24f) : new Color(0.28f, 0.40f, 0.58f)), 44, bVpSz.X < 520f ? 10 : 11);
+                    fb.CustomMinimumSize = new Vector2(fBtnW, 44);
                     ApplyToggleStyle(fb, fi == 2 ? new Color(0.46f, 0.24f, 0.56f) : (fi == 3 ? new Color(0.62f, 0.28f, 0.24f) : new Color(0.28f, 0.40f, 0.58f)), _manualBestiaryFilter == fi);
                     fb.Pressed += () => { _manualBestiaryFilter = idx; PopulateLoreCodex(); };
                     filterRow.AddChild(fb);
@@ -10225,7 +10246,8 @@ namespace ForsakenLords.UI
                 var shTitle = new Label { Text = "NEUTRAL SHRINES & WAYFARER MERCHANT" };
                 shTitle.AddThemeFontOverride("font", _fontBold); shTitle.AddThemeFontSizeOverride("font_size", 11); shTitle.AddThemeColorOverride("font_color", new Color(0.56f, 0.92f, 1f));
                 _loreContentBox.AddChild(shTitle);
-                var shRow = new HBoxContainer(); shRow.AddThemeConstantOverride("separation", 8);
+                var shRow = new GridContainer { Columns = manualCols == 1 ? 1 : 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                shRow.AddThemeConstantOverride("h_separation", 8); shRow.AddThemeConstantOverride("v_separation", 8);
                 (string name, string desc, Color sc)[] shrines =
                 {
                     ("Healing Fountain", "Gentle silver spring restoring +9 HP/s to any friendly or rival unit standing inside its ring.", new Color(0.32f, 0.86f, 1f)),
@@ -10246,7 +10268,7 @@ namespace ForsakenLords.UI
                 var itTitle = new Label { Text = "ALL 16 WORLD RELICS, TOMES & SCROLLS" };
                 itTitle.AddThemeFontOverride("font", _fontBold); itTitle.AddThemeFontSizeOverride("font_size", 11); itTitle.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.40f));
                 _loreContentBox.AddChild(itTitle);
-                var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                var grid = new GridContainer { Columns = manualCols, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8);
                 foreach (var r in LoreCatalog.Relics)
                 {

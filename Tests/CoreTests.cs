@@ -510,6 +510,7 @@ namespace ForsakenLords.Tests
             Run("v1.65.0 Wave-39A: Pure Enemy Relic guards (zero t=0 infighting), full-map Keep recall, non-blocking mid-cutscenes, live SlayBoss tracking, clickable Mission Pill & Survival wave preview/early-call", TestV165Wave39ACampaignRelicGuardsStoryBeatsSideQuestAndSurvival2);
             Run("v1.65.0 Wave-39B: Worker walk/build pose fix, 4-tier distinct Hero auras on all Heroes, shader double-inversion fix, Hybrid slash & flyer hover, Unshaded Night VFX, Caldera roads/Night lava/SunkenCitadel & Dreadlord corpse", TestV165Wave39BVisualCraftHeroAurasShadersWeatherAndZeroGc);
             Run("v1.65.0 Wave-40A: Worker fallback stability & reachable-only resources, A* congestion/LOS, tangential separation, melee surround & Siege Hold, Dojo ManualGuardPos/64px entry & river-safe group formation", TestV165Wave40APathingMeleeSurroundDojoAndWorkerGathering);
+            Run("v1.65.0 Wave-40B: Xeno name purity (Elder Synapse/Hive Marshal), Counter-Intel/LoreCatalog parity, Quick Menu/Dock parity (Ballista/EvoChamber/Rally/live tooltips), mounted promotion & responsive Codex", TestV165Wave40BUiCodexTooltipsQuickMenuAndNamePurity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9274,7 +9275,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("_replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 120, 44);")
                 && hud.Contains("_techDetailActionBtn.CustomMinimumSize = new Vector2(96, 44);")
-                && hud.Contains("fb.CustomMinimumSize = new Vector2(146, 44);")
+                && hud.Contains("fb.CustomMinimumSize = new Vector2(fBtnW, 44);")
                 && hud.Contains("hear.CustomMinimumSize = new Vector2(88, 44);")
                 && hud.Contains("hear.CustomMinimumSize = new Vector2(120, 44);")
                 && hud.Contains("CustomMinimumSize = new Vector2(96, 44) };")
@@ -10467,8 +10468,8 @@ namespace ForsakenLords.Tests
             Assert(sq.Name.StartsWith("Brood "), $"Xeno company must be named 'Brood #', got '{sq.Name}'.");
             Assert(rav.DisplayName.StartsWith("Brood Alpha "), $"Xeno Lt must use alien title 'Brood Alpha', got '{rav.DisplayName}'.");
             Assert(UnitEntity.FormatHeroLineage(HeroLineage.ApexBehemoth) == "Apex Behemoth"
-                && UnitEntity.FormatHeroLineage(HeroLineage.ElderCerebrate) == "Elder Cerebrate",
-                "Hero lineage names must be cleanly spaced.");
+                && UnitEntity.FormatHeroLineage(HeroLineage.ElderCerebrate) == "Elder Synapse",
+                "Hero lineage names must be cleanly spaced and franchise-pure.");
 
             // 4. Static checks across Audio, Renderer, Main & HUD
             string root = FindRepoRoot()!;
@@ -11690,6 +11691,56 @@ namespace ForsakenLords.Tests
                 if (fu != null && fu.IsAlive && Vec2.Distance(fu.Position, target.Position) <= fu.Spec.AttackRange + target.Spec.Radius + 24f) engaged++;
             }
             Assert(engaged >= 5 && target.Hp < 3820f, $"At least 5/6 melee warriors must surround & deal collective damage (engaged={engaged}/6, remaining HP={target.Hp:F0}).");
+        }
+
+        private static void TestV165Wave40BUiCodexTooltipsQuickMenuAndNamePurity()
+        {
+            // 1. Xeno Name Purity: Elder Synapse & Hive Marshal (no third-party franchise terms)
+            Assert(UnitEntity.FormatHeroLineage(HeroLineage.ElderCerebrate) == "Elder Synapse",
+                "ElderCerebrate display lineage must be 'Elder Synapse'.");
+            var w = new SimulationWorld(16546, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown, disableEnemyAi: true);
+            var ov = w.GetKeep(FactionId.Player)!;
+            var rav = w.SpawnUnit(FactionId.Player, UnitType.Ravager, ov.Center + new Vec2(120f, 0f));
+            rav.Rank = OfficerRank.Commander;
+            Assert(rav.DisplayName.StartsWith("Hive Marshal "), $"Xeno Commander title must be 'Hive Marshal ', got '{rav.DisplayName}'.");
+            Assert(!rav.DisplayName.Contains("Overlord", StringComparison.OrdinalIgnoreCase), "Xeno Commander must not use franchise term 'Overlord'.");
+
+            // 2. LoreCatalog parity: Survival Wave 2/5/8 & Templar Holy Smite
+            bool hasSurv258 = false;
+            for (int i = 0; i < LoreCatalog.HowToPlayCards.Length; i++)
+                if (LoreCatalog.HowToPlayCards[i].Controls.Contains("Wave 2/5/8")) hasSurv258 = true;
+            Assert(hasSurv258, "LoreCatalog Survival guide must match actual Wave 2/5/8 Blessing draft cadence.");
+            var tempInfo = LoreCatalog.GetUnitTacticalInfo(UnitType.Templar);
+            Assert(tempInfo.AbilityNote.Contains("Holy Smite"), $"Dawnblade/Templar manual entry must say 'Holy Smite', got '{tempInfo.AbilityNote}'.");
+
+            // 3. Static guards in RtsHud.cs for all Wave 40B UI, Quick Menu, Tooltip, Promotion & Codex fixes
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("UnitEntity.FormatHeroLineage(fh.Lineage)")
+                && hud.Contains("UnitEntity.FormatHeroLineage(GameCatalog.LineageForUnit(u.Type))"),
+                "RtsHud must format all Hero lineages via UnitEntity.FormatHeroLineage.");
+            Assert(hud.Contains("Heavy armor takes +25% bonus damage from Magic")
+                && hud.Contains("Light armor takes +25% bonus from Pierce & +15% from Normal")
+                && hud.Contains("Unarmored takes +20% bonus damage from Pierce")
+                && hud.Contains("Fortified armor takes +35% bonus damage from Siege"),
+                "Counter-Intel tooltips must match live GameCatalog.GetDamageArmorMultiplier values.");
+            Assert(hud.Contains("void AddQuickUpgradeTile(UpgradeKind uk")
+                && hud.Contains("GameCatalog.GetUpgradeTooltip(uk, curLvl, pfK.Race)")
+                && hud.Contains("if (b.SupportsRallyPoint)")
+                && hud.Contains("AddUpgradeCmdTile(UpgradeKind.DragonfireScale);"),
+                "Building Quick Menus & Dock must share live GameCatalog upgrade tooltips, SupportsRallyPoint & EvoChamber DragonfireScale.");
+            Assert(hud.Contains("var targetArch = GameCatalog.ResolveLieutenantArchetype(u);")
+                && !hud.Contains("UnitType.Spellbow => \"-> Starfall\"")
+                && hud.Contains("fSpec.TrainCostTimber, fSpec.TrainCostOre")
+                && hud.Contains("mSpec.TrainCostTimber, mSpec.TrainCostOre"),
+                "Mounted promotion must resolve Stormrider via unit overload, Spellbow must say Starweaver, and Forge/Stables Dojo tiles must show costs.");
+            Assert(hud.Contains("tree.Edges.AddRange(new[] { (0,1),(0,2),(0,5),(2,3),(2,4),(3,6),(2,7),(2,8) });")
+                && hud.Contains("Abyssal Den (Lair T2)")
+                && hud.Contains("var filterRow = new HFlowContainer")
+                && hud.Contains("var shRow = new GridContainer { Columns = manualCols == 1 ? 1 : 3")
+                && hud.Contains("landscapeCrownTrainDrawer ? -192 : -180")
+                && hud.Contains("Click or press [.] to cycle idle workers"),
+                "Xeno Tech Tree DAG, responsive Portrait Codex, landscape TRAIN drawer height & Idle worker tooltip must be wired.");
         }
     }
 }
