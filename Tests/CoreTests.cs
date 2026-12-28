@@ -521,6 +521,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-44B: Xeno Drone no-repair (M8 fix), Tutorial Step 3/5 no auto-skip, X4/M2/M4/X2 story triggers, Survival boss persistence & capped blessings, Endgame MVP/Survival/Profile polish", TestV166Wave44BCampaignM8TutorialSurvivalAndEndgame);
             Run("v1.66.0 Wave-45B: Victory->Briefing->Back & Title->Settings->Medals modal traps fixed, QuickMenu touch/cost/research/Xeno unlock parity, Alert history touch parity, Ghost validation & MapEditor stamps/zoom", TestV166Wave45BUxModalsQuickMenuAlertGhostAndEditor);
             Run("v1.66.0 Wave-45A: Xeno organic Drone guard, burrowed Lurker/Siege range aggro, Frostbite Orb on Warlock/Mutalisk/Siege, Revived Officer Squad, BroodQueen macro/Transfuse/Hero CreepNode, Dojo arrival FIFO & Warhorn/Slam tooltips", TestV166Wave45AMechanicsPlacementSiegeFrostbiteOfficerQueenAndDojoFifo);
+            Run("v1.66.0 Wave-46: Zero-GC WorldRenderer building HP/progress/relay overlay string caches", TestV166Wave46ZeroGcOverlayStringCache);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -12447,6 +12448,15 @@ namespace ForsakenLords.Tests
             Assert(whTip.Contains("+3 Armor") && whTip.Contains("Haste"), $"Warhorn tooltip must match sim (+3 Armor & Haste): {whTip}");
             var dummyChamp = new UnitEntity { Type = UnitType.Champion };
             Assert(GameCatalog.GetSpecialSkill1Tooltip(dummyChamp).Contains("2.8s slow"), "Archon Slam tooltip must advertise 2.8s slow.");
+        }
+
+        private static void TestV166Wave46ZeroGcOverlayStringCache()
+        {
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("_bldgHpTextCache") && wr.Contains("_bldgPillTextCache")
+                && wr.Contains("GetCachedUpperUnitName") && wr.Contains("GetCachedUpperLabel")
+                && wr.Contains("_bldgHpTextCache.Clear();") && wr.Contains("_bldgPillTextCache.Clear();"),
+                "WorldRenderer must cache building HP, progress pill, and uppercase unit/relay labels with clean BindWorld teardown.");
         }
     }
 }

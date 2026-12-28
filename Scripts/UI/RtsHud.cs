@@ -7611,7 +7611,7 @@ namespace ForsakenLords.UI
             edCopy.Pressed += () => OnMapEditorCopyCode?.Invoke();
             var edLoad = MakeButton("LOAD", new Color(0.68f, 0.54f, 0.28f), 44, 11); edLoad.CustomMinimumSize = new Vector2(54, 44);
             edLoad.Pressed += () => OnMapEditorLoadCode?.Invoke(_editorCodeEdit.Text);
-            var edPlay = MakeButton("PLAY", new Color(0.28f, 0.64f, 0.34f), 44, 12); edPlay.CustomMinimumSize = new Vector2(68, 44);
+            var edPlay = MakeButton("PLAY MAP", new Color(0.28f, 0.64f, 0.34f), 44, 11); edPlay.CustomMinimumSize = new Vector2(88, 44);
             edPlay.TooltipText = "Validate and play this custom map";
             edPlay.Pressed += () => OnMapEditorPlay?.Invoke(_editorCodeEdit.Text);
             var edBack = MakeButton("BACK", new Color(0.62f, 0.34f, 0.32f), 44, 11); edBack.CustomMinimumSize = new Vector2(56, 44);

@@ -242,6 +242,30 @@ namespace ForsakenLords.Rendering
         private readonly List<int> _staleIds = new();
         private readonly HashSet<int> _seenUnitIds = new();
         private readonly List<Vector2> _placedLabels = new(16);
+        private readonly Dictionary<int, (int Key, string Text)> _bldgHpTextCache = new();
+        private readonly Dictionary<int, (int Key, string Text)> _bldgPillTextCache = new();
+        private static readonly Dictionary<UnitType, string> _upperUnitNameCache = new();
+        private static readonly Dictionary<string, string> _upperLabelCache = new(StringComparer.Ordinal);
+
+        private static string GetCachedUpperUnitName(UnitType ut, bool truncate13 = false)
+        {
+            if (!_upperUnitNameCache.TryGetValue(ut, out var s))
+            {
+                s = ut == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(ut).Name.ToUpperInvariant();
+                _upperUnitNameCache[ut] = s;
+            }
+            return (truncate13 && s.Length > 13) ? s.Substring(0, 13) : s;
+        }
+
+        private static string GetCachedUpperLabel(string raw)
+        {
+            if (!_upperLabelCache.TryGetValue(raw, out var s))
+            {
+                s = raw.ToUpperInvariant();
+                if (_upperLabelCache.Count < 128) _upperLabelCache[raw] = s;
+            }
+            return s;
+        }
 
         // Pre-cached StringName uniform keys (zero per-frame C#->C++ StringName allocations)
         private static readonly StringName SnTime = new("u_time");
@@ -464,6 +488,8 @@ namespace ForsakenLords.Rendering
             SelectedBuildingId = -1;
             SelectedSquadId = -1;
             SelectedUnitIds.Clear();
+            _bldgHpTextCache.Clear();
+            _bldgPillTextCache.Clear();
             _floats.Clear();
             _particles.Clear();
             _spellRings.Clear();
@@ -3612,7 +3638,7 @@ namespace ForsakenLords.Rendering
                 }
                 if (_fontBold != null)
                 {
-                    string lbl = cb.Owner == LocalFaction ? "RELAY [+8 Ore / +5 Timb]" : (cb.Owner != FactionId.Neutral ? "HOSTILE RELAY" : cb.Label.ToUpperInvariant());
+                    string lbl = cb.Owner == LocalFaction ? "RELAY [+8 Ore / +5 Timb]" : (cb.Owner != FactionId.Neutral ? "HOSTILE RELAY" : GetCachedUpperLabel(cb.Label));
                     float lblX = cb.Owner == LocalFaction ? -74f : -50f;
                     ci.DrawString(_fontBold, bp + new Vector2(lblX, 36f), lbl, HorizontalAlignment.Left, -1, 12, new Color(baseCol.R, baseCol.G, baseCol.B, 0.95f));
                 }
@@ -5105,8 +5131,14 @@ namespace ForsakenLords.Rendering
                 ci.DrawRect(bar, borderCol, false, 1f);
                 if ((isSel || isDamaged) && _fontBold != null)
                 {
-                    string hpTxt = b.IsConstructed ? $"{(int)b.Hp}/{(int)b.MaxHp}" : $"{(b.Spec.IsOrganic ? "MORPH" : "BUILD")} {(int)(b.BuildRatio * 100)}%";
-                    ci.DrawString(_fontBold, new Vector2(bar.Position.X + 2f, bar.End.Y + 13f), hpTxt, HorizontalAlignment.Left, -1, 12,
+                    int hpKey = b.IsConstructed ? ((((int)b.Hp) << 16) ^ ((int)b.MaxHp) ^ 0x40000000) : (((int)(b.BuildRatio * 100)) | (b.Spec.IsOrganic ? 0x1000 : 0));
+                    if (!_bldgHpTextCache.TryGetValue(b.Id, out var hpEnt) || hpEnt.Key != hpKey)
+                    {
+                        string hpTxt = b.IsConstructed ? $"{(int)b.Hp}/{(int)b.MaxHp}" : $"{(b.Spec.IsOrganic ? "MORPH" : "BUILD")} {(int)(b.BuildRatio * 100)}%";
+                        hpEnt = (hpKey, hpTxt);
+                        _bldgHpTextCache[b.Id] = hpEnt;
+                    }
+                    ci.DrawString(_fontBold, new Vector2(bar.Position.X + 2f, bar.End.Y + 13f), hpEnt.Text, HorizontalAlignment.Left, -1, 12,
                         new Color(0.98f, 0.96f, 0.88f, 0.95f));
                 }
             }
@@ -5219,9 +5251,15 @@ namespace ForsakenLords.Rendering
                 }
                 if (!b.IsConstructed && b.BuildProgress > 0.01f)
                 {
-                    string lbl = b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
+                    int bPct = (int)(b.BuildRatio * 100);
+                    int pKey = (bPct << 1) | (b.Spec.IsOrganic ? 1 : 0);
+                    if (!_bldgPillTextCache.TryGetValue(b.Id * 8, out var bEnt) || bEnt.Key != pKey)
+                    {
+                        bEnt = (pKey, b.Spec.IsOrganic ? $"MORPHING {bPct}%" : $"BUILDING {bPct}%");
+                        _bldgPillTextCache[b.Id * 8] = bEnt;
+                    }
                     Color col = b.Spec.IsOrganic ? new Color(0.46f, 0.94f, 0.34f) : new Color(0.95f, 0.74f, 0.26f);
-                    DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(92f, rect.Size.X * 0.72f), b.BuildRatio, lbl, col, col);
+                    DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(92f, rect.Size.X * 0.72f), b.BuildRatio, bEnt.Text, col, col);
                     continue;
                 }
 
@@ -5230,12 +5268,20 @@ namespace ForsakenLords.Rendering
                 {
                     float kpct = b.KeepTrainRatio;
                     UnitType qType = b.TrainQueue[0];
-                    string qName = qType == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(qType).Name.ToUpperInvariant();
+                    string qName = GetCachedUpperUnitName(qType);
                     Color qCol = qType == UnitType.Dragon ? new Color(1f, 0.50f, 0.18f) : (qType is UnitType.Ballista or UnitType.Catapult or UnitType.RoyalGuard ? new Color(0.95f, 0.76f, 0.34f) : (qType == UnitType.GryphonRider ? new Color(0.42f, 0.86f, 1f) : new Color(0.32f, 0.92f, 0.50f)));
-                    string klbl = b.Type == BuildingType.Overhive
-                        ? $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer,4:F1}s [Q:{b.TrainQueue.Count}] [L:{b.LarvaCharges}/{(b.LarvaCharges > 3 ? 4 : 3)}]"
-                        : $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer,4:F1}s  [Q:{b.TrainQueue.Count}]";
-                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(128f, rect.Size.X), kpct, klbl, qCol, new Color(0.95f, 0.80f, 0.34f));
+                    int qPct = (int)(kpct * 100);
+                    int tTenths = (int)(b.CurrentTrainTimer * 10f);
+                    int qKey = HashCode.Combine((int)qType, qPct, tTenths, b.TrainQueue.Count, b.LarvaCharges);
+                    if (!_bldgPillTextCache.TryGetValue(b.Id * 8 + 1, out var qEnt) || qEnt.Key != qKey)
+                    {
+                        string klbl = b.Type == BuildingType.Overhive
+                            ? $"{qName} {qPct}% • {b.CurrentTrainTimer,4:F1}s [Q:{b.TrainQueue.Count}] [L:{b.LarvaCharges}/{(b.LarvaCharges > 3 ? 4 : 3)}]"
+                            : $"{qName} {qPct}% • {b.CurrentTrainTimer,4:F1}s  [Q:{b.TrainQueue.Count}]";
+                        qEnt = (qKey, klbl);
+                        _bldgPillTextCache[b.Id * 8 + 1] = qEnt;
+                    }
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(128f, rect.Size.X), kpct, qEnt.Text, qCol, new Color(0.95f, 0.80f, 0.34f));
                     for (int q = 0; q < b.TrainQueue.Count; q++)
                     {
                         Vector2 qp = new(c.X - (b.TrainQueue.Count - 1) * 8f + q * 16f, pillTopY - 12f);
@@ -5247,21 +5293,27 @@ namespace ForsakenLords.Rendering
 
                 if (b.PendingTowerUpgrade != TowerUpgradeMode.None && b.Faction == LocalFaction && b.IsConstructed)
                 {
-                    string tName = GameCatalog.GetTowerUpgradeName(b.PendingTowerUpgrade).ToUpperInvariant();
-                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(126f, rect.Size.X + 16f), b.TowerUpgradeRatio, $"EVOLVE {tName} {(int)(b.TowerUpgradeRatio * 100)}%", new Color(0.42f, 0.92f, 1f), new Color(1f, 0.84f, 0.34f));
+                    int twPct = (int)(b.TowerUpgradeRatio * 100);
+                    int twKey = (((int)b.PendingTowerUpgrade) << 8) | twPct;
+                    if (!_bldgPillTextCache.TryGetValue(b.Id * 8 + 2, out var twEnt) || twEnt.Key != twKey)
+                    {
+                        string tName = GetCachedUpperLabel(GameCatalog.GetTowerUpgradeName(b.PendingTowerUpgrade));
+                        twEnt = (twKey, $"EVOLVE {tName} {twPct}%");
+                        _bldgPillTextCache[b.Id * 8 + 2] = twEnt;
+                    }
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(126f, rect.Size.X + 16f), b.TowerUpgradeRatio, twEnt.Text, new Color(0.42f, 0.92f, 1f), new Color(1f, 0.84f, 0.34f));
                     pillTopY -= 28f;
                 }
 
                 if (b.ActiveUpgrade != UpgradeKind.None && b.Faction == LocalFaction && b.IsConstructed)
                 {
                     float fp = b.UpgradeRatio;
-                    string uname = GameCatalog.GetUpgradeShortName(b.ActiveUpgrade, b.Spec.IsOrganic ? RaceId.XenoHive : RaceId.IronCrown).ToUpperInvariant();
                     Color barCol = b.ActiveUpgrade switch
                     {
                         UpgradeKind.Weapons => new Color(1f, 0.46f, 0.22f),
                         UpgradeKind.Armor => new Color(0.46f, 0.78f, 1f),
                         UpgradeKind.ArcaneMastery => new Color(0.76f, 0.46f, 1f),
-                        UpgradeKind.SacredVigor => new Color(1f, 0.86f, 0.30f),
+                        UpgradeKind.SacredVigor => new Color(0.86f, 0.86f, 0.30f),
                         UpgradeKind.FortifiedMasonry => new Color(0.92f, 0.70f, 0.38f),
                         UpgradeKind.TimberAxes => new Color(0.46f, 0.88f, 0.46f),
                         UpgradeKind.WarBarding => new Color(0.42f, 0.78f, 0.98f),
@@ -5271,8 +5323,17 @@ namespace ForsakenLords.Rendering
                         UpgradeKind.KeepTierUpgrade => new Color(1f, 0.90f, 0.36f),
                         _ => new Color(1f, 0.80f, 0.30f)
                     };
-                    string prefix = b.Spec.IsOrganic ? "MUTATING" : ((b.ActiveUpgrade == UpgradeKind.Weapons || b.ActiveUpgrade == UpgradeKind.Armor) ? "FORGING" : "TECH");
-                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(124f, rect.Size.X + 12f), fp, $"{prefix} {uname} {(int)(fp * 100)}% • {b.UpgradeTimer,4:F1}s", barCol, new Color(1f, 0.82f, 0.34f));
+                    int uPct = (int)(fp * 100);
+                    int uTenths = (int)(b.UpgradeTimer * 10f);
+                    int uKey = HashCode.Combine((int)b.ActiveUpgrade, uPct, uTenths, b.Spec.IsOrganic);
+                    if (!_bldgPillTextCache.TryGetValue(b.Id * 8 + 3, out var uEnt) || uEnt.Key != uKey)
+                    {
+                        string uname = GetCachedUpperLabel(GameCatalog.GetUpgradeShortName(b.ActiveUpgrade, b.Spec.IsOrganic ? RaceId.XenoHive : RaceId.IronCrown));
+                        string prefix = b.Spec.IsOrganic ? "MUTATING" : ((b.ActiveUpgrade == UpgradeKind.Weapons || b.ActiveUpgrade == UpgradeKind.Armor) ? "FORGING" : "TECH");
+                        uEnt = (uKey, $"{prefix} {uname} {uPct}% • {b.UpgradeTimer,4:F1}s");
+                        _bldgPillTextCache[b.Id * 8 + 3] = uEnt;
+                    }
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(124f, rect.Size.X + 12f), fp, uEnt.Text, barCol, new Color(1f, 0.82f, 0.34f));
                     pillTopY -= 28f;
                 }
 
@@ -5281,18 +5342,33 @@ namespace ForsakenLords.Rendering
                     var tr = _world.GetActiveDojoTrainee(b);
                     if (tr != null && tr.TrainingTargetType.HasValue)
                     {
-                        string tName = GameCatalog.GetUnit(tr.TrainingTargetType.Value).Name.ToUpperInvariant();
-                        if (tName.Length > 13) tName = tName.Substring(0, 13);
-                        string qTag = b.ActiveTraineeIds.Count > 1 ? $" [Q:{b.ActiveTraineeIds.Count}]" : "";
                         if (tr.State == UnitState.TrainingInside && tr.TrainingTotalTime > 0f)
                         {
                             float pct = 1f - Math.Clamp(tr.TrainingTimer / tr.TrainingTotalTime, 0f, 1f);
-                            DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(116f, rect.Size.X), pct, $"{tName} {(int)(pct * 100)}% • {tr.TrainingTimer,4:F1}s{qTag}", new Color(0.36f, 0.78f, 1.0f), new Color(1f, 0.84f, 0.32f));
+                            int dPct = (int)(pct * 100);
+                            int dTenths = (int)(tr.TrainingTimer * 10f);
+                            int dKey = HashCode.Combine((int)tr.TrainingTargetType.Value, dPct, dTenths, b.ActiveTraineeIds.Count, 1);
+                            if (!_bldgPillTextCache.TryGetValue(b.Id * 8 + 4, out var dEnt) || dEnt.Key != dKey)
+                            {
+                                string tName = GetCachedUpperUnitName(tr.TrainingTargetType.Value, truncate13: true);
+                                string qTag = b.ActiveTraineeIds.Count > 1 ? $" [Q:{b.ActiveTraineeIds.Count}]" : "";
+                                dEnt = (dKey, $"{tName} {dPct}% • {tr.TrainingTimer,4:F1}s{qTag}");
+                                _bldgPillTextCache[b.Id * 8 + 4] = dEnt;
+                            }
+                            DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(116f, rect.Size.X), pct, dEnt.Text, new Color(0.36f, 0.78f, 1.0f), new Color(1f, 0.84f, 0.32f));
                         }
                         else if (tr.State == UnitState.EnteringTraining)
                         {
+                            int dKey = HashCode.Combine((int)tr.TrainingTargetType.Value, b.ActiveTraineeIds.Count, 2);
+                            if (!_bldgPillTextCache.TryGetValue(b.Id * 8 + 4, out var dEnt) || dEnt.Key != dKey)
+                            {
+                                string tName = GetCachedUpperUnitName(tr.TrainingTargetType.Value, truncate13: true);
+                                string qTag = b.ActiveTraineeIds.Count > 1 ? $" [Q:{b.ActiveTraineeIds.Count}]" : "";
+                                dEnt = (dKey, $"-> {tName}{qTag}");
+                                _bldgPillTextCache[b.Id * 8 + 4] = dEnt;
+                            }
                             // Lift incoming badge clear of melee heads & HP bars in crowded brawls!
-                            DrawHouseProgressPill(ci, c.X, pillTopY - 22f, 118f, 0f, $"-> {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
+                            DrawHouseProgressPill(ci, c.X, pillTopY - 22f, 118f, 0f, dEnt.Text, new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
                         }
                     }
                 }
