@@ -523,6 +523,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-45A: Xeno organic Drone guard, burrowed Lurker/Siege range aggro, Frostbite Orb on Warlock/Mutalisk/Siege, Revived Officer Squad, BroodQueen macro/Transfuse/Hero CreepNode, Dojo arrival FIFO & Warhorn/Slam tooltips", TestV166Wave45AMechanicsPlacementSiegeFrostbiteOfficerQueenAndDojoFifo);
             Run("v1.66.0 Wave-46: Zero-GC WorldRenderer building HP/progress/relay overlay string caches", TestV166Wave46ZeroGcOverlayStringCache);
             Run("v1.67.0 Wave-47B: Colorblind palettes/notches/hero-auras/telegraph, bespoke boss/hero VFX, facing/wheel/RoyalGuard poses, brawl readability, over-fog Z, E-W bridges & particle budget", TestV167Wave47BVisualReadabilityCombatJuiceAndAnimations);
+            Run("v1.67.0 Wave-47A: AI worker-quota conservation, 100% siege-tick base defense, beacon capture hold, boss telegraph dodge, smart Hero Ult/Scroll, Enemy Lurker unburrow & Squad Wedge/Expand/Cohesion", TestV167Wave47AAiStrategicMasteryAndMicro);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6167,8 +6168,8 @@ namespace ForsakenLords.Tests
                 "Campaign ambush/boss spawns must use SendCampaignWaveAttackMove instead of bare AssignPath (which leaves units idle!).");
             Assert(!sim.Contains("else if (u.State == UnitState.Idle) AssignPath(u, _enemyRallyPos);"),
                 "AI BroodQueen creep-spread march must set ManualMoveTarget & State=Moving.");
-            Assert(sim.Contains("ClearTransientOrders(u);\r\n                            u.AttackMoveTarget = threatPos.Value;\r\n                            u.State = UnitState.Moving;\r\n                            AssignPath(u, threatPos.Value);")
-                || sim.Contains("ClearTransientOrders(u);\n                            u.AttackMoveTarget = threatPos.Value;\n                            u.State = UnitState.Moving;\n                            AssignPath(u, threatPos.Value);"),
+            Assert(sim.Contains("ClearTransientOrders(u);\r\n                        u.AttackMoveTarget = threatPos.Value;\r\n                        u.State = UnitState.Moving;\r\n                        AssignPath(u, threatPos.Value);")
+                || sim.Contains("ClearTransientOrders(u);\n                        u.AttackMoveTarget = threatPos.Value;\n                        u.State = UnitState.Moving;\n                        AssignPath(u, threatPos.Value);"),
                 "AI emergency base-defense recall must set AttackMoveTarget & State=Moving.");
         }
 
@@ -7052,8 +7053,8 @@ namespace ForsakenLords.Tests
             // Check retreat clears stale targets in SimulationWorld.cs
             string? repoRoot = FindRepoRoot();
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
-            Assert(sim.Contains("if (u.IsBurrowed) ToggleBurrow(u.Id);\n                            ClearTransientOrders(u);")
-                || sim.Contains("if (u.IsBurrowed) ToggleBurrow(u.Id);\r\n                            ClearTransientOrders(u);"),
+            Assert(sim.Contains("if (u.IsBurrowed) ToggleBurrow(u.Id);\n                        ClearTransientOrders(u);")
+                || sim.Contains("if (u.IsBurrowed) ToggleBurrow(u.Id);\r\n                        ClearTransientOrders(u);"),
                 "Recall block must unburrow & ClearTransientOrders.");
             Assert(sim.Contains("else if (!u.IsBurrowed && Vec2.Distance(u.Position, eKeep.Center) > 360f && u.State == UnitState.Combat)"),
                 "Outnumbered skirmish retreat must skip burrowed units.");
@@ -12508,6 +12509,115 @@ namespace ForsakenLords.Tests
                 && wr.Contains("private const int MaxParticles = 384;")
                 && wr.Contains("if (ambient && _particles.Count >= (MaxParticles * 3) / 4) return;"),
                 "WorldRenderer must use StringName uniforms in _Process/corpses and protect combat VFX from ambient particle eviction.");
+        }
+
+        private static void TestV167Wave47AAiStrategicMasteryAndMicro()
+        {
+            // 1. Iron Crown AI worker-quota rebalance preserves constant duty sum (never soft-locks T1 Dojos)
+            var qw = new SimulationWorld(seed: 4701, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord,
+                playerRace: RaceId.IronCrown, enemyRace: RaceId.IronCrown);
+            qw.Enemy.Timber = 2000;
+            qw.Enemy.Ore = 20;
+            StepSeconds(qw, 24f, 0.2f);
+            Assert(qw.Enemy.DesiredTimberWorkers + qw.Enemy.DesiredOreWorkers == 4 && qw.Enemy.DesiredTimberWorkers >= 1,
+                $"Enemy worker duty sum must stay at 4 (got T={qw.Enemy.DesiredTimberWorkers} + O={qw.Enemy.DesiredOreWorkers}).");
+
+            // 2. Enemy Beacon capture is NOT aborted by rally-pull mid-capture
+            var bw = new SimulationWorld(seed: 4702, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord);
+            bw.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+            Assert(bw.ControlBeacons.Count > 0, "TwinFords must have ControlBeacons.");
+            var cb = bw.ControlBeacons[0];
+            cb.Owner = FactionId.Neutral;
+            cb.CaptureProgress = 0f;
+            var capUnit = bw.SpawnUnit(FactionId.Enemy, UnitType.Footman, cb.Position);
+            StepSeconds(bw, 8.5f, 0.1f);
+            Assert(cb.Owner == FactionId.Enemy,
+                $"Enemy soldier standing in ControlBeacon must complete 7s capture without rally-pull abort (owner={cb.Owner}, prog={cb.CaptureProgress:F2}, dist={Vec2.Distance(capUnit.Position, cb.Position):F0}).");
+
+            // 3. Autonomous dodge of active Neutral Boss telegraphed AoE slam
+            var dw = new SimulationWorld(seed: 4703) { DisableEnemyAi = true };
+            var kpD = dw.GetKeep(FactionId.Player)!;
+            var arena = new Vec2(dw.Map.WorldWidth * 0.5f, dw.Map.WorldHeight * 0.5f);
+            dw.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+            var boss = dw.SpawnUnit(FactionId.Neutral, UnitType.ForestGolem, arena);
+            var fighter = dw.SpawnUnit(FactionId.Player, UnitType.Footman, arena + new Vec2(40f, 0f));
+            boss.BossTelegraphPos = fighter.Position;
+            boss.BossTelegraphRadius = 110f;
+            boss.BossTelegraphTimer = 1.15f;
+            float d0 = Vec2.Distance(fighter.Position, boss.BossTelegraphPos);
+            StepSeconds(dw, 0.8f, 0.05f);
+            float d1 = Vec2.Distance(fighter.Position, boss.BossTelegraphPos);
+            Assert(d1 > d0 + 40f, $"Unit must dodge outward from active boss telegraph (d0={d0:F0} -> d1={d1:F0}).");
+
+            // 4. Smart Hero Ult auto-cast: no waste on 1 Peasant at 100% HP, and Warlord self-heal Ult works vs flying Dragon
+            var hw = new SimulationWorld(seed: 4704) { DisableEnemyAi = true };
+            hw.Player.Ore = 2000; hw.Player.Timber = 2000;
+            var kpH = hw.GetKeep(FactionId.Player)!;
+            hw.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(kpH.TileOrigin.X + 4, kpH.TileOrigin.Y), true);
+            var hero = hw.SpawnUnit(FactionId.Player, UnitType.Champion, kpH.Center + new Vec2(280f, 0f));
+            Assert(hw.AscendToHero(hero.Id), "Hero ascend setup.");
+            hero.HeroLineage = HeroLineage.Warlord;
+            hero.HeroLevel = 6;
+            hero.HeroUltCooldown = 0f;
+            hero.Hp = hero.MaxHp;
+            var lonePeasant = hw.SpawnUnit(FactionId.Enemy, UnitType.Peasant, hero.Position + new Vec2(50f, 0f));
+            lonePeasant.HoldManualPosition = true;
+            StepSeconds(hw, 0.4f, 0.05f);
+            Assert(hero.HeroUltCooldown <= 0.01f, "Full-HP Warlord Hero must NOT burn Avatar of War Ultimate on a lone Peasant.");
+            lonePeasant.Hp = 0f; lonePeasant.State = UnitState.Dead;
+            hero.Hp = hero.MaxHp * 0.40f;
+            var airFoe = hw.SpawnUnit(FactionId.Enemy, UnitType.Dragon, hero.Position + new Vec2(90f, 0f));
+            airFoe.HoldManualPosition = true;
+            StepSeconds(hw, 0.5f, 0.05f);
+            Assert(hero.HeroUltCooldown > 0f, "Wounded Warlord Hero must be able to trigger defensive Avatar of War Ultimate under aerial assault.");
+
+            // 5. Burrowed Enemy SporeLurker shoots in-range Player unit instead of freezing on out-of-range Player building
+            var lw = new SimulationWorld(seed: 4705, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive, difficulty: SkirmishDifficulty.Lord);
+            lw.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+            var pKeepL = lw.GetKeep(FactionId.Player)!;
+            var eLurk = lw.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, pKeepL.Center + new Vec2(560f, 0f));
+            Assert(lw.ToggleBurrow(eLurk.Id) && eLurk.IsBurrowed, "Enemy SporeLurker burrow setup.");
+            float eLurkR = lw.GetEffectiveUnitRange(eLurk);
+            var outBld = lw.SpawnBuilding(FactionId.Player, BuildingType.Hovel, lw.Map.WorldToTile(eLurk.Position + new Vec2(330f, 0f)), true);
+            var inUnit = lw.SpawnUnit(FactionId.Player, UnitType.Footman, eLurk.Position + new Vec2(eLurkR - 45f, 0f));
+            inUnit.HoldManualPosition = true;
+            float hpBefore = inUnit.Hp;
+            StepSeconds(lw, 1.8f, 0.1f);
+            Assert(inUnit.Hp < hpBefore, $"Burrowed Enemy SporeLurker must fire at in-range unit instead of freezing on out-of-range building (dist={Vec2.Distance(eLurk.Position, inUnit.Position):F0}, range={eLurkR:F0}, hp={inUnit.Hp:F0}/{hpBefore:F0}).");
+
+            // 6. IssueSquadOrder resets IsRetreating on directive change & Wedge sorts healers behind melee and off Lieutenant apex
+            var sw = new SimulationWorld(seed: 4706) { DisableEnemyAi = true };
+            var kpS = sw.GetKeep(FactionId.Player)!;
+            var lt = sw.SpawnUnit(FactionId.Player, UnitType.Warden, kpS.Center + new Vec2(120f, 0f));
+            Assert(sw.PromoteToLieutenant(lt.Id, out _), "Promote Lt.");
+            var sq = sw.GetSquad(lt.SquadId)!;
+            sq.IsRetreating = true;
+            sq.Order = SquadOrderType.GuardCamp;
+            Assert(sw.IssueSquadOrder(sq.Id, SquadOrderType.HoldZone, kpS.Center + new Vec2(200f, 0f), 200f, manualOverride: false), "IssueSquadOrder switch.");
+            Assert(!sq.IsRetreating, "IssueSquadOrder must clear IsRetreating when order changes even with manualOverride:false.");
+            var healU = sw.SpawnUnit(FactionId.Player, UnitType.Acolyte, kpS.Center + new Vec2(100f, 10f));
+            var meleeU = sw.SpawnUnit(FactionId.Player, UnitType.Footman, kpS.Center + new Vec2(100f, -10f));
+            sw.AssignUnitToSquad(healU.Id, sq.Id); // healer added BEFORE melee in MemberIds!
+            sw.AssignUnitToSquad(meleeU.Id, sq.Id);
+            sq.Formation = FormationKind.Wedge;
+            sq.ZoneCenter = kpS.Center + new Vec2(220f, 0f);
+            var ekS = sw.GetKeep(FactionId.Enemy)!;
+            Vec2 toE = (ekS.Center - sq.ZoneCenter).Normalized();
+            StepSeconds(sw, 6.0f, 0.1f);
+            float Proj(Vec2 p) => (p.X - sq.ZoneCenter.X) * toE.X + (p.Y - sq.ZoneCenter.Y) * toE.Y;
+            float ltProj = Proj(lt.Position);
+            float meleeProj = Proj(meleeU.Position);
+            float healProj = Proj(healU.Position);
+            Assert(ltProj >= meleeProj - 24f && meleeProj >= healProj - 18f,
+                $"Wedge formation must keep Lieutenant ahead of melee and healer behind melee (lt={ltProj:F0}, melee={meleeProj:F0}, heal={healProj:F0}).");
+
+            // 7. Forsaken base defense keeps keepUnderThreat active across every tactics tick & ScrollOfProtection avoids single-foe 100%-HP waste
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("bool keepUnderThreat = threatPos.HasValue;")
+                && sim.Contains("if (threatPos.HasValue && _enemyRecallCooldown <= 0f)")
+                && sim.Contains("AlertCategory.Workers")
+                && sim.Contains("u.HpRatio < 0.72f || heroCloseFoes >= 2"),
+                "SimulationWorld must evaluate keepUnderThreat unconditionally every tick, defend harassed workers, and guard ScrollOfProtection.");
         }
     }
 }
