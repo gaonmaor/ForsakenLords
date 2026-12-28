@@ -5944,12 +5944,12 @@ namespace ForsakenLords.UI
                                 Color c2 = u.IsCommander ? new Color(0.92f, 0.52f, 0.28f) : new Color(0.42f, 0.86f, 0.96f);
                                 AddCmdTile(lbl2, u.IsCommander ? SpriteVault.IconRelicCrown : SpriteVault.IconStatArmor, r2 ? c2 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial2?.Invoke(u.Id), GameCatalog.GetSpecialSkill2Tooltip(u));
                             }
-                            if (u.Type == UnitType.BroodQueen)
-                            {
-                                bool rc = u.CreepNodeCooldown <= 0.1f;
-                                string clbl = rc ? "Creep\nNode" : $"Node\n{(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
-                                AddCmdTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), "Plant Bio-Creep Node (22s CD): extends Xeno Creep aura & grants fog vision.");
-                            }
+                        }
+                        if (u.Type == UnitType.BroodQueen)
+                        {
+                            bool rc = u.CreepNodeCooldown <= 0.1f;
+                            string clbl = rc ? "Creep\nNode" : $"Node\n{(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
+                            AddCmdTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), "Plant Bio-Creep Node (22s CD): extends Xeno Creep aura & grants fog vision.");
                         }
                         if (_world.IsUnitNearMerchant(u) && u.Faction == LocalFaction)
                         {

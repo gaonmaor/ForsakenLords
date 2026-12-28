@@ -1134,11 +1134,11 @@ namespace ForsakenLords.Core
         public static string GetSpecialSkill1Tooltip(UnitEntity u)
         {
             if (u.IsCommander) return u.Spec.IsXeno
-                ? "Hive Pulse (18s CD): Buffs & shields nearby brood + all attached companies (+35 Shield, +35% Dmg/Armor, 9s)."
-                : "Warhorn (18s CD): Buffs & shields nearby army + all attached companies (+35 Shield, +35% Dmg/Armor, 9s).";
+                ? "Hive Pulse (18s CD): Buffs & shields nearby brood + all attached companies (+35 Shield, +35% Dmg, +3 Armor, +18% Spd & Haste, 9s)."
+                : "Warhorn (18s CD): Buffs & shields nearby army + all attached companies (+35 Shield, +35% Dmg, +3 Armor, +18% Spd & Haste, 9s).";
             return u.Type switch
             {
-                UnitType.Champion => "Archon Slam (11s CD): 120px seismic AoE shockwave + 2.5s slow.",
+                UnitType.Champion => "Archon Slam (11s CD): 120px seismic AoE shockwave + 2.8s slow.",
                 UnitType.Acolyte => "Sunfire (9.5s CD): Blazing solar orb that splashes enemies & scorches ground.",
                 UnitType.Templar => "Holy Smite (11s CD): Radiant AoE burst + heals nearby allies.",
                 UnitType.Warlock => "Meteor (12s CD): Calls a blazing meteor strike dealing 55 AoE damage (85px) + scorch.",

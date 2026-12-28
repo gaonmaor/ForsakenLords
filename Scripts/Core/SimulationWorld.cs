@@ -2677,6 +2677,18 @@ namespace ForsakenLords.Core
             return true;
         }
 
+        private int CountUnmorphedOrganicBuildings(FactionId faction)
+        {
+            int count = 0;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.IsAlive && b.Faction == faction && b.Spec.IsOrganic && !b.IsConstructed && !b.IsMorphing)
+                    count++;
+            }
+            return count;
+        }
+
         public bool CheckPlaceBuilding(FactionId faction, BuildingType type, Int2 tileOrigin, out string reason)
         {
             reason = "";
@@ -2686,7 +2698,7 @@ namespace ForsakenLords.Core
             BuildingSpec spec = GameCatalog.GetBuilding(type);
             if (fs.Timber < spec.CostTimber) { reason = $"Need +{spec.CostTimber - fs.Timber} Timber"; return false; }
             if (fs.Ore < spec.CostOre) { reason = $"Need +{spec.CostOre - fs.Ore} Ore"; return false; }
-            if (spec.IsOrganic && CountWorkers(faction) <= 0) { reason = "Need a Drone to morph"; return false; }
+            if (spec.IsOrganic && CountWorkers(faction) <= CountUnmorphedOrganicBuildings(faction)) { reason = "Need a Drone to morph"; return false; }
             return Map.CheckCanPlaceBuilding(type, tileOrigin.X, tileOrigin.Y, out reason);
         }
 
@@ -2697,6 +2709,7 @@ namespace ForsakenLords.Core
             BuildingSpec spec = GameCatalog.GetBuilding(type);
             FactionState fs = GetFaction(faction);
             if (fs.Timber < spec.CostTimber || fs.Ore < spec.CostOre) return false;
+            if (spec.IsOrganic && CountWorkers(faction) <= CountUnmorphedOrganicBuildings(faction)) return false;
             if (!Map.CanPlaceBuilding(type, tileOrigin.X, tileOrigin.Y)) return false;
 
             fs.Timber -= spec.CostTimber;
@@ -3742,8 +3755,44 @@ namespace ForsakenLords.Core
             h.HeroXpNext = 100 + (rec.Level - 1) * 85;
             h.VeterancyRank = rec.VeterancyRank;
             h.KillCount = rec.KillCount;
-            h.Rank = rec.Rank;
-            h.LtArchetype = rec.LtArchetype;
+            if (rec.Rank >= OfficerRank.Lieutenant && GetFactionSquads(faction).Count < 4)
+            {
+                h.Rank = OfficerRank.Lieutenant;
+                h.LtArchetype = rec.LtArchetype != LieutenantArchetype.None ? rec.LtArchetype : GameCatalog.ResolveLieutenantArchetype(h);
+                var revSq = new SquadEntity
+                {
+                    Id = _nextId++,
+                    Faction = faction,
+                    Name = h.Spec.IsXeno ? $"Brood {_nextSquadNumber}" : $"{_nextSquadNumber} Company",
+                    LieutenantUnitId = h.Id,
+                    Order = SquadOrderType.GuardCamp,
+                    ZoneCenter = altar.Center,
+                    ZoneRadius = 220f,
+                    AttachedToCommander = true,
+                    ColorIndex = (_nextSquadNumber - 1) % 4
+                };
+                _nextSquadNumber++;
+                Squads.Add(revSq);
+                h.SquadId = revSq.Id;
+                if (rec.Rank == OfficerRank.Commander && GetCommander(faction) == null)
+                {
+                    h.Rank = OfficerRank.Commander;
+                    Commanders.Add(new CommanderEntity
+                    {
+                        Id = _nextId++,
+                        Faction = faction,
+                        CommanderUnitId = h.Id,
+                        Directive = CommanderDirective.DefendRealm,
+                        DirectiveTarget = GetKeep(faction)?.Center ?? h.Position
+                    });
+                    AttachAllSquadsToCommander(faction);
+                }
+            }
+            else
+            {
+                h.Rank = OfficerRank.Soldier;
+                h.LtArchetype = LieutenantArchetype.None;
+            }
             h.TalentTier1 = rec.TalentTier1;
             h.TalentTier2 = rec.TalentTier2;
             h.HasVenomOrb = rec.HasVenomOrb;
@@ -4073,7 +4122,7 @@ namespace ForsakenLords.Core
                 for (int i = 0; i < Buildings.Count; i++)
                 {
                     var b = Buildings[i];
-                    if (!b.IsAlive || !b.Spec.IsOrganic || b.Faction != u.Faction) continue;
+                    if (!b.IsAlive || !b.IsConstructed || !b.Spec.IsOrganic || b.Faction != u.Faction) continue;
                     if (b.HpRatio < lowestRatio && Vec2.DistanceSquared(u.Position, b.Center) <= r2)
                     { lowestRatio = b.HpRatio; bestB = b; bestU = null; }
                 }
@@ -7198,6 +7247,29 @@ namespace ForsakenLords.Core
             else { u.State = UnitState.Idle; u.Velocity = Vec2.Zero; }
         }
 
+        private void PromoteDojoTraineeToInsideOrder(BuildingEntity b, UnitEntity u)
+        {
+            u.State = UnitState.TrainingInside;
+            u.Velocity = Vec2.Zero;
+            u.Path.Clear();
+            u.StuckTimer = 0f;
+            u.StuckRetries = 0;
+            // Arrival-order FIFO: place newly arrived trainee after any already-inside trainees so active progress never preempts/regresses!
+            int curIdx = b.ActiveTraineeIds.IndexOf(u.Id);
+            if (curIdx >= 0)
+            {
+                b.ActiveTraineeIds.RemoveAt(curIdx);
+                int insertAt = 0;
+                while (insertAt < b.ActiveTraineeIds.Count)
+                {
+                    var other = GetUnit(b.ActiveTraineeIds[insertAt]);
+                    if (other != null && other.IsAlive && other.State == UnitState.TrainingInside) insertAt++;
+                    else break;
+                }
+                b.ActiveTraineeIds.Insert(insertAt, u.Id);
+            }
+        }
+
         private bool HandleTrainingLifecycle(UnitEntity u, float dt)
         {
             if (u.State == UnitState.EnteringTraining)
@@ -7217,11 +7289,7 @@ namespace ForsakenLords.Core
                 if (DistanceToBuildingFootprint(u.Position, b) <= 64f
                     || (u.StuckRetries >= 1 && DistanceToBuildingFootprint(u.Position, b) <= 116f))
                 {
-                    u.State = UnitState.TrainingInside;
-                    u.Velocity = Vec2.Zero;
-                    u.Path.Clear();
-                    u.StuckTimer = 0f;
-                    u.StuckRetries = 0;
+                    PromoteDojoTraineeToInsideOrder(b, u);
                 }
                 else MoveAlongPath(u, NearestPointAroundBuilding(b, u.Position), dt);
                 return true;
@@ -7384,7 +7452,7 @@ namespace ForsakenLords.Core
                         if (amSiegeB != null) { ExecuteCombatAgainstBuilding(u, amSiegeB, dt); return; }
                     }
                 }
-                var amHostile = FindNearestHostileUnit(u.Faction, u.Position, 240f, u);
+                var amHostile = FindNearestHostileUnit(u.Faction, u.Position, MathF.Max(240f, GetEffectiveUnitRange(u) + 24f), u);
                 if (amHostile != null)
                 {
                     if (TryCombatAutoSupportAndSkills(u, amHostile)) return;
@@ -7617,6 +7685,45 @@ namespace ForsakenLords.Core
                 }
             }
 
+            // BroodQueen proactive base macro (Inject Larva + Transfuse out of combat, respecting AutoCastEnabled)
+            if (u.Type == UnitType.BroodQueen && !u.IsHero && u.AutoCastEnabled)
+            {
+                if (u.SpecialSkill2Cooldown <= 0f)
+                {
+                    for (int bi = 0; bi < Buildings.Count; bi++)
+                    {
+                        var ov = Buildings[bi];
+                        if (ov.IsAlive && ov.IsConstructed && ov.Faction == u.Faction && ov.Type == BuildingType.Overhive
+                            && ov.LarvaCharges < 4 && Vec2.DistanceSquared(u.Position, ov.Center) <= 680f * 680f)
+                        {
+                            CastUnitSpecial2(u.Id);
+                            break;
+                        }
+                    }
+                }
+                if (u.SpecialSkill1Cooldown <= 0f)
+                {
+                    const float tr2 = 240f * 240f;
+                    bool needTransfuse = false;
+                    for (int ai = 0; ai < Units.Count; ai++)
+                    {
+                        var a = Units[ai];
+                        if (a.IsAlive && !a.IsHiddenInside && a.Faction == u.Faction && a.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, a.Position) <= tr2)
+                        { needTransfuse = true; break; }
+                    }
+                    if (!needTransfuse)
+                    {
+                        for (int bi = 0; bi < Buildings.Count; bi++)
+                        {
+                            var hb = Buildings[bi];
+                            if (hb.IsAlive && hb.IsConstructed && hb.Faction == u.Faction && hb.Spec.IsOrganic && hb.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, hb.Center) <= tr2)
+                            { needTransfuse = true; break; }
+                        }
+                    }
+                    if (needTransfuse) CastUnitSpecial1(u.Id);
+                }
+            }
+
             Vec2 anchor = squad?.ZoneCenter ?? (u.ManualGuardPos ?? u.Position);
             float leashRadius = squad != null ? squad.ZoneRadius + 100f : 280f;
             float aggroRadius = squad?.Order switch
@@ -7625,7 +7732,7 @@ namespace ForsakenLords.Core
                 SquadOrderType.HoldZone => squad.ZoneRadius + 75f,
                 SquadOrderType.HuntArea => squad.ZoneRadius + 115f,
                 SquadOrderType.AttackTarget => 420f,
-                _ => 240f
+                _ => MathF.Max(240f, GetEffectiveUnitRange(u) + 24f)
             };
             if (squad != null && squad.Order == SquadOrderType.HuntArea)
             {
@@ -7662,8 +7769,11 @@ namespace ForsakenLords.Core
                 var closeThreat = FindNearestHostileUnit(u.Faction, u.Position, 75f, u);
                 if (closeThreat == null)
                 {
-                    var siegeTarget = FindNearestHostileBuilding(u.Faction, u.Position, GetEffectiveUnitRange(u) + 160f);
-                    if (siegeTarget != null) { ExecuteCombatAgainstBuilding(u, siegeTarget, dt); return; }
+                    float effSiegeR = GetEffectiveUnitRange(u);
+                    float maxSiegeSearch = u.IsBurrowed ? (effSiegeR + u.Spec.Radius + 12f) : (effSiegeR + 160f);
+                    var siegeTarget = FindNearestHostileBuilding(u.Faction, u.Position, maxSiegeSearch);
+                    if (siegeTarget != null && (!u.IsBurrowed || DistanceToBuildingFootprint(u.Position, siegeTarget) <= effSiegeR + u.Spec.Radius + 12f))
+                    { ExecuteCombatAgainstBuilding(u, siegeTarget, dt); return; }
                 }
             }
 
@@ -7828,13 +7938,13 @@ namespace ForsakenLords.Core
                         float drSplash = u.Spec.SplashRadius * (1f + atkFs.DragonScaleLevel * 0.25f);
                         string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", target.Position.X, target.Position.Y);
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
-                        SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), target.Id, -1, target.Position, 320f, dmg, false, u.Id, drSplash, u.Spec.BuildingDamageMult);
+                        SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), target.Id, -1, target.Position, 320f, dmg, frost, u.Id, drSplash, u.Spec.BuildingDamageMult);
                     }
                     else if (u.Type == UnitType.Sapper)
                     {
                         float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.2f, "SUNFIRE"));
-                        SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -10f), target.Id, -1, target.Position, 310f, dmg, false, u.Id, u.Spec.SplashRadius, bldgMult);
+                        SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -10f), target.Id, -1, target.Position, 310f, dmg, frost, u.Id, u.Spec.SplashRadius, bldgMult);
                     }
                     else if (u.Type == UnitType.Broodlord)
                     {
@@ -7852,18 +7962,18 @@ namespace ForsakenLords.Core
                     {
                         float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
                         Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.4f, "TREBUCHET"));
-                        SpawnProjectile(ProjectileKind.Boulder, u.Faction, u.Position + new Vec2(0, -14f), target.Id, -1, target.Position, 275f, dmg, false, u.Id, u.Spec.SplashRadius, bldgMult);
+                        SpawnProjectile(ProjectileKind.Boulder, u.Faction, u.Position + new Vec2(0, -14f), target.Id, -1, target.Position, 275f, dmg, frost, u.Id, u.Spec.SplashRadius, bldgMult);
                     }
                     else if (u.Type == UnitType.GryphonRider)
                     {
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "LIGHTNING"));
-                        SpawnProjectile(ProjectileKind.ChainLightning, u.Faction, u.Position + new Vec2(0, -16f), target.Id, -1, target.Position, 520f, dmg, false, u.Id, 115f, 1.0f);
+                        SpawnProjectile(ProjectileKind.ChainLightning, u.Faction, u.Position + new Vec2(0, -16f), target.Id, -1, target.Position, 520f, dmg, frost, u.Id, 115f, 1.0f);
                     }
                     else if (u.Type == UnitType.Warlock)
                     {
                         u.CastAnimTimer = 0.38f;
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "SUNFIRE"));
-                        SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -8f), target.Id, -1, target.Position, 360f, dmg, false, u.Id, u.Spec.SplashRadius, 1.25f);
+                        SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -8f), target.Id, -1, target.Position, 360f, dmg, frost, u.Id, u.Spec.SplashRadius, 1.25f);
                     }
                     else if (u.Type == UnitType.BileBomber)
                     {
@@ -7880,7 +7990,7 @@ namespace ForsakenLords.Core
                     else if (u.Type == UnitType.Mutalisk)
                     {
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "ACID"));
-                        SpawnProjectile(ProjectileKind.BioGlaive, u.Faction, u.Position + new Vec2(0, -14f), target.Id, -1, target.Position, 420f, dmg, false, u.Id, 110f, 1.0f);
+                        SpawnProjectile(ProjectileKind.BioGlaive, u.Faction, u.Position + new Vec2(0, -14f), target.Id, -1, target.Position, 420f, dmg, frost, u.Id, 110f, 1.0f);
                     }
                     else if (!u.Spec.IsRanged && u.Spec.SplashRadius > 1f && (u.Faction != FactionId.Neutral || Difficulty != SkirmishDifficulty.Squire))
                     {
@@ -7893,7 +8003,7 @@ namespace ForsakenLords.Core
                     {
                         float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
                         Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.0f, "SIEGE"));
-                        SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, target.Id, -1, target.Position, 420f, dmg, false, u.Id, u.Spec.SplashRadius, bldgMult);
+                        SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, target.Id, -1, target.Position, 420f, dmg, frost, u.Id, u.Spec.SplashRadius, bldgMult);
                     }
                     else if (isTriMaster && dist <= 48f + target.Spec.Radius)
                     {
@@ -8962,11 +9072,7 @@ namespace ForsakenLords.Core
                             var tb = GetBuilding(u.TrainingBuildingId);
                             if (tb != null && tb.IsAlive && DistanceToBuildingFootprint(u.Position, tb) <= 160f)
                             {
-                                u.State = UnitState.TrainingInside;
-                                u.Velocity = Vec2.Zero;
-                                u.Path.Clear();
-                                u.StuckTimer = 0f;
-                                u.StuckRetries = 0;
+                                PromoteDojoTraineeToInsideOrder(tb, u);
                             }
                             else
                             {
@@ -9206,7 +9312,7 @@ namespace ForsakenLords.Core
                         for (int bi = 0; bi < Buildings.Count; bi++)
                         {
                             var hb = Buildings[bi];
-                            if (hb.IsAlive && hb.Faction == u.Faction && hb.Spec.IsOrganic && hb.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, hb.Center) <= r2)
+                            if (hb.IsAlive && hb.IsConstructed && hb.Faction == u.Faction && hb.Spec.IsOrganic && hb.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, hb.Center) <= r2)
                             { needHeal = true; break; }
                         }
                     }
@@ -11698,6 +11804,12 @@ namespace ForsakenLords.Core
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || !u.IsWorker || u.IsMilitia) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
+                if (u.State == UnitState.Building && u.Type == UnitType.Drone)
+                {
+                    var morphB = GetBuilding(u.TargetBuildingId);
+                    if (morphB != null && morphB.IsAlive && morphB.Spec.IsOrganic && !morphB.IsConstructed && !morphB.IsMorphing)
+                        continue; // Never yank a Drone already dispatched to morph an organic building!
+                }
                 float bias = 0f;
                 if (u.State == UnitState.Idle && !u.HoldManualPosition) bias = -520f;
                 else if (u.State == UnitState.Building) bias = 900f;

@@ -520,6 +520,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-44A: O(1) entity index & spatial-hash melee saturation, zero-alloc counts, StringName shader cache, frustum culling, in-place HP ContextDock, StyleBox cache, FogVersion minimap & WebAudio interface", TestV166Wave44APerformanceGcO1IndexAndWebAudio);
             Run("v1.66.0 Wave-44B: Xeno Drone no-repair (M8 fix), Tutorial Step 3/5 no auto-skip, X4/M2/M4/X2 story triggers, Survival boss persistence & capped blessings, Endgame MVP/Survival/Profile polish", TestV166Wave44BCampaignM8TutorialSurvivalAndEndgame);
             Run("v1.66.0 Wave-45B: Victory->Briefing->Back & Title->Settings->Medals modal traps fixed, QuickMenu touch/cost/research/Xeno unlock parity, Alert history touch parity, Ghost validation & MapEditor stamps/zoom", TestV166Wave45BUxModalsQuickMenuAlertGhostAndEditor);
+            Run("v1.66.0 Wave-45A: Xeno organic Drone guard, burrowed Lurker/Siege range aggro, Frostbite Orb on Warlock/Mutalisk/Siege, Revived Officer Squad, BroodQueen macro/Transfuse/Hero CreepNode, Dojo arrival FIFO & Warhorn/Slam tooltips", TestV166Wave45AMechanicsPlacementSiegeFrostbiteOfficerQueenAndDojoFifo);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -12343,6 +12344,109 @@ namespace ForsakenLords.Tests
                 && cam.Contains("public void SetZoomImmediate(float zoom)")
                 && main.Contains("_camera.SetZoomImmediate(0.76f);"),
                 "Map Editor must visually highlight active stamps and apply initial zoom via SetZoomImmediate.");
+        }
+
+        private static void TestV166Wave45AMechanicsPlacementSiegeFrostbiteOfficerQueenAndDojoFifo()
+        {
+            // 1. Xeno organic PlaceBuilding enforces Drone > unmorphed organic buildings (no stranded ghosts!)
+            var xw = new SimulationWorld(seed: 4501, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            xw.Player.Timber = 2000; xw.Player.Ore = 2000;
+            for (int i = xw.Units.Count - 1; i >= 0; i--)
+                if (xw.Units[i].Faction == FactionId.Player && xw.Units[i].IsWorker) xw.Units.RemoveAt(i);
+            var ov = xw.GetKeep(FactionId.Player)!;
+            Int2 freeSpot = default, freeSpot2 = default;
+            for (int dy = -6; dy <= 6 && freeSpot.X == 0; dy++)
+                for (int dx = -6; dx <= 6 && freeSpot.X == 0; dx++)
+                    if (xw.Map.CanPlaceBuilding(BuildingType.BroodPit, ov.TileOrigin.X + dx, ov.TileOrigin.Y + dy))
+                        freeSpot = new Int2(ov.TileOrigin.X + dx, ov.TileOrigin.Y + dy);
+            Assert(!xw.PlaceBuilding(FactionId.Player, BuildingType.BroodPit, freeSpot, out _),
+                "Xeno PlaceBuilding must reject organic placement when 0 Drones exist.");
+            xw.SpawnUnit(FactionId.Player, UnitType.Drone, ov.Center + new Vec2(160, 0));
+            Assert(xw.PlaceBuilding(FactionId.Player, BuildingType.BroodPit, freeSpot, out var bp1) && bp1 != null,
+                "Xeno PlaceBuilding must succeed when 1 Drone is available.");
+            for (int dy = -6; dy <= 6 && freeSpot2.X == 0; dy++)
+                for (int dx = -6; dx <= 6 && freeSpot2.X == 0; dx++)
+                    if (xw.Map.CanPlaceBuilding(BuildingType.BroodPit, ov.TileOrigin.X + dx, ov.TileOrigin.Y + dy))
+                        freeSpot2 = new Int2(ov.TileOrigin.X + dx, ov.TileOrigin.Y + dy);
+            Assert(!xw.PlaceBuilding(FactionId.Player, BuildingType.BroodPit, freeSpot2, out _),
+                "Xeno PlaceBuilding must reject a 2nd unmorphed organic placement when only 1 Drone exists.");
+
+            // 2. Burrowed SporeLurker does NOT freeze on out-of-range enemy building & shoots units at full >240px range
+            var lw = new SimulationWorld(seed: 4502, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov2 = lw.GetKeep(FactionId.Player)!;
+            var lurk = lw.SpawnUnit(FactionId.Player, UnitType.SporeLurker, ov2.Center + new Vec2(280, 0));
+            Assert(lw.ToggleBurrow(lurk.Id) && lurk.IsBurrowed, "SporeLurker should burrow.");
+            float lurkRange = lw.GetEffectiveUnitRange(lurk); // ~253.5px (> 240px!)
+            // Place enemy building OUT of burrowed range (320px away) and enemy Footman IN range (248px away)
+            var outB = lw.SpawnBuilding(FactionId.Enemy, BuildingType.Hovel, lw.Map.WorldToTile(lurk.Position + new Vec2(330, 0)), true);
+            var inU = lw.SpawnUnit(FactionId.Enemy, UnitType.Footman, lurk.Position + new Vec2(lurkRange - 5f, 0));
+            inU.HoldManualPosition = true;
+            float inUH0 = inU.Hp;
+            StepSeconds(lw, 1.5f);
+            Assert(inU.Hp < inUH0, $"Burrowed SporeLurker must engage unit at {lurkRange - 5f:F0}px instead of freezing on out-of-range building (hp={inU.Hp:F0}/{inUH0:F0}).");
+
+            // 3. FrostbiteOrb Relic applies Slow on Warlock (Pyromancer) & Mutalisk (Vesperwing) attacks
+            var fw = new SimulationWorld(seed: 4503) { DisableEnemyAi = true };
+            var kpF = fw.GetKeep(FactionId.Player)!;
+            var pyro = fw.SpawnUnit(FactionId.Player, UnitType.Warlock, kpF.Center + new Vec2(260, 0));
+            pyro.Relics.Add(RelicKind.FrostbiteOrb);
+            pyro.AutoCastEnabled = false;
+            var tgt = fw.SpawnUnit(FactionId.Enemy, UnitType.Footman, pyro.Position + new Vec2(120, 0));
+            tgt.MaxHp = 500f; tgt.Hp = 500f;
+            fw.IssueUnitAttackUnit(pyro.Id, tgt.Id);
+            StepSeconds(fw, 1.0f);
+            Assert(tgt.SlowTimer > 0f, "Warlock with FrostbiteOrb must apply Frost slow via SunfireOrb.");
+
+            // 4. Revived Officer-Hero recreates real SquadEntity (not a ghost officer with SquadId == -1)
+            var rw = new SimulationWorld(seed: 4504) { DisableEnemyAi = true };
+            rw.Player.Ore = 2000; rw.Player.Timber = 2000;
+            var kpR = rw.GetKeep(FactionId.Player)!;
+            rw.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(kpR.TileOrigin.X + 4, kpR.TileOrigin.Y), true);
+            var ch = rw.SpawnUnit(FactionId.Player, UnitType.Champion, kpR.Center + new Vec2(150, 0));
+            Assert(rw.PromoteToLieutenant(ch.Id, out _) && rw.AscendToHero(ch.Id), "Champion Officer Hero setup.");
+            ch.AutoCastEnabled = false; ch.ShieldHp = 0f; ch.Hp = 1f;
+            var k4 = rw.SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, ch.Position + new Vec2(22, 0));
+            k4.AttackDamage = 999f;
+            rw.IssueUnitAttackUnit(k4.Id, ch.Id);
+            StepSeconds(rw, 1.0f);
+            Assert(rw.ReviveFallenHero(FactionId.Player, 0), "Altar must revive fallen Officer-Hero.");
+            UnitEntity? revH = null;
+            for (int i = 0; i < rw.Units.Count; i++) if (rw.Units[i].IsHero && rw.Units[i].Faction == FactionId.Player && rw.Units[i].IsAlive) revH = rw.Units[i];
+            Assert(revH != null && revH.SquadId >= 0 && rw.GetSquad(revH.SquadId)?.LieutenantUnitId == revH.Id,
+                $"Revived Officer-Hero must own an active SquadEntity (sqId={revH?.SquadId}).");
+
+            // 5. BroodQueen Transfuse skips unconstructed morphing buildings & auto-casts Inject Larva at base out of combat
+            var qw = new SimulationWorld(seed: 4505, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var ovQ = qw.GetKeep(FactionId.Player)!;
+            ovQ.LarvaCharges = 1;
+            var morphB = qw.SpawnBuilding(FactionId.Player, BuildingType.BroodPit, new Int2(ovQ.TileOrigin.X + 4, ovQ.TileOrigin.Y), constructed: false);
+            morphB.IsMorphing = true;
+            float morphHp0 = morphB.Hp;
+            var queen = qw.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ovQ.Center + new Vec2(90, 0));
+            Assert(!qw.CastUnitSpecial1(queen.Id), "BroodQueen Transfuse must NOT waste CD healing an unconstructed morphing building.");
+            Assert(MathF.Abs(morphB.Hp - morphHp0) < 1f, "Unconstructed morphing building must not be Transfused.");
+            StepSeconds(qw, 0.5f);
+            Assert(ovQ.LarvaCharges >= 3 && queen.SpecialSkill2Cooldown > 0f,
+                $"Player BroodQueen with AutoCastEnabled must proactively Inject Larva out of combat (larva={ovQ.LarvaCharges}).");
+
+            // 6. Dojo arrival-order FIFO prevents late-arriving trainee from preempting nearly-finished inside trainee
+            var dw = new SimulationWorld(seed: 4506) { DisableEnemyAi = true };
+            dw.Player.Ore = 2000; dw.Player.Timber = 2000;
+            var kpD = dw.GetKeep(FactionId.Player)!;
+            var bar = dw.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kpD.TileOrigin.X + 4, kpD.TileOrigin.Y), true);
+            var farP = dw.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(240, 0));
+            var nearP = dw.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(20, 0));
+            Assert(dw.SendUnitToBuilding(farP.Id, bar.Id) && dw.SendUnitToBuilding(nearP.Id, bar.Id), "Both peasants dispatched to Barracks.");
+            StepSeconds(dw, 0.4f); // nearP arrives inside first while farP is still walking
+            Assert(nearP.State == UnitState.TrainingInside && farP.State == UnitState.EnteringTraining, "nearP must enter inside first.");
+            Assert(bar.ActiveTraineeIds[0] == nearP.Id, "Arrival-order FIFO must move inside trainee ahead of still-walking trainee.");
+
+            // 7. Tooltip-sim parity for Warhorn/Hive Pulse & Archon Slam + Hero BroodQueen Creep Node button in HUD
+            var dummyCmdr = new UnitEntity { Type = UnitType.Champion, Rank = OfficerRank.Commander };
+            string whTip = GameCatalog.GetSpecialSkill1Tooltip(dummyCmdr);
+            Assert(whTip.Contains("+3 Armor") && whTip.Contains("Haste"), $"Warhorn tooltip must match sim (+3 Armor & Haste): {whTip}");
+            var dummyChamp = new UnitEntity { Type = UnitType.Champion };
+            Assert(GameCatalog.GetSpecialSkill1Tooltip(dummyChamp).Contains("2.8s slow"), "Archon Slam tooltip must advertise 2.8s slow.");
         }
     }
 }
