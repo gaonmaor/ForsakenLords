@@ -407,7 +407,8 @@ namespace ForsakenLords
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (!_inMatch || _inReplayMode || _inMapEditor || _lan.IsSpectator || _world == null || _world.Status != MatchStatus.Playing) return;
+            if (!_inMatch || _inReplayMode || _inMapEditor || _lan.IsSpectator || _world == null || _world.Status != MatchStatus.Playing
+                || _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsCutsceneVisible) return;
 
             // Alt hotkeys for quick tactical actions (never collide with W/A/S/D or plain unit keys)
             if (key.AltPressed)
@@ -3435,9 +3436,11 @@ namespace ForsakenLords
 
             if (_judge?.Active != true)
             {
+                _camera.InputEnabled = _inMatch && !_pauseMenuOpen && !_hud.HasOpenSubModal && !_hud.IsCutsceneVisible && !_endModalShown;
+                _camera.AllowLongPress = !HasPendingMode();
                 _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
                 bool isMobileOs = OS.HasFeature("android") || OS.HasFeature("ios");
-                _renderer.SuppressWorldHover = _pauseMenuOpen || _hud.IsRadialOrQuickMenuOpen || GetViewport().GuiGetHoveredControl() != null || isMobileOs;
+                _renderer.SuppressWorldHover = _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsRadialOrQuickMenuOpen || GetViewport().GuiGetHoveredControl() != null || isMobileOs;
             }
             if (!_pauseMenuOpen)
             {
@@ -5066,11 +5069,13 @@ namespace ForsakenLords
                 "lore_survival_chronicle" => "Hold the Keep! Endless waves gather beyond the frontier.",
                 "lore_victory_chronicler" => "Victory is won — songs of your triumph shall echo across the realm.",
                 "lore_chronicle_intro" => "Long ago, the Iron Crown stood unbroken against the void.",
+                "lore_iron_crown_prologue" => "When the High King vanished atop the Obsidian Caldera, the Five Houses splintered into war.",
+                "lore_xeno_hive_prologue" => "Drawn by the psychic resonance of ancient Relics, the living Overhive awakens in Valenreach.",
                 "lore_caldera_finale" => "Beneath the Obsidian Caldera, crown and hive clash for dominion.",
                 _ => null
             };
             if (text != null)
-                _hud.ShowSubtitle(text, 5.5f);
+                _hud.ShowSubtitle(text, MathF.Max(6.5f, _audio.GetVoiceDurationSec(voiceId) + 0.5f));
         }
 
         private void PlaySquadVoice(int squadId, string action)

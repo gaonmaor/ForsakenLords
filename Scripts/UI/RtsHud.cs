@@ -1689,6 +1689,10 @@ namespace ForsakenLords.UI
             }
         }
 
+        private bool IsPortraitPhoneLayout =>
+            (_layoutDecision.IsPortrait && _layoutDecision.Tier == UiLayoutTier.Phone)
+            || GetViewport().GetVisibleRect().Size.X < 620f;
+
         private void ApplyResponsiveBottomLayout()
         {
             if (_drawerPanel == null || _contextPanel == null) return;
@@ -1700,7 +1704,7 @@ namespace ForsakenLords.UI
             bool shortPhone = vpH < 520f && _layoutDecision.Tier != UiLayoutTier.Desktop;
             float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 260f, 440f) : Math.Clamp(vpW * 0.365f, 396f, 480f);
 
-            bool portraitPhone = rawW < 520f;
+            bool portraitPhone = IsPortraitPhoneLayout;
             // Responsive Minimap, PinStrip & TopBar — ZERO overlap and MENU strictly inside viewport!
             int mmW = portraitPhone ? 132 : (vpW < 980f ? 156 : (vpW < 1180f ? 184 : (vpW >= 1760f ? 244 : 208)));
             int mmH = portraitPhone ? 100 : (shortPhone ? 106 : (vpW < 1180f ? 128 : (vpW >= 1760f ? 172 : 152)));
@@ -1855,8 +1859,8 @@ namespace ForsakenLords.UI
                 int visBld = 0;
                 if (_buildGrid != null)
                     for (int bi = 0; bi < _buildCards.Count; bi++) if (_buildCards[bi].Button.Visible) visBld++;
-                bool needsExtraTallPortraitDrawer = vpW < 520f && (_activeTab == 1 || _activeTab == 2);
-                bool needsTallPortraitDrawer = vpW < 520f && ((_activeTab == 0 && visBld > 8) || _activeTab == 3);
+                bool needsExtraTallPortraitDrawer = portraitPhone && (_activeTab == 1 || _activeTab == 2);
+                bool needsTallPortraitDrawer = portraitPhone && ((_activeTab == 0 && visBld > 8) || _activeTab == 3);
                 _drawerPanel.OffsetTop = needsExtraTallPortraitDrawer ? -278 : (needsTallPortraitDrawer ? -238 : -180);
                 _drawerPanel.OffsetBottom = -8;
                 // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
@@ -1898,7 +1902,7 @@ namespace ForsakenLords.UI
         private void ApplyOverlaySafeZones(float vpW, float vpH, bool shortPhone, int mmH)
         {
             float realVpW = GetViewport().GetVisibleRect().Size.X;
-            bool portraitSafe = realVpW > 10f && realVpW < 520f;
+            bool portraitSafe = realVpW > 10f && IsPortraitPhoneLayout;
             float mpHalfW = MathF.Min(250f, MathF.Max(140f, (vpW - 220f) * 0.5f));
             if (_missionPill != null)
             {
@@ -1953,7 +1957,7 @@ namespace ForsakenLords.UI
             }
             if (_armyBtn != null)
             {
-                bool portraitArmy = GetViewport().GetVisibleRect().Size.X < 520f;
+                bool portraitArmy = IsPortraitPhoneLayout;
                 int armyTop = portraitArmy ? 204 : (6 + mmH + (shortPhone ? 46 : 56));
                 int armyH = 44;
                 _armyBtn.OffsetLeft = (portraitArmy || shortPhone) ? -114 : -124;
@@ -2067,7 +2071,8 @@ namespace ForsakenLords.UI
             Vector2 vpArmy = GetViewport().GetVisibleRect().Size;
             bool phoneOpenDrawer = (_compactHudMode || vpArmy.X < 1040f) && !_drawerCollapsed;
             float armyBot = 6f + (vpArmy.Y < 520f ? 106f : (vpArmy.X < 1180f ? 128f : (vpArmy.X >= 1760f ? 172f : 152f))) + (vpArmy.Y < 520f ? 46f + 34f : 56f + 44f);
-            bool shortCtxOverlap = vpArmy.Y < 520f && _contextPanel != null && _contextPanel.Visible && (vpArmy.Y + _contextPanel.OffsetTop) < armyBot + 10f;
+            float ctxActualTop = _contextPanel != null ? MathF.Min(_contextPanel.GlobalPosition.Y, vpArmy.Y + _contextPanel.OffsetTop) : vpArmy.Y;
+            bool shortCtxOverlap = vpArmy.Y < 520f && _contextPanel != null && _contextPanel.Visible && ctxActualTop < armyBot + 10f;
             int armyCnt = _world.GetCombatUnits(LocalFaction).Count;
             int idleArmyCnt = _world.GetIdleCombatUnits(LocalFaction).Count;
             _armyBtn.Visible = armyCnt > 0 && !phoneOpenDrawer && !shortCtxOverlap && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
@@ -2193,7 +2198,7 @@ namespace ForsakenLords.UI
                     grid.AddThemeConstantOverride("v_separation", phoneMode ? ps : ds);
                 }
             }
-            bool narrowPortrait = rawW < 520f;
+            bool narrowPortrait = IsPortraitPhoneLayout;
             Button[] dTabs = { _tabBuildBtn, _tabTrainBtn, _tabEliteBtn, _tabTechBtn, _tabDutiesBtn };
             for (int i = 0; i < dTabs.Length; i++)
             {
@@ -2757,7 +2762,10 @@ namespace ForsakenLords.UI
         {
             if (_quickUnitPopup == null || _quickUnitGrid == null || _quickUnitTitle == null || _world == null) return;
             foreach (Node ch in _quickUnitGrid.GetChildren()) { _quickUnitGrid.RemoveChild(ch); ch.QueueFree(); }
-            _quickUnitTitle.Text = u.IsHero ? $"{u.DisplayName.ToUpperInvariant()} (LV.{u.HeroLevel})" : u.DisplayName.ToUpperInvariant();
+            bool multiCombatSelected = u.IsCombatUnit && !u.IsWorker && _selectedUnitIds.Count > 1;
+            _quickUnitTitle.Text = multiCombatSelected
+                ? $"WARBAND (×{_selectedUnitIds.Count})"
+                : (u.IsHero ? $"{u.DisplayName.ToUpperInvariant()} (LV.{u.HeroLevel})" : u.DisplayName.ToUpperInvariant());
 
             AddQuickPopupTile("Move", SpriteVault.IconCmdMove, new Color(0.32f, 0.80f, 0.68f), () => OnBeginMoveUnit?.Invoke(u.Id));
             if (u.IsWorker)
@@ -2770,10 +2778,10 @@ namespace ForsakenLords.UI
             }
             else if (u.IsCombatUnit)
             {
-                AddQuickPopupTile("A-Move", SpriteVault.IconCmdAttack, new Color(0.92f, 0.42f, 0.30f), () => OnBeginAttackMoveUnit?.Invoke(u.Id));
-                AddQuickPopupTile("Defend", SpriteVault.IconCmdHold, new Color(0.46f, 0.68f, 0.90f), () => OnHoldUnit?.Invoke(u.Id));
+                AddQuickPopupTile("A-Move", SpriteVault.IconCmdAttack, new Color(0.92f, 0.42f, 0.30f), () => { if (multiCombatSelected) OnGroupAttackMove?.Invoke(); else OnBeginAttackMoveUnit?.Invoke(u.Id); });
+                AddQuickPopupTile("Defend", SpriteVault.IconCmdHold, new Color(0.46f, 0.68f, 0.90f), () => { if (multiCombatSelected) OnGroupHold?.Invoke(); else OnHoldUnit?.Invoke(u.Id); });
                 AddQuickPopupTile("Patrol", SpriteVault.IconCmdHunt, new Color(0.36f, 0.78f, 0.98f), () => OnBeginPatrolUnit?.Invoke(u.Id));
-                AddQuickPopupTile("Stop", SpriteVault.IconCmdLeave, new Color(0.76f, 0.40f, 0.40f), () => OnStopUnit?.Invoke(u.Id));
+                AddQuickPopupTile("Stop", SpriteVault.IconCmdLeave, new Color(0.76f, 0.40f, 0.40f), () => { if (multiCombatSelected) OnGroupStop?.Invoke(); else OnStopUnit?.Invoke(u.Id); });
             }
             if (u.CanAttackGround)
                 AddQuickPopupTile("Bombard", SpriteVault.IconCmdAttack, new Color(1.0f, 0.62f, 0.20f), () => OnBeginBombardUnit?.Invoke(u.Id));
@@ -2847,12 +2855,23 @@ namespace ForsakenLords.UI
                 int gSqId = u.SquadId;
                 AddQuickPopupTile("Gather", SpriteVault.IconCmdAssign, new Color(0.36f, 0.84f, 0.60f), () => OnGatherToSquad?.Invoke(gSqId));
             }
+            else if (u.IsCombatUnit && !u.IsWorker && !u.IsLieutenant && u.SquadId >= 0)
+            {
+                int curSqId = u.SquadId;
+                AddQuickPopupTile("Leave Co.", SpriteVault.IconCmdLeave, new Color(0.76f, 0.46f, 0.38f), () =>
+                {
+                    if (_selectedUnitIds.Count > 1) OnSplitSelectionFromCompanies?.Invoke();
+                    else OnLeaveSquad?.Invoke(u.Id);
+                }, tooltip: "Remove from current Company");
+                AddQuickPopupTile("Select Co.", SpriteVault.IconCmdCrown, new Color(0.44f, 0.72f, 0.96f), () => OnSelectSquad?.Invoke(curSqId), tooltip: "Select entire Company");
+            }
             else if (u.IsCombatUnit && !u.IsWorker && !u.IsLieutenant && u.SquadId < 0)
             {
                 var qSquads = _world.GetFactionSquads(LocalFaction);
                 if (qSquads.Count < 4)
                     AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), tooltip: "Create a new Group (Company) from selected troops");
-                for (int si = 0; si < qSquads.Count; si++)
+                int addedTargets = 0;
+                for (int si = 0; si < qSquads.Count && addedTargets < 3; si++)
                 {
                     var sq = qSquads[si];
                     if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
@@ -2863,7 +2882,7 @@ namespace ForsakenLords.UI
                         if (_selectedUnitIds.Count > 1) OnAssignSelectionToSquad?.Invoke(sqIdCap);
                         else OnAssignUnitToSquad?.Invoke(u.Id, sqIdCap);
                     }, tooltip: $"Add to Group {si + 1} ({sq.Name})");
-                    break;
+                    addedTargets++;
                 }
             }
             RaceId qRace = _world.GetFaction(LocalFaction).Race;
@@ -2875,7 +2894,7 @@ namespace ForsakenLords.UI
 
             int cnt = _quickUnitGrid.GetChildCount();
             float qVpW = MathF.Max(260f, GetViewport().GetVisibleRect().Size.X);
-            int maxCols = qVpW < 520f ? Math.Max(2, (int)MathF.Floor((qVpW - 36f) / 68f)) : 9;
+            int maxCols = IsPortraitPhoneLayout ? Math.Max(2, (int)MathF.Floor((qVpW - 36f) / 68f)) : 9;
             _quickUnitGrid.Columns = Math.Max(1, Math.Min(cnt, maxCols));
             PositionQuickPopupNextTo(screenPos);
         }
@@ -3105,7 +3124,9 @@ namespace ForsakenLords.UI
             }
             int cnt = _quickUnitGrid.GetChildCount();
             if (cnt == 0) return false;
-            _quickUnitGrid.Columns = Math.Min(5, cnt);
+            float bVpW = MathF.Max(260f, GetViewport().GetVisibleRect().Size.X);
+            int maxBCols = Math.Clamp((int)MathF.Floor((bVpW - 36f) / 72f), 2, 5);
+            _quickUnitGrid.Columns = Math.Max(1, Math.Min(maxBCols, cnt));
             PositionQuickPopupNextTo(screenPos);
             return true;
         }
@@ -4351,7 +4372,7 @@ namespace ForsakenLords.UI
             _cmdBtn.Visible = _world.GetCommander(LocalFaction) != null;
             float realCoW = GetViewport().GetVisibleRect().Size.X;
             float coVpW = Math.Max(480f, realCoW);
-            bool portraitTight = realCoW < 520f && (_alertBtn.Visible || _cmdBtn.Visible);
+            bool portraitTight = IsPortraitPhoneLayout && (_alertBtn.Visible || _cmdBtn.Visible);
             var squads = _world.GetFactionSquads(LocalFaction);
             for (int ci = 0; ci < _coBtns.Length; ci++)
             {
@@ -4697,7 +4718,7 @@ namespace ForsakenLords.UI
         {
             if (_world == null) return;
             var heroes = _world.GetActiveHeroes(LocalFaction);
-            bool portraitHeroWrap = GetViewport().GetVisibleRect().Size.X < 520f;
+            bool portraitHeroWrap = IsPortraitPhoneLayout;
             string hKey = portraitHeroWrap ? "P|" : "L|";
             for (int i = 0; i < heroes.Count; i++)
             {
@@ -5618,7 +5639,7 @@ namespace ForsakenLords.UI
             Vector2 vp = GetViewport().GetVisibleRect().Size;
             float vpW = MathF.Max(260f, vp.X);
             float vpH = MathF.Max(320f, vp.Y);
-            bool narrowPortCtx = vpW < 520f;
+            bool narrowPortCtx = IsPortraitPhoneLayout;
             float panelW = _contextPanel.AnchorLeft >= 0.5f
                 ? MathF.Abs(_contextPanel.OffsetRight - _contextPanel.OffsetLeft)
                 : MathF.Max(220f, vpW - _contextPanel.OffsetLeft + _contextPanel.OffsetRight);
@@ -9919,7 +9940,8 @@ namespace ForsakenLords.UI
             _subtitleLbl.AddThemeFontOverride("font", _fontSemi); _subtitleLbl.AddThemeFontSizeOverride("font_size", 13);
             _subtitleLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.94f, 0.80f));
             _subtitlePanel.AddChild(_subtitleLbl);
-            _hudLayer.AddChild(_subtitlePanel);
+            _subtitlePanel.ZIndex = 240;
+            _root.AddChild(_subtitlePanel);
 
             // Dedicated Commander Medals & Lifetime Stats Modal
             _medalsModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };

@@ -27,6 +27,7 @@ namespace ForsakenLords.Input
         public float MaxZoom { get; set; } = 1.65f;
         public Vector2 WorldBounds { get; set; } = new(3072f, 2112f);
         public bool InputEnabled { get; set; } = true;
+        public bool AllowLongPress { get; set; } = true;
 
         private readonly Dictionary<int, Vector2> _activeTouches = new();
         private Vector2 _touchStartPos;
@@ -39,6 +40,7 @@ namespace ForsakenLords.Input
 
         private bool _mousePanning;
         private bool _mousePanIsRight;
+        private bool _mouseRightPressedInWorld;
         private bool _mouseRightLongPressFired;
         private bool _mouseRightDragged;
         private double _mouseRightDownTimeSec = -10.0;
@@ -74,7 +76,7 @@ namespace ForsakenLords.Input
         {
             screenPos = Vector2.Zero;
             progress = 0f;
-            if (!InputEnabled) return false;
+            if (!InputEnabled || !AllowLongPress) return false;
             double nowSec = Time.GetTicksMsec() * 0.001;
             if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive)
             {
@@ -192,11 +194,12 @@ namespace ForsakenLords.Input
                 _mouseLeftLongPressFired = false;
                 _mousePanning = false;
                 _mousePanIsRight = false;
+                _mouseRightPressedInWorld = false;
                 _mouseRightLongPressFired = false;
                 _activeTouches.Clear();
                 _primaryTouchId = -1;
             }
-            if (InputEnabled)
+            if (InputEnabled && AllowLongPress)
             {
                 double nowSec = Time.GetTicksMsec() * 0.001;
                 if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive && (nowSec - _touchDownTimeSec) >= LongPressDelaySec)
@@ -210,7 +213,7 @@ namespace ForsakenLords.Input
                     if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)
                         _mouseLeftLongPressFired = true;
                 }
-                else if (_mousePanning && _mousePanIsRight && !_mouseRightDragged && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= LongPressDelaySec)
+                else if (_mousePanning && _mousePanIsRight && _mouseRightPressedInWorld && !_mouseRightDragged && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= LongPressDelaySec)
                 {
                     Vector2 curMouse = GetViewport().GetMousePosition();
                     if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)
@@ -367,11 +370,14 @@ namespace ForsakenLords.Input
             {
                 bool hadLasso = _holdDragLasso;
                 bool hadRightLongPress = mb.ButtonIndex == MouseButton.Right && _mouseRightLongPressFired;
+                bool rightShortClick = mb.ButtonIndex == MouseButton.Right && _mouseRightPressedInWorld && !_mouseRightLongPressFired && !_mouseRightDragged && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
                 _holdDragLasso = false;
                 _lassoActive = false;
                 _mouseLeftDown = false;
                 _mousePanning = false;
                 _mousePanIsRight = false;
+                _mouseRightPressedInWorld = false;
+                _mouseRightDragged = false;
                 _mouseLeftLongPressFired = false;
                 _mouseRightLongPressFired = false;
                 if (hadLasso)
@@ -384,6 +390,11 @@ namespace ForsakenLords.Input
                 else if (hadRightLongPress)
                 {
                     // Consume release so stationary right-hold never leaks into OnWorldRightClick
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (rightShortClick)
+                {
+                    OnWorldRightClick?.Invoke(ScreenToWorld(mb.Position));
                     GetViewport().SetInputAsHandled();
                 }
             }
@@ -570,15 +581,17 @@ namespace ForsakenLords.Input
                     _mouseRightLongPressFired = false;
                     if (_mousePanIsRight)
                     {
+                        _mouseRightPressedInWorld = true;
                         _mouseRightDragged = false;
                         _mouseRightDownTimeSec = Time.GetTicksMsec() * 0.001;
                     }
                 }
                 else
                 {
-                    bool wasRightClick = mb.ButtonIndex == MouseButton.Right && !_mouseRightLongPressFired && !_mouseRightDragged && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
+                    bool wasRightClick = mb.ButtonIndex == MouseButton.Right && _mouseRightPressedInWorld && !_mouseRightLongPressFired && !_mouseRightDragged && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
                     _mousePanning = false;
                     _mousePanIsRight = false;
+                    _mouseRightPressedInWorld = false;
                     _mouseRightDragged = false;
                     _mouseRightLongPressFired = false;
                     if (wasRightClick)
@@ -615,7 +628,7 @@ namespace ForsakenLords.Input
                         if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
                         else OnWorldTap?.Invoke(ScreenToWorld(mb.Position));
                     }
-                    else if (!_mouseLeftDragged)
+                    else if (!_mouseLeftDragged && !wasLongLeftHold)
                     {
                         Vector2 world = ScreenToWorld(mb.Position);
                         double now = Time.GetTicksMsec() * 0.001;

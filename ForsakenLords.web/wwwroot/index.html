@@ -383,7 +383,7 @@
                             const url = voiceUrls.get(id);
                             if (!url) return;
                             const t0 = performance.now();
-                            const maxFetchMs = useNarr ? 2800 : 900;
+                            const maxFetchMs = useNarr ? 8000 : 2200;
                             fetchAsset(id, url).then(b => {
                                 if (isCur() && b && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < maxFetchMs) {
                                     startBuf(b);
@@ -443,7 +443,7 @@
                 },
                 playSfx(id, gain, pitch) {
                     try {
-                        if (tabSuspended || document.hidden || activeSfx >= 16) return;
+                        if (tabSuspended || document.hidden) return;
                         const c = ensureCtx();
                         if (!c) return;
                         const buf = buffers.get(id);
@@ -486,6 +486,8 @@
                         }
                         if (!ctx || !musicGainNode || !musicNode) return;
                         const now = ctx.currentTime;
+                        musicGainNode.gain.cancelScheduledValues(now);
+                        musicGainNode.gain.setValueAtTime(Math.max(0.0001, musicGainNode.gain.value), now);
                         musicGainNode.gain.setTargetAtTime(Math.max(0.0001, gain), now, 0.08);
                         musicNode.playbackRate.setTargetAtTime(Math.max(0.5, Math.min(2.0, pitch || 1.0)), now, 0.08);
                     } catch (_) { }

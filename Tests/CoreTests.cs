@@ -495,7 +495,8 @@ namespace ForsakenLords.Tests
             Run("v1.63.0 Wave-31A: Paused Save SimSpeed!=0, Replay stump-leak/scrub/fog, Map Editor 96x64/path, LAN fog & AI Retreat/AntiAir", TestV163Wave31ASaveReplayEditorLanAndAiMicro);
             Run("v1.63.0 Wave-31B: World Hover affordance, Ghost Ore-buffer/reason, Xeno Bio-SFX, Order reticles, Hero LvUp toast & Tutorial 5/5", TestV163Wave31BRtsFeelHoverGhostXenoAudioAndTutorial5);
             Run("v1.63.0 Wave-31C: Xeno 6+6 tabs, Map Editor Redo/Validate, Save PendingDmg, Queen reserve & Campaign Fun/Forsaken", TestV163Wave31CPolishAndCampaignPacing);
-            Run("v1.63.0 Wave-32A: Minimap ImageTexture, Fog particle/ring gates, 5 flyer downstrokes, pAir overlays, Catapult & Xeno dissolve", TestV163Wave32AVisualAnimationMinimapAndReadability);
+            Run("v1.63.0 Wave-32A: Minimap ImageTexture, Fog-safe particles/rings/relays, 5 flyer downstrokes, pAir overlays, Catapult & Xeno dissolve", TestV163Wave32AVisualAnimationMinimapAndReadability);
+            Run("v1.63.0 Wave-32B: Portrait IsPortraitPhoneLayout, Modal/Pause hotkey & camera guards, WebAudio stealing & Xeno audio purity", TestV163Wave32BPortraitTouchInputAudioAndWebAudio);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4900,7 +4901,7 @@ namespace ForsakenLords.Tests
             string bqm = hud.Substring(bIdx, bEnd - bIdx);
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
-                && bqm.Contains("Math.Min(5, cnt)")
+                && bqm.Contains("int maxBCols = Math.Clamp(")
                 && trailer.Contains("v1.36.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
@@ -8489,7 +8490,7 @@ namespace ForsakenLords.Tests
             Assert(main.Contains("_profile.Data.TotalEnemiesSlain += _world.GetFactionStats(_localFaction).Slain;"),
                 "Main.cs career kills must use GetFactionStats(_localFaction).Slain.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("var footRow = new HFlowContainer") && hud.Contains("bool narrowPortrait = rawW < 520f;"),
+            Assert(hud.Contains("var footRow = new HFlowContainer") && hud.Contains("bool narrowPortrait = IsPortraitPhoneLayout;"),
                 "RtsHud must wrap LoreCodex footer and fit BUILD/TECH inside 430px portrait.");
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("TileKind.Cliff or TileKind.Lava") && sim.Contains("shooter != null && shooter.IsAlive && shooter.Type == UnitType.Broodlord"),
@@ -8617,7 +8618,7 @@ namespace ForsakenLords.Tests
             // 5. Portrait 430px CMD/QuickMenu sizing guards in RtsHud
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "UI", "RtsHud.cs"));
             Assert((hud.Contains("float portraitReserve = narrowPortCtx ? 78f : 118f;") || hud.Contains("float portraitReserve = narrowPortCtx ? 24f : 118f;"))
-                && hud.Contains("int maxCols = qVpW < 520f"),
+                && hud.Contains("int maxCols = IsPortraitPhoneLayout"),
                 "RtsHud must dynamically size portrait CMD dock and cap ShowUnitQuickMenu columns on 430px screens.");
         }
 
@@ -8841,7 +8842,7 @@ namespace ForsakenLords.Tests
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("GrowVertical = Control.GrowDirection.Begin")
-                && hud.Contains("needsExtraTallPortraitDrawer = vpW < 520f && (_activeTab == 1 || _activeTab == 2);")
+                && hud.Contains("needsExtraTallPortraitDrawer = portraitPhone && (_activeTab == 1 || _activeTab == 2);")
                 && hud.Contains("(_activeTab == 0 && visBld > 8) || _activeTab == 3")
                 && hud.Contains("AddDutyCard(dutyGrid, \"Build\""),
                 "RtsHud must expand portrait drawer upward for TECH/TRAIN/3-row BUILD and shorten DUTY Build label.");
@@ -9286,7 +9287,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(!hud.Contains("\u2212")
                 && hud.Contains("RESTART TUTORIAL")
-                && hud.Contains("bool portraitTight = realCoW < 520f && (_alertBtn.Visible || _cmdBtn.Visible);"),
+                && hud.Contains("bool portraitTight = IsPortraitPhoneLayout && (_alertBtn.Visible || _cmdBtn.Visible);"),
                 "RtsHud must avoid U+2212 tofu minus, show RESTART TUTORIAL, and keep portrait topBar MENU unclipped.");
 
             string np = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "NetProtocol.cs"));
@@ -9429,7 +9430,7 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 tang = new Vector2(d.X, d.Y - arcSlope).Normalized();")
                 && wr.Contains("ci.DrawLine(pos - d * 24f, pos, new Color(0.56f, 0.96f, 0.34f, 0.44f), 4.6f);")
                 && main.Contains("Melee units cannot hit flying targets")
-                && cam.Contains("else if (!_mouseLeftDragged)"),
+                && cam.Contains("else if (!_mouseLeftDragged && !wasLongLeftHold)"),
                 "WorldRenderer, Main & CameraTouchController must carry v1.56.0 M4 VFX, readability & ergonomics.");
         }
 
@@ -9720,7 +9721,7 @@ namespace ForsakenLords.Tests
                 "RtsHud must dock-clear non-focus transmissions above bottom HUD panels and hide letterbox.");
             Assert(ren.Contains("\"RELIC\"") && ren.Contains("if (unexplored && !rd.IsObjectiveRelic) continue;"),
                 "WorldRenderer must show fog-safe pulsing RELIC beacon for Objective Relics.");
-            Assert(html.Contains("const maxFetchMs = useNarr ? 2800 : 900;"),
+            Assert(html.Contains("const maxFetchMs = useNarr ? 8000 : 2200;"),
                 "WebAssembly audio bridge must allow longer fetch timeout for narration/cutscene voices.");
         }
 
@@ -10854,6 +10855,35 @@ namespace ForsakenLords.Tests
                 "SpriteVault must play Peasant chop/mine/build poses even when facing North.");
             Assert(sh.Contains("uniform vec4 u_dissolve_col"),
                 "fantasy_sprite.gdshader must expose u_dissolve_col uniform.");
+        }
+
+        private static void TestV163Wave32BPortraitTouchInputAudioAndWebAudio()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string web = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+
+            Assert(hud.Contains("private bool IsPortraitPhoneLayout =>") && hud.Contains("_subtitlePanel.ZIndex = 240;")
+                && hud.Contains("_root.AddChild(_subtitlePanel);") && hud.Contains("bool multiCombatSelected =")
+                && hud.Contains("AddQuickPopupTile(\"Leave Co.\"") && hud.Contains("int maxBCols = Math.Clamp("),
+                "RtsHud must use IsPortraitPhoneLayout, parent _subtitlePanel on _root, support warband/squad Quick Menu & clamp Building Quick Menu cols.");
+            Assert(cam.Contains("public bool AllowLongPress { get; set; } = true;")
+                && cam.Contains("_mouseRightPressedInWorld") && cam.Contains("!_mouseLeftDragged && !wasLongLeftHold"),
+                "CameraTouchController must gate long-press on AllowLongPress, guard world right-click origin & suppress tap after long left-hold.");
+            Assert(main.Contains("|| _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsCutsceneVisible")
+                && main.Contains("_camera.AllowLongPress = !HasPendingMode();")
+                && main.Contains("\"lore_iron_crown_prologue\"") && main.Contains("\"lore_xeno_hive_prologue\""),
+                "Main.cs must block hotkeys/camera during Pause/Modals/Cutscenes, sync AllowLongPress & map all Lore prologue subtitles.");
+            Assert(aud.Contains("\"broodqueen_ready\"") && aud.Contains("\"leviathan_ready\"")
+                && aud.Contains("ev.Text.Contains(\"TECTONIC_GORE\")") && aud.Contains("if (action == \"warcry\")")
+                && aud.Contains("if (ev.Faction == LocalFaction) Play(\"sfx_hero_levelup\""),
+                "RtsAudioEngine must reach broodqueen/leviathan ready voices, play Xeno apex casts, guard Xeno warcry/banner & gate enemy production SFX.");
+            Assert(!web.Contains("|| activeSfx >= 16") && web.Contains("musicGainNode.gain.cancelScheduledValues(now);")
+                && web.Contains("const maxFetchMs = useNarr ? 8000 : 2200;"),
+                "Web index.html must allow 16-channel SFX voice stealing, raise voice fetch timeout & cancel scheduled music gains cleanly.");
         }
     }
 }

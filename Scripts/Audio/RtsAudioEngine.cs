@@ -925,12 +925,15 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.BuildingComplete:
-                        if (ev.Text == "XENO_HIVE_READY")
+                        if (ev.Faction == LocalFaction)
                         {
-                            PlayThrottled("sfx_xeno_hive_thrum", -5.0f, 0.35f, 0.04f);
-                            if (ev.Faction == LocalFaction) PlayThrottled("sfx_hivemind_pulse", -7.0f, 0.45f, 0.04f);
+                            if (ev.Text == "XENO_HIVE_READY")
+                            {
+                                PlayThrottled("sfx_xeno_hive_thrum", -5.0f, 0.35f, 0.04f);
+                                PlayThrottled("sfx_hivemind_pulse", -7.0f, 0.45f, 0.04f);
+                            }
+                            else PlayThrottled("sfx_build_complete", -6f, 0.25f, 0.04f);
                         }
-                        else PlayThrottled("sfx_build_complete", -6f, 0.25f, 0.04f);
                         break;
                     case SimEventKind.BuildingDestroyed:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.40f);
@@ -952,7 +955,15 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.UnitTrained:
                     case SimEventKind.UnitEvolved:
-                        if (ev.Faction == LocalFaction && ev.Text != null && ev.Text.StartsWith("Hired ", StringComparison.Ordinal))
+                        if (ev.Faction != LocalFaction)
+                        {
+                            // Gate hostile production SFX to local proximity (avoid leaking enemy macro through Fog of War!)
+                            float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
+                            if (!culled && (ev.Text == "XENO_LEVIATHAN" || ev.Text == "XENO_BROOD_QUEEN"))
+                                PlayThrottled(ev.Text == "XENO_LEVIATHAN" ? "sfx_xeno_ravager_roar" : "sfx_xeno_screech", -5.5f + spDb, 0.45f, 0.05f);
+                            break;
+                        }
+                        if (ev.Text != null && ev.Text.StartsWith("Hired ", StringComparison.Ordinal))
                         {
                             PlayThrottled("sfx_merc_hire", -4.5f, 0.6f, 0.04f);
                             PlayVoiceId(_xenoMode ? "hivemind_evo_done" : "herald_merc_hired", -0.5f);
@@ -962,12 +973,24 @@ namespace ForsakenLords.Audio
                         else if (ev.Text == "XENO_BROOD_QUEEN")
                         {
                             PlayThrottled("sfx_xeno_screech", -4.5f, 0.35f, 0.04f);
-                            if (ev.Faction == LocalFaction && _xenoMode) { _lastReadyVoiceTime = _clock; PlayVoiceId("hivemind_brood_queen", -0.6f); }
+                            if (_xenoMode)
+                            {
+                                _lastReadyVoiceTime = _clock;
+                                int qc = _voiceCycleIndex.TryGetValue("xeno_bq_spawn", out int qv) ? qv : 0;
+                                _voiceCycleIndex["xeno_bq_spawn"] = qc + 1;
+                                PlayVoiceId((qc % 2 == 0) ? "hivemind_brood_queen" : "broodqueen_ready", -0.6f);
+                            }
                         }
                         else if (ev.Text == "XENO_LEVIATHAN")
                         {
                             PlayThrottled("sfx_xeno_ravager_roar", -3.0f, 0.40f, 0.04f);
-                            if (ev.Faction == LocalFaction && _xenoMode) { _lastReadyVoiceTime = _clock; PlayVoiceId("hivemind_leviathan", -0.4f); }
+                            if (_xenoMode)
+                            {
+                                _lastReadyVoiceTime = _clock;
+                                int lc = _voiceCycleIndex.TryGetValue("xeno_lev_spawn", out int lv) ? lv : 0;
+                                _voiceCycleIndex["xeno_lev_spawn"] = lc + 1;
+                                PlayVoiceId((lc % 2 == 0) ? "hivemind_leviathan" : "leviathan_ready", -0.4f);
+                            }
                         }
                         else if (ev.Text == "XENO_VOID_STINGER")
                         {
@@ -1082,7 +1105,8 @@ namespace ForsakenLords.Audio
                             PlayVoiceId("herald_tutorial_welcome", -0.5f);
                         break;
                     case SimEventKind.UpgradeComplete:
-                        if (_xenoMode && ev.Faction == LocalFaction)
+                        if (ev.Faction != LocalFaction) break;
+                        if (_xenoMode)
                         {
                             PlayThrottled("sfx_hivemind_evo_done", -5.5f, 0.35f, 0.03f);
                             bool isTier = ev.Text.Contains("Lair") || ev.Text.Contains("Apex");
@@ -1091,7 +1115,7 @@ namespace ForsakenLords.Audio
                         else
                         {
                             PlayThrottled("sfx_upgrade_complete", -5f, 0.30f, 0.03f);
-                            if (ev.Faction == LocalFaction) PlayHeraldVoice("upgrade_done");
+                            PlayHeraldVoice("upgrade_done");
                         }
                         break;
                     case SimEventKind.HeroAscended:
@@ -1182,7 +1206,11 @@ namespace ForsakenLords.Audio
                         {
                             if (_xenoMode)
                             {
-                                if (ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")
+                                if (ev.Text.Contains("TECTONIC_GORE"))
+                                    PlayVoiceId(PickVoice("leviathan_attack", "leviathan_attack_1"), -0.4f);
+                                else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA") || ev.Text.Contains("CREEP_NODE"))
+                                    PlayVoiceId(PickVoice("broodqueen_select", "broodqueen_select_0"), -0.6f);
+                                else if (ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")
                                     || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD")
                                     || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL")
                                     || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("WAR_BANNER"))
@@ -1239,10 +1267,10 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.HeroLevelUp:
-                        Play("sfx_hero_levelup", -4f);
+                        if (ev.Faction == LocalFaction) Play("sfx_hero_levelup", -4f);
                         break;
                     case SimEventKind.RelicCollected:
-                        Play("sfx_relic_pickup", -4f);
+                        if (ev.Faction == LocalFaction) Play("sfx_relic_pickup", -4f);
                         break;
                     case SimEventKind.SquadOrder:
                         PlayThrottled("sfx_order_move", -8f, 0.15f, 0.05f);
@@ -1557,6 +1585,8 @@ namespace ForsakenLords.Audio
             }
             if (u.Spec.IsXeno)
             {
+                if (action == "warcry") { PlayVoiceId("cerebrate_cast_nova", -0.6f); return; }
+                if (action == "banner") { PlayVoiceId("cerebrate_cast_swarm", -0.6f); return; }
                 bool atk = action is "attack" or "siege";
                 if (u.Type == UnitType.BroodQueen)
                 {
