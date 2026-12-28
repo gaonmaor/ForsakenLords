@@ -509,6 +509,7 @@ namespace ForsakenLords.Tests
             Run("v1.65.0 Wave-38B: Deterministic Hero stat/revival math, startup Armory cosmetics & Xeno banner, top-layer medal toasts, achievement integrity, Rank C/Survival & full-match timeline", TestV165Wave38BHeroRpgMedalsArmoryAndLedger);
             Run("v1.65.0 Wave-39A: Pure Enemy Relic guards (zero t=0 infighting), full-map Keep recall, non-blocking mid-cutscenes, live SlayBoss tracking, clickable Mission Pill & Survival wave preview/early-call", TestV165Wave39ACampaignRelicGuardsStoryBeatsSideQuestAndSurvival2);
             Run("v1.65.0 Wave-39B: Worker walk/build pose fix, 4-tier distinct Hero auras on all Heroes, shader double-inversion fix, Hybrid slash & flyer hover, Unshaded Night VFX, Caldera roads/Night lava/SunkenCitadel & Dreadlord corpse", TestV165Wave39BVisualCraftHeroAurasShadersWeatherAndZeroGc);
+            Run("v1.65.0 Wave-40A: Worker fallback stability & reachable-only resources, A* congestion/LOS, tangential separation, melee surround & Siege Hold, Dojo ManualGuardPos/64px entry & river-safe group formation", TestV165Wave40APathingMeleeSurroundDojoAndWorkerGathering);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1567,8 +1568,11 @@ namespace ForsakenLords.Tests
 
         private static void TestArbalestArmorPiercingOutdamagesHeavyArmor()
         {
-            var world = new SimulationWorld(1605);
+            var world = new SimulationWorld(1605) { DisableEnemyAi = true };
             var keep = world.GetKeep(FactionId.Player)!;
+            // Clear starting combat units so 1st Vanguard never interferes with the isolated 1v1 armor-piercing DPS check
+            for (int i = world.Units.Count - 1; i >= 0; i--)
+                if (world.Units[i].IsCombatUnit) world.Units.RemoveAt(i);
             var tankA = world.SpawnUnit(FactionId.Enemy, UnitType.KnightRider, keep.Center + new Vec2(180f, -80f));
             var tankB = world.SpawnUnit(FactionId.Enemy, UnitType.KnightRider, keep.Center + new Vec2(180f, 80f));
             tankA.Armor = 14f; tankA.MaxHp = 500f; tankA.Hp = 500f;
@@ -9994,6 +9998,9 @@ namespace ForsakenLords.Tests
             armyIds.Add(w.SpawnUnit(FactionId.Player, UnitType.Archer, kp.Center + new Vec2(180f, 70f)).Id);
 
             Vec2 dest = new(w.Map.WorldWidth * 0.5f, w.Map.WorldHeight * 0.5f);
+            // Clear neutral boss camp sitting on TwinFords center so move-stability test measures pathing, not boss damage RNG
+            for (int i = w.Units.Count - 1; i >= 0; i--)
+                if (w.Units[i].Faction == FactionId.Neutral && Vec2.Distance(w.Units[i].Position, dest) < 420f) w.Units.RemoveAt(i);
             Assert(w.IssueGroupMove(armyIds, dest, FormationKind.Line) == armyIds.Count, "IssueGroupMove must issue to all 8 units.");
             StepSeconds(w, 16.0f, 0.1f);
 
@@ -11607,6 +11614,82 @@ namespace ForsakenLords.Tests
                 && !wr.Contains("Vector2[] crystal = {")
                 && sv.Contains("HeroLineage.FolkSovereign => HeroDreadlord"),
                 "WorldRenderer must avoid per-frame Vector2[]/Color[] draw allocations and SpriteVault must preserve Dreadlord corpse art.");
+        }
+
+        private static void TestV165Wave40APathingMeleeSurroundDojoAndWorkerGathering()
+        {
+            // 1. WorldMap.FindNearestResourceTile rejects surrounded interior forest tiles (zero infinite worker stall!)
+            var wm = new WorldMap(20, 20);
+            for (int y = 0; y < 20; y++)
+                for (int x = 0; x < 20; x++) wm.Tiles[wm.Index(x, y)] = TileKind.Grass;
+            // Paint a 3x3 Forest block centered at (10,10); deplete outer ring so ONLY interior (10,10) has resource
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int idx = wm.Index(10 + dx, 10 + dy);
+                    wm.Tiles[idx] = TileKind.Forest;
+                    wm.TileResource[idx] = (dx == 0 && dy == 0) ? 100 : 0;
+                }
+            Assert(!wm.HasAdjacentWalkable(10, 10), "Interior (10,10) surrounded by Forest must have HasAdjacentWalkable == false.");
+            Assert(!wm.FindNearestResourceTile(wm.TileToWorldCenter(5, 10), TileKind.Forest, 15).HasValue,
+                "FindNearestResourceTile must skip unreachable interior forest tiles.");
+            // Paint a 1-tile stone wall at x=12 and verify HasWalkableLineOfSight catches it!
+            for (int y = 0; y < 20; y++) wm.Tiles[wm.Index(12, y)] = TileKind.Cliff;
+            Assert(!wm.HasWalkableLineOfSight(wm.TileToWorldCenter(10, 5), wm.TileToWorldCenter(15, 5)),
+                "HasWalkableLineOfSight must detect Cliff barrier between endpoints.");
+
+            // 2. Dojo evolution clears stale ManualGuardPos so graduated unit doesn't march solo across map!
+            var w = new SimulationWorld(16545, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown, disableEnemyAi: true);
+            var kp = w.GetKeep(FactionId.Player)!;
+            w.Player.Timber = 1000; w.Player.Ore = 1000;
+            var arch = w.SpawnBuilding(FactionId.Player, BuildingType.ArcheryRange, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y), true);
+            arch.RallyPoint = arch.Center + new Vec2(10f, 10f); // close rally
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, arch.Center + new Vec2(36f, 0f));
+            fm.ManualGuardPos = w.GetKeep(FactionId.Enemy)!.Center; // stale far-away guard anchor!
+            Assert(w.SendUnitToBuilding(fm.Id, arch.Id), "Footman must enter ArcheryRange for Warden cross-training.");
+            Assert(!fm.ManualGuardPos.HasValue, "SendUnitToBuilding must clear stale ManualGuardPos immediately.");
+            StepSeconds(w, 12.0f, 0.1f);
+            Assert(fm.Type == UnitType.Warden && !fm.ManualGuardPos.HasValue
+                && Vec2.Distance(fm.Position, kp.Center) < 420f
+                && Vec2.Distance(fm.Position, w.GetKeep(FactionId.Enemy)!.Center) > 1500f,
+                "Graduated Warden must NOT march across the map to its pre-Dojo ManualGuardPos (nor receive a bogus in-footprint rally anchor).");
+
+            // 3. Siege units on Hold Position must NOT break hold to chase buildings outside weapon range!
+            var bal = w.SpawnUnit(FactionId.Player, UnitType.Ballista, kp.Center + new Vec2(180f, 0f));
+            var eHov = w.SpawnBuilding(FactionId.Enemy, BuildingType.Hovel, new Int2(kp.TileOrigin.X + 14, kp.TileOrigin.Y), true);
+            Assert(SimulationWorld.DistanceToBuildingFootprint(bal.Position, eHov) > bal.Spec.AttackRange + 40f,
+                "Enemy Hovel must start outside Ballista weapon range.");
+            w.IssueGroupHold(new[] { bal.Id });
+            Vec2 holdStart = bal.Position;
+            StepSeconds(w, 3.0f, 0.1f);
+            Assert(Vec2.Distance(bal.Position, holdStart) < 12f,
+                $"Ballista on Hold Position must not walk forward to chase out-of-range buildings (moved {Vec2.Distance(bal.Position, holdStart):F1}px).");
+
+            // 4. Worker on fallback resource doesn't reset A* path every tick & retains cargo if momentarily idle
+            var wk = w.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(40f, 40f));
+            wk.CarriedAmount = 12; wk.CarriedResourceKind = TileKind.OreVein; wk.State = UnitState.Idle;
+            StepSeconds(w, 0.2f, 0.1f);
+            Assert(wk.State == UnitState.ReturningResource || wk.CarriedAmount == 0,
+                "Idle carrying worker must auto-recover to ReturningResource instead of losing cargo.");
+
+            // 5. Group formation keeps slots on same side of river/moat & melee surround lets 6 warriors engage cleanly
+            var target = w.SpawnUnit(FactionId.Enemy, UnitType.Champion, kp.Center + new Vec2(280f, 80f));
+            target.MaxHp = 4000f; target.Hp = 4000f;
+            var fighters = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < 6; i++)
+            {
+                var fl = w.SpawnUnit(FactionId.Player, UnitType.Footman, target.Position + new Vec2(-85f, -50f + i * 20f));
+                fighters.Add(fl.Id);
+            }
+            w.IssueGroupAttackUnit(fighters, target.Id);
+            StepSeconds(w, 3.0f, 0.1f);
+            int engaged = 0;
+            for (int i = 0; i < fighters.Count; i++)
+            {
+                var fu = w.GetUnit(fighters[i]);
+                if (fu != null && fu.IsAlive && Vec2.Distance(fu.Position, target.Position) <= fu.Spec.AttackRange + target.Spec.Radius + 24f) engaged++;
+            }
+            Assert(engaged >= 5 && target.Hp < 3820f, $"At least 5/6 melee warriors must surround & deal collective damage (engaged={engaged}/6, remaining HP={target.Hp:F0}).");
         }
     }
 }

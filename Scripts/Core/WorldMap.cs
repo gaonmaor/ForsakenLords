@@ -132,6 +132,7 @@ namespace ForsakenLords.Core
             _cameFrom = new int[total];
             _stamp = new int[total];
             _closed = new bool[total];
+            _tileCongestion = new byte[total];
             _open = new PriorityQueue<int, float>(256);
         }
 
@@ -296,6 +297,7 @@ namespace ForsakenLords.Core
                         int idx = Index(x, y);
                         if (Tiles[idx] == resourceKind && TileResource[idx] > 0)
                         {
+                            if (!HasAdjacentWalkable(x, y)) continue; // Never trap workers on unreachable interior forest tiles!
                             Int2 cand = new(x, y);
                             if (isUnsafeFn != null && isUnsafeFn(cand)) continue;
                             float dx = x - origin.X;
@@ -717,9 +719,41 @@ namespace ForsakenLords.Core
         private readonly int[] _cameFrom;
         private readonly int[] _stamp;
         private readonly bool[] _closed;
+        private readonly byte[] _tileCongestion;
         private readonly PriorityQueue<int, float> _open;
         private readonly List<Int2> _pathTilesBuf = new(128);
         private int _currentStamp;
+
+        public void ClearTileCongestion() => Array.Clear(_tileCongestion);
+        public void AddTileCongestion(int tx, int ty)
+        {
+            if (!InBounds(tx, ty)) return;
+            int idx = Index(tx, ty);
+            if (_tileCongestion[idx] < 15) _tileCongestion[idx]++;
+        }
+
+        public bool HasAdjacentWalkable(int tx, int ty)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if ((dx != 0 || dy != 0) && IsWalkable(tx + dx, ty + dy)) return true;
+            return false;
+        }
+
+        public bool HasWalkableLineOfSight(Vec2 a, Vec2 b)
+        {
+            Vec2 d = b - a;
+            float dist = d.Length();
+            if (dist <= TileSize * 0.5f) return true;
+            int steps = Math.Max(2, (int)MathF.Ceiling(dist / (TileSize * 0.45f)));
+            for (int i = 1; i < steps; i++)
+            {
+                float t = i / (float)steps;
+                Int2 tile = WorldToTile(new Vec2(a.X + d.X * t, a.Y + d.Y * t));
+                if (!IsWalkable(tile.X, tile.Y)) return false;
+            }
+            return true;
+        }
 
         private static readonly (int dx, int dy, float cost)[] Dirs =
         {
@@ -727,7 +761,7 @@ namespace ForsakenLords.Core
             (1, 1, 1.414f), (-1, 1, 1.414f), (1, -1, 1.414f), (-1, -1, 1.414f)
         };
 
-        public List<Vec2> FindPath(Vec2 from, Vec2 to, int maxExpansions = 1400, int ignoreBuildingId = -1)
+        public List<Vec2> FindPath(Vec2 from, Vec2 to, int maxExpansions = 3200, int ignoreBuildingId = -1)
         {
             var result = new List<Vec2>(16);
             FindPathInto(from, to, result, maxExpansions, ignoreBuildingId);
@@ -784,7 +818,16 @@ namespace ForsakenLords.Core
 
                     int nIdx = Index(nx, ny);
                     if (_stamp[nIdx] == _currentStamp && _closed[nIdx]) continue;
-                    float tentativeG = curG + Dirs[i].cost;
+                    // Soft clearance & local congestion bias: fan smoothly around nearby allies without ever distorting far bridge choices!
+                    bool wE = IsWalkableIgnoringBuilding(nx + 1, ny, ignoreBuildingId);
+                    bool wW = IsWalkableIgnoringBuilding(nx - 1, ny, ignoreBuildingId);
+                    bool wS = IsWalkableIgnoringBuilding(nx, ny + 1, ignoreBuildingId);
+                    bool wN = IsWalkableIgnoringBuilding(nx, ny - 1, ignoreBuildingId);
+                    bool isChoke = (!wE && !wW) || (!wS && !wN);
+                    float edgeBias = (!isChoke && (!wE || !wW || !wS || !wN)) ? 0.06f : 0f;
+                    int distFromStart = Math.Abs(nx - start.X) + Math.Abs(ny - start.Y);
+                    float congBias = (distFromStart <= 8 && _tileCongestion[nIdx] > 0) ? Math.Min(2, (int)_tileCongestion[nIdx]) * 0.10f : 0f;
+                    float tentativeG = curG + Dirs[i].cost + edgeBias + congBias;
                     if (_stamp[nIdx] != _currentStamp || tentativeG < _gScore[nIdx])
                     {
                         _stamp[nIdx] = _currentStamp; _closed[nIdx] = false;

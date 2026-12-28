@@ -3331,14 +3331,8 @@ namespace ForsakenLords.Core
             }
 
             u.CarriedAmount = 0;
-            u.ManualMoveTarget = null;
-            u.AttackMoveTarget = null;
-            u.AttackGroundTarget = null;
-            u.HoldManualPosition = false;
-            u.IsPatrolling = false;
-            u.PatrolAnchorA = null;
-            u.PatrolAnchorB = null;
-            u.WaypointQueue.Clear();
+            ClearTransientOrders(u);
+            u.ManualGuardPos = null;
             u.TargetTile = null;
             u.TargetUnitId = -1;
             u.TargetBuildingId = b.Id;
@@ -4309,6 +4303,27 @@ namespace ForsakenLords.Core
             return keptSquadIds;
         }
 
+        private Vec2 ResolveGroupFormationGoal(UnitEntity u, Vec2 centerGoal, Vec2 offsetGoal)
+        {
+            if (u.Spec.IsFlying) return ResolveExactOrWalkableGoal(u, offsetGoal);
+            Vec2 clamped = new(Math.Clamp(offsetGoal.X, 96f, Map.WorldWidth - 96f), Math.Clamp(offsetGoal.Y, 96f, Map.WorldHeight - 96f));
+            Int2 cTile = Map.WorldToTile(clamped);
+            if (Map.IsWalkable(cTile.X, cTile.Y) && Map.HasWalkableLineOfSight(centerGoal, clamped))
+                return clamped;
+            // Step inward toward centerGoal so rivers/moats/cliffs never split formation slots onto the opposite bank!
+            Vec2 safeCenter = ResolveExactOrWalkableGoal(u, centerGoal);
+            float[] blends = { 0.65f, 0.35f };
+            for (int bi = 0; bi < blends.Length; bi++)
+            {
+                float t = blends[bi];
+                Vec2 cand = new(safeCenter.X + (clamped.X - safeCenter.X) * t, safeCenter.Y + (clamped.Y - safeCenter.Y) * t);
+                Int2 ct = Map.WorldToTile(cand);
+                if (Map.IsWalkable(ct.X, ct.Y) && Map.HasWalkableLineOfSight(safeCenter, cand))
+                    return cand;
+            }
+            return safeCenter;
+        }
+
         public int IssueGroupMove(IReadOnlyList<int> unitIds, Vec2 worldPos, FormationKind formation = FormationKind.Line)
         {
             int issued = 0;
@@ -4319,7 +4334,8 @@ namespace ForsakenLords.Core
             {
                 Vec2 offset = ComputeFormationOffset(formation, i, sorted.Count, fwd, GetUnitFormationRoleTier(sorted[i]));
                 bool keepSq = keptSquads != null && sorted[i].SquadId >= 0 && keptSquads.Contains(sorted[i].SquadId);
-                if (IssueUnitMoveInternal(sorted[i].Id, worldPos + offset, keepSq)) issued++;
+                Vec2 goal = ResolveGroupFormationGoal(sorted[i], worldPos, worldPos + offset);
+                if (IssueUnitMoveInternal(sorted[i].Id, goal, keepSq)) issued++;
             }
             return issued;
         }
@@ -4400,7 +4416,8 @@ namespace ForsakenLords.Core
             {
                 Vec2 offset = ComputeFormationOffset(formation, i, sorted.Count, fwd, GetUnitFormationRoleTier(sorted[i]));
                 bool keepSq = keptSquads != null && sorted[i].SquadId >= 0 && keptSquads.Contains(sorted[i].SquadId);
-                if (IssueUnitPatrolInternal(sorted[i].Id, worldPos + offset, keepSq)) issued++;
+                Vec2 goal = ResolveGroupFormationGoal(sorted[i], worldPos, worldPos + offset);
+                if (IssueUnitPatrolInternal(sorted[i].Id, goal, keepSq)) issued++;
             }
             return issued;
         }
@@ -4470,7 +4487,8 @@ namespace ForsakenLords.Core
             {
                 Vec2 offset = ComputeFormationOffset(formation, i, sorted.Count, fwd, GetUnitFormationRoleTier(sorted[i]));
                 bool keepSq = keptSquads != null && sorted[i].SquadId >= 0 && keptSquads.Contains(sorted[i].SquadId);
-                if (IssueUnitAttackMoveInternal(sorted[i].Id, worldPos + offset, keepSq)) issued++;
+                Vec2 goal = ResolveGroupFormationGoal(sorted[i], worldPos, worldPos + offset);
+                if (IssueUnitAttackMoveInternal(sorted[i].Id, goal, keepSq)) issued++;
             }
             return issued;
         }
@@ -4737,6 +4755,8 @@ namespace ForsakenLords.Core
                 }
                 b.RallyTargetUnitId = -1;
             }
+            if (DistanceToBuildingFootprint(b.RallyPoint, b) <= 28f)
+                return spawnedUnit.Position;
             return b.RallyPoint;
         }
 
@@ -5435,6 +5455,15 @@ namespace ForsakenLords.Core
 
             _commanderTimer -= dt;
             if (_commanderTimer <= 0f) { _commanderTimer = 2.5f; UpdateCommanders(); }
+
+            Map.ClearTileCongestion();
+            for (int ci = 0; ci < Units.Count; ci++)
+            {
+                var cu = Units[ci];
+                if (!cu.IsAlive || cu.IsHiddenInside || cu.IsBurrowed || cu.Spec.IsFlying) continue;
+                Int2 ct = Map.WorldToTile(cu.Position);
+                Map.AddTileCongestion(ct.X, ct.Y);
+            }
 
             UpdateSquads(dt);
             UpdateUnits(dt);
@@ -6831,11 +6860,25 @@ namespace ForsakenLords.Core
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, dropOff.Center, u.Faction, u.CarriedAmount,
                         u.CarriedResourceKind == TileKind.Forest ? $"+{u.CarriedAmount} Timb" : $"+{u.CarriedAmount} Ore"));
                     u.CarriedAmount = 0; u.State = UnitState.Gathering;
-                    if (!u.TargetTile.HasValue || Map.GetResource(u.TargetTile.Value.X, u.TargetTile.Value.Y) <= 0)
-                        u.TargetTile = Map.FindNearestResourceTile(u.Position, u.CarriedResourceKind, u.CarriedResourceKind == TileKind.OreVein ? 56 : 36, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null, t => IsResourceTileGuardedByHostile(u.Faction, t));
-                    if (u.TargetTile.HasValue) AssignPath(u, NearestAdjacentWalkable(u.TargetTile.Value));
+                    TileKind nextKind = u.AssignedDuty switch
+                    {
+                        WorkerDuty.GatherTimber => TileKind.Forest,
+                        WorkerDuty.MineOre => TileKind.OreVein,
+                        _ => u.CarriedResourceKind
+                    };
+                    if (!u.TargetTile.HasValue || Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) != nextKind || Map.GetResource(u.TargetTile.Value.X, u.TargetTile.Value.Y) <= 0)
+                        u.TargetTile = Map.FindNearestResourceTile(u.Position, nextKind, nextKind == TileKind.OreVein ? 56 : 36, (u.Faction == FactionId.Player || DisableEnemyAi) ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null, t => IsResourceTileGuardedByHostile(u.Faction, t));
+                    if (u.TargetTile.HasValue) AssignPath(u, NearestAdjacentWalkable(u.TargetTile.Value, u.Position));
                 }
                 else MoveAlongPath(u, dropPt, dt);
+                return;
+            }
+            if (u.CarriedAmount > 0 && u.State == UnitState.Idle && !u.HoldManualPosition)
+            {
+                // Auto-recover carrying worker after transient path block so cargo is never silently lost!
+                u.State = UnitState.ReturningResource;
+                var recDrop = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
+                if (recDrop != null) AssignPath(u, NearestPointAroundBuilding(recDrop, u.Position));
                 return;
             }
 
@@ -6917,18 +6960,40 @@ namespace ForsakenLords.Core
                 WorkerDuty.MineOre => TileKind.OreVein,
                 _ => (u.TargetTile.HasValue && Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) == TileKind.OreVein) ? TileKind.OreVein : TileKind.Forest
             };
-            if (!u.TargetTile.HasValue || Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) != desiredKind || Map.GetResource(u.TargetTile.Value.X, u.TargetTile.Value.Y) <= 0)
+            bool hasValidTile = u.TargetTile.HasValue && Map.GetResource(u.TargetTile.Value.X, u.TargetTile.Value.Y) > 0
+                && Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) is TileKind.Forest or TileKind.OreVein;
+            TileKind activeTileKind = hasValidTile ? Map.GetTile(u.TargetTile!.Value.X, u.TargetTile.Value.Y) : desiredKind;
+            // Stay on a valid fallback resource tile instead of re-scanning & resetting A* 60x/sec; only probe primary periodically when RepathTimer expires!
+            bool needResourceSearch = !hasValidTile || (activeTileKind != desiredKind && u.RepathTimer <= 0f);
+            if (needResourceSearch)
             {
                 int searchR = desiredKind == TileKind.OreVein ? 56 : 36;
-                u.TargetTile = Map.FindNearestResourceTile(u.Position, desiredKind, searchR, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null, t => IsResourceTileGuardedByHostile(u.Faction, t));
-                if (!u.TargetTile.HasValue)
+                Func<Int2, int>? spreadFn = (u.Faction == FactionId.Player || DisableEnemyAi) ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null;
+                Int2? primary = Map.FindNearestResourceTile(u.Position, desiredKind, searchR, spreadFn, t => IsResourceTileGuardedByHostile(u.Faction, t));
+                if (primary.HasValue)
+                {
+                    u.TargetTile = primary;
+                    activeTileKind = desiredKind;
+                    AssignPath(u, NearestAdjacentWalkable(u.TargetTile.Value, u.Position));
+                }
+                else if (hasValidTile && !IsResourceTileGuardedByHostile(u.Faction, u.TargetTile!.Value))
+                {
+                    // Keep walking/harvesting our fallback tile and wait 3.0s before probing primary again
+                    u.RepathTimer = 3.0f;
+                }
+                else
                 {
                     TileKind fallback = desiredKind == TileKind.Forest ? TileKind.OreVein : TileKind.Forest;
-                    u.TargetTile = Map.FindNearestResourceTile(u.Position, fallback, fallback == TileKind.OreVein ? 56 : 36, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null, t => IsResourceTileGuardedByHostile(u.Faction, t));
-                    if (u.TargetTile.HasValue) desiredKind = fallback;
+                    u.TargetTile = Map.FindNearestResourceTile(u.Position, fallback, fallback == TileKind.OreVein ? 56 : 36, spreadFn, t => IsResourceTileGuardedByHostile(u.Faction, t));
+                    if (u.TargetTile.HasValue)
+                    {
+                        activeTileKind = fallback;
+                        AssignPath(u, NearestAdjacentWalkable(u.TargetTile.Value, u.Position));
+                        u.RepathTimer = 3.0f;
+                    }
                 }
-                if (u.TargetTile.HasValue) AssignPath(u, NearestAdjacentWalkable(u.TargetTile.Value));
             }
+            desiredKind = activeTileKind;
 
             if (u.TargetTile.HasValue)
             {
@@ -6966,7 +7031,7 @@ namespace ForsakenLords.Core
                         else u.TargetTile = null;
                     }
                 }
-                else MoveAlongPath(u, NearestAdjacentWalkable(u.TargetTile.Value), dt);
+                else MoveAlongPath(u, NearestAdjacentWalkable(u.TargetTile.Value, u.Position), dt);
             }
             else { u.State = UnitState.Idle; u.Velocity = Vec2.Zero; }
         }
@@ -6987,8 +7052,8 @@ namespace ForsakenLords.Core
                     }
                     u.State = UnitState.Idle; u.TrainingBuildingId = -1; u.TrainingTargetType = null; return true;
                 }
-                if (DistanceToBuildingFootprint(u.Position, b) <= 42f
-                    || (u.StuckRetries >= 2 && DistanceToBuildingFootprint(u.Position, b) <= 120f))
+                if (DistanceToBuildingFootprint(u.Position, b) <= 64f
+                    || (u.StuckRetries >= 1 && DistanceToBuildingFootprint(u.Position, b) <= 116f))
                 {
                     u.State = UnitState.TrainingInside;
                     u.Velocity = Vec2.Zero;
@@ -7068,7 +7133,7 @@ namespace ForsakenLords.Core
                         u.State = UnitState.Moving;
                         AssignPath(u, gradRally);
                     }
-                    else u.State = UnitState.Idle;
+                    else { u.ManualGuardPos = null; u.State = UnitState.Idle; }
                     string evoMsg = isMount
                         ? $"Mounted -> {spec.Name}!"
                         : (evolved == UnitType.Champion
@@ -7108,14 +7173,15 @@ namespace ForsakenLords.Core
                 if (focusU != null && focusU.IsAlive && !focusU.IsHiddenInside && AreHostile(u.Faction, focusU.Faction) && CanAttackUnit(u, focusU) && IsUnitDetected(focusU, u.Faction))
                 {
                     u.ManualGuardPos = focusU.Position;
-                    // Smart melee assist: if blocked behind allied frontliners near the fight (or already inside the melee cluster with an enemy in blade reach), engage immediately!
+                    // Smart melee assist: if blocked behind allied frontliners or stuck trying to reach a backline target, engage any nearby blocker immediately!
                     if (!u.Spec.IsRanged)
                     {
                         float effRange = GetEffectiveUnitRange(u);
                         float distToFocus = Vec2.Distance(u.Position, focusU.Position);
-                        if (distToFocus > effRange + focusU.Spec.Radius + 8f && distToFocus <= 165f && (u.StuckTimer >= 0.18f || distToFocus <= 80f))
+                        if (distToFocus > effRange + focusU.Spec.Radius + 8f
+                            && (u.StuckTimer >= 0.20f || (distToFocus <= 165f && (u.StuckTimer >= 0.14f || distToFocus <= 84f))))
                         {
-                            float assistSearch = u.StuckTimer >= 0.18f ? 95f : (effRange + 24f);
+                            float assistSearch = u.StuckTimer >= 0.18f ? 105f : (effRange + 28f);
                             var altHostile = FindNearestHostileUnit(u.Faction, u.Position, assistSearch, u);
                             if (altHostile != null && altHostile.Id != focusU.Id && CanAttackUnit(u, altHostile))
                             {
@@ -7361,7 +7427,7 @@ namespace ForsakenLords.Core
                 {
                     u.State = UnitState.Retreating;
                     if (u.CanHeal && TryHealAlly(u)) return;
-                    MoveAlongPath(u, keep.Center + new Vec2(95f, -55f), dt);
+                    MoveAlongPath(u, NearestPointAroundBuilding(keep, u.Position), dt);
                     return;
                 }
             }
@@ -7405,18 +7471,7 @@ namespace ForsakenLords.Core
                 anchor = squad.ZoneCenter + new Vec2(MathF.Cos(squad.PatrolAngle) * pr, MathF.Sin(squad.PatrolAngle) * pr);
             }
 
-            // Siege Ballistas prioritize enemy structures unless threatened up close
-            if (u.Spec.IsSiege)
-            {
-                var closeThreat = FindNearestHostileUnit(u.Faction, u.Position, 75f, u);
-                if (closeThreat == null)
-                {
-                    var siegeTarget = FindNearestHostileBuilding(u.Faction, u.Position, u.Spec.AttackRange + 160f);
-                    if (siegeTarget != null) { ExecuteCombatAgainstBuilding(u, siegeTarget, dt); return; }
-                }
-            }
-
-            // True Hold-Position for combat units: engage only within exact effective weapon range, never chase!
+            // True Hold-Position for combat & siege units (checked BEFORE Siege auto-advance so Hold Position never breaks!):
             if (u.HoldManualPosition && !u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue)
             {
                 float holdRange = GetEffectiveUnitRange(u) + (u.Spec.IsRanged ? 6f : 8f);
@@ -7439,11 +7494,43 @@ namespace ForsakenLords.Core
                 return;
             }
 
-            UnitEntity? hostile = FindNearestHostileUnit(u.Faction, squad != null ? squad.ZoneCenter : u.Position, aggroRadius, u);
-            if (hostile == null && squad != null && squad.Order != SquadOrderType.HoldZone)
-                hostile = FindNearestHostileUnit(u.Faction, u.Position, 260f, u);
+            // Siege Ballistas & Catapults prioritize enemy structures unless threatened up close
+            if (u.Spec.IsSiege)
+            {
+                var closeThreat = FindNearestHostileUnit(u.Faction, u.Position, 75f, u);
+                if (closeThreat == null)
+                {
+                    var siegeTarget = FindNearestHostileBuilding(u.Faction, u.Position, GetEffectiveUnitRange(u) + 160f);
+                    if (siegeTarget != null) { ExecuteCombatAgainstBuilding(u, siegeTarget, dt); return; }
+                }
+            }
 
-            if (hostile != null && Vec2.Distance(hostile.Position, squad?.ZoneCenter ?? u.Position) <= leashRadius + 140f)
+            // Search from unit's own position when near the squad's battle area so every warrior participates,
+            // while far-away reinforcements march intact to rejoin the squad instead of suiciding 1-by-1 mid-map!
+            float distToSquad = squad != null ? Vec2.Distance(u.Position, squad.ZoneCenter) : 0f;
+            UnitEntity? hostile = (squad == null || distToSquad <= leashRadius + 140f)
+                ? FindNearestHostileUnit(u.Faction, u.Position, aggroRadius, u)
+                : null;
+            if (hostile == null && squad != null)
+                hostile = FindNearestHostileUnit(u.Faction, squad.ZoneCenter, aggroRadius, u);
+            if (hostile == null && squad != null && squad.Order != SquadOrderType.HoldZone)
+            {
+                var closeAmbush = FindNearestHostileUnit(u.Faction, u.Position, 220f, u);
+                if (closeAmbush != null && closeAmbush.Faction != FactionId.Neutral)
+                    hostile = closeAmbush;
+            }
+
+            bool canEngageHostile = false;
+            if (hostile != null)
+            {
+                if (squad == null)
+                    canEngageHostile = Vec2.Distance(hostile.Position, u.Position) <= leashRadius + 140f;
+                else if (Vec2.Distance(hostile.Position, squad.ZoneCenter) <= leashRadius + 140f)
+                    canEngageHostile = true;
+                else if (hostile.Faction != FactionId.Neutral && Vec2.Distance(hostile.Position, u.Position) <= 220f)
+                    canEngageHostile = true;
+            }
+            if (hostile != null && canEngageHostile)
             {
                 if (TryCombatAutoSupportAndSkills(u, hostile)) return;
                 ExecuteCombatAgainstUnit(u, hostile, dt);
@@ -7557,7 +7644,8 @@ namespace ForsakenLords.Core
 
             var atkFs = GetFaction(u.Faction);
             float effectiveRange = GetEffectiveUnitRange(u);
-            if (dist <= effectiveRange + target.Spec.Radius)
+            float meleeReachBonus = !u.Spec.IsRanged ? MathF.Min(u.Spec.Radius * 0.25f, 4f) : 0f;
+            if (dist <= effectiveRange + target.Spec.Radius + meleeReachBonus)
             {
                 u.Velocity = Vec2.Zero;
                 u.StuckTimer = 0f; u.StuckRetries = 0; u.LastProgressPos = u.Position;
@@ -7748,7 +7836,34 @@ namespace ForsakenLords.Core
                     }
                 }
             }
-            else MoveAlongPath(u, target.Position, dt);
+            else
+            {
+                Vec2 moveGoal = target.Position;
+                // Deterministic melee surround ring: when closing within 84px, fan gently around target's front/flanks without flip-flopping!
+                if (!u.Spec.IsRanged && !u.Spec.IsFlying && dist <= 84f)
+                {
+                    float ringR = target.Spec.Radius + u.Spec.Radius + 2f;
+                    float baseAng = MathF.Atan2(u.Position.Y - target.Position.Y, u.Position.X - target.Position.X);
+                    float prefSign = (u.Id & 1) == 0 ? 1f : -1f;
+                    float occR2 = (u.Spec.Radius * 1.35f) * (u.Spec.Radius * 1.35f);
+                    for (int ai = 0; ai < MeleeSurroundAngles.Length; ai++)
+                    {
+                        float a = baseAng + MeleeSurroundAngles[ai] * prefSign;
+                        Vec2 slotPt = target.Position + new Vec2(MathF.Cos(a) * ringR, MathF.Sin(a) * ringR);
+                        Int2 st = Map.WorldToTile(slotPt);
+                        if (!Map.IsWalkable(st.X, st.Y)) continue;
+                        bool occupied = false;
+                        for (int oi = 0; oi < Units.Count; oi++)
+                        {
+                            var ou = Units[oi];
+                            if (ou.Id == u.Id || !ou.IsAlive || ou.IsHiddenInside || ou.Faction != u.Faction || ou.Spec.IsFlying) continue;
+                            if (Vec2.DistanceSquared(ou.Position, slotPt) < occR2) { occupied = true; break; }
+                        }
+                        if (!occupied) { moveGoal = slotPt; break; }
+                    }
+                }
+                MoveAlongPath(u, moveGoal, dt);
+            }
         }
 
         private void ExecuteCombatAgainstBuilding(UnitEntity u, BuildingEntity target, float dt)
@@ -8561,7 +8676,15 @@ namespace ForsakenLords.Core
                                 else
                                 {
                                     float d = MathF.Sqrt(d2);
-                                    push += (diff / d) * ((minDist - d) * 3.2f);
+                                    float nx = diff.X / d, ny = diff.Y / d;
+                                    float overlap = (minDist - d) * 3.2f;
+                                    push += new Vec2(nx * overlap, ny * overlap);
+                                    // Deterministic tangential lane-slide prevents head-on bridge/choke deadlocks!
+                                    if (a.Velocity.LengthSquared() > 25f && (b.Velocity.LengthSquared() < 16f || (a.Velocity.X * b.Velocity.X + a.Velocity.Y * b.Velocity.Y) < 0f))
+                                    {
+                                        float sideSign = a.Id < b.Id ? 1f : -1f;
+                                        push += new Vec2(-ny * sideSign, nx * sideSign) * (overlap * 0.65f);
+                                    }
                                 }
                             }
                         }
@@ -8570,7 +8693,10 @@ namespace ForsakenLords.Core
                 float pLen = push.Length();
                 if (pLen > 0.3f)
                 {
-                    float heavyWeight = (a.HoldManualPosition || a.State == UnitState.Combat || a.Spec.IsSiege
+                    bool enteringDojoNear = a.State == UnitState.EnteringTraining && a.TrainingBuildingId >= 0
+                        && GetBuilding(a.TrainingBuildingId) is { IsAlive: true } dtb
+                        && DistanceToBuildingFootprint(a.Position, dtb) <= 96f;
+                    float heavyWeight = (a.HoldManualPosition || a.State == UnitState.Combat || a.Spec.IsSiege || enteringDojoNear
                         || a.Type is UnitType.HiveLeviathan or UnitType.Ravager or UnitType.Dragon) ? 0.28f : 1.0f;
                     if (pLen > 55f) push = push * (55f / pLen);
                     Vec2 next = a.Position + push * (dt * heavyWeight);
@@ -8583,7 +8709,13 @@ namespace ForsakenLords.Core
 
         private void MoveAlongPath(UnitEntity u, Vec2 destination, float dt)
         {
-            bool needRepath = u.Path.Count == 0 || u.PathIndex >= u.Path.Count ||
+            bool wpBlocked = false;
+            if (!u.Spec.IsFlying && u.PathIndex < u.Path.Count)
+            {
+                Int2 wpt = Map.WorldToTile(u.Path[u.PathIndex]);
+                if (!Map.IsWalkable(wpt.X, wpt.Y)) wpBlocked = true;
+            }
+            bool needRepath = u.Path.Count == 0 || u.PathIndex >= u.Path.Count || wpBlocked ||
                               (u.RepathTimer <= 0f && Vec2.Distance(u.MoveGoal, destination) > WorldMap.TileSize * 1.4f);
             if (needRepath) AssignPath(u, destination);
             if (u.PathIndex < u.Path.Count)
@@ -8598,9 +8730,7 @@ namespace ForsakenLords.Core
                     Vec2 rel = u.Position - wp;
                     if (rel.X * seg.X + rel.Y * seg.Y > 0f)
                     {
-                        Vec2 mid = (u.Position + nextWp) * 0.5f;
-                        Int2 mt = Map.WorldToTile(mid);
-                        if (u.Spec.IsFlying || Map.IsWalkable(mt.X, mt.Y))
+                        if (u.Spec.IsFlying || Map.HasWalkableLineOfSight(u.Position, nextWp))
                             passedWp = true;
                     }
                 }
@@ -8613,7 +8743,8 @@ namespace ForsakenLords.Core
             }
             else MoveDirect(u, destination, dt);
 
-            if (Vec2.Distance(u.Position, u.LastProgressPos) < 8f)
+            float progThreshold = u.StuckRetries > 0 ? 18f : 10f;
+            if (Vec2.Distance(u.Position, u.LastProgressPos) < progThreshold)
             {
                 u.StuckTimer += dt;
                 if (u.StuckTimer > 1.0f)
@@ -8634,6 +8765,16 @@ namespace ForsakenLords.Core
                             u.AttackMoveTarget = null;
                             if (!AdvanceWaypointOrPatrol(u)) { u.State = UnitState.Idle; u.Velocity = Vec2.Zero; }
                         }
+                        else if (u.IsWorker && u.State == UnitState.ReturningResource && u.CarriedAmount > 0)
+                        {
+                            // Never drop cargo to Idle on transient choke block: try an alternate perimeter side of drop-off!
+                            var drop = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
+                            if (drop != null)
+                            {
+                                Vec2 altPt = TryFindReachableBuildingPerimeter(u, drop) ?? NearestPointAroundBuilding(drop, u.Position);
+                                AssignPath(u, altPt);
+                            }
+                        }
                         else if (u.IsWorker && u.State == UnitState.Gathering)
                         {
                             u.TargetTile = null;
@@ -8652,13 +8793,21 @@ namespace ForsakenLords.Core
                             }
                             else
                             {
-                                AssignPath(u, destination);
-                                if (!u.Spec.IsFlying && !IsPathReachable(u.Position, destination, u.Path))
+                                Vec2? altDoor = tb != null && tb.IsAlive ? TryFindReachableBuildingPerimeter(u, tb) : null;
+                                if (altDoor.HasValue)
                                 {
-                                    // Genuinely unreachable across an obstacle: refund dojo cost cleanly instead of stranding unit
-                                    CancelPendingDojoIfEntering(u);
-                                    u.State = UnitState.Idle;
-                                    u.Velocity = Vec2.Zero;
+                                    AssignPath(u, altDoor.Value);
+                                }
+                                else
+                                {
+                                    AssignPath(u, destination);
+                                    if (!u.Spec.IsFlying && !IsPathReachable(u.Position, destination, u.Path))
+                                    {
+                                        // Genuinely unreachable across an obstacle: refund dojo cost cleanly instead of stranding unit
+                                        CancelPendingDojoIfEntering(u);
+                                        u.State = UnitState.Idle;
+                                        u.Velocity = Vec2.Zero;
+                                    }
                                 }
                             }
                         }
@@ -8681,17 +8830,20 @@ namespace ForsakenLords.Core
                     else
                     {
                         AssignPath(u, destination);
-                        if (!u.Spec.IsFlying && u.Path.Count > 0 && Vec2.Distance(u.Position, destination) > 72f)
+                        float minDetourDist = u.State == UnitState.Combat ? (GetEffectiveUnitRange(u) + 18f) : 72f;
+                        if (!u.Spec.IsFlying && u.Path.Count > 0 && Vec2.Distance(u.Position, destination) > minDetourDist)
                         {
-                            // Inject a short perpendicular detour waypoint to slip past choke crowds
-                            Vec2 dir = destination - u.Position;
+                            // Inject a short perpendicular detour waypoint along local path tangent (validated by walkable LOS!)
+                            Vec2 localTarget = u.PathIndex < u.Path.Count ? u.Path[u.PathIndex] : destination;
+                            Vec2 dir = localTarget - u.Position;
                             float dLen = dir.Length();
+                            if (dLen < 4f) { dir = destination - u.Position; dLen = dir.Length(); }
                             if (dLen > 1f)
                             {
                                 float sign = ((u.Id + u.StuckRetries) & 1) == 0 ? 1f : -1f;
-                                Vec2 perp = new Vec2(-dir.Y / dLen, dir.X / dLen) * (sign * WorldMap.TileSize * 1.15f);
+                                Vec2 perp = new Vec2(-dir.Y / dLen, dir.X / dLen) * (sign * WorldMap.TileSize * 0.88f);
                                 Vec2 detour = ClampWalkable(u.Position, u.Position + perp);
-                                if (Vec2.Distance(detour, u.Position) > 8f)
+                                if (Vec2.Distance(detour, u.Position) > 8f && Map.HasWalkableLineOfSight(u.Position, detour))
                                 {
                                     u.Path.Insert(Math.Min(u.PathIndex, u.Path.Count), detour);
                                 }
@@ -8701,6 +8853,23 @@ namespace ForsakenLords.Core
                 }
             }
             else { u.StuckTimer = 0f; u.StuckRetries = 0; u.LastProgressPos = u.Position; }
+        }
+
+        private Vec2? TryFindReachableBuildingPerimeter(UnitEntity u, BuildingEntity b)
+        {
+            int x0 = b.TileOrigin.X - 1, y0 = b.TileOrigin.Y - 1;
+            int x1 = b.TileOrigin.X + b.WidthTiles, y1 = b.TileOrigin.Y + b.HeightTiles;
+            int midX = (x0 + x1) / 2, midY = (y0 + y1) / 2;
+            (int tx, int ty)[] probes = { (midX, y1), (midX, y0), (x0, midY), (x1, midY), (x0, y0), (x1, y1), (x1, y0), (x0, y1) };
+            for (int i = 0; i < probes.Length; i++)
+            {
+                if (!Map.IsWalkable(probes[i].tx, probes[i].ty)) continue;
+                Vec2 cand = Map.TileToWorldCenter(probes[i].tx, probes[i].ty);
+                Map.FindPathInto(u.Position, cand, u.Path);
+                if (IsPathReachable(u.Position, cand, u.Path))
+                    return cand;
+            }
+            return null;
         }
 
         private void MoveDirect(UnitEntity u, Vec2 target, float dt)
@@ -8755,8 +8924,8 @@ namespace ForsakenLords.Core
             if (path.Count == 0) return false;
             Int2 endTile = Map.WorldToTile(path[path.Count - 1]);
             if (path.Count == 1 && !Map.IsWalkable(endTile.X, endTile.Y)) return false;
-            if (path.Count <= 2 && Vec2.Distance(from, dest) > WorldMap.TileSize * 2.5f
-                && Vec2.Distance(path[path.Count - 1], dest) > WorldMap.TileSize * 2.0f)
+            if (Vec2.Distance(from, dest) > WorldMap.TileSize * 3.5f
+                && Vec2.Distance(path[path.Count - 1], dest) > WorldMap.TileSize * 3.5f)
                 return false;
             return true;
         }
@@ -11343,14 +11512,14 @@ namespace ForsakenLords.Core
         private bool IsResourceTileGuardedByHostile(FactionId workerFaction, Int2 tile)
         {
             Vec2 tp = Map.TileToWorldCenter(tile.X, tile.Y);
-            const float unitGuardR2 = 240f * 240f;
+            const float unitGuardR2 = 300f * 300f;
             for (int i = 0; i < Units.Count; i++)
             {
                 var other = Units[i];
                 if (!other.IsAlive || other.IsHiddenInside || other.IsWorker || !AreHostile(workerFaction, other.Faction)) continue;
                 if (Vec2.DistanceSquared(tp, other.Position) <= unitGuardR2) return true;
             }
-            const float towerGuardR2 = 260f * 260f;
+            const float towerGuardR2 = 340f * 340f;
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var b = Buildings[i];
@@ -11476,6 +11645,19 @@ namespace ForsakenLords.Core
                             bonus += 35f; // Prioritize healers & casters
                         else if (u.Spec.IsSiege)
                             bonus += 30f; // Prioritize siege engines
+                        if (!attacker.Spec.IsRanged)
+                        {
+                            // Gentle melee saturation penalty only when 2+ allies already crowd a target
+                            int nearbyMeleeAllies = 0;
+                            for (int mi = 0; mi < Units.Count && nearbyMeleeAllies < 4; mi++)
+                            {
+                                var au = Units[mi];
+                                if (au.Id == attacker.Id || !au.IsAlive || au.IsHiddenInside || au.Faction != myFaction || au.Spec.IsRanged) continue;
+                                if (Vec2.DistanceSquared(au.Position, u.Position) <= 44f * 44f) nearbyMeleeAllies++;
+                            }
+                            if (nearbyMeleeAllies >= 2)
+                                bonus -= (nearbyMeleeAllies - 1) * 16f;
+                        }
                     }
                     if (dist <= GetEffectiveUnitRange(attacker) + u.Spec.Radius + 10f)
                         bonus += 35f; // Hysteresis stickiness for targets already in weapon reach
@@ -11506,12 +11688,40 @@ namespace ForsakenLords.Core
 
         public static bool AreHostile(FactionId a, FactionId b) => a != b;
 
-        private Vec2 NearestAdjacentWalkable(Int2 tile)
+        private static readonly float[] MeleeSurroundAngles = { 0f, 0.72f, -0.72f, 1.45f, -1.45f };
+
+        private static readonly (int dx, int dy)[] AdjNeighborDirs =
         {
-            int[][] cardinals = { new[] { 0, 1 }, new[] { 0, -1 }, new[] { 1, 0 }, new[] { -1, 0 } };
-            foreach (var c in cardinals)
-                if (Map.IsWalkable(tile.X + c[0], tile.Y + c[1]))
-                    return Map.TileToWorldCenter(tile.X + c[0], tile.Y + c[1]);
+            (0, 1), (0, -1), (1, 0), (-1, 0),
+            (1, 1), (-1, 1), (1, -1), (-1, -1)
+        };
+
+        private Vec2 NearestAdjacentWalkable(Int2 tile) => NearestAdjacentWalkable(tile, Map.TileToWorldCenter(tile.X, tile.Y));
+
+        private Vec2 NearestAdjacentWalkable(Int2 tile, Vec2 fromPos)
+        {
+            bool found = false;
+            Vec2 bestPos = Vec2.Zero;
+            float bestDistSq = float.MaxValue;
+            // Check cardinals first (indices 0..3), then diagonals (4..7), choosing closest side to the worker (zero heap alloc!)
+            for (int i = 0; i < 4; i++)
+            {
+                int nx = tile.X + AdjNeighborDirs[i].dx, ny = tile.Y + AdjNeighborDirs[i].dy;
+                if (!Map.IsWalkable(nx, ny)) continue;
+                Vec2 cand = Map.TileToWorldCenter(nx, ny);
+                float d2 = Vec2.DistanceSquared(fromPos, cand);
+                if (d2 < bestDistSq) { bestDistSq = d2; bestPos = cand; found = true; }
+            }
+            if (found) return bestPos;
+            for (int i = 4; i < 8; i++)
+            {
+                int nx = tile.X + AdjNeighborDirs[i].dx, ny = tile.Y + AdjNeighborDirs[i].dy;
+                if (!Map.IsWalkable(nx, ny)) continue;
+                Vec2 cand = Map.TileToWorldCenter(nx, ny);
+                float d2 = Vec2.DistanceSquared(fromPos, cand);
+                if (d2 < bestDistSq) { bestDistSq = d2; bestPos = cand; found = true; }
+            }
+            if (found) return bestPos;
             Int2 w = Map.FindNearestWalkableTile(tile.X, tile.Y, 3);
             return Map.TileToWorldCenter(w.X, w.Y);
         }
