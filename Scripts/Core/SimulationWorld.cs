@@ -6335,6 +6335,7 @@ namespace ForsakenLords.Core
                         }
                         else if (u.Type == UnitType.Dragon)
                         {
+                            u.CastAnimTimer = 0.50f;
                             float drSplash = Math.Max(52f, u.Spec.SplashRadius * (1f + atkFs.DragonScaleLevel * 0.25f));
                             string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", gt.X, gt.Y);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
@@ -6784,6 +6785,7 @@ namespace ForsakenLords.Core
                         }
                         else if (u.Type == UnitType.Dragon)
                         {
+                            u.CastAnimTimer = 0.50f;
                             float drSplash = Math.Max(52f, u.Spec.SplashRadius * (1f + atkFs.DragonScaleLevel * 0.25f));
                             string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", gt.X, gt.Y);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));

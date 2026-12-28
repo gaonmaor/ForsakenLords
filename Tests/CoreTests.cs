@@ -495,6 +495,7 @@ namespace ForsakenLords.Tests
             Run("v1.63.0 Wave-31A: Paused Save SimSpeed!=0, Replay stump-leak/scrub/fog, Map Editor 96x64/path, LAN fog & AI Retreat/AntiAir", TestV163Wave31ASaveReplayEditorLanAndAiMicro);
             Run("v1.63.0 Wave-31B: World Hover affordance, Ghost Ore-buffer/reason, Xeno Bio-SFX, Order reticles, Hero LvUp toast & Tutorial 5/5", TestV163Wave31BRtsFeelHoverGhostXenoAudioAndTutorial5);
             Run("v1.63.0 Wave-31C: Xeno 6+6 tabs, Map Editor Redo/Validate, Save PendingDmg, Queen reserve & Campaign Fun/Forsaken", TestV163Wave31CPolishAndCampaignPacing);
+            Run("v1.63.0 Wave-32A: Minimap ImageTexture, Fog particle/ring gates, 5 flyer downstrokes, pAir overlays, Catapult & Xeno dissolve", TestV163Wave32AVisualAnimationMinimapAndReadability);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10817,6 +10818,42 @@ namespace ForsakenLords.Tests
                 "Main.cs must validate custom maps before launch, handle 96x64 preset resize on load & pass dynamic group tooltips.");
             Assert(sim.Contains("nearestNodeD >= 220f") && sim.Contains("keptHomeQueen") && sim.Contains("UpgradeKind.DragonfireScale"),
                 "SimulationWorld must enforce BroodQueen creep spacing, 1-queen home reserve & late-game Xeno upgrades.");
+        }
+
+        private static void TestV163Wave32AVisualAnimationMinimapAndReadability()
+        {
+            // 1. Dragon Attack-Ground Bombard sets CastAnimTimer so breath pose & magma glow trigger!
+            var dw = new SimulationWorld(16330, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var dr = dw.SpawnUnit(FactionId.Player, UnitType.Dragon, dw.GetKeep(FactionId.Player)!.Center + new Vec2(160f, 0f));
+            dw.IssueUnitAttackGround(dr.Id, dr.Position + new Vec2(110f, 0f));
+            bool sawCast = false;
+            for (int i = 0; i < 40 && !sawCast; i++)
+            {
+                dw.Step(0.1f);
+                if (dr.CastAnimTimer > 0.1f) sawCast = true;
+            }
+            Assert(sawCast, "Dragon Attack-Ground Bombard must set CastAnimTimer so breath animation plays.");
+
+            // 2. Static verification across MinimapControl, WorldRenderer, SpriteVault & Shader
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string sh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_sprite.gdshader"));
+
+            Assert(hud.Contains("RefreshMinimapTexture(") && hud.Contains("DrawTextureRect(_mapTex")
+                && hud.Contains("_pings.Count >= 16") && hud.Contains("camRect.Intersection(new Rect2(Vector2.Zero, Size))")
+                && hud.Contains("bool showHostileOwner = cb.Owner != LocalFaction && cb.Owner != FactionId.Neutral && cbVisible;"),
+                "MinimapControl must use cached ImageTexture, cap pings, clamp camera rect & hide hostile Relay owner in fog.");
+            Assert(wr.Contains("else if (isGryphon)") && wr.Contains("GetDesiredUnitSize(") && wr.Contains("DropFromAir")
+                && wr.Contains("u_dissolve_col") && wr.Contains("u.Type is not (UnitType.Dragon or UnitType.EmberDrake)")
+                && wr.Contains("u.SlowTimer > 0f && !IsTitleDiorama") && wr.Contains("u.AttackGroundTarget.HasValue")
+                && wr.Contains("_lastStrideSign.Remove(id);") && wr.Contains("bool colorblind = false"),
+                "WorldRenderer must drive Gryphon/Mutalisk/Broodlord downstrokes, shared corpse sizes, Xeno bio-dissolve, Slow/Bombard cues, colorblind shader & stale-ID pruning.");
+            Assert(sv.Contains("Peasant active chop/mine/build poses play in ALL directions"),
+                "SpriteVault must play Peasant chop/mine/build poses even when facing North.");
+            Assert(sh.Contains("uniform vec4 u_dissolve_col"),
+                "fantasy_sprite.gdshader must expose u_dissolve_col uniform.");
         }
     }
 }

@@ -29,6 +29,7 @@ uniform float u_heal_flash = 0.0;
 uniform float u_build_pct = 1.0;
 uniform float u_damage = 0.0;
 uniform float u_dissolve = 0.0;
+uniform vec4 u_dissolve_col : source_color = vec4(0.95, 0.42, 0.14, 1.0);
 
 varying vec4 v_mod;
 
@@ -225,7 +226,7 @@ void fragment() {
                 alpha = 0.0;
             } else {
                 float edge = 1.0 - smoothstep(u_dissolve, u_dissolve + 0.12, dn);
-                rgb += mix(vec3(0.95, 0.42, 0.14), vec3(1.0, 0.92, 0.56), edge) * (edge * 2.0);
+                rgb += mix(u_dissolve_col.rgb, vec3(1.0, 0.94, 0.62), edge) * (edge * 2.0);
             }
         }
 

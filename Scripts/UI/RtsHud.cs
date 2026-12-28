@@ -20,9 +20,28 @@ namespace ForsakenLords.UI
 
         private struct BattlePing { public Vector2 WorldPos; public float Life; public float MaxLife; public Color RingColor; }
         private readonly List<BattlePing> _pings = new();
+        private readonly Vector2[] _shrineDia = new Vector2[4];
+        private Image? _mapImg;
+        private ImageTexture? _mapTex;
+        private byte[]? _mapPixels;
+        private int _cachedMapW;
+        private int _cachedMapH;
+        private float _mapTexRefreshTimer;
+        private bool _mapTexDirty = true;
 
-        public void Bind(SimulationWorld world, Camera2D camera) { _world = world; _camera = camera; _pings.Clear(); }
-        public void AddBattlePing(Vector2 worldPos, Color? ringColor = null) => _pings.Add(new BattlePing { WorldPos = worldPos, Life = 3.2f, MaxLife = 3.2f, RingColor = ringColor ?? new Color(1f, 0.24f, 0.20f) });
+        public void Bind(SimulationWorld world, Camera2D camera)
+        {
+            _world = world;
+            _camera = camera;
+            _pings.Clear();
+            _mapTexDirty = true;
+            _mapTexRefreshTimer = 0f;
+        }
+        public void AddBattlePing(Vector2 worldPos, Color? ringColor = null)
+        {
+            if (_pings.Count >= 16) _pings.RemoveAt(0);
+            _pings.Add(new BattlePing { WorldPos = worldPos, Life = 3.2f, MaxLife = 3.2f, RingColor = ringColor ?? new Color(1f, 0.24f, 0.20f) });
+        }
 
         public override void _Ready() { MouseFilter = MouseFilterEnum.Stop; CustomMinimumSize = new Vector2(192, 132); }
         public override void _Process(double delta)
@@ -35,7 +54,61 @@ namespace ForsakenLords.UI
                 if (p.Life <= 0f) _pings.RemoveAt(i);
                 else _pings[i] = p;
             }
+            if (_world != null)
+            {
+                _mapTexRefreshTimer -= dt;
+                if (_mapTexDirty || _mapTexRefreshTimer <= 0f || _world.Map.FogDirty || _world.Map.TerrainDirty)
+                {
+                    RefreshMinimapTexture(_world.Map);
+                    _mapTexRefreshTimer = 0.12f;
+                    _mapTexDirty = false;
+                }
+            }
             QueueRedraw();
+        }
+
+        private void RefreshMinimapTexture(WorldMap map)
+        {
+            int w = map.Width, h = map.Height;
+            if (w <= 0 || h <= 0) return;
+            int needBytes = w * h * 4;
+            if (_mapImg == null || _mapTex == null || _mapPixels == null || _cachedMapW != w || _cachedMapH != h)
+            {
+                _cachedMapW = w; _cachedMapH = h;
+                _mapPixels = new byte[needBytes];
+                _mapImg = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
+                _mapTex = ImageTexture.CreateFromImage(_mapImg);
+            }
+            int idx = 0;
+            for (int ty = 0; ty < h; ty++)
+            {
+                for (int tx = 0; tx < w; tx++)
+                {
+                    FogState fog = map.GetFog(tx, ty);
+                    if (fog == FogState.Unexplored)
+                    {
+                        _mapPixels[idx++] = 13; _mapPixels[idx++] = 15; _mapPixels[idx++] = 23; _mapPixels[idx++] = 240;
+                        continue;
+                    }
+                    byte r, g, b;
+                    switch (map.GetTile(tx, ty))
+                    {
+                        case TileKind.Dirt: r = 92; g = 71; b = 48; break;
+                        case TileKind.Forest: r = 26; g = 56; b = 26; break;
+                        case TileKind.OreVein: r = 219; g = 173; b = 61; break;
+                        case TileKind.Water: r = 36; g = 87; b = 143; break;
+                        case TileKind.Stone: r = 51; g = 54; b = 64; break;
+                        case TileKind.Bridge: r = 158; g = 117; b = 71; break;
+                        case TileKind.Cliff: r = 36; g = 36; b = 46; break;
+                        case TileKind.Lava: r = 235; g = 87; b = 26; break;
+                        default: r = 46; g = 77; b = 41; break;
+                    }
+                    if (fog == FogState.Explored) { r = (byte)(r * 55 / 100); g = (byte)(g * 55 / 100); b = (byte)(b * 55 / 100); }
+                    _mapPixels[idx++] = r; _mapPixels[idx++] = g; _mapPixels[idx++] = b; _mapPixels[idx++] = 255;
+                }
+            }
+            _mapImg.SetData(w, h, false, Image.Format.Rgba8, _mapPixels);
+            _mapTex.Update(_mapImg);
         }
 
         public override void _GuiInput(InputEvent @event)
@@ -75,40 +148,14 @@ namespace ForsakenLords.UI
             var map = _world.Map;
             float sx = Size.X / map.Width, sy = Size.Y / map.Height;
 
-            for (int ty = 0; ty < map.Height; ty++)
-                for (int tx = 0; tx < map.Width; tx++)
-                {
-                    FogState fog = map.GetFog(tx, ty);
-                    if (fog == FogState.Unexplored) continue;
-                    Color col = map.GetTile(tx, ty) switch
-                    {
-                        TileKind.Grass => new Color(0.18f, 0.30f, 0.16f),
-                        TileKind.Dirt => new Color(0.36f, 0.28f, 0.19f),
-                        TileKind.Forest => new Color(0.10f, 0.22f, 0.10f),
-                        TileKind.OreVein => new Color(0.86f, 0.68f, 0.24f),
-                        TileKind.Water => new Color(0.14f, 0.34f, 0.56f),
-                        TileKind.Stone => new Color(0.20f, 0.21f, 0.25f),
-                        TileKind.Bridge => new Color(0.62f, 0.46f, 0.28f),
-                        TileKind.Cliff => new Color(0.14f, 0.14f, 0.18f),
-                        TileKind.Lava => new Color(0.92f, 0.34f, 0.10f),
-                        _ => new Color(0.18f, 0.30f, 0.16f)
-                    };
-                    if (fog == FogState.Explored) col = col.Darkened(0.45f);
-                    DrawRect(new Rect2(tx * sx, ty * sy, sx + 0.5f, sy + 0.5f), col);
-                }
+            if (_mapTex == null) RefreshMinimapTexture(map);
+            if (_mapTex != null) DrawTextureRect(_mapTex, new Rect2(Vector2.Zero, Size), false);
 
             // Bio-Creep territory overlay for alive organic Xeno structures & Creep Nodes (fast O(B+N) discs)
             for (int i = 0; i < _world.Buildings.Count; i++)
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive || !b.IsConstructed || !b.Spec.IsOrganic) continue;
-                if (_world.ActiveMissionId > 0 && _world.ActiveMissionGoalKind == MissionGoalKind.DestroyStructures
-                    && b.Faction == FactionId.Enemy && b.Type == _world.MissionGoalTargetBuilding)
-                {
-                    float tPulse = 0.5f + 0.5f * MathF.Sin((float)(Time.GetTicksMsec() % 1100UL) / 1100f * Mathf.Tau);
-                    Vector2 tc = new((b.TileOrigin.X + b.WidthTiles * 0.5f) * sx, (b.TileOrigin.Y + b.HeightTiles * 0.5f) * sy);
-                    DrawArc(tc, 5.2f + tPulse * 3.0f, 0, Mathf.Tau, 14, new Color(1f, 0.42f, 0.24f, 0.90f), 1.6f);
-                }
                 if (b.Faction != LocalFaction && !IsFootprintExplored(map, b)) continue;
                 float rWorld = b.Type == BuildingType.Overhive ? 225f : 145f;
                 float rPx = (rWorld / map.WorldWidth) * Size.X;
@@ -142,19 +189,23 @@ namespace ForsakenLords.UI
                 if (unexplored) sc = new Color(sc.R, sc.G, sc.B, 0.58f);
                 Vector2 sp = new(sh.Position.X / map.WorldWidth * Size.X, sh.Position.Y / map.WorldHeight * Size.Y);
                 float d = 3.6f;
-                Vector2[] dia = { sp + new Vector2(0, -d), sp + new Vector2(d, 0), sp + new Vector2(0, d), sp + new Vector2(-d, 0) };
-                DrawColoredPolygon(dia, sc);
+                _shrineDia[0] = sp + new Vector2(0, -d);
+                _shrineDia[1] = sp + new Vector2(d, 0);
+                _shrineDia[2] = sp + new Vector2(0, d);
+                _shrineDia[3] = sp + new Vector2(-d, 0);
+                DrawColoredPolygon(_shrineDia, sc);
             }
 
-            // Starwarden Relay control beacons (keep POI visible; hide hostile capture ring inside fog)
+            // Starwarden Relay control beacons (keep POI visible; hide hostile owner & capture ring inside fog)
             for (int i = 0; i < _world.ControlBeacons.Count; i++)
             {
                 var cb = _world.ControlBeacons[i];
                 Int2 bt = map.WorldToTile(cb.Position);
                 bool cbVisible = map.GetFog(bt.X, bt.Y) == FogState.Visible;
+                bool showHostileOwner = cb.Owner != LocalFaction && cb.Owner != FactionId.Neutral && cbVisible;
                 Color bc = cb.Owner == LocalFaction
                     ? (ColorblindMode ? new Color(0.18f, 0.90f, 1f) : new Color(0.32f, 0.76f, 1f))
-                    : (cb.Owner == FactionId.Neutral ? new Color(0.62f, 0.94f, 0.96f) : (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.30f, 0.26f)));
+                    : (showHostileOwner ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.30f, 0.26f)) : new Color(0.62f, 0.94f, 0.96f));
                 Vector2 bp = new(cb.Position.X / map.WorldWidth * Size.X, cb.Position.Y / map.WorldHeight * Size.Y);
                 DrawArc(bp, 4.6f, 0, Mathf.Tau, 16, new Color(bc.R, bc.G, bc.B, 0.85f), 1.4f);
                 DrawCircle(bp, 2.5f, bc);
@@ -187,7 +238,7 @@ namespace ForsakenLords.UI
                 Int2 rt = map.WorldToTile(rd.Position);
                 bool unexp = map.GetFog(rt.X, rt.Y) == FogState.Unexplored;
                 if (unexp && !rd.IsObjectiveRelic) continue;
-                Vector2 mp = new(rt.X * sx, rt.Y * sy);
+                Vector2 mp = new(rd.Position.X / map.WorldWidth * Size.X, rd.Position.Y / map.WorldHeight * Size.Y);
                 if (rd.IsObjectiveRelic)
                 {
                     float pulse = 0.5f + 0.5f * MathF.Sin((float)(Time.GetTicksMsec() % 1200UL) / 1200f * Mathf.Tau);
@@ -200,7 +251,7 @@ namespace ForsakenLords.UI
                 }
             }
 
-            // Classic RTS creep-camp difficulty markers (Green = Easy, Gold = Medium, Orange-Red = Boss/Apex)
+            // Classic RTS creep-camp difficulty markers (Green = Easy, Gold = Medium, Red/Magenta = Boss/Apex)
             for (int i = 0; i < _world.Units.Count; i++)
             {
                 var nu = _world.Units[i];
@@ -209,9 +260,9 @@ namespace ForsakenLords.UI
                 if (map.GetFog(nt.X, nt.Y) == FogState.Visible) continue; // visible creeps drawn crisply below
                 bool isBossCamp = SimulationWorld.IsNeutralBoss(nu.Type);
                 bool isMedCamp = !isBossCamp && (nu.MaxHp >= 220f || nu.Spec.Tier >= 2);
-                Vector2 np = new(nt.X * sx, nt.Y * sy);
+                Vector2 np = new(nu.Position.X / map.WorldWidth * Size.X, nu.Position.Y / map.WorldHeight * Size.Y);
                 Color campCol = isBossCamp
-                    ? new Color(1f, 0.34f, 0.16f, 0.72f)
+                    ? (ColorblindMode ? new Color(0.88f, 0.34f, 0.98f, 0.80f) : new Color(1f, 0.34f, 0.16f, 0.72f))
                     : (isMedCamp ? new Color(1f, 0.80f, 0.22f, 0.62f) : new Color(0.36f, 0.88f, 0.42f, 0.56f));
                 DrawCircle(np, isBossCamp ? 3.2f : (isMedCamp ? 2.4f : 1.9f), campCol);
             }
@@ -226,11 +277,12 @@ namespace ForsakenLords.UI
                 bool fogOk = u.Faction == LocalFaction
                     || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction));
                 if (!fogOk) continue;
-                Vector2 up = new(t.X * sx, t.Y * sy);
+                Vector2 up = new(u.Position.X / map.WorldWidth * Size.X, u.Position.Y / map.WorldHeight * Size.Y);
                 if (isBoss)
                 {
                     DrawCircle(up, 4.4f, new Color(0.12f, 0.04f, 0.04f, 0.92f));
-                    DrawCircle(up, 3.3f, new Color(1f, 0.44f, 0.16f));
+                    DrawCircle(up, 3.3f, ColorblindMode ? new Color(0.88f, 0.32f, 1f) : new Color(1f, 0.44f, 0.16f));
+                    if (ColorblindMode) DrawArc(up, 5.2f, 0, Mathf.Tau, 12, new Color(0.96f, 0.56f, 1f, 0.92f), 1.2f);
                     continue;
                 }
                 Color c = u.Faction == LocalFaction
@@ -271,8 +323,11 @@ namespace ForsakenLords.UI
             {
                 Vector2 vpWorld = GetViewport().GetVisibleRect().Size / _camera.Zoom;
                 Vector2 tl = _camera.Position - vpWorld * 0.5f;
-                DrawRect(new Rect2(tl.X / map.WorldWidth * Size.X, tl.Y / map.WorldHeight * Size.Y,
-                    vpWorld.X / map.WorldWidth * Size.X, vpWorld.Y / map.WorldHeight * Size.Y), new Color(1f, 0.92f, 0.55f, 0.92f), false, 1.5f);
+                Rect2 camRect = new(tl.X / map.WorldWidth * Size.X, tl.Y / map.WorldHeight * Size.Y,
+                    vpWorld.X / map.WorldWidth * Size.X, vpWorld.Y / map.WorldHeight * Size.Y);
+                camRect = camRect.Intersection(new Rect2(Vector2.Zero, Size));
+                if (camRect.Size.X > 1f && camRect.Size.Y > 1f)
+                    DrawRect(camRect, new Color(1f, 0.92f, 0.55f, 0.92f), false, 1.5f);
             }
             DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.76f, 0.62f, 0.32f, 0.9f), false, 2f);
         }

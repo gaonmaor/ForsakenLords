@@ -1360,18 +1360,29 @@ namespace ForsakenLords.Rendering
                 if (facingNorth && UnitPeasantCarryBack != null) return UnitPeasantCarryBack;
                 if (!facingNorth && UnitPeasantCarry != null) return UnitPeasantCarry;
             }
-
-            // Dramatic overhead windup keyframes (raise axe / pickaxe / sword before strike!)
-            if (inWindupPose && !facingNorth)
+            // Peasant active chop/mine/build poses play in ALL directions (including North, matching Drone!)
+            if (u.Type == UnitType.Peasant && (inWindupPose || inActionPose))
             {
-                if (u.Type == UnitType.Peasant)
+                if (inWindupPose)
                 {
                     Texture2D? wu = u.State == UnitState.Building
                         ? (UnitPeasantChopUp ?? UnitPeasantBuild)
                         : (gatherTileKind == TileKind.OreVein ? (UnitPeasantMineUp ?? UnitPeasantMine) : (UnitPeasantChopUp ?? UnitPeasantAction));
                     if (wu != null) return wu;
                 }
-                else if (u.Type == UnitType.Footman && !u.IsHero && !u.IsLieutenant && UnitFootmanWindup != null)
+                else
+                {
+                    Texture2D? pa = u.State == UnitState.Building
+                        ? (UnitPeasantBuild ?? UnitPeasantAction)
+                        : (gatherTileKind == TileKind.OreVein ? (UnitPeasantMine ?? UnitPeasantAction) : UnitPeasantAction);
+                    if (pa != null) return pa;
+                }
+            }
+
+            // Dramatic overhead windup keyframes (raise axe / pickaxe / sword before strike!)
+            if (inWindupPose && !facingNorth)
+            {
+                if (u.Type == UnitType.Footman && !u.IsHero && !u.IsLieutenant && UnitFootmanWindup != null)
                 {
                     return UnitFootmanWindup;
                 }
