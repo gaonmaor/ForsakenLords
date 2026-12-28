@@ -27,7 +27,9 @@ namespace ForsakenLords.UI
         private byte[]? _mapPixels;
         private int _cachedMapW;
         private int _cachedMapH;
-        private float _mapTexRefreshTimer;
+        private int _lastMapFogVer = -1;
+        private int _lastMapTerrVer = -1;
+        private float _redrawTimer;
         private bool _mapTexDirty = true;
 
         public void Bind(SimulationWorld world, Camera2D camera)
@@ -36,7 +38,8 @@ namespace ForsakenLords.UI
             _camera = camera;
             _pings.Clear();
             _mapTexDirty = true;
-            _mapTexRefreshTimer = 0f;
+            _lastMapFogVer = -1;
+            _lastMapTerrVer = -1;
         }
         public void AddBattlePing(Vector2 worldPos, Color? ringColor = null)
         {
@@ -55,17 +58,25 @@ namespace ForsakenLords.UI
                 if (p.Life <= 0f) _pings.RemoveAt(i);
                 else _pings[i] = p;
             }
+            bool texUpdated = false;
             if (_world != null)
             {
-                _mapTexRefreshTimer -= dt;
-                if (_mapTexDirty || _mapTexRefreshTimer <= 0f || _world.Map.FogDirty || _world.Map.TerrainDirty)
+                var map = _world.Map;
+                if (_mapTexDirty || map.FogVersion != _lastMapFogVer || map.TerrainVersion != _lastMapTerrVer)
                 {
-                    RefreshMinimapTexture(_world.Map);
-                    _mapTexRefreshTimer = 0.12f;
+                    RefreshMinimapTexture(map);
+                    _lastMapFogVer = map.FogVersion;
+                    _lastMapTerrVer = map.TerrainVersion;
                     _mapTexDirty = false;
+                    texUpdated = true;
                 }
             }
-            QueueRedraw();
+            _redrawTimer -= dt;
+            if (texUpdated || _dragging || _pings.Count > 0 || _redrawTimer <= 0f)
+            {
+                _redrawTimer = 0.05f;
+                QueueRedraw();
+            }
         }
 
         private void RefreshMinimapTexture(WorldMap map)
@@ -629,7 +640,10 @@ namespace ForsakenLords.UI
         private readonly List<ScrollContainer> _touchScrolls = new();
         private readonly List<Control> _touchSliders = new();
         private readonly Dictionary<int, StyleBoxFlat> _techStyleCache = new();
+        private static readonly Dictionary<(ulong texId, uint tintRgba, int flags), StyleBoxTexture> _modernBtnStyleCache = new();
+        private string _lastBuildCardsKey = "";
         private string _lastTechCardsRefreshKey = "";
+        private Label? _contextHpChipLbl;
         private bool _touchScrollActive;
         private int _touchScrollFinger = -1;
         private ScrollContainer? _touchScrollTarget;
@@ -2190,8 +2204,8 @@ namespace ForsakenLords.UI
             float armyBot = 6f + (vpArmy.Y < 520f ? 106f : (vpArmy.X < 1180f ? 128f : (vpArmy.X >= 1760f ? 172f : 152f))) + (vpArmy.Y < 520f ? 46f + 34f : 56f + 44f);
             float ctxActualTop = _contextPanel != null ? MathF.Min(_contextPanel.GlobalPosition.Y, vpArmy.Y + _contextPanel.OffsetTop) : vpArmy.Y;
             bool shortCtxOverlap = vpArmy.Y < 520f && _contextPanel != null && _contextPanel.Visible && ctxActualTop < armyBot + 10f;
-            int armyCnt = _world.GetCombatUnits(LocalFaction).Count;
-            int idleArmyCnt = _world.GetIdleCombatUnits(LocalFaction).Count;
+            int armyCnt = _world.CountCombatUnits(LocalFaction);
+            int idleArmyCnt = _world.CountIdleCombatUnits(LocalFaction);
             _lastIdleArmyCount = idleArmyCnt;
             _armyBtn.Visible = armyCnt > 0 && !phoneOpenDrawer && !shortCtxOverlap && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
             string armyTxt = idleArmyCnt > 0 ? $"ARMY ×{armyCnt} ({idleArmyCnt})" : $"ARMY ×{armyCnt}";
@@ -4534,8 +4548,7 @@ namespace ForsakenLords.UI
             };
             _dayNightLbl.AddThemeColorOverride("font_color", dnc);
             _timerLabel.Text = $"{(int)(_world.ElapsedTime / 60f):00}:{(int)(_world.ElapsedTime % 60f):00}";
-            var idleList = _world.GetIdleWorkers(LocalFaction);
-            int idleCnt = idleList.Count;
+            int idleCnt = _world.CountIdleWorkers(LocalFaction);
             _lastIdleCount = idleCnt;
             if (_idleBtn != null)
             {
@@ -4731,53 +4744,58 @@ namespace ForsakenLords.UI
                 _dayNightWell.Visible = vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5);
             }
 
-            // Live affordability & tech-tree dependency lock tinting on Build Sprite Cards
+            // Live affordability & tech-tree dependency lock tinting on Build Sprite Cards (dirty-guarded!)
             // In Campaign missions, HIDE buildings that haven't been unlocked yet to keep future tech a surprise!
-            for (int i = 0; i < _buildCards.Count; i++)
+            string buildKey = $"{_activeTab}_{(int)p.Race}_{p.Timber}_{p.Ore}_{p.KeepTier}_{_world.Buildings.Count}_{_activePlacingType}_{_world.ActiveMissionId}_{_world.ActiveAllowedBuildingsMask}";
+            if (buildKey != _lastBuildCardsKey)
             {
-                var card = _buildCards[i];
-                bool campUnlocked = _world.IsBuildingUnlockedInCampaign(LocalFaction, card.Type);
-                card.Button.Visible = campUnlocked;
-                if (!campUnlocked) continue;
-                var spec = GameCatalog.GetBuilding(card.Type);
-                bool hasReq = _world.HasBuildingRequirement(LocalFaction, card.Type, out string reqMsg);
-                bool canAfford = p.Timber >= spec.CostTimber && p.Ore >= spec.CostOre;
-                bool isActive = _activePlacingType.HasValue && _activePlacingType.Value == card.Type;
-                if (!hasReq)
+                _lastBuildCardsKey = buildKey;
+                for (int i = 0; i < _buildCards.Count; i++)
                 {
-                    bool laterMission = reqMsg.Contains("later campaign", StringComparison.OrdinalIgnoreCase);
-                    string shortReq = laterMission ? "LOCKED" : GameCatalog.GetBuildingRequirementText(card.Type);
-                    card.CostRow.Visible = false;
-                    card.CostLabel.Visible = true;
-                    card.CostLabel.Text = shortReq.Length > 14 ? shortReq.Replace("Need Stronghold", "T2") : shortReq;
-                    card.CostLabel.AddThemeColorOverride("font_color", laterMission ? new Color(1f, 0.62f, 0.42f) : new Color(0.90f, 0.66f, 0.50f));
-                    string unlockTip = GameCatalog.GetBuildingUnlocksSummary(card.Type);
-                    card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} Timb • {spec.CostOre} Ore{(unlockTip.Length > 0 ? $"\nUnlocks: {unlockTip}" : "")}";
-                    if (!isActive) card.Button.Modulate = new Color(0.58f, 0.54f, 0.62f);
-                }
-                else
-                {
-                    card.CostLabel.Visible = false;
-                    card.CostRow.Visible = true;
-                    if (card.TimberLabel != null)
+                    var card = _buildCards[i];
+                    bool campUnlocked = _world.IsBuildingUnlockedInCampaign(LocalFaction, card.Type);
+                    card.Button.Visible = campUnlocked;
+                    if (!campUnlocked) continue;
+                    var spec = GameCatalog.GetBuilding(card.Type);
+                    bool hasReq = _world.HasBuildingRequirement(LocalFaction, card.Type, out string reqMsg);
+                    bool canAfford = p.Timber >= spec.CostTimber && p.Ore >= spec.CostOre;
+                    bool isActive = _activePlacingType.HasValue && _activePlacingType.Value == card.Type;
+                    if (!hasReq)
                     {
-                        card.TimberLabel.Text = spec.CostTimber.ToString();
-                        card.TimberLabel.AddThemeColorOverride("font_color", p.Timber >= spec.CostTimber ? new Color(0.84f, 0.96f, 0.72f) : new Color(1f, 0.40f, 0.36f));
+                        bool laterMission = reqMsg.Contains("later campaign", StringComparison.OrdinalIgnoreCase);
+                        string shortReq = laterMission ? "LOCKED" : GameCatalog.GetBuildingRequirementText(card.Type);
+                        card.CostRow.Visible = false;
+                        card.CostLabel.Visible = true;
+                        card.CostLabel.Text = shortReq.Length > 14 ? shortReq.Replace("Need Stronghold", "T2") : shortReq;
+                        card.CostLabel.AddThemeColorOverride("font_color", laterMission ? new Color(1f, 0.62f, 0.42f) : new Color(0.90f, 0.66f, 0.50f));
+                        string unlockTip = GameCatalog.GetBuildingUnlocksSummary(card.Type);
+                        card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} Timb • {spec.CostOre} Ore{(unlockTip.Length > 0 ? $"\nUnlocks: {unlockTip}" : "")}";
+                        if (!isActive) card.Button.Modulate = new Color(0.58f, 0.54f, 0.62f);
                     }
-                    if (card.OreLabel != null)
+                    else
                     {
-                        card.OreLabel.Text = spec.CostOre.ToString();
-                        card.OreLabel.AddThemeColorOverride("font_color", p.Ore >= spec.CostOre ? new Color(1f, 0.88f, 0.48f) : new Color(1f, 0.40f, 0.36f));
+                        card.CostLabel.Visible = false;
+                        card.CostRow.Visible = true;
+                        if (card.TimberLabel != null)
+                        {
+                            card.TimberLabel.Text = spec.CostTimber.ToString();
+                            card.TimberLabel.AddThemeColorOverride("font_color", p.Timber >= spec.CostTimber ? new Color(0.84f, 0.96f, 0.72f) : new Color(1f, 0.40f, 0.36f));
+                        }
+                        if (card.OreLabel != null)
+                        {
+                            card.OreLabel.Text = spec.CostOre.ToString();
+                            card.OreLabel.AddThemeColorOverride("font_color", p.Ore >= spec.CostOre ? new Color(1f, 0.88f, 0.48f) : new Color(1f, 0.40f, 0.36f));
+                        }
+                        string extraTip = "";
+                        if (spec.PopBonus > 0) extraTip += $"\n+{spec.PopBonus} Pop Supply";
+                        if (spec.IsDropOff) extraTip += "\nResource Drop-off";
+                        if (spec.SelfRegen > 0f) extraTip += $"\nSelf-Heal: {spec.SelfRegen:0.#}/s";
+                        if (spec.AttackDamage > 0f) extraTip += $"\nDefense: {spec.AttackDamage:0} DMG • {spec.AttackRange:0} RNG";
+                        string unlockInfo = GameCatalog.GetBuildingUnlocksSummary(card.Type);
+                        if (unlockInfo.Length > 0) extraTip += $"\nUnlocks: {unlockInfo}";
+                        card.Button.TooltipText = $"{spec.Name}\nCost: {FormatCost(spec.CostTimber, spec.CostOre)}\nHP: {spec.MaxHp:0} • Build: {spec.BuildTime:0}s{extraTip}";
+                        if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
                     }
-                    string extraTip = "";
-                    if (spec.PopBonus > 0) extraTip += $"\n+{spec.PopBonus} Pop Supply";
-                    if (spec.IsDropOff) extraTip += "\nResource Drop-off";
-                    if (spec.SelfRegen > 0f) extraTip += $"\nSelf-Heal: {spec.SelfRegen:0.#}/s";
-                    if (spec.AttackDamage > 0f) extraTip += $"\nDefense: {spec.AttackDamage:0} DMG • {spec.AttackRange:0} RNG";
-                    string unlockInfo = GameCatalog.GetBuildingUnlocksSummary(card.Type);
-                    if (unlockInfo.Length > 0) extraTip += $"\nUnlocks: {unlockInfo}";
-                    card.Button.TooltipText = $"{spec.Name}\nCost: {FormatCost(spec.CostTimber, spec.CostOre)}\nHP: {spec.MaxHp:0} • Build: {spec.BuildTime:0}s{extraTip}";
-                    if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
                 }
             }
 
@@ -5720,8 +5738,23 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{(int)u.HealCooldownTimer}_{u.IsHero}_{u.HeroLevel}_{u.TalentTier1}_{u.TalentTier2}_{u.HasVenomOrb}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.HeroSkillCooldown}_{(int)u.HeroUltCooldown}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.IsHeroNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
-                    if (!force && key == _lastContextKey) return;
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{u.HealCooldownTimer <= 0.1f}_{u.IsHero}_{u.HeroLevel}_{u.TalentTier1}_{u.TalentTier2}_{u.HasVenomOrb}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.HeroSkillCooldown}_{(int)u.HeroUltCooldown}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.IsHeroNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
+                    if (!force && key == _lastContextKey)
+                    {
+                        if (_contextHpChipLbl != null && IsInstanceValid(_contextHpChipLbl))
+                        {
+                            string hpTxt = $"{(int)u.Hp}/{(int)u.MaxHp}";
+                            if (_contextHpChipLbl.Text != hpTxt) _contextHpChipLbl.Text = hpTxt;
+                        }
+                        if (u.IsHero)
+                        {
+                            _heroXpBar.MaxValue = Math.Max(1, u.HeroXpNext);
+                            _heroXpBar.Value = u.HeroXp;
+                            string xpTxt = $"XP {u.HeroXp}/{u.HeroXpNext}";
+                            if (_heroXpLabel.Text != xpTxt) _heroXpLabel.Text = xpTxt;
+                        }
+                        return;
+                    }
                     _lastContextKey = key;
 
                     SetContextSelectionVisible(true);
@@ -6262,6 +6295,7 @@ namespace ForsakenLords.UI
 
         private void ClearStatChips()
         {
+            _contextHpChipLbl = null;
             foreach (Node ch in _unitStatsRow.GetChildren()) ch.QueueFree();
         }
 
@@ -6269,7 +6303,10 @@ namespace ForsakenLords.UI
         {
             ClearStatChips();
             _unitStatsRow.Visible = true;
-            _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatHp, $"{(int)u.Hp}/{(int)u.MaxHp}", new Color(1f, 0.62f, 0.58f), "Hit Points"));
+            var hpChip = MakeStatChip(SpriteVault.IconStatHp, $"{(int)u.Hp}/{(int)u.MaxHp}", new Color(1f, 0.62f, 0.58f), "Hit Points");
+            if (hpChip.GetChildCount() > 0 && hpChip.GetChild(0) is HBoxContainer hpRow && hpRow.GetChildCount() > 0)
+                _contextHpChipLbl = hpRow.GetChild(hpRow.GetChildCount() - 1) as Label;
+            _unitStatsRow.AddChild(hpChip);
             Texture2D? atkIcon = u.Spec.Style switch
             {
                 CombatStyle.Hybrid => SpriteVault.IconStatHybrid,
@@ -8614,12 +8651,19 @@ namespace ForsakenLords.UI
         private static StyleBoxTexture MakeModernButtonStyle(Color tint, bool primary = false, bool hovered = false, bool pressed = false, int padH = 14, int padV = 8)
         {
             Texture2D? aaaTex = PickAaaButtonTexture(tint, primary);
+            ulong texKey = aaaTex != null ? aaaTex.GetInstanceId() : 0UL;
+            int flags = (primary ? 1 : 0) | (hovered ? 2 : 0) | (pressed ? 4 : 0) | ((padH & 63) << 4) | ((padV & 63) << 10);
+            uint tintKey = aaaTex != null ? 0U : tint.ToRgba32();
+            var cacheKey = (texKey, tintKey, flags);
+            if (_modernBtnStyleCache.TryGetValue(cacheKey, out var cached)) return cached;
+
+            StyleBoxTexture style;
             if (aaaTex != null)
             {
                 Color stateMod = pressed
                     ? new Color(0.78f, 0.76f, 0.80f, 0.99f)
                     : (hovered ? new Color(1.14f, 1.11f, 1.04f, 1f) : new Color(0.98f, 0.98f, 0.98f, 0.98f));
-                return new StyleBoxTexture
+                style = new StyleBoxTexture
                 {
                     Texture = aaaTex,
                     TextureMarginLeft = 22,
@@ -8635,36 +8679,40 @@ namespace ForsakenLords.UI
                     ContentMarginBottom = padV
                 };
             }
-
-            ImageTexture tex;
-            if (pressed)
-                tex = _btnTexPressed ??= BuildModernButtonTexture(64, false, false, true);
-            else if (primary && hovered)
-                tex = _btnTexPrimaryHover ??= BuildModernButtonTexture(64, true, true, false);
-            else if (primary)
-                tex = _btnTexPrimary ??= BuildModernButtonTexture(64, true, false, false);
-            else if (hovered)
-                tex = _btnTexHover ??= BuildModernButtonTexture(64, false, true, false);
             else
-                tex = _btnTexNormal ??= BuildModernButtonTexture(64, false, false, false);
-
-            Color mod = tint;
-            mod.A = Math.Clamp(tint.A < 0.92f ? 0.96f : tint.A, 0.85f, 1f);
-            return new StyleBoxTexture
             {
-                Texture = tex,
-                TextureMarginLeft = 16,
-                TextureMarginRight = 16,
-                TextureMarginTop = 16,
-                TextureMarginBottom = 16,
-                AxisStretchHorizontal = StyleBoxTexture.AxisStretchMode.Stretch,
-                AxisStretchVertical = StyleBoxTexture.AxisStretchMode.Stretch,
-                ModulateColor = mod,
-                ContentMarginLeft = padH,
-                ContentMarginRight = padH,
-                ContentMarginTop = padV,
-                ContentMarginBottom = padV
-            };
+                ImageTexture tex;
+                if (pressed)
+                    tex = _btnTexPressed ??= BuildModernButtonTexture(64, false, false, true);
+                else if (primary && hovered)
+                    tex = _btnTexPrimaryHover ??= BuildModernButtonTexture(64, true, true, false);
+                else if (primary)
+                    tex = _btnTexPrimary ??= BuildModernButtonTexture(64, true, false, false);
+                else if (hovered)
+                    tex = _btnTexHover ??= BuildModernButtonTexture(64, false, true, false);
+                else
+                    tex = _btnTexNormal ??= BuildModernButtonTexture(64, false, false, false);
+
+                Color mod = tint;
+                mod.A = Math.Clamp(tint.A < 0.92f ? 0.96f : tint.A, 0.85f, 1f);
+                style = new StyleBoxTexture
+                {
+                    Texture = tex,
+                    TextureMarginLeft = 16,
+                    TextureMarginRight = 16,
+                    TextureMarginTop = 16,
+                    TextureMarginBottom = 16,
+                    AxisStretchHorizontal = StyleBoxTexture.AxisStretchMode.Stretch,
+                    AxisStretchVertical = StyleBoxTexture.AxisStretchMode.Stretch,
+                    ModulateColor = mod,
+                    ContentMarginLeft = padH,
+                    ContentMarginRight = padH,
+                    ContentMarginTop = padV,
+                    ContentMarginBottom = padV
+                };
+            }
+            if (_modernBtnStyleCache.Count < 512) _modernBtnStyleCache[cacheKey] = style;
+            return style;
         }
 
         private Button MakeAppleButton(string text, Color accentBg, int minHeight = 48, int fontSize = 15, bool primary = false, Texture2D? icon = null, int iconSize = 20)

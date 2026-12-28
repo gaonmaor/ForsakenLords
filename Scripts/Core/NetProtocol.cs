@@ -1649,6 +1649,7 @@ namespace ForsakenLords.Core
                     w.CreepNodes.Add(new CreepNodeEntity { Id = sn.Id, Faction = (FactionId)sn.Faction, Position = new Vec2(sn.X, sn.Y), Hp = sn.Hp, MaxHp = sn.MaxHp });
                 }
             }
+            w.RebuildEntityIndex();
             w.Projectiles.Clear();
             for (int i = 0; i < s.Projectiles.Count; i++)
             {

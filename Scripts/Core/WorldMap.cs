@@ -27,7 +27,13 @@ namespace ForsakenLords.Core
         public int[] BuildingOccupancy { get; }
         public FogState[] FogOfWar { get; }
 
-        public bool TerrainDirty { get; set; } = true;
+        private bool _terrainDirty = true;
+        public int TerrainVersion { get; private set; } = 1;
+        public bool TerrainDirty
+        {
+            get => _terrainDirty;
+            set { _terrainDirty = value; if (value) TerrainVersion++; }
+        }
         public bool FullTerrainRebuildNeeded { get; set; } = true;
         public List<Int2> ChangedTiles { get; } = new();
         public List<Int2> DepletedForestTiles { get; } = new();
@@ -101,7 +107,13 @@ namespace ForsakenLords.Core
             CustomObjectives.Add((new Int2(tx, ty), kind));
             return true;
         }
-        public bool FogDirty { get; set; } = true;
+        private bool _fogDirty = true;
+        public int FogVersion { get; private set; } = 1;
+        public bool FogDirty
+        {
+            get => _fogDirty;
+            set { _fogDirty = value; if (value) FogVersion++; }
+        }
 
         public MapPreset Preset { get; private set; } = MapPreset.TwinFords;
         public int Seed { get; private set; } = 1337;

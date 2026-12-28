@@ -517,6 +517,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-42B: Flyer/Shrine/Relay Z-order, LocalFaction/Xeno/Colorblind shaders, Night lava emissive, exact organic Bio-Creep, burrowed Lurker art & forge pulse", TestV166Wave42BVisualCraftZOrderShadersCreepAndVfx);
             Run("v1.66.0 Wave-43A: Zero summon bounty/XP, no melee-cleave double/air hit, no AoE O(N^2) splash, AcidGlob/Bile scaling, persistent TomeOfWisdom, Leviathan/RoyalGuard/Forge progression, Officer-Hero revival & Xeno self-aura", TestV166Wave43ACombatSummonsCleaveSplashAcidWisdomAndProgression);
             Run("v1.66.0 Wave-43B: SaveCodec IsCustomScaledBoss, LAN ground AttackTarget & lobby disconnect, Replay beacon fallback & decimated interp, MapEditor walkability/elevation/brushes/focus/undo", TestV166Wave43BSaveReplayLanAndMapEditor);
+            Run("v1.66.0 Wave-44A: O(1) entity index & spatial-hash melee saturation, zero-alloc counts, StringName shader cache, frustum culling, in-place HP ContextDock, StyleBox cache, FogVersion minimap & WebAudio interface", TestV166Wave44APerformanceGcO1IndexAndWebAudio);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9051,7 +9052,7 @@ namespace ForsakenLords.Tests
                 "RtsAudioEngine must expose StopVoice(), reset _lastWebAmbGain on resume, and scale Web duck timer for narration.");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("_{u.IsBurrowed}_{u.AutoCastEnabled}_{(int)u.HealCooldownTimer}_")
+            Assert(hud.Contains("_{u.IsBurrowed}_{u.AutoCastEnabled}_{u.HealCooldownTimer <= 0.1f}_")
                 && hud.Contains("addedAssign < 4")
                 && hud.Contains("TUTORIAL [OK]")
                 && hud.Contains("CustomMinimumSize = new Vector2(0, 44)"),
@@ -11765,7 +11766,7 @@ namespace ForsakenLords.Tests
 
             // 2. WebAssembly 0% music volume deadzone fix & Fog-safe enemy promotion/directive/hero SFX
             Assert(aud.Contains("bool zeroCrossing = (gain <= 0.001f) != (_lastWebMusicGain <= 0.001f);")
-                && aud.Contains("MathF.Abs(gain - _lastWebMusicGain) > 0.003f")
+                && aud.Contains("MathF.Abs(gain - _lastWebMusicGain) > 0.018f")
                 && aud.Contains("else if (ev.Faction != LocalFaction)")
                 && (aud.Contains("case SimEventKind.CommanderOrder:\r\n                        if (ev.Faction != LocalFaction) break;") || aud.Contains("case SimEventKind.CommanderOrder:\n                        if (ev.Faction != LocalFaction) break;")),
                 "RtsAudioEngine must fix Web 0% music deadzone and block enemy promotion/directive SFX across Fog of War.");
@@ -11922,7 +11923,7 @@ namespace ForsakenLords.Tests
 
             // 2. LocalFaction & Colorblind tint in ApplyFactionShaderParams + Xeno bio-lime tint in fantasy_sprite.gdshader
             Assert(wr.Contains("if (faction == localFaction)")
-                && wr.Contains("u_team_tint\", colorblind ? 0.36f : 0.0f")
+                && wr.Contains("SnTeamTint, colorblind ? 0.36f : 0.0f")
                 && sprSh.Contains("float xeno_bias = clamp((tex.g - max(tex.r * 0.90, tex.b * 0.90)) * 2.5, 0.0, 1.0);"),
                 "Faction shader params must respect LocalFaction, Colorblind friendly cyan, and Xeno bio-lime team tinting.");
 
@@ -12187,6 +12188,52 @@ namespace ForsakenLords.Tests
                 && main.Contains("Disconnected from LAN host.")
                 && main.Contains("_world.Map.CanPaintTileBrushChange("),
                 "Map Editor must expose Bridge/Cliff/Lava brushes, release code-box focus on paint, avoid no-op Undo, and LAN lobby must clean up on Host disconnect.");
+        }
+
+        private static void TestV166Wave44APerformanceGcO1IndexAndWebAudio()
+        {
+            // 1. O(1) GetUnit/GetBuilding index stays synced across Spawn, external List mutation, Cleanup & Save/Load
+            var w = new SimulationWorld(seed: 4401) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var u = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(100, 0));
+            var b = w.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y), true);
+            Assert(w.GetUnit(u.Id) == u && w.GetBuilding(b.Id) == b, "O(1) entity index must resolve newly spawned unit and building.");
+            // External list removal self-heals cleanly
+            w.Units.Remove(u);
+            Assert(w.GetUnit(u.Id) == null, "O(1) unit index must self-heal after external Units list removal.");
+            // Zero-alloc count parity against List getters
+            Assert(w.CountIdleWorkers(FactionId.Player) == w.GetIdleWorkers(FactionId.Player).Count
+                && w.CountCombatUnits(FactionId.Player) == w.GetCombatUnits(FactionId.Player).Count
+                && w.CountIdleCombatUnits(FactionId.Player) == w.GetIdleCombatUnits(FactionId.Player).Count
+                && w.CountActiveHeroes(FactionId.Player) == w.GetActiveHeroes(FactionId.Player).Count,
+                "Zero-alloc Count* helpers must match List-returning Get* methods exactly.");
+
+            // 2. WorldMap FogVersion / TerrainVersion increment monotonically on dirty transitions
+            int fVer0 = w.Map.FogVersion;
+            int tVer0 = w.Map.TerrainVersion;
+            w.Map.FogDirty = true;
+            w.Map.TerrainDirty = true;
+            Assert(w.Map.FogVersion == fVer0 + 1 && w.Map.TerrainVersion == tVer0 + 1,
+                "WorldMap FogVersion and TerrainVersion must increment when dirtied.");
+
+            // 3. Static guards: spatial-hash melee saturation, StringName shader keys, frustum culling, in-place HP ContextDock, StyleBox cache & WebAudio GetInterface
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(sim.Contains("private void RebuildUnitSpatialGrid()")
+                && sim.Contains("_hostilesScratch.Clear();")
+                && wr.Contains("private static readonly StringName SnTime")
+                && wr.Contains("private Rect2 GetWorldCullRect(")
+                && !wr.Contains("SelectedUnitIds.Contains(")
+                && hud.Contains("_lastMapFogVer")
+                && hud.Contains("_modernBtnStyleCache")
+                && hud.Contains("_contextHpChipLbl")
+                && hud.Contains("_lastBuildCardsKey")
+                && aud.Contains("JavaScriptBridge.GetInterface(\"__flWebAudio\")")
+                && aud.Contains("_voiceIdSet ??= new HashSet<string>(VoiceIds"),
+                "Wave 44A performance optimizations must be wired across Sim, WorldRenderer, RtsHud, and RtsAudioEngine.");
         }
     }
 }

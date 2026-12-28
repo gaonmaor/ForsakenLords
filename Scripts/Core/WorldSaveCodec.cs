@@ -1204,6 +1204,7 @@ namespace ForsakenLords.Core
                     }
                 }
 
+                world.RebuildEntityIndex();
                 world.RefreshPopulation();
                 return world;
             }

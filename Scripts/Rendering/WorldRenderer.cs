@@ -243,6 +243,45 @@ namespace ForsakenLords.Rendering
         private readonly HashSet<int> _seenUnitIds = new();
         private readonly List<Vector2> _placedLabels = new(16);
 
+        // Pre-cached StringName uniform keys (zero per-frame C#->C++ StringName allocations)
+        private static readonly StringName SnTime = new("u_time");
+        private static readonly StringName SnSwayAmp = new("u_sway_amp");
+        private static readonly StringName SnWindGust = new("u_wind_gust");
+        private static readonly StringName SnBreathAmp = new("u_breath_amp");
+        private static readonly StringName SnBank = new("u_bank");
+        private static readonly StringName SnAnimMode = new("u_anim_mode");
+        private static readonly StringName SnWingPhase = new("u_wing_phase");
+        private static readonly StringName SnWalkPhase = new("u_walk_phase");
+        private static readonly StringName SnWalkAmp = new("u_walk_amp");
+        private static readonly StringName SnActionSwing = new("u_action_swing");
+        private static readonly StringName SnHitFlash = new("u_hit_flash");
+        private static readonly StringName SnHealFlash = new("u_heal_flash");
+        private static readonly StringName SnBuildPct = new("u_build_pct");
+        private static readonly StringName SnBuildCol = new("u_build_col");
+        private static readonly StringName SnUnbuiltCol = new("u_unbuilt_col");
+        private static readonly StringName SnDamage = new("u_damage");
+        private static readonly StringName SnDamageCol = new("u_damage_col");
+        private static readonly StringName SnDissolve = new("u_dissolve");
+        private static readonly StringName SnTeamCol = new("u_team_col");
+        private static readonly StringName SnTeamTint = new("u_team_tint");
+        private static readonly StringName SnRimCol = new("u_rim_col");
+        private static readonly StringName SnRimStrength = new("u_rim_strength");
+        private static readonly StringName SnEmissiveCol = new("u_emissive_col");
+        private static readonly StringName SnEmissiveBoost = new("u_emissive_boost");
+
+        private Rect2 GetWorldCullRect(float padPx = 240f)
+        {
+            Rect2 vpRect = GetViewportRect();
+            Transform2D inv = GetCanvasTransform().AffineInverse();
+            Vector2 w0 = inv * vpRect.Position;
+            Vector2 w1 = inv * vpRect.End;
+            float minX = MathF.Min(w0.X, w1.X) - padPx;
+            float minY = MathF.Min(w0.Y, w1.Y) - padPx;
+            float maxX = MathF.Max(w0.X, w1.X) + padPx;
+            float maxY = MathF.Max(w0.Y, w1.Y) + padPx;
+            return new Rect2(minX, minY, maxX - minX, maxY - minY);
+        }
+
         private readonly List<FloatingText> _floats = new();
         private readonly List<FxParticle> _particles = new();
         private readonly List<SpellRingFx> _spellRings = new();
@@ -2379,19 +2418,19 @@ namespace ForsakenLords.Rendering
                 var bm = _buildingMats[b.Id];
                 if (bm != null)
                 {
-                    bm.SetShaderParameter("u_time", _animTime + b.Id * 0.7f);
-                    bm.SetShaderParameter("u_sway_amp", b.Type is BuildingType.Keep or BuildingType.Overhive ? 0.008f : (b.Spec.IsOrganic ? 0.006f : 0.003f));
-                    bm.SetShaderParameter("u_breath_amp", b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0 ? 0.008f : 0.0f));
-                    bm.SetShaderParameter("u_bank", 0f);
-                    bm.SetShaderParameter("u_walk_amp", 0f);
-                    bm.SetShaderParameter("u_action_swing", 0f);
-                    bm.SetShaderParameter("u_dissolve", 0f);
-                    bm.SetShaderParameter("u_hit_flash", b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
-                    bm.SetShaderParameter("u_build_pct", b.BuildRatio);
-                    bm.SetShaderParameter("u_build_col", b.Spec.IsOrganic ? new Color(0.48f, 0.98f, 0.28f, 1f) : new Color(1.0f, 0.84f, 0.34f, 1f));
-                    bm.SetShaderParameter("u_unbuilt_col", b.Spec.IsOrganic ? new Color(0.28f, 0.12f, 0.38f, 1f) : new Color(0.52f, 0.66f, 0.85f, 1f));
-                    bm.SetShaderParameter("u_damage", b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f);
-                    bm.SetShaderParameter("u_damage_col", b.Spec.IsOrganic ? new Color(0.48f, 0.98f, 0.24f, 1f) : new Color(1.0f, 0.36f, 0.08f, 1f));
+                    bm.SetShaderParameter(SnTime, _animTime + b.Id * 0.7f);
+                    bm.SetShaderParameter(SnSwayAmp, b.Type is BuildingType.Keep or BuildingType.Overhive ? 0.008f : (b.Spec.IsOrganic ? 0.006f : 0.003f));
+                    bm.SetShaderParameter(SnBreathAmp, b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0 ? 0.008f : 0.0f));
+                    bm.SetShaderParameter(SnBank, 0f);
+                    bm.SetShaderParameter(SnWalkAmp, 0f);
+                    bm.SetShaderParameter(SnActionSwing, 0f);
+                    bm.SetShaderParameter(SnDissolve, 0f);
+                    bm.SetShaderParameter(SnHitFlash, b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
+                    bm.SetShaderParameter(SnBuildPct, b.BuildRatio);
+                    bm.SetShaderParameter(SnBuildCol, b.Spec.IsOrganic ? new Color(0.48f, 0.98f, 0.28f, 1f) : new Color(1.0f, 0.84f, 0.34f, 1f));
+                    bm.SetShaderParameter(SnUnbuiltCol, b.Spec.IsOrganic ? new Color(0.28f, 0.12f, 0.38f, 1f) : new Color(0.52f, 0.66f, 0.85f, 1f));
+                    bm.SetShaderParameter(SnDamage, b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f);
+                    bm.SetShaderParameter(SnDamageCol, b.Spec.IsOrganic ? new Color(0.48f, 0.98f, 0.24f, 1f) : new Color(1.0f, 0.36f, 0.08f, 1f));
                     bool emissive = b.Spec.IsOrganic || b.Type is BuildingType.ArcaneSanctum or BuildingType.Watchtower or BuildingType.AltarOfLords or BuildingType.Blacksmith or BuildingType.DragonRoost or BuildingType.SiegeWorkshop;
                     Color eCol = b.Spec.IsOrganic
                         ? new Color(0.42f, 0.96f, 0.34f)
@@ -2779,25 +2818,25 @@ namespace ForsakenLords.Rendering
                 var um = _unitMats[u.Id];
                 if (um != null)
                 {
-                    um.SetShaderParameter("u_time", _animTime + u.Id * 0.43f);
-                    um.SetShaderParameter("u_sway_amp", u.IsLieutenant ? 0.015f : 0.008f);
-                    um.SetShaderParameter("u_wind_gust", _currentWindGust * 0.45f);
-                    um.SetShaderParameter("u_breath_amp", isBallista ? 0.0f : 0.018f);
-                    um.SetShaderParameter("u_bank", isBallista ? 0f : bank);
-                    um.SetShaderParameter("u_anim_mode", animMode);
-                    um.SetShaderParameter("u_wing_phase", animSt.WingPhase);
-                    um.SetShaderParameter("u_walk_phase", isBallista ? animSt.WheelAngle : u.AnimPhase);
-                    um.SetShaderParameter("u_walk_amp", (moving && !isHoverPsi) ? (isBallista ? 0.028f : (isMounted ? 0.044f : (retreating ? 0.042f : 0.032f))) : 0.0f);
-                    um.SetShaderParameter("u_action_swing", actionSwing);
-                    um.SetShaderParameter("u_hit_flash", u.HitFlashTimer > 0f ? Math.Clamp(u.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
-                    um.SetShaderParameter("u_heal_flash", u.HealFlashTimer > 0f ? Math.Clamp(u.HealFlashTimer / 0.45f, 0f, 1f) : 0f);
-                    um.SetShaderParameter("u_build_pct", 1.0f);
-                    um.SetShaderParameter("u_dissolve", 0f);
+                    um.SetShaderParameter(SnTime, _animTime + u.Id * 0.43f);
+                    um.SetShaderParameter(SnSwayAmp, u.IsLieutenant ? 0.015f : 0.008f);
+                    um.SetShaderParameter(SnWindGust, _currentWindGust * 0.45f);
+                    um.SetShaderParameter(SnBreathAmp, isBallista ? 0.0f : 0.018f);
+                    um.SetShaderParameter(SnBank, isBallista ? 0f : bank);
+                    um.SetShaderParameter(SnAnimMode, animMode);
+                    um.SetShaderParameter(SnWingPhase, animSt.WingPhase);
+                    um.SetShaderParameter(SnWalkPhase, isBallista ? animSt.WheelAngle : u.AnimPhase);
+                    um.SetShaderParameter(SnWalkAmp, (moving && !isHoverPsi) ? (isBallista ? 0.028f : (isMounted ? 0.044f : (retreating ? 0.042f : 0.032f))) : 0.0f);
+                    um.SetShaderParameter(SnActionSwing, actionSwing);
+                    um.SetShaderParameter(SnHitFlash, u.HitFlashTimer > 0f ? Math.Clamp(u.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
+                    um.SetShaderParameter(SnHealFlash, u.HealFlashTimer > 0f ? Math.Clamp(u.HealFlashTimer / 0.45f, 0f, 1f) : 0f);
+                    um.SetShaderParameter(SnBuildPct, 1.0f);
+                    um.SetShaderParameter(SnDissolve, 0f);
                     bool emissive = isDragon || u.Type == UnitType.Acolyte || u.IsHero || u.BuffTimer > 0f || u.CastAnimTimer > 0f || u.OnCreep;
                     Color eCol = isDragon ? new Color(1f, 0.48f, 0.10f) : (u.IsHero ? (u.Spec.IsXeno ? new Color(0.84f, 0.36f, 0.98f) : new Color(1f, 0.86f, 0.34f)) : (u.OnCreep ? new Color(0.46f, 0.96f, 0.34f) : new Color(0.45f, 0.96f, 0.88f)));
                     ApplyFactionShaderParams(um, u.Faction, LocalFaction, emissive, eCol, ColorblindMode);
                     if (isDragon)
-                        um.SetShaderParameter("u_emissive_boost", u.CastAnimTimer > 0f ? 1.85f : 0.52f);
+                        um.SetShaderParameter(SnEmissiveBoost, u.CastAnimTimer > 0f ? 1.85f : 0.52f);
                     float unitAlpha = u.IsSummoned ? 0.82f : 1f;
                     if (u.IsBurrowed)
                         sp.Modulate = hasBurrowedArt ? new Color(0.88f, 0.78f, 1f, 0.88f) : new Color(0.54f, 0.34f, 0.76f, 0.24f);
@@ -2882,28 +2921,28 @@ namespace ForsakenLords.Rendering
         {
             if (faction == localFaction)
             {
-                mat.SetShaderParameter("u_team_col", colorblind ? new Color(0.16f, 0.80f, 1.0f) : new Color(0.24f, 0.58f, 0.98f));
-                mat.SetShaderParameter("u_team_tint", colorblind ? 0.36f : 0.0f);
-                mat.SetShaderParameter("u_rim_col", colorblind ? new Color(0.42f, 0.94f, 1.0f) : new Color(0.55f, 0.84f, 1.0f));
-                mat.SetShaderParameter("u_rim_strength", colorblind ? 0.32f : 0.24f);
+                mat.SetShaderParameter(SnTeamCol, colorblind ? new Color(0.16f, 0.80f, 1.0f) : new Color(0.24f, 0.58f, 0.98f));
+                mat.SetShaderParameter(SnTeamTint, colorblind ? 0.36f : 0.0f);
+                mat.SetShaderParameter(SnRimCol, colorblind ? new Color(0.42f, 0.94f, 1.0f) : new Color(0.55f, 0.84f, 1.0f));
+                mat.SetShaderParameter(SnRimStrength, colorblind ? 0.32f : 0.24f);
             }
             else if (faction != FactionId.Neutral)
             {
-                mat.SetShaderParameter("u_team_col", colorblind ? new Color(0.98f, 0.62f, 0.12f) : new Color(0.88f, 0.20f, 0.18f));
-                mat.SetShaderParameter("u_team_tint", 0.72f);
-                mat.SetShaderParameter("u_rim_col", colorblind ? new Color(1.0f, 0.76f, 0.26f) : new Color(1.0f, 0.42f, 0.34f));
-                mat.SetShaderParameter("u_rim_strength", 0.30f);
+                mat.SetShaderParameter(SnTeamCol, colorblind ? new Color(0.98f, 0.62f, 0.12f) : new Color(0.88f, 0.20f, 0.18f));
+                mat.SetShaderParameter(SnTeamTint, 0.72f);
+                mat.SetShaderParameter(SnRimCol, colorblind ? new Color(1.0f, 0.76f, 0.26f) : new Color(1.0f, 0.42f, 0.34f));
+                mat.SetShaderParameter(SnRimStrength, 0.30f);
             }
             else
             {
-                mat.SetShaderParameter("u_team_col", new Color(0.76f, 0.56f, 0.24f));
-                mat.SetShaderParameter("u_team_tint", 0.55f);
-                mat.SetShaderParameter("u_rim_col", new Color(0.95f, 0.78f, 0.42f));
-                mat.SetShaderParameter("u_rim_strength", 0.22f);
+                mat.SetShaderParameter(SnTeamCol, new Color(0.76f, 0.56f, 0.24f));
+                mat.SetShaderParameter(SnTeamTint, 0.55f);
+                mat.SetShaderParameter(SnRimCol, new Color(0.95f, 0.78f, 0.42f));
+                mat.SetShaderParameter(SnRimStrength, 0.22f);
             }
 
-            mat.SetShaderParameter("u_emissive_col", emissiveCol);
-            mat.SetShaderParameter("u_emissive_boost", emissive ? 0.65f : 0.0f);
+            mat.SetShaderParameter(SnEmissiveCol, emissiveCol);
+            mat.SetShaderParameter(SnEmissiveBoost, emissive ? 0.65f : 0.0f);
         }
 
         private static float ValueNoise2D(float x, float y)
@@ -3475,10 +3514,14 @@ namespace ForsakenLords.Rendering
 
             DrawSquadZones();
 
+            Rect2 cullRect = GetWorldCullRect(240f);
+            int selUnitSquadId = SelectedUnitId >= 0 ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
+
             for (int i = 0; i < _world.Buildings.Count; i++)
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
+                if (b.Id != SelectedBuildingId && !cullRect.HasPoint(new Vector2(b.Center.X, b.Center.Y))) continue;
                 if (b.Faction != LocalFaction && !IsBuildingFootprintExplored(b)) continue;
                 DrawBuildingBase(b, drawFallbackArt: SpriteVault.ForBuilding(b.Type) == null);
             }
@@ -3487,21 +3530,24 @@ namespace ForsakenLords.Rendering
             {
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
+                if (u.Id != SelectedUnitId && !_selectedUnitSet.Contains(u.Id) && !cullRect.HasPoint(new Vector2(u.Position.X, u.Position.Y))) continue;
                 Int2 t = map.WorldToTile(u.Position);
                 if (u.Faction != LocalFaction && (map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction))) continue;
-                DrawUnitBase(u);
+                DrawUnitBase(u, selUnitSquadId);
             }
         }
 
         private void DrawTopFxOverlay(CanvasItem ci)
         {
             if (_world == null) return;
+            Rect2 cullRect = GetWorldCullRect(240f);
 
             // 1. Building overlays (living animated attachments, scaffolding, progress, HP, rally)
             for (int i = 0; i < _world.Buildings.Count; i++)
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
+                if (b.Id != SelectedBuildingId && !cullRect.HasPoint(new Vector2(b.Center.X, b.Center.Y))) continue;
                 if (b.Faction != LocalFaction && !IsBuildingFootprintExplored(b)) continue;
                 DrawBuildingOverlay(ci, b);
             }
@@ -3576,6 +3622,7 @@ namespace ForsakenLords.Rendering
             {
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
+                if (u.Id != SelectedUnitId && !_selectedUnitSet.Contains(u.Id) && !cullRect.HasPoint(new Vector2(u.Position.X, u.Position.Y))) continue;
                 Int2 t = _world.Map.WorldToTile(u.Position);
                 if (u.Faction != LocalFaction && (_world.Map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction))) continue;
                 DrawUnitOverlay(ci, u);
@@ -5266,7 +5313,7 @@ namespace ForsakenLords.Rendering
                 ci.DrawRect(new Rect2(barBg.Position, new Vector2(barBg.Size.X * Math.Clamp(ratio, 0f, 1f), 5.5f)), fillCol);
         }
 
-        private void DrawUnitBase(UnitEntity u)
+        private void DrawUnitBase(UnitEntity u, int selUnitSquadId = -1)
         {
             Vector2 p = new(u.Position.X, u.Position.Y);
             float r = u.Spec.Radius;
@@ -5285,10 +5332,9 @@ namespace ForsakenLords.Rendering
             }
 
             // Clear RTS faction rings: Enemy=Crimson, Player=Company Color (Gold outer when selected), Assignable pulse when assigning!
-            int selUnitSquadId = (SelectedUnitId >= 0 && _world != null) ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
             Color coCol = SquadColors[0];
             int coNum = u.Faction == LocalFaction ? GetPlayerCompanyNumber(u.SquadId, out coCol) : 0;
-            bool isSelected = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
+            bool isSelected = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
             bool sameCoSelected = coNum > 0 && (u.SquadId == SelectedSquadId || u.SquadId == selUnitSquadId);
             if (u.Type == UnitType.Acolyte) VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -6), 24f, new Color(0.42f, 0.92f, 1f, u.Faction != LocalFaction ? 0.16f : 0.24f));
             if (u.Faction != LocalFaction && u.Faction != FactionId.Neutral)
@@ -5487,7 +5533,7 @@ namespace ForsakenLords.Rendering
                 Vector2 targetPt = new(u.ManualMoveTarget.Value.X, u.ManualMoveTarget.Value.Y);
                 Vector2 delta = targetPt - p;
                 float total = delta.Length();
-                bool sel = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
+                bool sel = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
                 Color mc = new(0.32f, 0.94f, 0.82f, sel ? 0.82f : 0.38f);
                 if (total > 12f)
                 {
@@ -5502,7 +5548,7 @@ namespace ForsakenLords.Rendering
                 Vector2 targetPt = new(u.AttackMoveTarget.Value.X, u.AttackMoveTarget.Value.Y);
                 Vector2 delta = targetPt - p;
                 float total = delta.Length();
-                bool sel = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
+                bool sel = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
                 Color ac = ColorblindMode ? new Color(1f, 0.68f, 0.14f, sel ? 0.88f : 0.44f) : new Color(1f, 0.30f, 0.26f, sel ? 0.86f : 0.42f);
                 if (total > 12f)
                 {
@@ -5517,7 +5563,7 @@ namespace ForsakenLords.Rendering
             }
             if (u.IsPatrolling && u.PatrolAnchorA.HasValue && u.PatrolAnchorB.HasValue && u.Faction == LocalFaction && !IsTitleDiorama)
             {
-                bool sel = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
+                bool sel = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
                 Vector2 pa = new(u.PatrolAnchorA.Value.X, u.PatrolAnchorA.Value.Y);
                 Vector2 pb = new(u.PatrolAnchorB.Value.X, u.PatrolAnchorB.Value.Y);
                 Color pc = new(0.38f, 0.80f, 1.0f, sel ? 0.84f : 0.36f);
@@ -5535,7 +5581,7 @@ namespace ForsakenLords.Rendering
             }
             if (u.WaypointQueue.Count > 0 && u.Faction == LocalFaction && !IsTitleDiorama)
             {
-                bool sel = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
+                bool sel = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
                 Vector2 prev = u.ManualMoveTarget.HasValue
                     ? new Vector2(u.ManualMoveTarget.Value.X, u.ManualMoveTarget.Value.Y)
                     : (u.AttackMoveTarget.HasValue ? new Vector2(u.AttackMoveTarget.Value.X, u.AttackMoveTarget.Value.Y) : p);
@@ -5962,7 +6008,7 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            bool isSelected = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
+            bool isSelected = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
             bool altShowBars = !IsTitleDiorama && Godot.Input.IsKeyPressed(Key.Alt);
             bool hasShield = u.ShieldHp > 0.5f && u.ShieldTimer > 0f;
             // Dashed attack-target / Bombardment tether for selected friendly units

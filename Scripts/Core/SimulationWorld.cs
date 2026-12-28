@@ -93,9 +93,14 @@ namespace ForsakenLords.Core
 
         // Camp tracking for Relic drops
         private readonly List<(Vec2 Center, bool Rewarded)> _campStates = new();
-        // Reusable spatial-hash buckets for smooth O(N) soft separation
+        // Reusable spatial-hash buckets for smooth O(N) soft separation & O(1) melee saturation checks
         private readonly Dictionary<int, List<int>> _sepBuckets = new();
         private readonly List<List<int>> _sepPool = new();
+        private readonly List<UnitEntity> _hostilesScratch = new(8);
+        private readonly Dictionary<int, UnitEntity> _unitsById = new();
+        private readonly Dictionary<int, BuildingEntity> _buildingsById = new();
+        private int _unitsIndexCount = -1;
+        private int _buildingsIndexCount = -1;
 
         public int ActiveMissionId { get; private set; }
         public string ActiveMissionTitle { get; private set; } = "";
@@ -2148,18 +2153,38 @@ namespace ForsakenLords.Core
 
         public FactionState GetFaction(FactionId id) => id == FactionId.Player ? Player : Enemy;
 
+        public void RebuildEntityIndex()
+        {
+            _unitsById.Clear();
+            for (int i = 0; i < Units.Count; i++) _unitsById[Units[i].Id] = Units[i];
+            _unitsIndexCount = Units.Count;
+            _buildingsById.Clear();
+            for (int i = 0; i < Buildings.Count; i++) _buildingsById[Buildings[i].Id] = Buildings[i];
+            _buildingsIndexCount = Buildings.Count;
+        }
+
         public UnitEntity? GetUnit(int id)
         {
-            for (int i = 0; i < Units.Count; i++)
-                if (Units[i].Id == id) return Units[i];
-            return null;
+            if (id < 0) return null;
+            if (_unitsIndexCount != Units.Count)
+            {
+                _unitsById.Clear();
+                for (int i = 0; i < Units.Count; i++) _unitsById[Units[i].Id] = Units[i];
+                _unitsIndexCount = Units.Count;
+            }
+            return _unitsById.TryGetValue(id, out var u) ? u : null;
         }
 
         public BuildingEntity? GetBuilding(int id)
         {
-            for (int i = 0; i < Buildings.Count; i++)
-                if (Buildings[i].Id == id) return Buildings[i];
-            return null;
+            if (id < 0) return null;
+            if (_buildingsIndexCount != Buildings.Count)
+            {
+                _buildingsById.Clear();
+                for (int i = 0; i < Buildings.Count; i++) _buildingsById[Buildings[i].Id] = Buildings[i];
+                _buildingsIndexCount = Buildings.Count;
+            }
+            return _buildingsById.TryGetValue(id, out var b) ? b : null;
         }
 
         public float GetEffectiveTowerRange(BuildingEntity b)
@@ -2221,6 +2246,17 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Squads.Count; i++)
                 if (Squads[i].Faction == faction) list.Add(Squads[i]);
             return list;
+        }
+
+        public int CountActiveHeroes(FactionId faction)
+        {
+            int c = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == faction && u.IsHero) c++;
+            }
+            return c;
         }
 
         public List<UnitEntity> GetActiveHeroes(FactionId faction)
@@ -2478,6 +2514,8 @@ namespace ForsakenLords.Core
                 AnimPhase = (float)(_rng.NextDouble() * MathF.PI * 2f)
             };
             Units.Add(unit);
+            _unitsById[unit.Id] = unit;
+            _unitsIndexCount = Units.Count;
             return unit;
         }
 
@@ -2515,6 +2553,8 @@ namespace ForsakenLords.Core
                 RallyPoint = SnapWalkableWorldPos(rawRally, 6)
             };
             Buildings.Add(b);
+            _buildingsById[b.Id] = b;
+            _buildingsIndexCount = Buildings.Count;
             Map.SetBuildingOccupancy(b.Id, tileOrigin.X, tileOrigin.Y, spec.WidthTiles, spec.HeightTiles);
             b.RallyPoint = SnapWalkableWorldPos(b.RallyPoint, 6);
             // Displace any existing visible ground unit standing inside the new building footprint
@@ -4192,6 +4232,40 @@ namespace ForsakenLords.Core
 
             return false;
         }
+        public int CountIdleWorkers(FactionId faction)
+        {
+            int c = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == faction && u.IsWorker && u.State == UnitState.Idle && !u.IsHiddenInside) c++;
+            }
+            return c;
+        }
+
+        public int CountCombatUnits(FactionId faction)
+        {
+            int c = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == faction && u.IsCombatUnit && !u.IsHiddenInside) c++;
+            }
+            return c;
+        }
+
+        public int CountIdleCombatUnits(FactionId faction)
+        {
+            int c = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == faction && u.IsCombatUnit && !u.IsHiddenInside
+                    && u.State == UnitState.Idle && !u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue) c++;
+            }
+            return c;
+        }
+
         public List<UnitEntity> GetIdleWorkers(FactionId faction)
         {
             var list = new List<UnitEntity>();
@@ -5485,6 +5559,7 @@ namespace ForsakenLords.Core
             }
 
             UpdateSquads(dt);
+            RebuildUnitSpatialGrid();
             UpdateUnits(dt);
             ApplySoftSeparation(dt);
             UpdateProjectiles(dt);
@@ -6734,6 +6809,8 @@ namespace ForsakenLords.Core
 
         private void UpdateUnits(float dt)
         {
+            BuildingEntity? playerKeep = GetKeep(FactionId.Player);
+            BuildingEntity? enemyKeep = GetKeep(FactionId.Enemy);
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
@@ -6804,7 +6881,7 @@ namespace ForsakenLords.Core
                 if (u.FleeTimer > 0f) u.FleeTimer = Math.Max(0f, u.FleeTimer - dt);
 
                 // Passive regeneration (Keep proximity, Bio-Creep, Burrow, Templar/Champion innate, Chalice relic, Sacred Vigor)
-                var homeKeep = GetKeep(u.Faction);
+                var homeKeep = u.Faction == FactionId.Player ? playerKeep : (u.Faction == FactionId.Enemy ? enemyKeep : null);
                 u.OnCreep = u.Spec.IsXeno && IsOnFriendlyCreep(u.Faction, u.Position);
                 float regen = u.Spec.SelfRegen + u.CountRelic(RelicKind.ChaliceOfRenewal) * 6.0f + u.CountRelic(RelicKind.VoidSymbioteCore) * 5.0f;
                 if (u.OnCreep) regen += 2.0f;
@@ -8693,7 +8770,7 @@ namespace ForsakenLords.Core
 
         private static int SepCellKey(int cx, int cy) => (cx * 73856093) ^ (cy * 19349663);
 
-        private void ApplySoftSeparation(float dt)
+        private void RebuildUnitSpatialGrid()
         {
             const float cellSize = 64f;
             foreach (var kv in _sepBuckets) { kv.Value.Clear(); _sepPool.Add(kv.Value); }
@@ -8712,6 +8789,12 @@ namespace ForsakenLords.Core
                 }
                 list.Add(i);
             }
+        }
+
+        private void ApplySoftSeparation(float dt)
+        {
+            const float cellSize = 64f;
+            RebuildUnitSpatialGrid();
 
             for (int i = 0; i < Units.Count; i++)
             {
@@ -10747,11 +10830,19 @@ namespace ForsakenLords.Core
 
         private void CleanupDeadEntities()
         {
-            for (int i = Units.Count - 1; i >= 0; i--) if (!Units[i].IsAlive) Units.RemoveAt(i);
+            for (int i = Units.Count - 1; i >= 0; i--)
+            {
+                if (!Units[i].IsAlive)
+                {
+                    _unitsById.Remove(Units[i].Id);
+                    Units.RemoveAt(i);
+                }
+            }
+            _unitsIndexCount = Units.Count;
             for (int i = Buildings.Count - 1; i >= 0; i--)
             {
                 var b = Buildings[i];
-                if (!b.IsAlive) { Buildings.RemoveAt(i); continue; }
+                if (!b.IsAlive) { _buildingsById.Remove(b.Id); Buildings.RemoveAt(i); continue; }
                 for (int ti = b.ActiveTraineeIds.Count - 1; ti >= 0; ti--)
                 {
                     var tr = GetUnit(b.ActiveTraineeIds[ti]);
@@ -10760,6 +10851,7 @@ namespace ForsakenLords.Core
                         b.ActiveTraineeIds.RemoveAt(ti);
                 }
             }
+            _buildingsIndexCount = Buildings.Count;
             for (int i = 0; i < Squads.Count; i++)
             {
                 var sq = Squads[i];
@@ -11676,18 +11768,18 @@ namespace ForsakenLords.Core
 
         private List<UnitEntity> FindHostilesInRadius(FactionId myFaction, Vec2 origin, float radius, int max)
         {
-            List<UnitEntity> list = new();
+            _hostilesScratch.Clear();
             float r2 = radius * radius;
-            for (int i = 0; i < Units.Count && list.Count < max; i++)
+            for (int i = 0; i < Units.Count && _hostilesScratch.Count < max; i++)
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || !AreHostile(myFaction, u.Faction)) continue;
                 float d2 = Vec2.DistanceSquared(origin, u.Position);
                 if (d2 > r2) continue;
                 if (!IsUnitDetected(u, myFaction)) continue;
-                list.Add(u);
+                _hostilesScratch.Add(u);
             }
-            return list;
+            return _hostilesScratch;
         }
 
         private void EmitAiTaunt(Vec2 pos, string line)
@@ -11729,13 +11821,36 @@ namespace ForsakenLords.Core
                             bonus += 30f; // Prioritize siege engines
                         if (!attacker.Spec.IsRanged)
                         {
-                            // Gentle melee saturation penalty only when 2+ allies already crowd a target
+                            // O(1) spatial-hash melee saturation penalty when 2+ allies already crowd a target
                             int nearbyMeleeAllies = 0;
-                            for (int mi = 0; mi < Units.Count && nearbyMeleeAllies < 4; mi++)
+                            if (_sepBuckets.Count > 0)
                             {
-                                var au = Units[mi];
-                                if (au.Id == attacker.Id || !au.IsAlive || au.IsHiddenInside || au.Faction != myFaction || au.Spec.IsRanged) continue;
-                                if (Vec2.DistanceSquared(au.Position, u.Position) <= 44f * 44f) nearbyMeleeAllies++;
+                                int ucx = (int)MathF.Floor(u.Position.X / 64f);
+                                int ucy = (int)MathF.Floor(u.Position.Y / 64f);
+                                for (int sdy = -1; sdy <= 1 && nearbyMeleeAllies < 4; sdy++)
+                                {
+                                    for (int sdx = -1; sdx <= 1 && nearbyMeleeAllies < 4; sdx++)
+                                    {
+                                        if (!_sepBuckets.TryGetValue(SepCellKey(ucx + sdx, ucy + sdy), out var bucket)) continue;
+                                        for (int bk = 0; bk < bucket.Count && nearbyMeleeAllies < 4; bk++)
+                                        {
+                                            int ui = bucket[bk];
+                                            if (ui < 0 || ui >= Units.Count) continue;
+                                            var au = Units[ui];
+                                            if (au.Id == attacker.Id || !au.IsAlive || au.IsHiddenInside || au.Faction != myFaction || au.Spec.IsRanged) continue;
+                                            if (Vec2.DistanceSquared(au.Position, u.Position) <= 44f * 44f) nearbyMeleeAllies++;
+                                        }
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                for (int mi = 0; mi < Units.Count && nearbyMeleeAllies < 4; mi++)
+                                {
+                                    var au = Units[mi];
+                                    if (au.Id == attacker.Id || !au.IsAlive || au.IsHiddenInside || au.Faction != myFaction || au.Spec.IsRanged) continue;
+                                    if (Vec2.DistanceSquared(au.Position, u.Position) <= 44f * 44f) nearbyMeleeAllies++;
+                                }
                             }
                             if (nearbyMeleeAllies >= 2)
                                 bonus -= (nearbyMeleeAllies - 1) * 16f;

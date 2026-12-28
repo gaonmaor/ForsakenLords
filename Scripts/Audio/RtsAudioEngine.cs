@@ -74,6 +74,8 @@ namespace ForsakenLords.Audio
         }
 
         private bool _musicMuted;
+        private JavaScriptObject? _webAudioObj;
+        private static HashSet<string>? _voiceIdSet;
         private float _musicVolume = 0.85f;
         private float _sfxVolume = 0.90f;
         private float _ambienceVolume = 0.70f;
@@ -520,6 +522,7 @@ namespace ForsakenLords.Audio
 
             if (IsWeb)
             {
+                _webAudioObj = JavaScriptBridge.GetInterface("__flWebAudio");
                 // Fetch browser-native WAV SFX, MP3 music, and MP3 voice lines asynchronously from wwwroot/audio/
                 string sfxJson = "[" + string.Join(",", Array.ConvertAll(SfxFiles, id => $"\"{id}\"")) + "]";
                 string musicJson = "[" + string.Join(",", Array.ConvertAll(MusicIds, id => $"\"{id}\"")) + "]";
@@ -742,10 +745,11 @@ namespace ForsakenLords.Audio
                     _distinctMusicPlayed.Add(desiredId);
                     JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playMusic('{desiredId}',{gStr},1.0);");
                 }
-                else if (zeroCrossing || MathF.Abs(gain - _lastWebMusicGain) > 0.003f)
+                else if (zeroCrossing || MathF.Abs(gain - _lastWebMusicGain) > 0.018f)
                 {
                     _lastWebMusicGain = gain;
-                    JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.setMusicState({gStr},1.0);");
+                    if (_webAudioObj != null) _webAudioObj.Call("setMusicState", gain <= 0.0005f ? 0.0f : gain, 1.0f);
+                    else JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.setMusicState({gStr},1.0);");
                 }
                 return;
             }
@@ -1830,7 +1834,7 @@ namespace ForsakenLords.Audio
         public void PlayDreadlordTaunt() => PlayVoiceId(PickVoice("dreadlord_spawn", "dreadlord_spawn_1"), 0f);
         public void PlayDragonWingSfx() => PlayThrottled("sfx_dragon_wing", -17f, 0.55f, 0.08f);
 
-        private bool HasVoiceClip(string id) => IsWeb ? Array.IndexOf(VoiceIds, id) >= 0 : _voiceClips.ContainsKey(id);
+        private bool HasVoiceClip(string id) => IsWeb ? (_voiceIdSet ??= new HashSet<string>(VoiceIds, StringComparer.Ordinal)).Contains(id) : _voiceClips.ContainsKey(id);
 
         private string PickVoice(string key, string fallback)
         {
@@ -2054,9 +2058,14 @@ namespace ForsakenLords.Audio
             if (IsWeb)
             {
                 float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * _sfxVolume, 0.005f, 1.35f);
-                string g = gain.ToString("F3", CultureInfo.InvariantCulture);
-                string p = Math.Clamp(pitchScale, 0.5f, 2.2f).ToString("F3", CultureInfo.InvariantCulture);
-                JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playSfx('{id}',{g},{p});");
+                float pitch = Math.Clamp(pitchScale, 0.5f, 2.2f);
+                if (_webAudioObj != null) _webAudioObj.Call("playSfx", id, gain, pitch);
+                else
+                {
+                    string g = gain.ToString("F3", CultureInfo.InvariantCulture);
+                    string p = pitch.ToString("F3", CultureInfo.InvariantCulture);
+                    JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playSfx('{id}',{g},{p});");
+                }
                 return;
             }
             if (!_clips.TryGetValue(id, out var wav)) return;
