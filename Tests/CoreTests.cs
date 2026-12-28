@@ -497,6 +497,7 @@ namespace ForsakenLords.Tests
             Run("v1.63.0 Wave-31C: Xeno 6+6 tabs, Map Editor Redo/Validate, Save PendingDmg, Queen reserve & Campaign Fun/Forsaken", TestV163Wave31CPolishAndCampaignPacing);
             Run("v1.63.0 Wave-32A: Minimap ImageTexture, Fog-safe particles/rings/relays, 5 flyer downstrokes, pAir overlays, Catapult & Xeno dissolve", TestV163Wave32AVisualAnimationMinimapAndReadability);
             Run("v1.63.0 Wave-32B: Portrait IsPortraitPhoneLayout, Modal/Pause hotkey & camera guards, WebAudio stealing & Xeno audio purity", TestV163Wave32BPortraitTouchInputAudioAndWebAudio);
+            Run("v1.63.0 Wave-33A: Attack-Move heals/auto-cast, Xeno morph-loop fix, Siege splash, Squire Dojos & persistent AegisBastion", TestV163Wave33ABalanceAutoCastMorphLoopAndSurvivalHp);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10884,6 +10885,52 @@ namespace ForsakenLords.Tests
             Assert(!web.Contains("|| activeSfx >= 16") && web.Contains("musicGainNode.gain.cancelScheduledValues(now);")
                 && web.Contains("const maxFetchMs = useNarr ? 8000 : 2200;"),
                 "Web index.html must allow 16-channel SFX voice stealing, raise voice fetch timeout & cancel scheduled music gains cleanly.");
+        }
+
+        private static void TestV163Wave33ABalanceAutoCastMorphLoopAndSurvivalHp()
+        {
+            // 1. Acolyte heals damaged ally even while Attack-Move is active (Wave 33A Finding #1!)
+            var w1 = new SimulationWorld(16340, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w1.GetKeep(FactionId.Player)!;
+            var wounded = w1.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(160f, 0f));
+            wounded.Hp = wounded.MaxHp * 0.40f;
+            var healer = w1.SpawnUnit(FactionId.Player, UnitType.Acolyte, kp.Center + new Vec2(130f, 0f));
+            var enemy = w1.SpawnUnit(FactionId.Enemy, UnitType.Footman, kp.Center + new Vec2(280f, 0f));
+            w1.IssueUnitAttackMove(healer.Id, enemy.Position + new Vec2(120f, 0f));
+            float startHp = wounded.Hp;
+            for (int i = 0; i < 40; i++) w1.Step(0.1f);
+            Assert(wounded.Hp > startHp + 5f || healer.SpecialSkill2Cooldown > 0f,
+                "Acolyte must heal or shield wounded allies even while AttackMoveTarget is active.");
+
+            // 2. AegisBastion persistently boosts newly spawned AND Dojo-evolved Player units via PlayerHpMult & SaveCodec
+            var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 16341);
+            ws.ApplySurvivalBlessing(SurvivalBlessingKind.AegisBastion);
+            Assert(ws.PlayerHpMult >= 1.19f, $"AegisBastion must raise PlayerHpMult (got {ws.PlayerHpMult}).");
+            var fresh = ws.SpawnUnit(FactionId.Player, UnitType.Footman, ws.GetKeep(FactionId.Player)!.Center + new Vec2(140f, 0f));
+            Assert(fresh.MaxHp >= MathF.Round(GameCatalog.Footman.MaxHp * 1.19f),
+                $"Freshly spawned Survival unit must inherit AegisBastion PlayerHpMult (got {fresh.MaxHp}).");
+            string sJson = WorldSaveCodec.Serialize(ws, WorldSaveCodec.BuildMeta(ws, 1, "1.63.0"));
+            var sLoaded = WorldSaveCodec.Deserialize(sJson);
+            Assert(sLoaded != null && sLoaded.PlayerHpMult >= 1.19f, "WorldSaveCodec must preserve PlayerHpMult.");
+
+            // 3. Sapper & Broodlord support Attack-Ground Bombardment
+            var w3 = new SimulationWorld(16342, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var sap = w3.SpawnUnit(FactionId.Player, UnitType.Sapper, w3.GetKeep(FactionId.Player)!.Center + new Vec2(140f, 0f));
+            var bl = w3.SpawnUnit(FactionId.Player, UnitType.Broodlord, w3.GetKeep(FactionId.Player)!.Center + new Vec2(180f, 0f));
+            Assert(sap.CanAttackGround && bl.CanAttackGround, "Sapper and Broodlord must both support Attack-Ground Bombardment.");
+
+            // 4. Morphing organic Xeno building does not pull other Drones into BuildAndRepair loop
+            var wx = new SimulationWorld(16343, MapPreset.TwinFords, SkirmishDifficulty.Squire, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            wx.Player.Timber = 500; wx.Player.Ore = 500;
+            var ov = wx.GetKeep(FactionId.Player)!;
+            var pit = wx.SpawnBuilding(FactionId.Player, BuildingType.BroodPit, new Int2(ov.TileOrigin.X + 4, ov.TileOrigin.Y - 2), constructed: false);
+            pit.IsMorphing = true;
+            for (int s = 0; s < 45; s++) wx.Step(0.1f);
+            int stuckBuilders = 0;
+            for (int i = 0; i < wx.Units.Count; i++)
+                if (wx.Units[i].IsAlive && wx.Units[i].Faction == FactionId.Player && wx.Units[i].IsWorker && wx.Units[i].AssignedDuty == WorkerDuty.BuildAndRepair)
+                    stuckBuilders++;
+            Assert(stuckBuilders == 0, $"Morphing organic Xeno building must NOT hijack Drones into BuildAndRepair (got {stuckBuilders}).");
         }
     }
 }

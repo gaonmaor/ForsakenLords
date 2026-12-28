@@ -150,6 +150,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("mut", (int)world.Mutators);
                 w.WriteNumber("pdm", world.PlayerDamageMult);
                 w.WriteNumber("psm", world.PlayerSpeedMult);
+                w.WriteNumber("phm", world.PlayerHpMult);
                 w.WriteStartArray("sbl");
                 for (int i = 0; i < world.ActiveBlessings.Count; i++) w.WriteNumberValue((int)world.ActiveBlessings[i]);
                 w.WriteEndArray();
@@ -757,7 +758,8 @@ namespace ForsakenLords.Core
                 world.RestoreMutatorsAndBlessings(
                     we.TryGetProperty("mut", out var mutEl) ? (BattleMutator)mutEl.GetInt32() : BattleMutator.None,
                     we.TryGetProperty("pdm", out var pdmEl) ? (float)pdmEl.GetDouble() : 1f,
-                    we.TryGetProperty("psm", out var psmEl) ? (float)psmEl.GetDouble() : 1f);
+                    we.TryGetProperty("psm", out var psmEl) ? (float)psmEl.GetDouble() : 1f,
+                    we.TryGetProperty("phm", out var phmEl) ? (float)phmEl.GetDouble() : 1f);
                 world.ActiveBlessings.Clear();
                 if (we.TryGetProperty("sbl", out var sblArr) && sblArr.ValueKind == JsonValueKind.Array)
                     foreach (var el in sblArr.EnumerateArray()) world.ActiveBlessings.Add((SurvivalBlessingKind)el.GetInt32());

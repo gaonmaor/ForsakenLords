@@ -593,7 +593,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Scytheling = new()
         {
             Type = UnitType.Scytheling, Name = "Scytheling", Tier = 1,
-            MaxHp = 94f, AttackDamage = 15f, Armor = 1f, AttackRange = 24f, AttackCooldown = 0.68f,
+            MaxHp = 94f, AttackDamage = 15f, Armor = 1f, AttackRange = 24f, AttackCooldown = 0.75f,
             MoveSpeed = 156f, Radius = 9f, VisionTiles = 8.5f,
             TrainCostOre = 30, TrainCostTimber = 10, TrainTime = 3.2f,
             SelfRegen = 1.6f, IsXeno = true, Style = CombatStyle.Melee,
@@ -763,7 +763,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec RoyalGuard = new()
         {
             Type = UnitType.RoyalGuard, Name = "Sunshield Bulwark", Tier = 3,
-            MaxHp = 420f, AttackDamage = 26f, Armor = 8f, AttackRange = 34f, AttackCooldown = 1.25f,
+            MaxHp = 430f, AttackDamage = 26f, Armor = 8f, AttackRange = 34f, AttackCooldown = 1.15f,
             MoveSpeed = 104f, Radius = 13.5f, VisionTiles = 9f,
             TrainCostOre = 130, TrainCostTimber = 85, TrainTime = 8.5f,
             Style = CombatStyle.Melee, TrainedAt = BuildingType.Barracks
@@ -772,7 +772,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec VoidStinger = new()
         {
             Type = UnitType.VoidStinger, Name = "Void Stinger", Tier = 2,
-            MaxHp = 215f, AttackDamage = 26f, Armor = 2f, AttackRange = 32f, AttackCooldown = 0.78f,
+            MaxHp = 195f, AttackDamage = 23f, Armor = 2f, AttackRange = 32f, AttackCooldown = 0.78f,
             MoveSpeed = 148f, Radius = 12f, VisionTiles = 10f,
             TrainCostOre = 95, TrainCostTimber = 65, TrainTime = 6.2f,
             SelfRegen = 2.8f, IsXeno = true, Style = CombatStyle.Melee, TrainedAt = BuildingType.SpawningPool
@@ -1464,7 +1464,7 @@ namespace ForsakenLords.Core
             {
                 UnitType.Peasant => "Move • Timber / Ore / Build • Auto • Enter Dojo",
                 UnitType.Drone => "Move • Timber / Ore • Morph Building • Auto",
-                UnitType.Ballista or UnitType.Catapult or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.BileBomber
+                UnitType.Ballista or UnitType.Catapult or UnitType.Sapper or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BileBomber
                     => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop • Bombard Ground",
                 UnitType.SporeLurker => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop • Bombard Ground • Burrow [B]",
                 UnitType.BroodQueen => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop • Plant Creep Node",

@@ -403,8 +403,8 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // Train diverse combat roster
-            if (isXeno)
+            // Train diverse combat roster (reserve 45 Ore for worker replacement when severely worker-starved!)
+            if (isXeno && !(workers < 6 && fs.Ore < 75))
             {
                 var pool = w.GetBuildingOfType(FactionId.Player, BuildingType.SpawningPool, true);
                 var nest = w.GetBuildingOfType(FactionId.Player, BuildingType.SporeNest, true);
@@ -567,11 +567,12 @@ namespace ForsakenLords.Core
                 }
             }
 
-            int pushThreshold = w.ActiveMissionId == 0 ? 10
+            bool defensiveOnlyMode = w.IsSurvivalMode || w.ActiveMissionGoalKind == MissionGoalKind.SurviveTimer;
+            int pushThreshold = defensiveOnlyMode ? 999
+                : (w.ActiveMissionId == 0 ? 10
                 : (w.ActiveMissionId is 1 or 9 ? 4
-                : (w.ActiveMissionGoalKind == MissionGoalKind.SurviveTimer ? 999
                 : (w.ActiveMissionId == 2 ? 7 : (w.ActiveMissionId == 8 ? 10 : 6))));
-            bool readyToPush = armyIds.Count >= pushThreshold || (w.ActiveMissionGoalKind != MissionGoalKind.SurviveTimer && w.ElapsedTime >= 115f && armyIds.Count >= (w.ActiveMissionId == 0 ? 7 : 4));
+            bool readyToPush = !defensiveOnlyMode && (armyIds.Count >= pushThreshold || (w.ElapsedTime >= 115f && armyIds.Count >= (w.ActiveMissionId == 0 ? 7 : 4)));
             if (!readyToPush) return;
 
             if (w.ActiveMissionGoalKind == MissionGoalKind.CollectRelics)
