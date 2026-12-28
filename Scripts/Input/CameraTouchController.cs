@@ -218,7 +218,7 @@ namespace ForsakenLords.Input
                     _touchLongPressFired = true;
                     OnWorldLongPress?.Invoke(_touchStartPos, ScreenToWorld(_touchStartPos));
                 }
-                else if (_mousePanning && _mousePanIsRight && _mouseRightPressedInWorld && !_mouseRightDragged && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= LongPressDelaySec)
+                else if (_mousePanning && _mousePanIsRight && _mouseRightPressedInWorld && !_mouseRightDragged && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= MathF.Max(0.42f, LongPressDelaySec))
                 {
                     Vector2 curMouse = GetViewport().GetMousePosition();
                     if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)

@@ -221,6 +221,7 @@ namespace ForsakenLords.Core
                                 LieutenantArchetype.VanguardCaptain => "Vanguard Cmdr. ",
                                 LieutenantArchetype.RunebladeMarshal => "Dawnblade Cmdr. ",
                                 LieutenantArchetype.AstralRanger => "Starfall Cmdr. ",
+                                LieutenantArchetype.StormriderCaptain => "Stormrider Cmdr. ",
                                 LieutenantArchetype.GrandChampionOfficer => "Archon Cmdr. ",
                                 _ => "Cmdr. "
                             },

@@ -3944,6 +3944,7 @@ namespace ForsakenLords
                 bool guiHovered = GetViewport().GuiGetHoveredControl() != null;
                 _renderer.SuppressWorldHover = _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsRadialOrQuickMenuOpen || guiHovered || isMobileOs;
                 _renderer.SuppressBuildingGhost = _pauseMenuOpen || _hud.HasOpenSubModal || (!isMobileOs && guiHovered);
+                _renderer.SuppressPendingReticle = _pauseMenuOpen || _hud.HasOpenSubModal || (!isMobileOs && guiHovered) || (isMobileOs && HasPendingTacticalMapOrder());
             }
             _camera.SuppressSingleFingerDrag = false;
             if ((!_pauseMenuOpen && !_hud.HasOpenSubModal) || _lan.IsConnectedMatch)

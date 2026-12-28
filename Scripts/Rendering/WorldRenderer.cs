@@ -370,6 +370,7 @@ namespace ForsakenLords.Rendering
         public PendingOrderCursorKind? PendingOrderCursor { get; set; }
         public bool SuppressWorldHover { get; set; }
         public bool SuppressBuildingGhost { get; set; }
+        public bool SuppressPendingReticle { get; set; }
         public int PendingRallyBuildingId { get; set; } = -1;
         public int PendingAssignSquadId { get; set; } = -1;
 
@@ -3515,6 +3516,16 @@ namespace ForsakenLords.Rendering
 
         private void DrawPendingOrderReticles(CanvasItem ci)
         {
+            if (SuppressPendingReticle) return;
+            void DrawReticlePill(Vector2 pos, string text, Color col)
+            {
+                if (_fontBold == null) return;
+                float pw = MathF.Max(52f, text.Length * 7.0f + 12f);
+                Rect2 pr = new(pos.X - 5f, pos.Y - 12f, pw, 16f);
+                ci.DrawRect(pr, new Color(0.04f, 0.05f, 0.09f, 0.86f));
+                ci.DrawRect(pr, new Color(col.R, col.G, col.B, 0.72f), false, 1.1f);
+                ci.DrawString(_fontBold, pos, text, HorizontalAlignment.Left, -1, 11, col);
+            }
             if (PendingZoneOrder.HasValue)
             {
                 Color c = PendingZoneOrder.Value switch
@@ -3542,7 +3553,7 @@ namespace ForsakenLords.Rendering
                     ci.DrawLine(CursorWorldPos + new Vector2(6f, 0), CursorWorldPos + new Vector2(r + 8f, 0), amCol, 2.4f);
                     ci.DrawLine(CursorWorldPos + new Vector2(0, -r - 8f), CursorWorldPos + new Vector2(0, -6f), amCol, 2.4f);
                     ci.DrawLine(CursorWorldPos + new Vector2(0, 6f), CursorWorldPos + new Vector2(0, r + 8f), amCol, 2.4f);
-                    if (_fontBold != null) ci.DrawString(_fontBold, CursorWorldPos + new Vector2(-40f, -r - 12f), "ATTACK-MOVE", HorizontalAlignment.Left, -1, 11, amCol);
+                    DrawReticlePill(CursorWorldPos + new Vector2(-40f, -r - 12f), "ATTACK-MOVE", amCol);
                 }
                 else if (curKind == PendingOrderCursorKind.Patrol)
                 {
@@ -3552,7 +3563,7 @@ namespace ForsakenLords.Rendering
                     ci.DrawLine(CursorWorldPos + new Vector2(d, 0), CursorWorldPos + new Vector2(0, d), ptCol, 2.6f);
                     ci.DrawLine(CursorWorldPos + new Vector2(0, d), CursorWorldPos + new Vector2(-d, 0), ptCol, 2.6f);
                     ci.DrawLine(CursorWorldPos + new Vector2(-d, 0), CursorWorldPos + new Vector2(0, -d), ptCol, 2.6f);
-                    if (_fontBold != null) ci.DrawString(_fontBold, CursorWorldPos + new Vector2(-24f, -d - 10f), "PATROL", HorizontalAlignment.Left, -1, 11, ptCol);
+                    DrawReticlePill(CursorWorldPos + new Vector2(-24f, -d - 10f), "PATROL", ptCol);
                 }
                 else if (curKind == PendingOrderCursorKind.Bombard)
                 {
@@ -3560,7 +3571,7 @@ namespace ForsakenLords.Rendering
                     ci.DrawCircle(CursorWorldPos, 68f, new Color(bmCol.R, bmCol.G, bmCol.B, 0.14f));
                     ci.DrawArc(CursorWorldPos, 68f * (0.96f + 0.04f * p), 0, Mathf.Tau, 36, bmCol, 2.6f);
                     ci.DrawArc(CursorWorldPos, 14f * p, 0, Mathf.Tau, 20, new Color(1f, 0.88f, 0.36f, 0.90f), 2.2f);
-                    if (_fontBold != null) ci.DrawString(_fontBold, CursorWorldPos + new Vector2(-30f, -74f), "BOMBARD", HorizontalAlignment.Left, -1, 11, bmCol);
+                    DrawReticlePill(CursorWorldPos + new Vector2(-30f, -74f), "BOMBARD", bmCol);
                 }
                 else
                 {
@@ -3611,7 +3622,7 @@ namespace ForsakenLords.Rendering
                     float fl = MathF.Sin(_animTime * 7f) * 2.5f;
                     DrawTri(ci, destPt + new Vector2(0, -28), destPt + new Vector2(18, -22 + fl), destPt + new Vector2(0, -14), rpFlagCol);
                     if ((hovLeader != null || hovOre || hovWood) && _fontBold != null)
-                        ci.DrawString(_fontBold, destPt + new Vector2(-34f, -34f), hovLeader != null ? $"FOLLOW {hovLeader.DisplayName}" : (hovOre ? "MINE ORE" : "CHOP TIMBER"), HorizontalAlignment.Left, -1, 12, rpFlagCol);
+                        DrawReticlePill(destPt + new Vector2(-34f, -34f), hovLeader != null ? $"FOLLOW {hovLeader.DisplayName}" : (hovOre ? "MINE ORE" : "CHOP TIMBER"), rpFlagCol);
                 }
             }
         }
@@ -4204,8 +4215,9 @@ namespace ForsakenLords.Rendering
             if (!IsTitleDiorama && _world != null && _fontBold != null)
                 DrawBuildingProgressPills(ci);
 
-            // 12b. Squad zone labels drawn above all decor grass/props (only when ZONE overlay is toggled ON or placing a zone order)
-            if (!IsTitleDiorama && _fontBold != null && _world != null && (ShowAllZones || PendingZoneOrder.HasValue))
+            // 12b. Squad zone labels drawn above all decor grass/props (for ZONE overlay, pending zone order, or active selected/assigning Company)
+            int lblSelUnitSq = (SelectedUnitId >= 0 && _world != null) ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
+            if (!IsTitleDiorama && _fontBold != null && _world != null && (ShowAllZones || PendingZoneOrder.HasValue || SelectedSquadId >= 0 || lblSelUnitSq >= 0 || PendingAssignSquadId >= 0))
             {
                 _placedLabels.Clear();
                 var placedLabels = _placedLabels;
@@ -4222,7 +4234,7 @@ namespace ForsakenLords.Rendering
                 {
                     var sq = _world.Squads[i];
                     if (sq.Faction != LocalFaction) continue;
-                    bool isSel = sq.Id == SelectedSquadId;
+                    bool isSel = sq.Id == SelectedSquadId || sq.Id == lblSelUnitSq || sq.Id == PendingAssignSquadId;
                     if (!ShowAllZones && !isSel) continue;
                     Color col = GetSquadPaletteColor(sq.ColorIndex);
                     Vector2 zc = new(sq.ZoneCenter.X, sq.ZoneCenter.Y);
@@ -4658,8 +4670,8 @@ namespace ForsakenLords.Rendering
         private void DrawSquadZones()
         {
             if (_world == null || IsTitleDiorama) return;
-            if (!ShowAllZones && !PendingZoneOrder.HasValue) return;
             int selUnitSquadId = SelectedUnitId >= 0 ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
+            if (!ShowAllZones && !PendingZoneOrder.HasValue && SelectedSquadId < 0 && selUnitSquadId < 0 && PendingAssignSquadId < 0) return;
             for (int i = 0; i < _world.Squads.Count; i++)
             {
                 var sq = _world.Squads[i];
@@ -5602,10 +5614,14 @@ namespace ForsakenLords.Rendering
                     LieutenantArchetype.AstralRanger => new Color(0.56f, 0.76f, 1.0f, isSelected ? 0.84f : 0.44f),
                     LieutenantArchetype.StormriderCaptain => new Color(0.28f, 0.82f, 1.0f, isSelected ? 0.88f : 0.50f),
                     LieutenantArchetype.GrandChampionOfficer => new Color(1.0f, 0.86f, 0.30f, isSelected ? 0.90f : 0.56f),
-                    _ => new Color(1f, 0.82f, 0.28f, isSelected ? 0.58f : 0.0f)
+                    _ => u.Spec.IsXeno
+                        ? new Color(0.68f, 0.96f, 0.34f, isSelected ? 0.82f : 0.42f)
+                        : new Color(1f, 0.82f, 0.28f, isSelected ? 0.72f : 0.34f)
                 };
                 if (auraCol.A > 0.02f)
                     VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 18f) * auraPulse, auraCol);
+                if (u.IsCommander)
+                    DrawArc(p + new Vector2(0, 3), (r + 22f) * auraPulse, 0f, Mathf.Tau, 28, new Color(1f, 0.88f, 0.30f, isSelected ? 0.88f : 0.50f), 1.8f);
             }
 
             // Underfoot Bio-Creep territory indicator for Xeno ground units (+18% speed, +2 HP/s)
@@ -6215,6 +6231,14 @@ namespace ForsakenLords.Rendering
                 ci.DrawLine(poleBase, poleTop, new Color(0.92f, 0.80f, 0.48f), 2.4f);
                 float flutter = MathF.Sin(_animTime * (5.8f + _currentWindGust * 4.5f) + u.Id) * (2.5f + _currentWindGust * 2.5f);
                 DrawTri(ci, poleTop, poleTop + new Vector2(20 + _currentWindGust * 4f, 4 + flutter), poleTop + new Vector2(0, 14), sqCol);
+                if (u.IsCommander)
+                {
+                    // Gleaming golden Commander crown crest atop the banner pole
+                    Vector2 cr = poleTop + new Vector2(0, -4f);
+                    DrawTri(ci, cr + new Vector2(-6f, 2f), cr + new Vector2(-4f, -6f), cr + new Vector2(-1f, 2f), new Color(1f, 0.86f, 0.24f));
+                    DrawTri(ci, cr + new Vector2(-2f, 2f), cr + new Vector2(0f, -8f), cr + new Vector2(2f, 2f), new Color(1f, 0.94f, 0.42f));
+                    DrawTri(ci, cr + new Vector2(1f, 2f), cr + new Vector2(4f, -6f), cr + new Vector2(6f, 2f), new Color(1f, 0.86f, 0.24f));
+                }
                 if (ltCoNum > 0 && ltCoNum < _coDigits.Length && _fontBold != null)
                     ci.DrawString(_fontBold, poleTop + new Vector2(3, 10.5f), _coDigits[ltCoNum], HorizontalAlignment.Left, -1, 10, new Color(0.05f, 0.05f, 0.08f, 0.95f));
             }

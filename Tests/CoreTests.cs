@@ -530,6 +530,7 @@ namespace ForsakenLords.Tests
             Run("v1.67.0 Wave-49A: Bank-biased FindNearestWalkableTile, diagonal-pinch LOS, melee building surround, burrowed Lurker hold, flying kite over water, GuardCamp Keep clearance & repath/target-release guards", TestV167Wave49APathingFormationsAndCombatFlow);
             Run("v1.67.0 Wave-49B: Bestiary Chaos Boss parity, Mercenary PowderSapper/FrostbowOutrider fix, Counter-Intel/LoreCatalog Lair parity, ContextDock ceiling CDs & Company/QuickMenu/Desktop-150% UX", TestV167Wave49BCodexMercenaryAndHudUxParity);
             Run("v1.68.0 Wave-50A: X1/X2 Scytheling ApexBehemoth lineage, M1/X1 unlocked-only starter & spaced beats, Survival fast-wave clear & Lv10 blessing filter, AI Doctrine/Squire-Xeno/Lv2-Hero fixes, Arcane/Bile/SkyAndSiege & Boss scaling", TestV168Wave50ACampaignAiSurvivalAndBalanceFixes);
+            Run("v1.68.0 Wave-50B: Touch popover drag/lift leak fix & deferred layout, full TopBar/Duty/QuickMenu tooltips, Mobile Hero Strip Talent+Fallen Revive, selected-Company zones/tethers, Commander crown/minimap diamond & reticle guards", TestV168Wave50BPopoverHeroStripZonesAndCommanderVisuals);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -12756,8 +12757,8 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(wr.Contains("public bool ShowAllZones { get; set; }") && !wr.Contains("public bool ShowAllZones { get; set; } = true;")
-                && wr.Contains("if (!ShowAllZones && !PendingZoneOrder.HasValue) return;"),
-                "WorldRenderer must hide squad zone circles and banners by default unless ShowAllZones or PendingZoneOrder is active.");
+                && wr.Contains("if (!ShowAllZones && !PendingZoneOrder.HasValue && SelectedSquadId < 0 && selUnitSquadId < 0 && PendingAssignSquadId < 0) return;"),
+                "WorldRenderer must hide unselected squad zone circles by default while showing the active selected/assigning Company.");
             Assert(sv.Contains("public static bool PreservesOwnOfficerSprite(UnitType type)")
                 && sv.Contains("UnitType.PaladinRider"),
                 "SpriteVault must preserve unique sprites for promoted mounted and specialist officers.");
@@ -12942,6 +12943,44 @@ namespace ForsakenLords.Tests
                 && sim.Contains("RecalculateHeroStats(candidate, fullHeal: true);")
                 && sim.Contains("bool xenoT2AllowedForAi = !(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire)"),
                 "SimulationWorld must wire Wave 50A Arcane/Bile/SkyAndSiege parity, Forsaken Lv2 stat recalc, and Squire Xeno reserve fix.");
+        }
+
+        private static void TestV168Wave50BPopoverHeroStripZonesAndCommanderVisuals()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string ent = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "Entities.cs"));
+
+            // 1. Popover state leak fix (finger lift & drag cancel in _Input), deferred layout clamp, ResetHudTooltipState & TopBar/Duty/QuickMenu tooltips
+            Assert(hud.Contains("private int _hudHoldFinger = -1;")
+                && hud.Contains("sdHud.Position.DistanceTo(_hudHoldStartPos) > 10f")
+                && hud.Contains("private void ResetHudTooltipState()")
+                && hud.Contains("CallDeferred(nameof(RepositionHudInfoPopoverDeferred));")
+                && hud.Contains("AttachHudTooltipInspector(_timberWell,")
+                && hud.Contains("AttachHudTooltipInspector(_missionPill,")
+                && hud.Contains("AttachHudTooltipInspector(_autoTrainBtn,")
+                && hud.Contains("GameCatalog.GetTowerUpgradeTooltip(mode)"),
+                "RtsHud must cancel touch hold on lift/drag, defer popover layout, reset on transitions, and wire TopBar/Duty/QuickMenu tooltips.");
+
+            // 2. Mobile Hero Strip: direct Talent picker tap, FallenHero REV portraits & selected-hero glow + Minimap Commander diamond
+            Assert(hud.Contains("ShowHeroTalentPicker(hid, btn.GetGlobalRect().GetCenter()")
+                && hud.Contains("Text = $\"REV {fh.ReviveCostOre}\"")
+                && hud.Contains("OnReviveHero?.Invoke(capIdx)")
+                && hud.Contains("if (u.Faction == LocalFaction && u.IsCommander && !u.IsHero)"),
+                "RtsHud must open Talent picker from mobile Hero Strip, show Fallen Hero revive portraits, and draw Commander diamond on minimap.");
+
+            // 3. Selected Company zones/tethers, Xeno officer ring, Commander crown crest, reticle suppression/pill & 0.42s desktop right-hold
+            Assert(wr.Contains("public bool SuppressPendingReticle { get; set; }")
+                && wr.Contains("void DrawReticlePill(")
+                && wr.Contains("if (u.IsCommander)")
+                && wr.Contains("Gleaming golden Commander crown crest")
+                && main.Contains("_renderer.SuppressPendingReticle =")
+                && cam.Contains("MathF.Max(0.42f, LongPressDelaySec)")
+                && ent.Contains("LieutenantArchetype.StormriderCaptain => \"Stormrider Cmdr. \""),
+                "WorldRenderer/Main/Camera/Entities must wire reticle guards/pills, Commander crown & Stormrider Cmdr. title, and 0.42s desktop right-click hold.");
         }
     }
 }
