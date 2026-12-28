@@ -92,9 +92,11 @@ namespace ForsakenLords.Persistence
             return c;
         }
 
-        public int EvaluateAchievements()
+        public int EvaluateAchievements() => EvaluateAchievementsDetailed().Count;
+
+        public System.Collections.Generic.List<string> EvaluateAchievementsDetailed()
         {
-            int newly = 0;
+            var unlocked = new System.Collections.Generic.List<string>();
             int cleared = CountArcMasteredMissions("IronCrown") + CountArcMasteredMissions("XenoHive");
             bool[] conds =
             {
@@ -121,10 +123,10 @@ namespace ForsakenLords.Persistence
                 if (conds[i] && (UnlockedAchievementMask & bit) == 0)
                 {
                     UnlockedAchievementMask |= bit;
-                    newly++;
+                    unlocked.Add(AchievementCatalog[i].Name);
                 }
             }
-            return newly;
+            return unlocked;
         }
 
         public int CountTotalCampaignStars()

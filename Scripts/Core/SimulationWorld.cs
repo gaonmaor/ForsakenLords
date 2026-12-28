@@ -617,7 +617,9 @@ namespace ForsakenLords.Core
                 if (targetHero != null && !instantRelic)
                 {
                     targetHero.Relics.Add(sq.RewardRelic.Value);
-                    ApplyRelicFlatStats(targetHero, sq.RewardRelic.Value, +1);
+                    if (targetHero.IsHero && !targetHero.IsCustomScaledBoss) RecalculateHeroStats(targetHero);
+                    else ApplyRelicFlatStats(targetHero, sq.RewardRelic.Value, +1);
+                    RelicsCollectedCount++;
                 }
                 else
                 {
@@ -1328,15 +1330,22 @@ namespace ForsakenLords.Core
                 hu.HeroLevel = Math.Clamp(hs.Level + carryBonus, 1, 10);
                 hu.HeroXp = 0;
                 hu.HeroXpNext = 100 + (hu.HeroLevel - 1) * 85;
-                float lvScale = 1f + (hu.HeroLevel - 1) * 0.12f;
-                hu.MaxHp = MathF.Round(hu.MaxHp * 2.0f * lvScale);
-                hu.AttackDamage = MathF.Round(hu.AttackDamage * 1.38f * lvScale);
-                hu.Armor += 1.5f;
-                if (hs.Faction == FactionId.Player && priorArcMasteryCount >= 2 && hu.Relics.Count < GameCatalog.MaxRelicsPerHero)
+                if (hs.Faction == FactionId.Enemy)
                 {
-                    RelicKind heirloom = spec.PlayerRace == RaceId.XenoHive ? RelicKind.VoidSymbioteCore : RelicKind.CrownOfValor;
-                    hu.Relics.Add(heirloom);
-                    ApplyRelicFlatStats(hu, heirloom, +1);
+                    hu.IsCustomScaledBoss = true;
+                    float lvScale = 1f + (hu.HeroLevel - 1) * 0.12f;
+                    hu.MaxHp = MathF.Round(hu.MaxHp * 2.0f * lvScale);
+                    hu.AttackDamage = MathF.Round(hu.AttackDamage * 1.38f * lvScale);
+                    hu.Armor += 1.5f;
+                }
+                else
+                {
+                    if (priorArcMasteryCount >= 2 && hu.Relics.Count < GameCatalog.MaxRelicsPerHero)
+                    {
+                        RelicKind heirloom = spec.PlayerRace == RaceId.XenoHive ? RelicKind.VoidSymbioteCore : RelicKind.CrownOfValor;
+                        hu.Relics.Add(heirloom);
+                    }
+                    RecalculateHeroStats(hu, fullHeal: true);
                 }
                 hu.Hp = hu.MaxHp;
                 if (hs.Faction == FactionId.Player && hu.SquadId < 0) TryAutoJoinSquad(hu);
@@ -1555,11 +1564,10 @@ namespace ForsakenLords.Core
             var h = SpawnUnit(faction, ut, kp.Center + new Vec2(faction == FactionId.Player ? 88f : -88f, 44f));
             h.IsHero = true;
             h.HeroLevel = 2;
+            h.HeroXpNext = 100 + 85;
             h.HeroLineage = GameCatalog.LineageForUnit(ut);
             h.Name = fs.Race == RaceId.XenoHive ? "Vanguard Brood" : "Dawn Warden";
-            h.MaxHp = MathF.Round(h.MaxHp * 1.45f);
-            h.Hp = h.MaxHp;
-            h.AttackDamage = MathF.Round(h.AttackDamage * 1.25f);
+            RecalculateHeroStats(h, fullHeal: true);
         }
 
         internal void RestoreMutatorsAndBlessings(BattleMutator mut, float dmgMult, float spdMult, float hpMult = 1f)
@@ -1601,8 +1609,8 @@ namespace ForsakenLords.Core
                     {
                         var u = Units[i];
                         if (!u.IsAlive || u.Faction != FactionId.Player) continue;
-                        u.MaxHp = MathF.Round(u.MaxHp * 1.20f);
-                        u.Hp = u.MaxHp;
+                        if (u.IsHero && !u.IsCustomScaledBoss) RecalculateHeroStats(u, fullHeal: true);
+                        else { u.MaxHp = MathF.Round(u.MaxHp * 1.20f); u.Hp = u.MaxHp; }
                     }
                     for (int i = 0; i < Buildings.Count; i++)
                     {
@@ -1636,8 +1644,8 @@ namespace ForsakenLords.Core
                         {
                             u.HeroLevel++;
                             u.HeroXpNext = 100 + (u.HeroLevel - 1) * 85;
-                            u.MaxHp = MathF.Round(u.MaxHp * 1.14f);
-                            u.AttackDamage = MathF.Round(u.AttackDamage * 1.12f);
+                            if (!u.IsCustomScaledBoss) RecalculateHeroStats(u, fullHeal: true);
+                            else { u.MaxHp = MathF.Round(u.MaxHp * 1.14f); u.AttackDamage = MathF.Round(u.AttackDamage * 1.12f); u.Hp = u.MaxHp; }
                             Events.Add(new SimEvent(SimEventKind.HeroLevelUp, u.Position, u.Faction, u.HeroLevel, $"LV.{u.HeroLevel}!"));
                         }
                         u.Hp = u.MaxHp;
@@ -1677,9 +1685,7 @@ namespace ForsakenLords.Core
                             nh.Name = Player.Race == RaceId.XenoHive ? "Vex'ara" : "Vanguard Aldric";
                             nh.HeroLevel = 3;
                             nh.HeroXpNext = 100 + 2 * 85;
-                            nh.MaxHp = MathF.Round(nh.MaxHp * 1.48f);
-                            nh.Hp = nh.MaxHp;
-                            nh.AttackDamage = MathF.Round(nh.AttackDamage * 1.32f);
+                            RecalculateHeroStats(nh, fullHeal: true);
                             RefreshPopulation();
                         }
                         else if (curHeroes.Count > 0)
@@ -1689,8 +1695,8 @@ namespace ForsakenLords.Core
                             {
                                 h.HeroLevel++;
                                 h.HeroXpNext = 100 + (h.HeroLevel - 1) * 85;
-                                h.MaxHp = MathF.Round(h.MaxHp * 1.14f);
-                                h.AttackDamage = MathF.Round(h.AttackDamage * 1.12f);
+                                if (!h.IsCustomScaledBoss) RecalculateHeroStats(h, fullHeal: true);
+                                else { h.MaxHp = MathF.Round(h.MaxHp * 1.14f); h.AttackDamage = MathF.Round(h.AttackDamage * 1.12f); }
                             }
                             h.Hp = h.MaxHp;
                             if (pKeep != null)
@@ -1790,7 +1796,8 @@ namespace ForsakenLords.Core
             else if (item == MerchantItemKind.OrbOfVenom)
             {
                 h.HasVenomOrb = true;
-                h.AttackDamage += 8f;
+                if (h.IsHero && !h.IsCustomScaledBoss) RecalculateHeroStats(h);
+                else h.AttackDamage += 8f;
                 Events.Add(new SimEvent(SimEventKind.RelicCollected, h.Position, h.Faction, 0f, "Orb of Venom"));
             }
             return true;
@@ -1871,6 +1878,92 @@ namespace ForsakenLords.Core
             return false;
         }
 
+        public void RecalculateHeroStats(UnitEntity h, float extraHpGain = 0f, bool fullHeal = false)
+        {
+            if (!h.IsHero || h.IsCustomScaledBoss) return;
+            UnitSpec spec = GameCatalog.GetUnit(h.Type);
+            FactionState fs = GetFaction(h.Faction);
+            float weapMult = 1f + fs.WeaponUpgradeLevel * 0.18f;
+            float armorAdd = fs.ArmorUpgradeLevel * 2f + (spec.IsMounted ? fs.WarBardingLevel * 3f : 0f);
+            float maxHpAdd = spec.IsFlying ? fs.DragonScaleLevel * 60f : 0f;
+            float hpMult = h.Faction == FactionId.Player ? PlayerHpMult : 1f;
+            if (fs.Doctrine == CommanderDoctrine.IronVanguard && !spec.IsXeno && !spec.IsFlying && !spec.IsSiege && !spec.IsMounted && h.Type != UnitType.Peasant)
+            {
+                hpMult *= 1.15f;
+                if (!spec.IsRanged || spec.Style == CombatStyle.Hybrid) weapMult *= 1.12f;
+            }
+            else if (fs.Doctrine == CommanderDoctrine.ApexBrood && h.Type is UnitType.Ravager or UnitType.BroodQueen or UnitType.HiveLeviathan or UnitType.Cerebrate)
+            {
+                hpMult *= 1.16f;
+            }
+
+            float baseHp = MathF.Round((spec.MaxHp + maxHpAdd) * hpMult);
+            float baseDmg = MathF.Round(spec.AttackDamage * weapMult);
+            float baseArmor = spec.Armor + armorAdd;
+
+            if (h.VeterancyRank > 0)
+            {
+                baseHp = MathF.Round(baseHp * MathF.Pow(1.08f, h.VeterancyRank));
+                baseDmg = MathF.Round(baseDmg * MathF.Pow(1.10f, h.VeterancyRank));
+                baseArmor += h.VeterancyRank * 1f;
+            }
+            if (h.Rank == OfficerRank.Lieutenant)
+            {
+                baseHp *= GameCatalog.LieutenantHpMult;
+                baseDmg *= GameCatalog.LieutenantDamageMult;
+            }
+            else if (h.Rank == OfficerRank.Commander)
+            {
+                baseHp *= GameCatalog.LieutenantHpMult * GameCatalog.CommanderHpMult;
+                baseDmg *= GameCatalog.LieutenantDamageMult * GameCatalog.CommanderDamageMult;
+            }
+
+            int lv = Math.Clamp(h.HeroLevel, 1, 10);
+            float heroHp, heroDmg, heroArmor;
+            if (h.CampaignHeroId != CampaignHeroId.None)
+            {
+                float lvScale = 1f + (lv - 1) * 0.12f;
+                heroHp = MathF.Round(baseHp * 2.0f * lvScale);
+                heroDmg = MathF.Round(baseDmg * 1.38f * lvScale);
+                heroArmor = baseArmor + 1.5f;
+            }
+            else
+            {
+                float sovBonus = h.Type == UnitType.Champion ? 1.10f : 1.0f;
+                heroHp = MathF.Round(baseHp * 2.05f * sovBonus * MathF.Pow(1.14f, lv - 1));
+                heroDmg = MathF.Round(baseDmg * 1.55f * sovBonus * MathF.Pow(1.12f, lv - 1));
+                heroArmor = baseArmor + 3f;
+            }
+
+            if (h.TalentTier1 == HeroTalent.VanguardMight)
+            {
+                heroDmg = MathF.Round(heroDmg * 1.18f);
+                heroArmor += 2f;
+            }
+            if (h.TalentTier2 == HeroTalent.TitanResilience)
+                heroHp += 160f;
+
+            // Flat bonuses applied LAST so stat math is 100% deterministic & order-independent
+            int aegisCnt = h.CountRelic(RelicKind.AegisShard);
+            int crownCnt = h.CountRelic(RelicKind.CrownOfValor);
+            int runeCnt = h.CountRelic(RelicKind.RunebladeOfDawn);
+            heroHp += h.BonusTomeHp + aegisCnt * 45f;
+            heroDmg += h.BonusTomeDamage + (h.HasVenomOrb ? 8f : 0f) + crownCnt * 6f + runeCnt * 12f;
+            heroArmor += h.BonusTomeArmor + aegisCnt * 2.5f;
+
+            float prevMax = h.MaxHp;
+            h.MaxHp = Math.Max(50f, heroHp);
+            h.AttackDamage = Math.Max(1f, heroDmg);
+            h.Armor = Math.Max(0f, heroArmor);
+            if (fullHeal)
+                h.Hp = h.MaxHp;
+            else
+            {
+                float deltaMax = h.MaxHp - prevMax;
+                h.Hp = Math.Clamp(h.Hp + Math.Max(0f, deltaMax) + extraHpGain, 1f, h.MaxHp);
+            }
+        }
+
         private static void ApplyRelicFlatStats(UnitEntity hero, RelicKind relic, int sign)
         {
             if (relic == RelicKind.AegisShard)
@@ -1898,7 +1991,8 @@ namespace ForsakenLords.Core
             if (h == null || !h.IsAlive || h.IsHiddenInside || !h.IsHero || slotIdx < 0 || slotIdx >= h.Relics.Count) return false;
             var relic = h.Relics[slotIdx];
             h.Relics.RemoveAt(slotIdx);
-            ApplyRelicFlatStats(h, relic, -1);
+            if (h.IsHero && !h.IsCustomScaledBoss) RecalculateHeroStats(h);
+            else ApplyRelicFlatStats(h, relic, -1);
             Vec2 dropPos = SnapWalkableWorldPos(h.Position + new Vec2(44f, 0f), 6);
             RelicDrops.Add(new RelicDropEntity
             {
@@ -1922,9 +2016,11 @@ namespace ForsakenLords.Core
             if (dst.Relics.Count >= GameCatalog.MaxRelicsPerHero) return false;
             var relic = src.Relics[slotIdx];
             src.Relics.RemoveAt(slotIdx);
-            ApplyRelicFlatStats(src, relic, -1);
+            if (src.IsHero && !src.IsCustomScaledBoss) RecalculateHeroStats(src);
+            else ApplyRelicFlatStats(src, relic, -1);
             dst.Relics.Add(relic);
-            ApplyRelicFlatStats(dst, relic, +1);
+            if (dst.IsHero && !dst.IsCustomScaledBoss) RecalculateHeroStats(dst);
+            else ApplyRelicFlatStats(dst, relic, +1);
             Events.Add(new SimEvent(SimEventKind.RelicCollected, dst.Position, dst.Faction, 0f, $"{GameCatalog.GetRelicName(relic)} -> {dst.Name}"));
             return true;
         }
@@ -1937,7 +2033,11 @@ namespace ForsakenLords.Core
             {
                 if (h.HeroLevel < 3 || h.TalentTier1 != HeroTalent.None) return false;
                 h.TalentTier1 = talent;
-                if (talent == HeroTalent.VanguardMight) { h.AttackDamage = MathF.Round(h.AttackDamage * 1.18f); h.Armor += 2f; }
+                if (talent == HeroTalent.VanguardMight)
+                {
+                    if (!h.IsCustomScaledBoss) RecalculateHeroStats(h);
+                    else { h.AttackDamage = MathF.Round(h.AttackDamage * 1.18f); h.Armor += 2f; }
+                }
                 Events.Add(new SimEvent(SimEventKind.Promoted, h.Position, h.Faction, 3, $"TALENT: {GameCatalog.GetTalentName(talent)}"));
                 return true;
             }
@@ -1945,7 +2045,11 @@ namespace ForsakenLords.Core
             {
                 if (h.HeroLevel < 6 || h.TalentTier2 != HeroTalent.None) return false;
                 h.TalentTier2 = talent;
-                if (talent == HeroTalent.TitanResilience) { h.MaxHp += 160f; h.Hp += 160f; }
+                if (talent == HeroTalent.TitanResilience)
+                {
+                    if (!h.IsCustomScaledBoss) RecalculateHeroStats(h);
+                    else { h.MaxHp += 160f; h.Hp += 160f; }
+                }
                 Events.Add(new SimEvent(SimEventKind.Promoted, h.Position, h.Faction, 6, $"TALENT: {GameCatalog.GetTalentName(talent)}"));
                 return true;
             }
@@ -3463,11 +3567,7 @@ namespace ForsakenLords.Core
                     : NextOfficerName();
             }
 
-            float sovBonus = u.Type == UnitType.Champion ? 1.10f : 1.0f;
-            u.MaxHp = MathF.Round(u.MaxHp * 2.05f * sovBonus);
-            u.Hp = u.MaxHp;
-            u.AttackDamage = MathF.Round(u.AttackDamage * 1.55f * sovBonus);
-            u.Armor += 3f;
+            RecalculateHeroStats(u, fullHeal: true);
 
             Events.Add(new SimEvent(SimEventKind.HeroAscended, u.Position, u.Faction, 0f, $"HERO: {u.DisplayName}"));
             return true;
@@ -3508,6 +3608,7 @@ namespace ForsakenLords.Core
             h.HeroLevel = rec.Level;
             h.HeroXp = rec.Xp;
             h.HeroXpNext = 100 + (rec.Level - 1) * 85;
+            h.VeterancyRank = rec.VeterancyRank;
             h.TalentTier1 = rec.TalentTier1;
             h.TalentTier2 = rec.TalentTier2;
             h.HasVenomOrb = rec.HasVenomOrb;
@@ -3515,19 +3616,8 @@ namespace ForsakenLords.Core
             h.BonusTomeDamage = rec.BonusTomeDamage;
             h.BonusTomeArmor = rec.BonusTomeArmor;
             h.Consumables.AddRange(rec.Consumables);
-            float sovBonus = rec.BaseType == UnitType.Champion ? 1.10f : 1.0f;
-            h.MaxHp = MathF.Round(h.MaxHp * 2.05f * sovBonus * MathF.Pow(1.14f, rec.Level - 1)) + rec.BonusTomeHp;
-            h.Hp = h.MaxHp;
-            h.AttackDamage = MathF.Round(h.AttackDamage * 1.55f * sovBonus * MathF.Pow(1.12f, rec.Level - 1)) + rec.BonusTomeDamage;
-            if (h.HasVenomOrb) h.AttackDamage += 8f;
-            h.Armor += 3f + rec.BonusTomeArmor;
-            if (h.TalentTier1 == HeroTalent.VanguardMight) { h.AttackDamage = MathF.Round(h.AttackDamage * 1.18f); h.Armor += 2f; }
-            if (h.TalentTier2 == HeroTalent.TitanResilience) { h.MaxHp += 160f; h.Hp += 160f; }
-            foreach (var rel in rec.Relics)
-            {
-                h.Relics.Add(rel);
-                ApplyRelicFlatStats(h, rel, +1);
-            }
+            h.Relics.AddRange(rec.Relics);
+            RecalculateHeroStats(h, fullHeal: true);
             Events.Add(new SimEvent(SimEventKind.HeroAscended, h.Position, faction, 0f, $"REVIVED: {h.DisplayName}"));
             return true;
         }
@@ -4408,10 +4498,13 @@ namespace ForsakenLords.Core
             return issued;
         }
 
-        public string ComputeMatchRating(MatchStatus status)
+        public string ComputeMatchRating(MatchStatus status, FactionId faction = FactionId.Player)
         {
-            if (status != MatchStatus.Victory) return "B";
-            int pts = EnemiesSlainCount * 2 + BuildingsRazedCount * 15 + UnitsTrainedCount * 3;
+            if (IsSurvivalMode)
+                return SurvivalWave >= 10 ? "S" : (SurvivalWave >= 6 ? "A" : (SurvivalWave >= 3 ? "B" : "C"));
+            var st = GetFactionStats(faction);
+            int pts = st.Slain * 2 + st.Razed * 15 + st.Trained * 3;
+            if (status != MatchStatus.Victory) return pts >= 45 ? "B" : "C";
             if (ElapsedTime < 600f) pts += 25;
             return pts >= 90 ? "S" : (pts >= 50 ? "A" : "B");
         }
@@ -5287,7 +5380,7 @@ namespace ForsakenLords.Core
             UpdateCampaignEvents(dt);
             UpdateSideQuest();
             _timelineTimer += dt;
-            if (_timelineTimer >= 15f && Timeline.Count < 48)
+            if (_timelineTimer >= 15f)
             {
                 _timelineTimer = 0f;
                 SampleTimelinePoint();
@@ -5555,9 +5648,19 @@ namespace ForsakenLords.Core
                         }
                         if (instant)
                         {
-                            if (drop.Kind == RelicKind.TomeOfStrength) { hero.AttackDamage += 6f; hero.MaxHp += 35f; hero.Hp += 35f; hero.BonusTomeDamage += 6f; hero.BonusTomeHp += 35f; }
+                            if (drop.Kind == RelicKind.TomeOfStrength)
+                            {
+                                hero.BonusTomeDamage += 6f; hero.BonusTomeHp += 35f;
+                                if (hero.IsHero && !hero.IsCustomScaledBoss) RecalculateHeroStats(hero);
+                                else { hero.AttackDamage += 6f; hero.MaxHp += 35f; hero.Hp += 35f; }
+                            }
                             else if (drop.Kind == RelicKind.TomeOfWisdom) { AwardHeroXp(hero.Position, hero.Faction, 120); hero.HeroSkillCooldown *= 0.85f; hero.HeroUltCooldown *= 0.85f; }
-                            else if (drop.Kind == RelicKind.TomeOfFortitude) { hero.Armor += 2f; hero.MaxHp += 65f; hero.Hp += 65f; hero.BonusTomeArmor += 2f; hero.BonusTomeHp += 65f; }
+                            else if (drop.Kind == RelicKind.TomeOfFortitude)
+                            {
+                                hero.BonusTomeArmor += 2f; hero.BonusTomeHp += 65f;
+                                if (hero.IsHero && !hero.IsCustomScaledBoss) RecalculateHeroStats(hero);
+                                else { hero.Armor += 2f; hero.MaxHp += 65f; hero.Hp += 65f; }
+                            }
                             else if (drop.Kind == RelicKind.ScrollOfProtection)
                             {
                                 if (hero.Consumables.Count < GameCatalog.MaxConsumablesPerHero)
@@ -5577,7 +5680,8 @@ namespace ForsakenLords.Core
                         else if (hero.Relics.Count < GameCatalog.MaxRelicsPerHero)
                         {
                             hero.Relics.Add(drop.Kind);
-                            ApplyRelicFlatStats(hero, drop.Kind, +1);
+                            if (hero.IsHero && !hero.IsCustomScaledBoss) RecalculateHeroStats(hero);
+                            else ApplyRelicFlatStats(hero, drop.Kind, +1);
                         }
                         else if (drop.IsObjectiveRelic)
                         {
@@ -5605,9 +5709,13 @@ namespace ForsakenLords.Core
                         u.HeroXp -= u.HeroXpNext;
                         u.HeroLevel++;
                         u.HeroXpNext = 100 + (u.HeroLevel - 1) * 85;
-                        u.MaxHp = MathF.Round(u.MaxHp * 1.14f);
-                        u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.35f);
-                        u.AttackDamage = MathF.Round(u.AttackDamage * 1.12f);
+                        if (!u.IsCustomScaledBoss) RecalculateHeroStats(u, extraHpGain: u.MaxHp * 0.35f);
+                        else
+                        {
+                            u.MaxHp = MathF.Round(u.MaxHp * 1.14f);
+                            u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.35f);
+                            u.AttackDamage = MathF.Round(u.AttackDamage * 1.12f);
+                        }
                         u.HealFlashTimer = 0.7f;
                         Events.Add(new SimEvent(SimEventKind.HeroLevelUp, u.Position, u.Faction, u.HeroLevel, $"LV.{u.HeroLevel}!"));
                     }
@@ -5658,6 +5766,18 @@ namespace ForsakenLords.Core
             else if (kind == MercenaryKind.FrostbowOutrider) { merc.MaxHp += 25f; merc.Hp = merc.MaxHp; merc.AttackDamage += 4f; }
             else { merc.MaxHp += 35f; merc.Hp = merc.MaxHp; merc.AttackDamage += 8f; }
             RefreshPopulation();
+            if (buyer.Faction == FactionId.Player)
+            {
+                UnitsTrainedCount++;
+                int mi = (int)spec.BaseType;
+                if (mi >= 0 && mi < PlayerUnitsTrainedByType.Length) PlayerUnitsTrainedByType[mi]++;
+            }
+            else if (buyer.Faction == FactionId.Enemy)
+            {
+                EnemyUnitsTrainedCount++;
+                int mi = (int)spec.BaseType;
+                if (mi >= 0 && mi < EnemyUnitsTrainedByType.Length) EnemyUnitsTrainedByType[mi]++;
+            }
             Events.Add(new SimEvent(SimEventKind.UnitTrained, merc.Position, buyer.Faction, (float)merc.Type, $"Hired {spec.Name}!"));
             return true;
         }
@@ -6176,7 +6296,10 @@ namespace ForsakenLords.Core
                             float ratio = (1f + fs.WeaponUpgradeLevel * 0.18f) / (1f + prevLv * 0.18f);
                             for (int ui = 0; ui < Units.Count; ui++)
                                 if (Units[ui].IsAlive && Units[ui].Faction == b.Faction)
-                                    Units[ui].AttackDamage *= ratio;
+                                {
+                                    if (Units[ui].IsHero && !Units[ui].IsCustomScaledBoss) RecalculateHeroStats(Units[ui]);
+                                    else Units[ui].AttackDamage *= ratio;
+                                }
                             Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.WeaponUpgradeLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.WeaponUpgradeLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.Armor)
@@ -6184,7 +6307,10 @@ namespace ForsakenLords.Core
                             fs.ArmorUpgradeLevel++;
                             for (int ui = 0; ui < Units.Count; ui++)
                                 if (Units[ui].IsAlive && Units[ui].Faction == b.Faction)
-                                    Units[ui].Armor += 2f;
+                                {
+                                    if (Units[ui].IsHero && !Units[ui].IsCustomScaledBoss) RecalculateHeroStats(Units[ui]);
+                                    else Units[ui].Armor += 2f;
+                                }
                             Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.ArmorUpgradeLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.ArmorUpgradeLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.ArcaneMastery)
@@ -6224,7 +6350,10 @@ namespace ForsakenLords.Core
                             fs.WarBardingLevel++;
                             for (int ui = 0; ui < Units.Count; ui++)
                                 if (Units[ui].IsAlive && Units[ui].Faction == b.Faction && Units[ui].Spec.IsMounted)
-                                    Units[ui].Armor += 3f;
+                                {
+                                    if (Units[ui].IsHero && !Units[ui].IsCustomScaledBoss) RecalculateHeroStats(Units[ui]);
+                                    else Units[ui].Armor += 3f;
+                                }
                             Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.WarBardingLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.WarBardingLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.DragonfireScale)
@@ -6233,8 +6362,8 @@ namespace ForsakenLords.Core
                             for (int ui = 0; ui < Units.Count; ui++)
                                 if (Units[ui].IsAlive && Units[ui].Faction == b.Faction && Units[ui].Spec.IsFlying)
                                 {
-                                    Units[ui].MaxHp += 60f;
-                                    Units[ui].Hp += 60f;
+                                    if (Units[ui].IsHero && !Units[ui].IsCustomScaledBoss) RecalculateHeroStats(Units[ui]);
+                                    else { Units[ui].MaxHp += 60f; Units[ui].Hp += 60f; }
                                 }
                             Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.DragonScaleLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.DragonScaleLevel}!"));
                         }
@@ -7857,6 +7986,7 @@ namespace ForsakenLords.Core
                     {
                         Name = target.Name, BaseType = target.Type, Lineage = target.HeroLineage,
                         Level = target.HeroLevel, Xp = target.HeroXp,
+                        VeterancyRank = target.VeterancyRank,
                         CampaignHeroId = target.CampaignHeroId,
                         TalentTier1 = target.TalentTier1,
                         TalentTier2 = target.TalentTier2,
@@ -8992,7 +9122,13 @@ namespace ForsakenLords.Core
             }
             int pEco = TotalOreHarvested + TotalTimberHarvested;
             int eEco = EnemyTotalOreHarvested + EnemyTotalTimberHarvested;
-            if (Timeline.Count >= 48) Timeline.RemoveAt(0);
+            if (Timeline.Count >= 48)
+            {
+                // Keep match start [0] & downsample oldest interior odd samples so the full match span (00:00..End) stays charted past 12:00!
+                int dropIdx = 1 + (Timeline.Count % 2);
+                if (dropIdx < Timeline.Count - 1) Timeline.RemoveAt(dropIdx);
+                else Timeline.RemoveAt(1);
+            }
             Timeline.Add(new MatchTimelinePoint(ElapsedTime, pEco, eEco, pArmy, eArmy));
         }
 
@@ -10878,6 +11014,7 @@ namespace ForsakenLords.Core
         public void PromoteScriptedBoss(UnitEntity u, CampaignHeroId heroId, string name, int level, float hpMult, float dmgMult, float bonusArmor)
         {
             u.IsHero = true;
+            u.IsCustomScaledBoss = true;
             u.CampaignHeroId = heroId;
             u.Name = name;
             u.HeroLineage = GameCatalog.LineageForUnit(u.Type);
@@ -10895,6 +11032,7 @@ namespace ForsakenLords.Core
             if (GetKeep(FactionId.Player) == null)
             {
                 Status = MatchStatus.Defeat;
+                SampleTimelinePoint();
                 Events.Add(new SimEvent(SimEventKind.MatchEnded, Map.TileToWorldCenter(Map.PlayerKeepTile.X, Map.PlayerKeepTile.Y), FactionId.Enemy, 0f, "DEFEAT"));
                 return;
             }
@@ -10904,18 +11042,21 @@ namespace ForsakenLords.Core
                 if (ActiveMissionGoalKind == MissionGoalKind.SurviveTimer && ElapsedTime >= MissionGoalTimer)
                 {
                     Status = MatchStatus.Victory;
+                    SampleTimelinePoint();
                     Events.Add(new SimEvent(SimEventKind.MatchEnded, GetKeep(FactionId.Player)!.Center, FactionId.Player, 1f, "VICTORY"));
                     return;
                 }
                 if (ActiveMissionGoalKind == MissionGoalKind.CollectRelics && MissionRelicsCollectedCount >= MissionGoalTargetCount)
                 {
                     Status = MatchStatus.Victory;
+                    SampleTimelinePoint();
                     Events.Add(new SimEvent(SimEventKind.MatchEnded, GetKeep(FactionId.Player)!.Center, FactionId.Player, 1f, "VICTORY"));
                     return;
                 }
                 if (ActiveMissionGoalKind == MissionGoalKind.CaptureRelays && CountOwnedRelays(FactionId.Player) >= Math.Max(1, MissionGoalTargetCount))
                 {
                     Status = MatchStatus.Victory;
+                    SampleTimelinePoint();
                     Events.Add(new SimEvent(SimEventKind.MatchEnded, GetKeep(FactionId.Player)!.Center, FactionId.Player, 1f, "VICTORY"));
                     return;
                 }
@@ -10927,6 +11068,7 @@ namespace ForsakenLords.Core
                     if (MissionTargetsDestroyedCount >= MissionGoalTargetCount || remaining == 0)
                     {
                         Status = MatchStatus.Victory;
+                        SampleTimelinePoint();
                         Events.Add(new SimEvent(SimEventKind.MatchEnded, Map.TileToWorldCenter(Map.EnemyKeepTile.X, Map.EnemyKeepTile.Y), FactionId.Player, 1f, "VICTORY"));
                         return;
                     }
@@ -10936,6 +11078,7 @@ namespace ForsakenLords.Core
             if (GetKeep(FactionId.Enemy) == null && !IsSurvivalMode)
             {
                 Status = MatchStatus.Victory;
+                SampleTimelinePoint();
                 Events.Add(new SimEvent(SimEventKind.MatchEnded, Map.TileToWorldCenter(Map.EnemyKeepTile.X, Map.EnemyKeepTile.Y), FactionId.Player, 1f, "VICTORY"));
             }
         }

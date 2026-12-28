@@ -95,6 +95,7 @@ namespace ForsakenLords.Core
         public HeroTalent TalentTier1 { get; set; } = HeroTalent.None;
         public HeroTalent TalentTier2 { get; set; } = HeroTalent.None;
         public bool HasVenomOrb { get; set; }
+        public bool IsCustomScaledBoss { get; set; }
         public float BonusTomeHp { get; set; }
         public float BonusTomeDamage { get; set; }
         public float BonusTomeArmor { get; set; }
@@ -346,6 +347,7 @@ namespace ForsakenLords.Core
         public HeroLineage Lineage { get; init; }
         public int Level { get; init; }
         public int Xp { get; init; }
+        public int VeterancyRank { get; init; }
         public CampaignHeroId CampaignHeroId { get; init; }
         public HeroTalent TalentTier1 { get; init; }
         public HeroTalent TalentTier2 { get; init; }

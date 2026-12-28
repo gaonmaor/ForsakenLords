@@ -1239,6 +1239,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("ln", (int)fh.Lineage);
                 w.WriteNumber("lv", fh.Level);
                 w.WriteNumber("xp", fh.Xp);
+                if (fh.VeterancyRank > 0) w.WriteNumber("vr", fh.VeterancyRank);
                 w.WriteNumber("cId", (int)fh.CampaignHeroId);
                 w.WriteNumber("t1", (int)fh.TalentTier1);
                 w.WriteNumber("t2", (int)fh.TalentTier2);
@@ -1290,6 +1291,7 @@ namespace ForsakenLords.Core
                     Lineage = (HeroLineage)fe.GetProperty("ln").GetInt32(),
                     Level = fe.GetProperty("lv").GetInt32(),
                     Xp = fe.GetProperty("xp").GetInt32(),
+                    VeterancyRank = fe.TryGetProperty("vr", out var vrEl) ? vrEl.GetInt32() : 0,
                     CampaignHeroId = fe.TryGetProperty("cId", out var cIdEl) ? (CampaignHeroId)cIdEl.GetInt32() : CampaignHeroId.None,
                     TalentTier1 = fe.TryGetProperty("t1", out var t1El) ? (HeroTalent)t1El.GetInt32() : HeroTalent.None,
                     TalentTier2 = fe.TryGetProperty("t2", out var t2El) ? (HeroTalent)t2El.GetInt32() : HeroTalent.None,

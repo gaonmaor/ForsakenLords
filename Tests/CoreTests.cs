@@ -506,6 +506,7 @@ namespace ForsakenLords.Tests
             Run("v1.64.0 Wave-36: Guardian Seal feedback, Survival 2.0 Blessing cards/dedupe/pings, RapidSiege Dojo 2x, FIFO UI, Xeno audio purity & WebAudio race", TestV164Wave36UxAudioGuardianSealSurvival2AndWebFixes);
             Run("v1.64.0 Wave-37: Ground-siege vs air, Leviathan/Boss splash & Heavy armor, Crossbowman counter, IronVanguard/Adrenal, LAN symmetry, Save flags, Replay & MapEditor", TestV164Wave37BalanceAiLanSaveReplayAndMapEditor);
             Run("v1.65.0 Wave-38A: Minimap tactical orders/objectives, Ctrl+Shift+1-4 pin parity, Tab subgroups, multi-Lurker B, right-click jitter fix, burrowed/tower badges & hotkeys", TestV165Wave38AMinimapControlGroupsSubgroupCameraAndReadability);
+            Run("v1.65.0 Wave-38B: Deterministic Hero stat/revival math, startup Armory cosmetics & Xeno banner, top-layer medal toasts, achievement integrity, Rank C/Survival & full-match timeline", TestV165Wave38BHeroRpgMedalsArmoryAndLedger);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8994,7 +8995,7 @@ namespace ForsakenLords.Tests
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
             int specIdx = main.IndexOf("if (!_lan.IsSpectator)", StringComparison.Ordinal);
             Assert(specIdx > 0, "Main.cs must guard end-match profile writes for Spectators.");
-            int evalIdx = main.IndexOf("EvaluateAchievements()", specIdx, StringComparison.Ordinal);
+            int evalIdx = main.IndexOf("EvaluateAchievements", specIdx, StringComparison.Ordinal);
             int showIdx = main.IndexOf("_hud.ShowEndModal(", specIdx, StringComparison.Ordinal);
             Assert(evalIdx > specIdx && showIdx > evalIdx, "EvaluateAchievements() must execute inside if (!_lan.IsSpectator) block before ShowEndModal.");
 
@@ -11376,6 +11377,114 @@ namespace ForsakenLords.Tests
             Assert(!loreCs.Contains("C1–C4") && loreCs.Contains("1–4 / G1–G4")
                 && hudCs.Contains("[M] Move") && hudCs.Contains("[F8] Hold") && hudCs.Contains("[Backspace] Stop"),
                 "LoreCatalog & RtsHud shortcut guides must stay synced with live hotkeys.");
+        }
+
+        private static void TestV165Wave38BHeroRpgMedalsArmoryAndLedger()
+        {
+            // 1. Deterministic Hero stat math: zero phantom stats after leveling, talents & weapon upgrades + dropping Relics!
+            var w = new SimulationWorld(16538, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown, disableEnemyAi: true);
+            var kp = w.GetKeep(FactionId.Player)!;
+            w.Player.KeepTier = 2; w.Player.Ore = 2000; w.Player.Timber = 2000;
+            w.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y), true);
+
+            var u1 = w.SpawnUnit(FactionId.Player, UnitType.Templar, kp.Center + new Vec2(90f, 0f));
+            u1.VeterancyRank = 2;
+            Assert(w.AscendToHero(u1.Id), "Hero u1 ascension failed.");
+            var u2 = w.SpawnUnit(FactionId.Player, UnitType.Templar, kp.Center + new Vec2(120f, 0f));
+            u2.VeterancyRank = 2;
+            Assert(w.AscendToHero(u2.Id), "Hero u2 ascension failed.");
+
+            // Equip Runeblade (+12 DMG) + AegisShard (+45 HP, +2.5 ARM) on u1 BEFORE leveling/upgrades/talents
+            u1.Relics.Add(RelicKind.RunebladeOfDawn);
+            u1.Relics.Add(RelicKind.AegisShard);
+            w.RecalculateHeroStats(u1);
+
+            // Level both to Lv.6, pick VanguardMight & TitanResilience, apply Weapon Lv.2 & Armor Lv.2, add Venom Orb & Tomes
+            u1.HeroLevel = 6; u2.HeroLevel = 6;
+            w.Player.WeaponUpgradeLevel = 2; w.Player.ArmorUpgradeLevel = 2;
+            u1.HasVenomOrb = true; u2.HasVenomOrb = true;
+            u1.BonusTomeDamage = 6f; u2.BonusTomeDamage = 6f;
+            u1.BonusTomeHp = 35f; u2.BonusTomeHp = 35f;
+            Assert(w.ChooseHeroTalent(u1.Id, HeroTalent.VanguardMight) && w.ChooseHeroTalent(u1.Id, HeroTalent.TitanResilience), "u1 talents failed.");
+            Assert(w.ChooseHeroTalent(u2.Id, HeroTalent.VanguardMight) && w.ChooseHeroTalent(u2.Id, HeroTalent.TitanResilience), "u2 talents failed.");
+            w.RecalculateHeroStats(u1);
+            w.RecalculateHeroStats(u2);
+
+            // Drop both Relics from u1 -> u1 must match u2 (who never wore them) with ZERO phantom stats!
+            Assert(w.DropHeroRelic(u1.Id, 1) && w.DropHeroRelic(u1.Id, 0), "Dropping Relics from u1 failed.");
+            Assert(MathF.Abs(u1.MaxHp - u2.MaxHp) < 0.01f
+                && MathF.Abs(u1.AttackDamage - u2.AttackDamage) < 0.01f
+                && MathF.Abs(u1.Armor - u2.Armor) < 0.01f,
+                $"Relic drop left phantom stats! u1=({u1.MaxHp},{u1.AttackDamage},{u1.Armor}) vs u2=({u2.MaxHp},{u2.AttackDamage},{u2.Armor}).");
+
+            // 2. Exact Revival stat & VeterancyRank parity
+            u1.Relics.Add(RelicKind.RunebladeOfDawn);
+            w.RecalculateHeroStats(u1, fullHeal: true);
+            float preHp = u1.MaxHp, preDmg = u1.AttackDamage, preArm = u1.Armor;
+            var killer = w.SpawnUnit(FactionId.Enemy, UnitType.Champion, u1.Position + new Vec2(20f, 0f));
+            killer.MaxHp = 5000f; killer.Hp = 5000f; killer.AttackDamage = 500f;
+            u1.Hp = 1f;
+            w.IssueUnitAttackUnit(killer.Id, u1.Id);
+            StepSeconds(w, 2.0f, 0.1f);
+            Assert(w.Player.FallenHeroes.Count == 1 && w.Player.FallenHeroes[0].VeterancyRank == 2,
+                "FallenHeroRecord must preserve VeterancyRank.");
+            string saveJson = WorldSaveCodec.Serialize(w, new SaveSlotMeta { Slot = 1 });
+            Assert(saveJson.Contains("\"vr\":2"), "WorldSaveCodec must persist FallenHeroRecord.VeterancyRank.");
+            Assert(w.ReviveFallenHero(FactionId.Player, 0), "ReviveFallenHero failed.");
+            var rev = w.GetActiveHeroes(FactionId.Player).Find(h => h.Name == u1.Name)!;
+            Assert(rev != null && rev.VeterancyRank == 2
+                && MathF.Abs(rev.MaxHp - preHp) < 0.01f
+                && MathF.Abs(rev.AttackDamage - preDmg) < 0.01f
+                && MathF.Abs(rev.Armor - preArm) < 0.01f,
+                $"Revived Hero stats diverged! Pre=({preHp},{preDmg},{preArm}) vs Rev=({rev?.MaxHp},{rev?.AttackDamage},{rev?.Armor}).");
+
+            // 3. Multi-faction & Survival ComputeMatchRating + Rank C on 0-kill Defeat
+            Assert(w.ComputeMatchRating(MatchStatus.Defeat, FactionId.Player) == "C", "0-kill Defeat must grade Rank C.");
+            // Enemy kills & trained units organically count toward Enemy (LAN Client) rating independently of Player
+            for (int ek = 0; ek < 18; ek++)
+            {
+                var victim = w.SpawnUnit(FactionId.Player, UnitType.Peasant, killer.Position + new Vec2(16f, 0f));
+                victim.Hp = 1f;
+                w.IssueUnitAttackUnit(killer.Id, victim.Id);
+                StepSeconds(w, 0.9f, 0.1f);
+            }
+            Assert(w.EnemyEnemiesSlainCount >= 12 && w.ComputeMatchRating(MatchStatus.Victory, FactionId.Enemy) is "A" or "S",
+                $"LAN Client (Enemy) Victory must grade on Enemy stats (slain={w.EnemyEnemiesSlainCount}, rating={w.ComputeMatchRating(MatchStatus.Victory, FactionId.Enemy)}).");
+            var wSurv = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 16539);
+            Assert(wSurv.ComputeMatchRating(MatchStatus.Defeat) == "C", "Survival Wave 0-2 must grade C.");
+            StepSeconds(wSurv, 320f, 0.25f);
+            Assert(wSurv.SurvivalWave >= 3 && wSurv.ComputeMatchRating(MatchStatus.Defeat) is "B" or "A" or "S",
+                $"Survival Wave {wSurv.SurvivalWave} must grade >= B (got {wSurv.ComputeMatchRating(MatchStatus.Defeat)}).");
+
+            // 4. Timeline keeps sampling past 48 ticks (12:00) while preserving t0, and HireMercenary tracks War Ledger Trained
+            for (int i = 0; i < 60; i++)
+            {
+                w.ElapsedTime = i * 15f;
+                w.SampleTimelinePoint();
+            }
+            Assert(w.Timeline.Count == 48 && w.Timeline[0].TimeSec < 1f && w.Timeline[^1].TimeSec >= 880f,
+                $"Timeline must keep sampling past 12:00 while preserving start point (t0={w.Timeline[0].TimeSec}, tLast={w.Timeline[^1].TimeSec}).");
+            var shop = w.Shrines.Find(s => s.Kind == ShrineKind.MerchantCamp)!;
+            var buyer = w.SpawnUnit(FactionId.Player, UnitType.Footman, shop.Position + new Vec2(20f, 0f));
+            int trained0 = w.UnitsTrainedCount;
+            int footTr0 = w.PlayerUnitsTrainedByType[(int)UnitType.Footman];
+            Assert(w.HireMercenary(buyer.Id, MercenaryKind.IroncladSellsword), "HireMercenary failed.");
+            Assert(w.UnitsTrainedCount == trained0 + 1 && w.PlayerUnitsTrainedByType[(int)UnitType.Footman] == footTr0 + 1,
+                "HireMercenary must increment UnitsTrainedCount and PlayerUnitsTrainedByType.");
+
+            // 5. Static guards for startup cosmetics, Xeno Overhive banner, top-layer toast lane, medal names & Tutorial win guard
+            string root = FindRepoRoot()!;
+            string mainCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hudCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wrCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(mainCs.Contains("SyncProfileCosmeticsAndVisuals()") && mainCs.Contains("CheckAndToastNewMedals()")
+                && mainCs.Contains("PersistLiveSurvivalProgress()") && mainCs.Contains("localStatus == MatchStatus.Victory && !_world.IsTutorialMode"),
+                "Main.cs must sync startup cosmetics, persist live survival & hero medals, and exclude Tutorial from combat Win medals.");
+            Assert(hudCs.Contains("_root.AddChild(_toastLane);") && hudCs.Contains("_toastLane.MoveToFront();")
+                && hudCs.Contains("world.ComputeMatchRating(status, LocalFaction)") && hudCs.Contains("float maxArmy = 100f;"),
+                "RtsHud must parent _toastLane to _root, move to front, pass LocalFaction to Rating/Timeline, and separate Army/Eco scales.");
+            Assert(wrCs.Contains("BuildingType.Keep or BuildingType.Overhive") && wrCs.Contains("Xeno Hive Armory Banner"),
+                "WorldRenderer must render Keep Banners on both Iron Crown Keeps and Xeno Overhives.");
         }
     }
 }

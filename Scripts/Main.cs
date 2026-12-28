@@ -211,6 +211,7 @@ namespace ForsakenLords
             };
             _hud.SyncTitleConfig(_profile.Data);
             _hud.SyncMasteryArmory(_profile.Data);
+            SyncProfileCosmeticsAndVisuals();
             WireHudEvents();
             ApplyResponsiveUiScale();
 
@@ -2106,6 +2107,7 @@ namespace ForsakenLords
             _hud.OnMapEditorExit += ExitMapEditorToTitle;
             _hud.OnReturnToTitle += () =>
             {
+                PersistLiveSurvivalProgress();
                 if (_inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch && _world != null && _world.Status == MatchStatus.Playing && _world.ElapsedTime >= 5f)
                     SaveGameToSlot(0, silent: true);
                 if (_lan.IsHost || _lan.IsClient || _lan.IsSpectator) _lan.Disconnect();
@@ -3026,7 +3028,7 @@ namespace ForsakenLords
             {
                 if (_world == null) return;
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AscendHero, EntityId = uid }); _audio.PlayOrderHorn(); return; }
-                if (_world.AscendToHero(uid)) { _profile.Data.TotalHeroesAscended++; _profile.Save(); SelectUnit(uid); }
+                if (_world.AscendToHero(uid)) { _profile.Data.TotalHeroesAscended++; CheckAndToastNewMedals(); SelectUnit(uid); }
             };
             _hud.OnJoinNearestSquad += uid =>
             {
@@ -3436,6 +3438,7 @@ namespace ForsakenLords
             _audio.LocalFaction = _localFaction;
             _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
             _renderer.IsTitleDiorama = false;
+            SyncProfileCosmeticsAndVisuals();
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);
             _hud.ShowGameplayHud();
@@ -3484,6 +3487,7 @@ namespace ForsakenLords
             _audio.LocalFaction = _localFaction;
             _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
             _renderer.IsTitleDiorama = false;
+            SyncProfileCosmeticsAndVisuals();
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);
             _hud.ShowGameplayHud();
@@ -3521,6 +3525,41 @@ namespace ForsakenLords
             _hud.ShowToast($"{_world.ActiveMissionTitle} — {_world.ActiveMissionObjective}", new Color(1f, 0.88f, 0.42f));
         }
 
+        private void SyncProfileCosmeticsAndVisuals()
+        {
+            if (_profile == null) return;
+            if (_renderer != null)
+            {
+                _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
+                _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
+                _renderer.ColorblindMode = _profile.Data.ColorblindMode;
+            }
+            if (_camera != null)
+                _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
+            if (_hud != null)
+                _hud.ColorblindMode = _profile.Data.ColorblindMode;
+        }
+
+        private void CheckAndToastNewMedals()
+        {
+            if (_profile == null) return;
+            var unlocked = _profile.Data.EvaluateAchievementsDetailed();
+            _profile.Save();
+            if (unlocked.Count == 1)
+                _hud.ShowToast($"* Medal Unlocked: {unlocked[0]}!", new Color(1f, 0.88f, 0.30f));
+            else if (unlocked.Count > 1)
+                _hud.ShowToast($"* {unlocked.Count} Medals Unlocked: {unlocked[0]} & more!", new Color(1f, 0.88f, 0.30f));
+        }
+
+        private void PersistLiveSurvivalProgress()
+        {
+            if (_world == null || !_world.IsSurvivalMode || _lan.IsSpectator || _profile == null) return;
+            bool changed = false;
+            if (_world.SurvivalWave > _profile.Data.BestSurvivalWave) { _profile.Data.BestSurvivalWave = _world.SurvivalWave; changed = true; }
+            if (_world.SurvivalScore > _profile.Data.BestSurvivalScore) { _profile.Data.BestSurvivalScore = _world.SurvivalScore; changed = true; }
+            if (changed) CheckAndToastNewMedals();
+        }
+
         private void RestartCurrentMode()
         {
             if (_lan != null && _lan.IsConnectedMatch)
@@ -3528,6 +3567,7 @@ namespace ForsakenLords
                 _hud.ShowToast("Cannot restart an active LAN match.", new Color(0.95f, 0.80f, 0.45f));
                 return;
             }
+            PersistLiveSurvivalProgress();
             if (_world != null && _world.ActiveMissionId > 0)
                 StartCampaignMission(_world.ActiveMissionId);
             else if (_world != null && _world.IsTutorialMode)
@@ -3562,6 +3602,7 @@ namespace ForsakenLords
             _audio.LocalFaction = _localFaction;
             _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
             _renderer.IsTitleDiorama = false;
+            SyncProfileCosmeticsAndVisuals();
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);
             _hud.ShowGameplayHud();
@@ -3858,6 +3899,11 @@ namespace ForsakenLords
                                 ? clean
                                 : (isHostile ? (clean.Contains("DREADLORD") ? clean : $"ENEMY HERO: {clean}") : $"HERO: {clean}");
                             _hud.ShowToast(msg, isHostile ? new Color(1f, 0.30f, 0.26f) : new Color(1f, 0.86f, 0.32f));
+                            if (IsLanClient && !isHostile && !standaloneBanner && ev.Text.StartsWith("HERO: ", StringComparison.Ordinal))
+                            {
+                                _profile.Data.TotalHeroesAscended++;
+                                CheckAndToastNewMedals();
+                            }
                         }
                         else if ((ev.Kind == SimEventKind.Promoted || ev.Kind == SimEventKind.CommanderOrder) && ev.Faction == _localFaction)
                             _hud.ShowToast(ev.Text, new Color(0.96f, 0.82f, 0.38f));
@@ -3887,6 +3933,7 @@ namespace ForsakenLords
                             string wLabel = sp.Length >= 3 ? $"WAVE {sp[1]}: {sp[2]}" : "SURVIVAL WAVE INBOUND";
                             _hud.ShowToast(wLabel, new Color(1f, 0.78f, 0.26f));
                             _hud.AddMinimapPing(ev.Position, AlertCategory.Army);
+                            PersistLiveSurvivalProgress();
                         }
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.StartsWith("SUPPLY_CACHE|", StringComparison.Ordinal) && ev.Faction == _localFaction)
                         {
@@ -3926,7 +3973,7 @@ namespace ForsakenLords
                 if (!_lan.IsSpectator)
                 {
                 _profile.Data.MatchesPlayed++;
-                if (localStatus == MatchStatus.Victory)
+                if (localStatus == MatchStatus.Victory && !_world.IsTutorialMode)
                 {
                     _profile.Data.Wins++;
                     if (_profile.Data.BestWinSeconds <= 0f || _world.ElapsedTime < _profile.Data.BestWinSeconds)
@@ -3961,15 +4008,18 @@ namespace ForsakenLords
                 _profile.Data.TotalEnemiesSlain += _world.GetFactionStats(_localFaction).Slain;
                 _profile.Data.TotalBossesSlain += localAcc.Bosses;
                 _profile.Data.TotalRelicsClaimed += localAcc.Relics;
-                if (localStatus == MatchStatus.Victory)
+                if (localStatus == MatchStatus.Victory && !_world.IsTutorialMode)
                 {
                     if (localRace == RaceId.XenoHive) _profile.Data.XenoWins++;
                     else _profile.Data.CrownWins++;
                 }
-                int newMedals = _profile.Data.EvaluateAchievements();
+                var newMedalNames = _profile.Data.EvaluateAchievementsDetailed();
+                int newMedals = newMedalNames.Count;
                 _profile.Save();
-                if (newMedals > 0)
-                    _hud.ShowToast($"* {newMedals} New Medal{(newMedals == 1 ? "" : "s")} Unlocked!", new Color(1f, 0.88f, 0.30f));
+                if (newMedals == 1)
+                    _hud.ShowToast($"* Medal Unlocked: {newMedalNames[0]}!", new Color(1f, 0.88f, 0.30f));
+                else if (newMedals > 1)
+                    _hud.ShowToast($"* {newMedals} Medals Unlocked: {newMedalNames[0]} & more!", new Color(1f, 0.88f, 0.30f));
                 }
                 _hud.ShowEndModal(localStatus, _world.ElapsedTime, _world.ActiveMissionId, _world);
             }

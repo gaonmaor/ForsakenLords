@@ -4354,18 +4354,19 @@ namespace ForsakenLords.Rendering
                     DrawLine(c + new Vector2(0, -18), beam, new Color(1f, 0.88f, 0.56f, nf * 0.30f), 32f);
                 }
             }
-            else if (b.Type == BuildingType.Keep && b.IsConstructed)
+            else if (b.Type is BuildingType.Keep or BuildingType.Overhive && b.IsConstructed)
             {
-                Color banCol = (b.Faction == LocalFaction ? CosmeticKeepBanner : 0) switch
+                int banIdx = b.Faction == LocalFaction ? CosmeticKeepBanner : 0;
+                Color banCol = banIdx switch
                 {
-                    1 => new Color(1f, 0.78f, 0.22f),
-                    2 => new Color(0.96f, 0.26f, 0.24f),
-                    3 => new Color(0.28f, 0.88f, 0.86f),
-                    _ => new Color(1f, 0.74f, 0.24f)
+                    1 => new Color(1.0f, 0.80f, 0.22f), // Gilded Sun
+                    2 => new Color(0.88f, 0.18f, 0.28f), // Obsidian & Crimson
+                    3 => new Color(0.24f, 0.92f, 0.96f), // Starwarden Cyan
+                    _ => b.Type == BuildingType.Overhive ? new Color(0.58f, 0.24f, 0.96f) : new Color(0.24f, 0.58f, 1.0f) // Royal Blue / Hive Violet
                 };
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 22), 148f, new Color(banCol.R, banCol.G, banCol.B, Math.Clamp((0.32f + 0.08f * MathF.Sin(_animTime * 8f)) * nightBoost, 0f, 0.88f)));
-                if (b.Faction == LocalFaction && CosmeticKeepBanner > 0)
-                    DrawArc(c + new Vector2(0, 12), 106f, 0, Mathf.Tau, 32, new Color(banCol.R, banCol.G, banCol.B, 0.32f), 2.4f);
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 20), 152f, new Color(banCol.R, banCol.G, banCol.B, Math.Clamp((0.34f + 0.09f * MathF.Sin(_animTime * 8f)) * nightBoost, 0f, 0.90f)));
+                if (b.Faction == LocalFaction && banIdx > 0)
+                    DrawArc(c + new Vector2(0, 10), 108f, 0, Mathf.Tau, 32, new Color(banCol.R, banCol.G, banCol.B, 0.52f), 2.8f);
             }
             else if (b.Type == BuildingType.Hovel && b.IsConstructed)
                 VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 12), 102f, new Color(1f, 0.74f, 0.24f, Math.Clamp(0.32f * nightBoost, 0f, 0.84f)));
@@ -4488,22 +4489,44 @@ namespace ForsakenLords.Rendering
                             int kTier = _world?.GetFaction(b.Faction).KeepTier ?? 1;
                             float fl = MathF.Sin(_animTime * (5.8f + _currentWindGust * 4.5f) + b.Id) * (3.2f + _currentWindGust * 3.0f);
                             Vector2 flag = c + new Vector2(0, -76);
-                            Color fc = b.Faction == LocalFaction ? new Color(0.24f, 0.62f, 1f) : new Color(0.92f, 0.26f, 0.24f);
-                            ci.DrawLine(flag + new Vector2(0, 16), flag, new Color(0.95f, 0.82f, 0.34f), 2f);
-                            DrawTri(ci, flag, flag + new Vector2(18 + _currentWindGust * 4f, 4 + fl), flag + new Vector2(0, 11), fc);
-                            if (kTier >= 2)
+                            int banIdx = b.Faction == LocalFaction ? CosmeticKeepBanner : 0;
+                            Color fc = b.Faction != LocalFaction
+                                ? new Color(0.92f, 0.26f, 0.24f)
+                                : banIdx switch
+                                {
+                                    1 => new Color(1.0f, 0.82f, 0.22f), // Gilded Sun
+                                    2 => new Color(0.18f, 0.14f, 0.20f), // Obsidian cloth
+                                    3 => new Color(0.24f, 0.92f, 0.96f), // Starwarden
+                                    _ => new Color(0.24f, 0.62f, 1.0f)   // Royal Blue
+                                };
+                            Color trimCol = banIdx switch
                             {
-                                // Stronghold / Citadel golden royal flank banners & parapet braziers
+                                1 => new Color(1.0f, 0.96f, 0.62f),
+                                2 => new Color(0.94f, 0.22f, 0.30f),
+                                3 => new Color(1.0f, 0.88f, 0.36f),
+                                _ => new Color(0.95f, 0.82f, 0.34f)
+                            };
+                            ci.DrawLine(flag + new Vector2(0, 18), flag, trimCol, 2.2f);
+                            DrawTri(ci, flag, flag + new Vector2(22 + _currentWindGust * 4f, 4 + fl), flag + new Vector2(0, 13), fc);
+                            if (b.Faction == LocalFaction && banIdx > 0)
+                                ci.DrawLine(flag + new Vector2(0, 2), flag + new Vector2(18 + _currentWindGust * 3.5f, 4.5f + fl * 0.8f), trimCol, 2.0f);
+                            if (kTier >= 2 || (b.Faction == LocalFaction && banIdx > 0))
+                            {
+                                // Stronghold / Citadel / Armory flank banners & parapet braziers
                                 float fl2 = MathF.Sin(_animTime * 6.4f + b.Id + 1.1f) * 2.8f;
                                 Vector2 bfL = c + new Vector2(-46f, -54f);
                                 Vector2 bfR = c + new Vector2(46f, -54f);
-                                ci.DrawLine(bfL + new Vector2(0, 18), bfL, new Color(1f, 0.86f, 0.34f), 2.2f);
-                                DrawTri(ci, bfL, bfL + new Vector2(14, 3 + fl2), bfL + new Vector2(0, 11), new Color(1f, 0.84f, 0.28f));
-                                ci.DrawLine(bfR + new Vector2(0, 18), bfR, new Color(1f, 0.86f, 0.34f), 2.2f);
-                                DrawTri(ci, bfR, bfR + new Vector2(14, 3 - fl2), bfR + new Vector2(0, 11), new Color(1f, 0.84f, 0.28f));
-                                float pulse = 0.78f + 0.22f * MathF.Sin(_animTime * 8.5f + b.Id);
-                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(-34f, -34f), 20f * pulse, new Color(1f, 0.68f, 0.18f, 0.52f * pulse));
-                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(34f, -34f), 20f * pulse, new Color(1f, 0.68f, 0.18f, 0.52f * pulse));
+                                Color flankCol = (b.Faction == LocalFaction && banIdx > 0) ? fc : new Color(1f, 0.84f, 0.28f);
+                                ci.DrawLine(bfL + new Vector2(0, 18), bfL, trimCol, 2.2f);
+                                DrawTri(ci, bfL, bfL + new Vector2(15, 3 + fl2), bfL + new Vector2(0, 11), flankCol);
+                                ci.DrawLine(bfR + new Vector2(0, 18), bfR, trimCol, 2.2f);
+                                DrawTri(ci, bfR, bfR + new Vector2(15, 3 - fl2), bfR + new Vector2(0, 11), flankCol);
+                                if (kTier >= 2)
+                                {
+                                    float pulse = 0.78f + 0.22f * MathF.Sin(_animTime * 8.5f + b.Id);
+                                    VisualCraft.DrawSoftGlow(ci, c + new Vector2(-34f, -34f), 20f * pulse, new Color(1f, 0.68f, 0.18f, 0.52f * pulse));
+                                    VisualCraft.DrawSoftGlow(ci, c + new Vector2(34f, -34f), 20f * pulse, new Color(1f, 0.68f, 0.18f, 0.52f * pulse));
+                                }
                             }
                             if (kTier >= 3)
                             {
@@ -4611,6 +4634,25 @@ namespace ForsakenLords.Rendering
                                 ci.DrawCircle(eye, 9.5f, new Color(0.18f, 0.06f, 0.26f));
                                 ci.DrawCircle(eye, 6.2f, new Color(0.52f, 1f, 0.24f));
                                 ci.DrawCircle(eye, 2.8f, Colors.Black);
+                            }
+                            if (b.Faction == LocalFaction && CosmeticKeepBanner > 0)
+                            {
+                                // Xeno Hive Armory Banner: twin glowing bio-crest sigil pennants matching unlocked Keep Banner!
+                                Color xBan = CosmeticKeepBanner switch
+                                {
+                                    1 => new Color(1.0f, 0.82f, 0.24f), // Gilded Sun
+                                    2 => new Color(0.92f, 0.20f, 0.30f), // Obsidian Crimson
+                                    _ => new Color(0.24f, 0.94f, 0.98f)  // Starwarden
+                                };
+                                float xFl = MathF.Sin(_animTime * 5.6f + b.Id) * 3.0f;
+                                Vector2 crestL = c + new Vector2(-42f, -58f);
+                                Vector2 crestR = c + new Vector2(42f, -58f);
+                                ci.DrawLine(crestL + new Vector2(0, 20), crestL, xBan, 2.2f);
+                                DrawTri(ci, crestL, crestL + new Vector2(-15, 5 + xFl), crestL + new Vector2(0, 12), xBan);
+                                ci.DrawLine(crestR + new Vector2(0, 20), crestR, xBan, 2.2f);
+                                DrawTri(ci, crestR, crestR + new Vector2(15, 5 - xFl), crestR + new Vector2(0, 12), xBan);
+                                Vector2 sigil = c + new Vector2(0, -82f);
+                                DrawQuad(ci, sigil + new Vector2(0, -8), sigil + new Vector2(6, 0), sigil + new Vector2(0, 8), sigil + new Vector2(-6, 0), xBan);
                             }
                             break;
                         }

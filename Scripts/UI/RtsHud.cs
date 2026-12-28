@@ -2643,6 +2643,7 @@ namespace ForsakenLords.UI
             lbl.AddThemeColorOverride("font_color", accentColor.Lightened(0.28f));
             pc.AddChild(lbl);
             _toastLane.AddChild(pc);
+            _toastLane.MoveToFront();
             _toasts.Add(new ToastEntry { Panel = pc, Text = text, Life = 2.85f, MaxLife = 2.85f });
         }
 
@@ -4233,14 +4234,18 @@ namespace ForsakenLords.UI
             _pauseModal.Visible = false;
             _endModal.MoveToFront();
             _endModal.Visible = true;
+            _toastLane?.MoveToFront();
             bool won = status == MatchStatus.Victory;
             _endTitle.Text = won ? "VICTORY" : "DEFEAT";
             _endTitle.AddThemeColorOverride("font_color", won ? new Color(1f, 0.86f, 0.36f) : new Color(0.95f, 0.34f, 0.30f));
-            string rank = world != null ? world.ComputeMatchRating(status) : (won ? "A" : "B");
+            string rank = world != null ? world.ComputeMatchRating(status, LocalFaction) : (won ? "A" : "B");
             if (_endRankBadgeLbl != null)
             {
                 _endRankBadgeLbl.Text = $"RANK [{rank}]";
-                _endRankBadgeLbl.AddThemeColorOverride("font_color", rank == "S" ? new Color(1f, 0.88f, 0.30f) : (rank == "A" ? new Color(0.46f, 0.94f, 0.62f) : new Color(0.84f, 0.86f, 0.92f)));
+                _endRankBadgeLbl.AddThemeColorOverride("font_color",
+                    rank == "S" ? new Color(1f, 0.88f, 0.30f)
+                    : (rank == "A" ? new Color(0.46f, 0.94f, 0.62f)
+                    : (rank == "C" ? new Color(0.94f, 0.50f, 0.44f) : new Color(0.84f, 0.86f, 0.92f))));
             }
             string timeStr = $"{(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}";
             RaceId myEndRace = world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown;
@@ -4290,7 +4295,7 @@ namespace ForsakenLords.UI
             }
             if (_endTimelineGraph != null)
             {
-                _endTimelineGraph.SetData(world?.Timeline, _fontBold);
+                _endTimelineGraph.SetData(world?.Timeline, _fontBold, LocalFaction);
             }
             if (_endWarLedgerBox != null)
             {
@@ -7058,12 +7063,12 @@ namespace ForsakenLords.UI
             cBtn.Pressed += () => OnCancelModes?.Invoke();
             bRow.AddChild(_modeBanner); bRow.AddChild(cBtn); _bannerPanel.AddChild(bRow); _hudLayer.AddChild(_bannerPanel);
 
-            // Top-center non-blocking Event Toast Lane (promotions, ascensions, upgrades, Dreadlord warnings)
+            // Top-center non-blocking Event Toast Lane (parented to _root so Medal & Armory toasts remain visible above modals & Title Screen!)
             _toastLane = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             _toastLane.AddThemeConstantOverride("separation", 4);
             _toastLane.AnchorLeft = 0.5f; _toastLane.AnchorRight = 0.5f; _toastLane.AnchorTop = 0; _toastLane.AnchorBottom = 0;
             _toastLane.OffsetLeft = -230; _toastLane.OffsetRight = 230; _toastLane.OffsetTop = 72; _toastLane.OffsetBottom = 190;
-            _hudLayer.AddChild(_toastLane);
+            _root.AddChild(_toastLane);
 
             // Compact top-center Campaign Objective Pill (only shown during Campaign missions)
             _missionPill = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -9551,10 +9556,12 @@ namespace ForsakenLords.UI
         {
             private readonly List<MatchTimelinePoint> _pts = new();
             private Font? _font;
+            private FactionId _localFaction = FactionId.Player;
 
-            public void SetData(List<MatchTimelinePoint>? source, Font? font)
+            public void SetData(List<MatchTimelinePoint>? source, Font? font, FactionId localFaction = FactionId.Player)
             {
                 _font = font;
+                _localFaction = localFaction;
                 _pts.Clear();
                 if (source != null)
                 {
@@ -9578,41 +9585,55 @@ namespace ForsakenLords.UI
                 }
                 if (_font != null)
                 {
-                    DrawString(_font, new Vector2(10f, 15f), "WAR TIMELINE", HorizontalAlignment.Left, -1, 10, new Color(0.92f, 0.84f, 0.58f));
-                    DrawString(_font, new Vector2(w - 256f, 15f), "• You Army", HorizontalAlignment.Left, -1, 10, new Color(0.98f, 0.84f, 0.32f));
-                    DrawString(_font, new Vector2(w - 190f, 15f), "• You Eco", HorizontalAlignment.Left, -1, 10, new Color(0.36f, 0.88f, 0.96f));
-                    DrawString(_font, new Vector2(w - 130f, 15f), "• Foe Army", HorizontalAlignment.Left, -1, 10, new Color(0.98f, 0.36f, 0.34f));
-                    DrawString(_font, new Vector2(w - 64f, 15f), "• Foe Eco", HorizontalAlignment.Left, -1, 10, new Color(0.74f, 0.44f, 0.98f));
+                    bool compactLegend = w < 365f;
+                    DrawString(_font, new Vector2(10f, 15f), compactLegend ? "TIMELINE" : "WAR TIMELINE", HorizontalAlignment.Left, -1, compactLegend ? 9 : 10, new Color(0.92f, 0.84f, 0.58f));
+                    if (compactLegend)
+                    {
+                        DrawString(_font, new Vector2(w - 196f, 15f), "• YouA", HorizontalAlignment.Left, -1, 9, new Color(0.98f, 0.84f, 0.32f));
+                        DrawString(_font, new Vector2(w - 148f, 15f), "• YouE", HorizontalAlignment.Left, -1, 9, new Color(0.36f, 0.88f, 0.96f));
+                        DrawString(_font, new Vector2(w - 98f, 15f), "• FoeA", HorizontalAlignment.Left, -1, 9, new Color(0.98f, 0.36f, 0.34f));
+                        DrawString(_font, new Vector2(w - 50f, 15f), "• FoeE", HorizontalAlignment.Left, -1, 9, new Color(0.74f, 0.44f, 0.98f));
+                    }
+                    else
+                    {
+                        DrawString(_font, new Vector2(w - 256f, 15f), "• You Army", HorizontalAlignment.Left, -1, 10, new Color(0.98f, 0.84f, 0.32f));
+                        DrawString(_font, new Vector2(w - 190f, 15f), "• You Eco", HorizontalAlignment.Left, -1, 10, new Color(0.36f, 0.88f, 0.96f));
+                        DrawString(_font, new Vector2(w - 130f, 15f), "• Foe Army", HorizontalAlignment.Left, -1, 10, new Color(0.98f, 0.36f, 0.34f));
+                        DrawString(_font, new Vector2(w - 64f, 15f), "• Foe Eco", HorizontalAlignment.Left, -1, 10, new Color(0.74f, 0.44f, 0.98f));
+                    }
                 }
                 if (_pts.Count < 2)
                 {
                     if (_font != null) DrawString(_font, new Vector2(w * 0.5f - 62f, h * 0.55f), "Collecting battle telemetry…", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.72f, 0.82f));
                     return;
                 }
-                float maxVal = 100f;
+                // Normalize Army and Eco on independent scales so live Army power isn't squashed under lifetime Eco!
+                float maxEco = 100f;
+                float maxArmy = 100f;
                 for (int i = 0; i < _pts.Count; i++)
                 {
                     var p = _pts[i];
-                    if (p.PlayerEco > maxVal) maxVal = p.PlayerEco;
-                    if (p.EnemyEco > maxVal) maxVal = p.EnemyEco;
-                    if (p.PlayerArmy > maxVal) maxVal = p.PlayerArmy;
-                    if (p.EnemyArmy > maxVal) maxVal = p.EnemyArmy;
+                    if (p.PlayerEco > maxEco) maxEco = p.PlayerEco;
+                    if (p.EnemyEco > maxEco) maxEco = p.EnemyEco;
+                    if (p.PlayerArmy > maxArmy) maxArmy = p.PlayerArmy;
+                    if (p.EnemyArmy > maxArmy) maxArmy = p.EnemyArmy;
                 }
-                void DrawCurve(Func<MatchTimelinePoint, int> getter, Color col)
+                bool flip = _localFaction == FactionId.Enemy;
+                void DrawCurve(Func<MatchTimelinePoint, int> getter, float maxScale, Color col, float width)
                 {
                     for (int i = 0; i < _pts.Count - 1; i++)
                     {
                         float x0 = padL + (i / (float)(_pts.Count - 1)) * pw;
                         float x1 = padL + ((i + 1) / (float)(_pts.Count - 1)) * pw;
-                        float y0 = padT + ph * (1f - Math.Clamp(getter(_pts[i]) / maxVal, 0f, 1f));
-                        float y1 = padT + ph * (1f - Math.Clamp(getter(_pts[i + 1]) / maxVal, 0f, 1f));
-                        DrawLine(new Vector2(x0, y0), new Vector2(x1, y1), col, 2.2f, true);
+                        float y0 = padT + ph * (1f - Math.Clamp(getter(_pts[i]) / maxScale, 0f, 1f));
+                        float y1 = padT + ph * (1f - Math.Clamp(getter(_pts[i + 1]) / maxScale, 0f, 1f));
+                        DrawLine(new Vector2(x0, y0), new Vector2(x1, y1), col, width, true);
                     }
                 }
-                DrawCurve(p => p.PlayerEco, new Color(0.36f, 0.88f, 0.96f, 0.80f));
-                DrawCurve(p => p.EnemyEco, new Color(0.74f, 0.44f, 0.98f, 0.80f));
-                DrawCurve(p => p.PlayerArmy, new Color(0.98f, 0.84f, 0.32f, 0.96f));
-                DrawCurve(p => p.EnemyArmy, new Color(0.98f, 0.36f, 0.34f, 0.96f));
+                DrawCurve(p => flip ? p.EnemyEco : p.PlayerEco, maxEco, new Color(0.36f, 0.88f, 0.96f, 0.70f), 1.7f);
+                DrawCurve(p => flip ? p.PlayerEco : p.EnemyEco, maxEco, new Color(0.74f, 0.44f, 0.98f, 0.70f), 1.7f);
+                DrawCurve(p => flip ? p.EnemyArmy : p.PlayerArmy, maxArmy, new Color(0.98f, 0.84f, 0.32f, 0.98f), 2.4f);
+                DrawCurve(p => flip ? p.PlayerArmy : p.EnemyArmy, maxArmy, new Color(0.98f, 0.36f, 0.34f, 0.98f), 2.4f);
             }
         }
 
