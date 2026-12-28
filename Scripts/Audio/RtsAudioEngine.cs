@@ -132,6 +132,9 @@ namespace ForsakenLords.Audio
         private float _lastOrderVoiceTime = -10f;
         private float _lastReadyVoiceTime = -10f;
         private float _lastHeraldAttackTime = -30f;
+        private float _lastBossSlainVoiceTime = -10f;
+        private int _activeVoicePriority;
+        private float _activeVoiceUntilClock;
         private readonly float[] _lastAlertVoiceAt = { -30f, -30f, -30f, -30f, -30f, -30f };
         private float _lastPopFullTime = -30f;
         private float _lastDreadlordVoiceTime = -30f;
@@ -730,7 +733,8 @@ namespace ForsakenLords.Audio
                 }
                 bool isHeavy = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale" or "music_caldera_war" or "music_xeno_brood_march" or "music_xeno_eclipse_terror";
                 float gain = (paused ? 0.14f : (isHeavy ? 0.34f : 0.28f)) * _musicVolume * _musicDuckCurrent;
-                string gStr = Math.Max(0.0001f, gain).ToString("F3", CultureInfo.InvariantCulture);
+                string gStr = gain <= 0.0005f ? "0.0000" : gain.ToString("F4", CultureInfo.InvariantCulture);
+                bool zeroCrossing = (gain <= 0.001f) != (_lastWebMusicGain <= 0.001f);
                 if (_webMusicId != desiredId)
                 {
                     _webMusicId = desiredId;
@@ -738,7 +742,7 @@ namespace ForsakenLords.Audio
                     _distinctMusicPlayed.Add(desiredId);
                     JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playMusic('{desiredId}',{gStr},1.0);");
                 }
-                else if (MathF.Abs(gain - _lastWebMusicGain) > 0.025f)
+                else if (zeroCrossing || MathF.Abs(gain - _lastWebMusicGain) > 0.003f)
                 {
                     _lastWebMusicGain = gain;
                     JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.setMusicState({gStr},1.0);");
@@ -1074,20 +1078,23 @@ namespace ForsakenLords.Audio
                         {
                             PlayThrottled(_xenoMode && ev.Faction == LocalFaction ? "sfx_xeno_ravager_roar" : "sfx_veteran_rankup", -5.5f, 0.45f, 0.05f);
                         }
-                        else if (_xenoMode && ev.Faction == LocalFaction)
+                        else if (ev.Faction != LocalFaction)
                         {
-                            bool isCmdrPromo = ev.Text.Contains("Commander") || ev.Text.Contains("Cmdr") || ev.Text.Contains("Sovereign");
+                            // Never leak enemy Xeno/Crown promotions as loud local trumpets across Fog of War
+                        }
+                        else if (_xenoMode)
+                        {
+                            bool isCmdrPromo = ev.Text.Contains("Commander") || ev.Text.Contains("Cmdr") || ev.Text.Contains("Sovereign") || ev.Text.Contains("Hive Marshal");
                             bool isCompanyFormed = ev.Text.StartsWith("Formed ", StringComparison.Ordinal);
                             PlayThrottled("sfx_hivemind_pulse", -5.5f, 0.30f, 0.04f);
                             PlayThrottled(isCmdrPromo ? "sfx_cerebrate_call" : "sfx_xeno_ravager_roar", -6.5f, 0.35f, 0.06f);
                             PlayVoiceId(isCmdrPromo ? "hivemind_tier_up"
-                                : (isCompanyFormed ? PickVoice("cerebrate_select", "cerebrate_select_1") : "hivemind_evo_done"), -0.8f);
+                                : (isCompanyFormed ? PickVoice("cerebrate_select", "cerebrate_select_1") : "hivemind_evo_done"), -0.8f, priority: 1);
                         }
                         else
                         {
                             PlayThrottled("sfx_promote", -5f, 0.30f, 0.03f);
-                            if (ev.Faction == LocalFaction)
-                                PlayVoiceId(ev.Text.Contains("Commander") || ev.Text.Contains("Cmdr") ? "officer_ready_cmdr" : "officer_ready_lt", -1f);
+                            PlayVoiceId(ev.Text.Contains("Commander") || ev.Text.Contains("Cmdr") ? "officer_ready_cmdr" : "officer_ready_lt", -1f, priority: 1);
                         }
                         break;
                     case SimEventKind.OrderIssued:
@@ -1149,7 +1156,11 @@ namespace ForsakenLords.Audio
                         if (ev.Text.StartsWith("BOSS SLAIN!", StringComparison.Ordinal))
                         {
                             PlayThrottled("sfx_stinger_boss_slain", -3.0f, 2.0f, 0.02f);
-                            PlayVoiceId(_xenoMode ? "hivemind_boss_slain" : "herald_boss_slain", -0.5f);
+                            if (_clock - _lastBossSlainVoiceTime >= 2.5f)
+                            {
+                                _lastBossSlainVoiceTime = _clock;
+                                PlayVoiceId(_xenoMode ? "hivemind_boss_slain" : "herald_boss_slain", -0.5f, priority: 2);
+                            }
                         }
                         else if (ev.Text.StartsWith("BONUS COMPLETE:", StringComparison.Ordinal))
                         {
@@ -1159,7 +1170,7 @@ namespace ForsakenLords.Audio
                         else if (ev.Text.StartsWith("DAWN RELIEF:", StringComparison.Ordinal) || ev.Text.StartsWith("APEX RELIEF:", StringComparison.Ordinal))
                         {
                             PlayThrottled(_xenoMode ? "sfx_cerebrate_call" : "sfx_commander_horn", -4.0f, 0.5f, 0.03f);
-                            PlayVoiceId(_xenoMode ? "hivemind_tier_up" : "officer_cast_banner", -0.5f);
+                            PlayVoiceId(_xenoMode ? "hivemind_tier_up" : "officer_cast_banner", -0.5f, priority: 2);
                         }
                         else if (ev.Faction == LocalFaction && _xenoMode)
                         {
@@ -1172,17 +1183,20 @@ namespace ForsakenLords.Audio
                             PlayThrottled("sfx_cerebrate_call", -5.0f, 0.45f, 0.05f);
                             PlayThrottled("sfx_xeno_ravager_roar", -6.0f, 0.45f, 0.06f);
                         }
-                        else
+                        else if (ev.Faction != LocalFaction && ev.Text.Contains("DREADLORD"))
                         {
                             PlayThrottled("sfx_hero_ascend", -4f, 0.40f, 0.03f);
-                            if (ev.Faction != LocalFaction && ev.Text.Contains("DREADLORD")) PlayDreadlordTaunt();
-                            else if (ev.Faction == LocalFaction)
+                            PlayDreadlordTaunt();
+                        }
+                        else if (ev.Faction == LocalFaction)
+                        {
+                            PlayThrottled("sfx_hero_ascend", -4f, 0.40f, 0.03f);
                             {
                                 string hv = ev.Text.Contains("Archmage") ? "hero_archmage_ready"
                                     : ev.Text.Contains("Shadowstalker") ? "hero_shadowstalker_ready"
                                     : ev.Text.Contains("Warlord") ? "hero_warlord_ready"
                                     : "";
-                                if (!string.IsNullOrEmpty(hv) && HasVoiceClip(hv)) PlayVoiceId(hv, -0.5f);
+                                if (!string.IsNullOrEmpty(hv) && HasVoiceClip(hv)) PlayVoiceId(hv, -0.5f, priority: 1);
                                 else PlayHeraldVoice("hero_ascended");
                             }
                         }
@@ -1256,7 +1270,7 @@ namespace ForsakenLords.Audio
                                 if (ev.Text.Contains("TECTONIC_GORE"))
                                     PlayVoiceId(PickVoice("leviathan_attack", "leviathan_attack_1"), -0.4f);
                                 else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA") || ev.Text.Contains("CREEP_NODE"))
-                                    PlayVoiceId(PickVoice("broodqueen_select", "broodqueen_select_0"), -0.6f);
+                                    PlayVoiceId(PickVoice("broodqueen_select", "broodqueen_select_1"), -0.6f);
                                 else if (ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")
                                     || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD")
                                     || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL")
@@ -1331,22 +1345,22 @@ namespace ForsakenLords.Audio
                         PlayThrottled(_xenoMode ? "sfx_hivemind_pulse" : "sfx_order_move", _xenoMode ? -11f : -8f, 0.15f, 0.05f);
                         break;
                     case SimEventKind.CommanderOrder:
-                        if (_xenoMode && ev.Faction == LocalFaction)
+                        if (ev.Faction != LocalFaction) break;
+                        if (_xenoMode)
                         {
                             PlayThrottled("sfx_cerebrate_call", -5.0f, 0.30f, 0.04f);
                             if (ev.Text.Contains("Promoted"))
-                                PlayVoiceId("hivemind_tier_up", -0.6f);
+                                PlayVoiceId("hivemind_tier_up", -0.6f, priority: 1);
                             else if (ev.Text.Contains("Assault"))
-                                PlayVoiceId("cerebrate_cast_swarm", -0.8f);
+                                PlayVoiceId("cerebrate_cast_swarm", -0.8f, priority: 1);
                             else
-                                PlayVoiceId(PickVoice("cerebrate_attack", "cerebrate_attack"), -0.8f);
+                                PlayVoiceId(PickVoice("cerebrate_attack", "cerebrate_attack"), -0.8f, priority: 1);
                         }
                         else
                         {
                             PlayThrottled("sfx_commander_directive", -6f, 0.30f, 0.03f);
-                            if (ev.Faction == LocalFaction)
-                                PlayVoiceId(ev.Text.Contains("Promoted") ? "officer_ready_cmdr"
-                                    : (ev.Text.Contains("Assault") ? "officer_order_assault" : "officer_order_hunt"), -1f);
+                            PlayVoiceId(ev.Text.Contains("Promoted") ? "officer_ready_cmdr"
+                                : (ev.Text.Contains("Assault") ? "officer_order_assault" : "officer_order_hunt"), -1f, priority: 1);
                         }
                         break;
                     case SimEventKind.UnderAttack:
@@ -1407,12 +1421,16 @@ namespace ForsakenLords.Audio
                                 if (SimulationWorld.IsNeutralBoss(diedType))
                                 {
                                     PlayThrottled("sfx_stinger_boss_slain", -3.0f, 2.0f, 0.02f);
-                                    PlayVoiceId(_xenoMode ? "hivemind_boss_slain" : "herald_boss_slain", -0.5f);
+                                    if (_clock - _lastBossSlainVoiceTime >= 2.5f)
+                                    {
+                                        _lastBossSlainVoiceTime = _clock;
+                                        PlayVoiceId(_xenoMode ? "hivemind_boss_slain" : "herald_boss_slain", -0.5f, priority: 2);
+                                    }
                                 }
                                 else if (diedLin != HeroLineage.None && ev.Faction == LocalFaction)
                                 {
                                     PlayThrottled("sfx_stinger_hero_fallen", -3.5f, 3.0f, 0.02f);
-                                    PlayVoiceId(_xenoMode ? "hivemind_hero_fallen" : "herald_hero_fallen", -0.5f);
+                                    PlayVoiceId(_xenoMode ? "hivemind_hero_fallen" : "herald_hero_fallen", -0.5f, priority: 2);
                                 }
                             }
                         }
@@ -1725,13 +1743,24 @@ namespace ForsakenLords.Audio
                 _lastPopFullTime = _clock;
                 if (_xenoMode) PlayThrottled("sfx_hivemind_need_brood", -6.0f, 3.0f, 0.03f);
             }
+            int prio = lineId is "keep_attack" or "hero_danger" or "hero_fallen" or "boss_slain" or "victory" or "defeat" or "survival_boss" ? 2 : 1;
+            if (lineId == "base_attack")
+            {
+                string altKey = _xenoMode ? "hivemind_under_attack" : "herald_under_attack";
+                string mainKey = _xenoMode ? "hivemind_base_attack" : "herald_base_attack";
+                int idx = _voiceCycleIndex.TryGetValue("base_attack_alt", out int c) ? c : 0;
+                _voiceCycleIndex["base_attack_alt"] = (idx + 1) & 1;
+                string pick = (idx == 1 && HasVoiceClip(altKey)) ? altKey : mainKey;
+                if (HasVoiceClip(pick)) PlayVoiceId(pick, -0.5f, priority: prio);
+                return;
+            }
             if (_xenoMode)
             {
                 string hiveId = lineId == "upgrade_done" ? "hivemind_evo_done" : $"hivemind_{lineId}";
-                if (HasVoiceClip(hiveId)) { PlayVoiceId(hiveId, -0.5f); return; }
+                if (HasVoiceClip(hiveId)) { PlayVoiceId(hiveId, -0.5f, priority: prio); return; }
                 return;
             }
-            PlayVoiceId($"herald_{lineId}", -0.5f);
+            PlayVoiceId($"herald_{lineId}", -0.5f, priority: prio);
         }
 
         public void PlayLoreVoice(string voiceId)
@@ -1891,9 +1920,19 @@ namespace ForsakenLords.Audio
             }
         }
 
+        public void ResetMatchAudio()
+        {
+            StopVoice();
+            _combatHeat = 0f;
+            _musicTrackAge = 0f;
+            _lastBossSlainVoiceTime = -10f;
+        }
+
         public void StopVoice()
         {
             _webVoiceDuckTimer = 0f;
+            _activeVoicePriority = 0;
+            _activeVoiceUntilClock = 0f;
             if (IsWeb)
             {
                 JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopVoice&&window.__flWebAudio.stopVoice();");
@@ -1941,27 +1980,38 @@ namespace ForsakenLords.Audio
                 || clipId.StartsWith("windstrider_", StringComparison.Ordinal);
         }
 
-        private void PlayVoiceId(string id, float volumeDb, bool isNarration = false)
+        private void PlayVoiceId(string id, float volumeDb, bool isNarration = false, int priority = 0)
         {
             if (RecordVoiceAudit && !string.IsNullOrEmpty(id))
                 VoiceAuditLog.Add((LocalRaceIsXeno, id, isNarration ? "narration" : "sfx_voice"));
             if (SfxMuted || _suspended || _sfxVolume <= 0.001f || _voiceVolume <= 0.001f || string.IsNullOrEmpty(id)) return;
+            int effPrio = isNarration ? Math.Max(3, priority) : priority;
+            if (!isNarration && effPrio < _activeVoicePriority && _clock < _activeVoiceUntilClock)
+            {
+                bool stillPlaying = IsWeb ? _webVoiceDuckTimer > 0.1f : ((_voicePlayer != null && _voicePlayer.Playing) || (_narrationPlayer != null && _narrationPlayer.Playing));
+                if (stillPlaying) return; // Never let low-priority unit click cut off urgent alerts, Hero Fallen, Boss Slain, or Narration!
+            }
             _lastVoiceTime = _clock;
+            float durSec = GetVoiceDurationSec(id);
+            _activeVoicePriority = effPrio;
+            _activeVoiceUntilClock = _clock + (durSec > 0.1f ? durSec : (isNarration ? 8.0f : (effPrio >= 2 ? 3.2f : 1.8f)));
             float effVol = Math.Clamp(_sfxVolume * _voiceVolume, 0.001f, 1.5f);
             if (IsWeb)
             {
                 bool longNarration = isNarration || id.StartsWith("cine_", StringComparison.Ordinal) || id.StartsWith("lore_", StringComparison.Ordinal);
-                float estDur = GetVoiceDurationSec(id);
-                _webVoiceDuckTimer = MathF.Max(longNarration ? 9.5f : 3.2f, estDur > 0.1f ? estDur + 1.0f : 0f);
+                _webVoiceDuckTimer = MathF.Max(longNarration ? 9.5f : 3.2f, durSec > 0.1f ? durSec + 1.0f : 0f);
                 _webVoiceStartGrace = 1.6f; // Allow async MP3 fetch/decode before shrinking duck timer
                 float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * effVol, 0.05f, 1.35f);
                 string g = gain.ToString("F3", CultureInfo.InvariantCulture);
                 string narrFlag = longNarration ? "true" : "false";
+                if (isNarration) JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopVoice&&window.__flWebAudio.stopVoice();");
                 JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playVoice('{id}',{g},{narrFlag});");
                 return;
             }
             var player = isNarration ? (_narrationPlayer ?? _voicePlayer) : _voicePlayer;
             if (player == null || !_voiceClips.TryGetValue(id, out var clip)) return;
+            if (isNarration && _voicePlayer != null && _voicePlayer != player && _voicePlayer.Playing)
+                _voicePlayer.Stop(); // Never let campaign epilogue/lore narration collide with herald_victory/hivemind_victory!
             player.Stop();
             player.Stream = clip;
             player.VolumeDb = volumeDb + Mathf.LinearToDb(effVol);

@@ -511,6 +511,7 @@ namespace ForsakenLords.Tests
             Run("v1.65.0 Wave-39B: Worker walk/build pose fix, 4-tier distinct Hero auras on all Heroes, shader double-inversion fix, Hybrid slash & flyer hover, Unshaded Night VFX, Caldera roads/Night lava/SunkenCitadel & Dreadlord corpse", TestV165Wave39BVisualCraftHeroAurasShadersWeatherAndZeroGc);
             Run("v1.65.0 Wave-40A: Worker fallback stability & reachable-only resources, A* congestion/LOS, tangential separation, melee surround & Siege Hold, Dojo ManualGuardPos/64px entry & river-safe group formation", TestV165Wave40APathingMeleeSurroundDojoAndWorkerGathering);
             Run("v1.65.0 Wave-40B: Xeno name purity (Elder Synapse/Hive Marshal), Counter-Intel/LoreCatalog parity, Quick Menu/Dock parity (Ballista/EvoChamber/Rally/live tooltips), mounted promotion & responsive Codex", TestV165Wave40BUiCodexTooltipsQuickMenuAndNamePurity);
+            Run("v1.66.0 Wave-41A: Voice priority arbitration & victory narration preemption, verbatim Lore/Xeno subtitles, Fog-gated Boss music, Web 0% music deadzone & Fog-safe enemy SFX", TestV166Wave41AAudioPrioritySubtitlesMusicAndWebParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5532,7 +5533,7 @@ namespace ForsakenLords.Tests
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
             Assert(hud.Contains("private void PositionSubtitleAboveDocks()")
                 && hud.Contains("dockTop - 10f")
-                && hud.Contains("Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 16f, 34f, 116f)")
+                && hud.Contains("Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 16f, 34f, 168f)")
                 && !hud.Contains("MathF.Max(34f, _subtitlePanel.Size.Y)")
                 && main.Contains("if (bld.Faction != _localFaction)")
                 && main.Contains("_world.PlaceBuilding(_localFaction, bt, origin"),
@@ -10160,11 +10161,11 @@ namespace ForsakenLords.Tests
                 "Main.cs must sync _audio.LocalRaceIsXeno on match start and every frame.");
 
             // 2. Promoted, CommanderOrder, HeroAscended & HeroAbilityCast must branch on _xenoMode and never leak human officer/hero/dreadlord clips
-            Assert(aud.Contains("else if (_xenoMode && ev.Faction == LocalFaction)")
+            Assert(aud.Contains("else if (ev.Faction != LocalFaction)")
+                && aud.Contains("else if (_xenoMode)")
                 && aud.Contains("PlayVoiceId(isCmdrPromo ? \"hivemind_tier_up\""),
                 "SimEventKind.Promoted must play alien Hive Mind/Cerebrate voices when LocalRaceIsXeno is true.");
-            Assert(aud.Contains("case SimEventKind.CommanderOrder:") && aud.Contains("if (ev.Text.Contains(\"Promoted\"))\n                                PlayVoiceId(\"hivemind_tier_up\"".Replace("\n", "\r\n"))
-                || (aud.Contains("case SimEventKind.CommanderOrder:") && aud.Contains("PlayVoiceId(\"hivemind_tier_up\", -0.6f);")),
+            Assert(aud.Contains("case SimEventKind.CommanderOrder:") && aud.Contains("PlayVoiceId(\"hivemind_tier_up\", -0.6f, priority: 1);"),
                 "SimEventKind.CommanderOrder must play alien voices (never officer_order_*) when LocalRaceIsXeno is true.");
             Assert(aud.Contains("bool isEnemyXenoCast = ev.Text.Contains(\"CHITIN_SLAM\")"),
                 "Enemy Xeno Hero casts must route to Cerebrate alien voices instead of human Dreadlord Kael.");
@@ -11741,6 +11742,46 @@ namespace ForsakenLords.Tests
                 && hud.Contains("landscapeCrownTrainDrawer ? -192 : -180")
                 && hud.Contains("Click or press [.] to cycle idle workers"),
                 "Xeno Tech Tree DAG, responsive Portrait Codex, landscape TRAIN drawer height & Idle worker tooltip must be wired.");
+        }
+
+        private static void TestV166Wave41AAudioPrioritySubtitlesMusicAndWebParity()
+        {
+            string root = FindRepoRoot()!;
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            // 1. Voice priority arbitration, Boss-slain cooldown dedup, narration preempts SFX voice & ResetMatchAudio
+            Assert(aud.Contains("if (!isNarration && effPrio < _activeVoicePriority && _clock < _activeVoiceUntilClock)")
+                && aud.Contains("if (isNarration && _voicePlayer != null && _voicePlayer != player && _voicePlayer.Playing)")
+                && aud.Contains("public void ResetMatchAudio()")
+                && aud.Contains("if (_clock - _lastBossSlainVoiceTime >= 2.5f)"),
+                "RtsAudioEngine must arbitrate voice priority, deduplicate boss_slain, stop SFX voice on narration, and reset audio per match.");
+
+            // 2. WebAssembly 0% music volume deadzone fix & Fog-safe enemy promotion/directive/hero SFX
+            Assert(aud.Contains("bool zeroCrossing = (gain <= 0.001f) != (_lastWebMusicGain <= 0.001f);")
+                && aud.Contains("MathF.Abs(gain - _lastWebMusicGain) > 0.003f")
+                && aud.Contains("else if (ev.Faction != LocalFaction)")
+                && (aud.Contains("case SimEventKind.CommanderOrder:\r\n                        if (ev.Faction != LocalFaction) break;") || aud.Contains("case SimEventKind.CommanderOrder:\n                        if (ev.Faction != LocalFaction) break;")),
+                "RtsAudioEngine must fix Web 0% music deadzone and block enemy promotion/directive SFX across Fog of War.");
+
+            // 3. Brood Queen cast voice fix + broodqueen_select_1 + under_attack pool
+            Assert(!aud.Contains("broodqueen_select_0")
+                && aud.Contains("broodqueen_select_1")
+                && aud.Contains("herald_under_attack")
+                && main.Contains("if (u.Spec.IsXeno) return;"),
+                "Xeno Brood Queen casts must not bark human/attack lines, use broodqueen_select_1, and wire under_attack pool.");
+
+            // 4. Verbatim Lore/Xeno subtitles, Boss music Fog+distance+LocalFaction guard, and modal narration cleanup
+            Assert(main.Contains("\"hivemind_victory\" => \"Victory. All biomass belongs to the Swarm.\"")
+                && main.Contains("Three centuries the Iron Crown stood unbroken, bound by the six Sunforged Relics.")
+                && main.Contains("HIVE MIND: Fresh prey approaches the hive. Consume them.")
+                && main.Contains("if (!bu.IsAlive || bu.Faction == _localFaction || bu.Faction == FactionId.Neutral) continue;")
+                && main.Contains("_world.Map.GetFog(bt.X, bt.Y) != FogState.Visible")
+                && main.Contains("_hud.OnStopLoreVoice += () => { _audio.StopVoice(); _hud.ClearSubtitle(); };")
+                && hud.Contains("public event Action? OnStopLoreVoice;")
+                && hud.Contains("Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 16f, 34f, 168f)"),
+                "Main & RtsHud must sync verbatim lore/Xeno subtitles, scope Boss music to visible engaged hostiles, and stop narration on modal close.");
         }
     }
 }

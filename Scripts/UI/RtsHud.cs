@@ -521,6 +521,7 @@ namespace ForsakenLords.UI
         public event Action<SurvivalBlessingKind>? OnPickSurvivalBlessing;
         public event Action? OnStartTutorial;
         public event Action<string>? OnPlayLoreVoice;
+        public event Action? OnStopLoreVoice;
         public event Action<bool>? OnOpenSaveLoad;
         public event Action<int>? OnSaveSlot;
         public event Action<int>? OnLoadSlot;
@@ -3979,6 +3980,7 @@ namespace ForsakenLords.UI
 
         public void CloseLoreCodex()
         {
+            OnStopLoreVoice?.Invoke();
             if (_loreCodexModal != null) CloseTopModal(_loreCodexModal);
         }
 
@@ -10853,7 +10855,7 @@ namespace ForsakenLords.UI
                 dockTop = MathF.Min(dockTop, _contextPanel.Position.Y);
             if (_cutsceneOverlay != null && _cutsceneOverlay.Visible && _cineBotPanel != null && _cineBotPanel.Size.Y > 4f)
                 dockTop = MathF.Min(dockTop, _cineBotPanel.Position.Y);
-            float subH = Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 16f, 34f, 116f);
+            float subH = Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 16f, 34f, 168f);
             float bot = dockTop >= vpH - 4f ? (vpH - 24f) : (dockTop - 10f);
             float targetOffBot = bot - vpH;
             float targetOffTop = targetOffBot - subH;
@@ -11116,10 +11118,10 @@ namespace ForsakenLords.UI
             var bRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; bRow.AddThemeConstantOverride("h_separation", 12); bRow.AddThemeConstantOverride("v_separation", 6);
             var bGo = MakeButton("LAUNCH MISSION", new Color(0.86f, 0.62f, 0.22f), 44, 15);
             bGo.CustomMinimumSize = new Vector2(182, 44);
-            bGo.Pressed += () => { CloseTopModal(_briefingModal); OnStartCampaignMission?.Invoke(_pendingMissionId); };
+            bGo.Pressed += () => { OnStopLoreVoice?.Invoke(); CloseTopModal(_briefingModal); OnStartCampaignMission?.Invoke(_pendingMissionId); };
             var bBack = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 44, 14);
             bBack.CustomMinimumSize = new Vector2(114, 44);
-            bBack.Pressed += () => { OpenTopModal(_campaignModal, preservePauseReturn: false); };
+            bBack.Pressed += () => { OnStopLoreVoice?.Invoke(); OpenTopModal(_campaignModal, preservePauseReturn: false); };
             bRow.AddChild(bGo); bRow.AddChild(bBack); bRootBox.AddChild(bRow);
 
             // LAN / Direct-IP Multiplayer Modal

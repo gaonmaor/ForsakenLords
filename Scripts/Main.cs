@@ -1444,6 +1444,7 @@ namespace ForsakenLords
             _hud.OnStartSurvival += StartSurvivalMatch;
             _hud.OnStartTutorial += StartTutorialMatch;
             _hud.OnPlayLoreVoice += id => { _audio.PlayLoreVoice(id); ShowLoreSubtitleIfEnabled(id); };
+            _hud.OnStopLoreVoice += () => { _audio.StopVoice(); _hud.ClearSubtitle(); };
             _hud.OnOpenSaveLoad += allowSave =>
             {
                 bool canSave = allowSave && _inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch && _world != null && _world.Status == MatchStatus.Playing;
@@ -2135,7 +2136,7 @@ namespace ForsakenLords
                 _localFaction = FactionId.Player; _renderer.LocalFaction = FactionId.Player; _hud.LocalFaction = FactionId.Player; _audio.LocalFaction = FactionId.Player;
                 _hud.SetReplayFogModeLabel(0);
                 _hud.SetReplayMode(false); _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
-                CancelPendingModes(); _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
+                CancelPendingModes(); _audio.ResetMatchAudio(); _hud.ClearSubtitle(); _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
             };
             _hud.OnReplayIntro += () =>
             {
@@ -3204,7 +3205,7 @@ namespace ForsakenLords
             if (pRace == RaceId.XenoHive)
             {
                 _audio.PlayHeraldVoice("survival_wave");
-                if (_profile.Data.SubtitlesEnabled) _hud.ShowSubtitle("OVERMIND: Defend the Overhive! Endless hosts converge on the brood.", 6.5f);
+                if (_profile.Data.SubtitlesEnabled) _hud.ShowSubtitle("HIVE MIND: Fresh prey approaches the hive. Consume them.", 6.5f);
             }
             else
             {
@@ -3455,6 +3456,8 @@ namespace ForsakenLords
             _hud.LocalFaction = _localFaction;
             _audio.LocalFaction = _localFaction;
             _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
+            _audio.ResetMatchAudio();
+            _hud.ClearSubtitle();
             _renderer.IsTitleDiorama = false;
             SyncProfileCosmeticsAndVisuals();
             _renderer.BindWorld(_world);
@@ -3504,6 +3507,8 @@ namespace ForsakenLords
             _hud.LocalFaction = _localFaction;
             _audio.LocalFaction = _localFaction;
             _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
+            _audio.ResetMatchAudio();
+            _hud.ClearSubtitle();
             _renderer.IsTitleDiorama = false;
             SyncProfileCosmeticsAndVisuals();
             _renderer.BindWorld(_world);
@@ -3665,6 +3670,8 @@ namespace ForsakenLords
             _hud.LocalFaction = _localFaction;
             _audio.LocalFaction = _localFaction;
             _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
+            _audio.ResetMatchAudio();
+            _hud.ClearSubtitle();
             _renderer.IsTitleDiorama = false;
             SyncProfileCosmeticsAndVisuals();
             _renderer.BindWorld(_world);
@@ -3709,10 +3716,15 @@ namespace ForsakenLords
                 if (_world.IsSurvivalMode && _world.SurvivalWave > 0 && _world.SurvivalWave % 5 == 0) bossActive = true;
                 else if (_audio.CombatHeat > 0.25f)
                 {
+                    Vec2 camWorld = new(_camera.Position.X, _camera.Position.Y);
                     for (int bi = 0; bi < _world.Units.Count; bi++)
                     {
                         var bu = _world.Units[bi];
-                        if (bu.IsAlive && bu.Faction == FactionId.Enemy && (bu.IsHero || bu.Type == UnitType.HiveLeviathan))
+                        if (!bu.IsAlive || bu.Faction == _localFaction || bu.Faction == FactionId.Neutral) continue;
+                        if (!(bu.IsHero || bu.Type == UnitType.HiveLeviathan)) continue;
+                        Int2 bt = _world.Map.WorldToTile(bu.Position);
+                        if (_world.Map.GetFog(bt.X, bt.Y) != FogState.Visible) continue;
+                        if (bu.State == UnitState.Combat || Vec2.DistanceSquared(bu.Position, camWorld) <= 950f * 950f)
                         { bossActive = true; break; }
                     }
                 }
@@ -5593,12 +5605,13 @@ namespace ForsakenLords
             if (!_profile.Data.SubtitlesEnabled || string.IsNullOrEmpty(voiceId)) return;
             string? text = voiceId switch
             {
-                "lore_survival_chronicle" => "Hold the Keep! Endless waves gather beyond the frontier.",
-                "lore_victory_chronicler" => "Victory is won — songs of your triumph shall echo across the realm.",
-                "lore_chronicle_intro" => "Long ago, the Iron Crown stood unbroken against the void.",
-                "lore_iron_crown_prologue" => "When the High King vanished atop the Obsidian Caldera, the Five Houses splintered into war.",
-                "lore_xeno_hive_prologue" => "Drawn by the psychic resonance of ancient Relics, the living Overhive awakens in Valenreach.",
-                "lore_caldera_finale" => "Beneath the Obsidian Caldera, crown and hive clash for dominion.",
+                "lore_survival_chronicle" => "The outer garrisons have fallen. Endless waves converge on the last bastion. Hold the line, claim the sacred shrines, and endure the storm!",
+                "lore_victory_chronicler" => "Another chapter is carved in iron and flame. The chronicle of the Forsaken Lords marches on.",
+                "hivemind_victory" => "Victory. All biomass belongs to the Swarm.",
+                "lore_chronicle_intro" => "Three centuries the Iron Crown stood unbroken, bound by the six Sunforged Relics. Then the high throne shattered, lords turned on lords, and a living violet star tore open the sky. Now medieval steel and dragonfire face the creeping Xeno Hive.",
+                "lore_iron_crown_prologue" => "The realm bleeds from civil war, and now alien spires erupt from Crown Basin. Rally the peasants, forge our blades, and reclaim the Shattered Crown before darkness takes Valenreach!",
+                "lore_xeno_hive_prologue" => "We have crossed the cold void to claim the star-beacons of this world. Spread the living creep. Assimilate their keeps. Their steel shall feed the Overhive.",
+                "lore_caldera_finale" => "Ash chokes the Obsidian Caldera. Above the magma rim, every blade, dragon, and brood-beast gathers for the final reckoning of Valenreach.",
                 _ => null
             };
             if (text != null)
@@ -5615,6 +5628,7 @@ namespace ForsakenLords
 
         private void PlaySpecialVoice(UnitEntity u, int slot)
         {
+            if (u.Spec.IsXeno) return; // ConsumeSimEvents plays bespoke Xeno ability voices (never bark attack lines during Transfuse/Inject Larva!)
             string act = slot == 1
                 ? (u.IsCommander ? "warcry" : u.Type switch
                 {
