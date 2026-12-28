@@ -704,6 +704,7 @@ namespace ForsakenLords.UI
         private Button? _editorUndoBtn;
         private Button? _editorRedoBtn;
         public bool IsHudButtonHoldCharging => _hudHoldBtn != null && !_hudHoldTriggered && _hudHoldTimer >= 0.08f;
+        public bool IsCampaignBriefingVisible => _briefingModal != null && _briefingModal.Visible;
         private Label? _contextHpChipLbl;
         private bool _touchScrollActive;
         private int _touchScrollFinger = -1;
@@ -9233,7 +9234,7 @@ namespace ForsakenLords.UI
             _drawerTabStacks.Add((xEliteVBox, 3, 6));
             var xStatusPanel = new PanelContainer();
             xStatusPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.12f, 0.94f), new Color(0.72f, 0.38f, 0.92f, 0.80f), 1, 8, 5));
-            _xenoHiveStatusLbl = new Label { Text = "Hatchery  •  Larva: 2/3  •  Bio-Creep: +18% Spd, +2 HP/s", HorizontalAlignment = HorizontalAlignment.Center, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+            _xenoHiveStatusLbl = new Label { Text = "Overhive  •  Larva: 2/3  •  Bio-Creep: +18% Spd, +2 HP/s", HorizontalAlignment = HorizontalAlignment.Center, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
             _xenoHiveStatusLbl.AddThemeFontOverride("font", _fontBold);
             _xenoHiveStatusLbl.AddThemeFontSizeOverride("font_size", 11);
             _xenoHiveStatusLbl.AddThemeColorOverride("font_color", new Color(0.82f, 0.98f, 0.56f));
@@ -11924,7 +11925,7 @@ namespace ForsakenLords.UI
 
                 var keysCard = new PanelContainer();
                 keysCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.95f), new Color(0.62f, 0.72f, 0.88f, 0.48f), 1, 12, 8));
-                var kl = new Label { Text = "QUICK SHORTCUTS:  [WASD] Pan   [M] Move   [V] A-Move   [L] Patrol   [F8] Hold   [Backspace] Stop   [R] Rally   [Shift+RClick] Queue   [O] Form   [1–4 / Ctrl+1–4 / Shift+1–4] Groups   [Tab] Subgroup   [Q/E] Skill/Ult   [C/N] Items   [F1–F3] Heroes   [F6] Army   [, / F7] Idle Army   [.] Idle Worker   [/] Prod   [I] Wounded   [B] Burrow/Build   [H] Keep   [Space] Alert   [K] Ping   [F5/F9] Save/Load   [Alt+B/R/M] Militia/Repair/Mute", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                var kl = new Label { Text = "QUICK SHORTCUTS:  [WASD] Pan  [+/-] Zoom  [M] Move  [V] A-Move  [L] Patrol  [F8] Hold  [Backspace] Stop  [R] Rally  [Shift+RClick] Queue  [O] Form  [1–4 / Ctrl+1–4 / Shift+1–4] Groups  [5/0] Cmdr  [Tab / Shift+Tab] Subgroup  [Q/E] Skill/Ult  [C/N] Items  [F1–F3] Heroes  [F6] Army  [, / F7] Idle Army  [.] Idle Worker  [P] Worker  [/] Prod  [I] Wounded  [B] Burrow/Build  [Alt+C] Creep  [Z] Zones  [T/Y/U/J] Tabs  [H] Keep  [Space] Alert  [K] Ping  [F4] LAN Ping  [Enter] Chat  [[ / ]] Speed  [F5/F9] Save/Load  [Alt+B/R/M] Militia/Repair/Mute  [`] Pause  [Ctrl+Z/Y] Editor Undo/Redo", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 11); kl.AddThemeColorOverride("font_color", new Color(0.94f, 0.86f, 0.56f));
                 keysCard.AddChild(kl);
                 _loreContentBox.AddChild(keysCard);
@@ -12185,7 +12186,7 @@ namespace ForsakenLords.UI
                 (string name, string desc, Color sc)[] shrines =
                 {
                     ("Healing Fountain", "Gentle silver spring restoring +9 HP/s to any friendly or rival unit standing inside its ring.", new Color(0.32f, 0.86f, 1f)),
-                    ("Wayfarer Merchant", "Sells 3 wares: Healing Salve & Town Portal (carried consumables, [C]/[N]) plus Orb of Venom (poison splash).", new Color(1f, 0.82f, 0.30f)),
+                    ("Wayfarer Merchant", "Sells 3 wares: Healing Salve & Town Portal (carried consumables, [C]/[N]) plus Orb of Venom (poison splash). Also hires Mercenaries (Sellsword, Outrider, Powder Sapper; restocks every 90s).", new Color(1f, 0.82f, 0.30f)),
                     ("Shrine of Fury", "Crimson-gold war brazier empowering nearby units with boosted combat fury & ferocious strike cadence.", new Color(1f, 0.40f, 0.20f))
                 };
                 foreach (var (sn, sd, sc) in shrines)
@@ -12683,10 +12684,10 @@ namespace ForsakenLords.UI
             (string head, string body, Color accent)[] sections =
             {
                 ("TOUCH, QUICK MENUS & SMART COMMANDS",
-                 "Use bottom-left CMD to open/hide Unit Commands (auto-selects your army if nothing is selected) and HUD to open/hide Build/Train/Elite/Tech/Duty. Tap any unit/building or double-tap ground to gather, build, enter Dojos, or attack. Long-press any friendly unit, tower, or Keep for its floating Quick Menu. Drag inside menus/codex to touch-scroll.",
+                 "Use bottom-left CMD to open/hide Unit Commands and HUD for Build/Train/Elite/Tech/Duty. Tap any unit/building or double-tap ground to gather, build, enter Dojos, or attack. Hold+Drag on open terrain to box-select troops. Long-press any friendly unit, tower, or Keep for its Quick Menu, or long-press any HUD card for full stats & tooltips. Drag inside menus/codex to touch-scroll.",
                  new Color(0.56f, 0.90f, 0.64f)),
-                ("HOTKEYS, SAVES & LAZY WORKERS",
-                 "WASD/Arrows pan · 1–4 / Ctrl+1–4 / Shift+1–4 Groups · Tab Subgroup · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · , / F7 Idle Army · I Wounded · / Prod · M Move · V A-Move · L Patrol · F8 Hold · Backspace Stop · R Rally · Shift+RClick Queue · O Formation · Q/E Skill/Ult · C/N Items · B Burrow/Build · H Keep · [.] Idle Worker · Space Alert · K Ping · F4 LAN Ping · F5/F9 Save/Load · Alt+B/R/M Militia/Repair/Mute · ` Pause.",
+                ("HOTKEYS, SAVES & MAP EDITOR",
+                 "WASD/Arrows pan · +/- Zoom · 1–4 / Ctrl+1–4 / Shift+1–4 Groups · Tab/Shift+Tab Subgroup · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · , / F7 Idle Army · I Wounded · / Prod · P Train Worker · T/Y/U/J HUD Tabs · M Move · V A-Move · L Patrol · F8 Hold · Backspace Stop · R Rally · Shift+RClick Queue · O Formation · Q/E Skill/Ult · C/N Items · B Burrow/Build · Alt+C Creep · Z Zones · H Keep · [.] Idle Worker · Space Alert · K/F4 Ping · Enter LAN Chat · [ / ] Speed · F5/F9 Save/Load · Alt+B/R/M Militia/Repair/Mute · ` Pause · Map Editor: pinned 3×3 / UNDO [Ctrl+Z] / REDO [Ctrl+Y].",
                  new Color(1f, 0.84f, 0.34f)),
                 ("HEROES, FACTIONS & 16-MISSION STORY",
                  "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore) — combat units show a dimmed 'Need Altar' / 'Need Lair' / 'Need T2+' hint tile until ready. Iron Crown cross-trains at Dojos; Xeno Hive morphs Drones on Bio-Creep with Overhive Larva (2× hatch). Includes LAN PvP & Survival 2.0.",

@@ -1502,7 +1502,7 @@ namespace ForsakenLords.Core
                     gu.ManualGuardPos = gu.Position;
                     if (effDiff == SkirmishDifficulty.Forsaken && spec.Id == 5)
                     {
-                        gu.MaxHp = MathF.Round(gu.MaxHp * 1.50f);
+                        gu.MaxHp = MathF.Round(gu.MaxHp * 1.20f);
                         gu.Hp = gu.MaxHp;
                     }
                 }
@@ -1910,7 +1910,7 @@ namespace ForsakenLords.Core
 
         public string GetTutorialObjectiveText() => TutorialStep switch
         {
-            0 => "STEP 1/5: Move or Attack-Move a unit [Right-Click / Long-press / V]",
+            0 => "STEP 1/5: Move or Attack-Move a unit [Tap ground / R-Click / M / V]",
             1 => "STEP 2/5: Train a Peasant or build a structure",
             2 => "STEP 3/5: Send a Peasant to Barracks/Archery to evolve",
             3 => "STEP 4/5: Select a Watchtower and upgrade it",
@@ -2386,7 +2386,11 @@ namespace ForsakenLords.Core
                     if (u.Id == h.Id || Vec2.DistanceSquared(departPos, u.Position) <= r2)
                     {
                         CancelPendingDojoIfEntering(u);
-                        u.IsBurrowed = false;
+                        if (u.IsBurrowed)
+                        {
+                            u.IsBurrowed = false;
+                            Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, "XENO_UNBURROW"));
+                        }
                         Vec2 rawTp = dest + new Vec2((float)(_rng.NextDouble() - 0.5) * 64f, (float)(_rng.NextDouble() - 0.5) * 64f);
                         if (!u.Spec.IsFlying)
                         {
@@ -4563,13 +4567,17 @@ namespace ForsakenLords.Core
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 190f, "BARRAGE! [ULT]"));
                     return true;
 
-                case HeroLineage.Archmage: // Starfall Tempest (210px AoE + ally heal)
-                    h.HeroUltCooldown = 26f * vigorCdMult;
-                    h.CastAnimTimer = 0.65f;
-                    DamageEnemiesInRadius(h.Faction, h.Position, 210f, 78f * dmgScale * arcaneMult, applySlow: true, attackerUnitId: h.Id);
-                    HealAndBuffAllies(h.Faction, h.Position, 210f, 60f * arcaneMult, 5f);
-                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 210f, "STARFALL! [ULT]"));
-                    return true;
+                case HeroLineage.Archmage: // Starfall Tempest (210px AoE centered on nearest foe + ally heal)
+                    {
+                        var starFoe = FindNearestHostileUnit(h.Faction, h.Position, 210f, h);
+                        Vec2 starPos = starFoe?.Position ?? h.Position;
+                        h.HeroUltCooldown = 26f * vigorCdMult;
+                        h.CastAnimTimer = 0.65f;
+                        DamageEnemiesInRadius(h.Faction, starPos, 210f, 78f * dmgScale * arcaneMult, applySlow: true, attackerUnitId: h.Id);
+                        HealAndBuffAllies(h.Faction, h.Position, 210f, 60f * arcaneMult, 5f);
+                        Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, starPos, h.Faction, 210f, "STARFALL! [ULT]"));
+                        return true;
+                    }
 
                 case HeroLineage.FolkSovereign: // Call the Banner (3 spectral Footmen for 28s)
                     h.HeroUltCooldown = 30f * vigorCdMult;
@@ -4595,13 +4603,17 @@ namespace ForsakenLords.Core
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 160f, "APEX FRENZY! [ULT]"));
                     return true;
 
-                case HeroLineage.VenomMatriarch: // Plague Cloud (200px deadly corrosive AoE + slow)
-                    h.HeroUltCooldown = 25f * vigorCdMult;
-                    h.CastAnimTimer = 0.62f;
-                    DamageEnemiesInRadius(h.Faction, h.Position, 200f, 88f * dmgScale * arcaneMult, applySlow: true, hitsAir: true, attackerUnitId: h.Id);
-                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 200f, "PLAGUE CLOUD! [ULT]"));
-                    Events.Add(new SimEvent(SimEventKind.AttackMagic, h.Position, h.Faction, 2.0f, "BILE_BURST"));
-                    return true;
+                case HeroLineage.VenomMatriarch: // Plague Cloud (200px deadly corrosive AoE + slow centered on nearest foe)
+                    {
+                        var plFoe = FindNearestHostileUnit(h.Faction, h.Position, 210f, h);
+                        Vec2 plPos = plFoe?.Position ?? h.Position;
+                        h.HeroUltCooldown = 25f * vigorCdMult;
+                        h.CastAnimTimer = 0.62f;
+                        DamageEnemiesInRadius(h.Faction, plPos, 200f, 88f * dmgScale * arcaneMult, applySlow: true, hitsAir: true, attackerUnitId: h.Id);
+                        Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, plPos, h.Faction, 200f, "PLAGUE CLOUD! [ULT]"));
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, plPos, h.Faction, 2.0f, "BILE_BURST"));
+                        return true;
+                    }
 
                 case HeroLineage.BroodSovereign: // Brood Surge (7 bouncing Bio-Glaives + ally regen/buff)
                     var bsTargets = FindHostilesInRadius(h.Faction, h.Position, 310f, 7);
@@ -7083,7 +7095,7 @@ namespace ForsakenLords.Core
                 for (int i = 0; i < Units.Count; i++)
                 {
                     var lu = Units[i];
-                    if (!lu.IsAlive || lu.IsHiddenInside || lu.Faction != FactionId.Enemy || lu.Type != UnitType.SporeLurker) continue;
+                    if (!lu.IsAlive || lu.IsHiddenInside || lu.HoldManualPosition || lu.Faction != FactionId.Enemy || lu.Type != UnitType.SporeLurker) continue;
                     float lRange = GetEffectiveUnitRange(lu);
                     float foeR = lu.IsBurrowed ? lRange + 10f : lRange + 35f;
                     float bldR = lu.IsBurrowed ? lRange + 10f : lRange + 20f;
@@ -8459,11 +8471,16 @@ namespace ForsakenLords.Core
             {
                 if (u.Spec.IsSiege)
                 {
-                    var closeThreat = FindNearestHostileUnit(u.Faction, u.Position, 75f, u);
+                    float threatR = !u.Spec.IsRanged ? 135f : 95f;
+                    var closeThreat = FindNearestHostileUnit(u.Faction, u.Position, threatR, u);
                     if (closeThreat == null)
                     {
-                        var amSiegeB = FindNearestHostileBuilding(u.Faction, u.Position, GetEffectiveUnitRange(u) + 70f);
-                        if (amSiegeB != null) { ExecuteCombatAgainstBuilding(u, amSiegeB, dt); return; }
+                        float effSiegeR = GetEffectiveUnitRange(u);
+                        var amSiegeB = FindNearestHostileBuilding(u.Faction, u.Position, effSiegeR + 70f);
+                        if (amSiegeB != null && (DistanceToBuildingFootprint(u.Position, amSiegeB) <= effSiegeR + u.Spec.Radius + (u.Spec.IsRanged ? 48f : 18f)
+                            || amSiegeB.Spec.AttackDamage > 0f || amSiegeB.Type is BuildingType.Keep or BuildingType.Overhive
+                            || (u.Faction == FactionId.Player && ActiveMissionGoalKind == MissionGoalKind.DestroyStructures && amSiegeB.Type == MissionGoalTargetBuilding)))
+                        { ExecuteCombatAgainstBuilding(u, amSiegeB, dt); return; }
                     }
                 }
                 var amHostile = FindNearestHostileUnit(u.Faction, u.Position, MathF.Max(240f, GetEffectiveUnitRange(u) + 24f), u);
@@ -8642,7 +8659,7 @@ namespace ForsakenLords.Core
                         u.BossSpecialCooldown = 9.0f;
                         u.CastAnimTimer = 0.35f;
                         u.Velocity = Vec2.Zero;
-                        Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, "BOSS_TELEGRAPH_WARN"));
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, u.BossTelegraphPos, u.Faction, u.BossTelegraphRadius, "BOSS_TELEGRAPH_WARN"));
                         return;
                     }
                     ExecuteCombatAgainstUnit(u, enemy, dt);
@@ -8689,14 +8706,35 @@ namespace ForsakenLords.Core
             if (u.Faction == FactionId.Enemy && !DisableEnemyAi)
             {
                 if (u.CanHeal && TryHealAlly(u)) return;
+                if (u.HoldManualPosition && u.ManualGuardPos.HasValue)
+                {
+                    Vec2 gp = u.ManualGuardPos.Value;
+                    float guardR = u.IsBurrowed ? (GetEffectiveUnitRange(u) + 18f) : MathF.Max(220f, GetEffectiveUnitRange(u) + 24f);
+                    if (!u.IsBurrowed && Vec2.Distance(u.Position, gp) > 220f)
+                    { u.State = UnitState.Moving; MoveAlongPath(u, gp, dt); return; }
+                    var gFoe = FindNearestHostileUnit(u.Faction, u.IsBurrowed ? u.Position : gp, guardR, u);
+                    if (gFoe != null && (!u.IsBurrowed || Vec2.Distance(u.Position, gFoe.Position) <= GetEffectiveUnitRange(u) + gFoe.Spec.Radius + 12f))
+                    {
+                        if (Difficulty != SkirmishDifficulty.Squire && TryCombatAutoSupportAndSkills(u, gFoe)) return;
+                        ExecuteCombatAgainstUnit(u, gFoe, dt);
+                        return;
+                    }
+                    if (!u.IsBurrowed && Vec2.Distance(u.Position, gp) > 36f)
+                    { u.State = UnitState.Moving; MoveAlongPath(u, gp, dt); }
+                    else { u.State = UnitState.Idle; u.Velocity = Vec2.Zero; }
+                    return;
+                }
                 if (u.Spec.IsSiege)
                 {
-                    var closeThreat = FindNearestHostileUnit(u.Faction, u.Position, 75f, u);
+                    float threatR = !u.Spec.IsRanged ? 135f : 95f;
+                    var closeThreat = FindNearestHostileUnit(u.Faction, u.Position, threatR, u);
                     if (closeThreat != null) { ExecuteCombatAgainstUnit(u, closeThreat, dt); return; }
                     float effSiegeR = GetEffectiveUnitRange(u);
                     float maxSiegeSearch = u.IsBurrowed ? (effSiegeR + u.Spec.Radius + 12f) : (effSiegeR + 160f);
                     var siegeB = FindNearestHostileBuilding(u.Faction, u.Position, maxSiegeSearch);
-                    if (siegeB != null && (!u.IsBurrowed || DistanceToBuildingFootprint(u.Position, siegeB) <= effSiegeR + u.Spec.Radius + 12f))
+                    if (siegeB != null && (!u.IsBurrowed || DistanceToBuildingFootprint(u.Position, siegeB) <= effSiegeR + u.Spec.Radius + 12f)
+                        && (DistanceToBuildingFootprint(u.Position, siegeB) <= effSiegeR + u.Spec.Radius + (u.Spec.IsRanged ? 48f : 18f)
+                            || siegeB.Spec.AttackDamage > 0f || siegeB.Type is BuildingType.Keep or BuildingType.Overhive))
                     { ExecuteCombatAgainstBuilding(u, siegeB, dt); return; }
                 }
                 var tu = FindNearestHostileUnit(u.Faction, u.Position, MathF.Max(280f, GetEffectiveUnitRange(u) + 24f), u);
@@ -8831,7 +8869,17 @@ namespace ForsakenLords.Core
                     if (!cand.IsAlive || cand.IsHiddenInside || !AreHostile(u.Faction, cand.Faction) || !CanAttackUnit(u, cand) || !IsUnitDetected(cand, u.Faction)) continue;
                     float d = Vec2.Distance(u.Position, cand.Position);
                     if (d > effR + cand.Spec.Radius + meleeBonus) continue;
-                    float sc = d - (cand.CanHeal ? 40f : 0f) - (cand.HpRatio < 0.4f ? 20f : 0f);
+                    float sc = d;
+                    if (cand.IsWorker) sc += 120f;
+                    else
+                    {
+                        float estInc = cand.PendingIncomingDamage > 0f ? Math.Max(2f, cand.PendingIncomingDamage - cand.Armor * 0.55f) : 0f;
+                        if (effR > 52f && cand.PendingIncomingDamage > 0f && (cand.Hp + cand.ShieldHp) - estInc <= 0f)
+                            sc += 220f;
+                        else if (cand.HpRatio < 0.4f) sc -= 20f;
+                        if (cand.CanHeal || cand.Type is UnitType.Warlock or UnitType.Cerebrate or UnitType.Spellbow) sc -= 35f;
+                        else if (cand.Spec.IsSiege) sc -= 30f;
+                    }
                     if (sc < bestScore) { bestScore = sc; inRange = cand; }
                 }
                 if (inRange != null)
@@ -8863,13 +8911,17 @@ namespace ForsakenLords.Core
             // Siege Ballistas & Catapults prioritize enemy structures unless threatened up close
             if (u.Spec.IsSiege)
             {
-                var closeThreat = FindNearestHostileUnit(u.Faction, u.Position, 75f, u);
+                float threatR = !u.Spec.IsRanged ? 135f : 95f;
+                var closeThreat = FindNearestHostileUnit(u.Faction, u.Position, threatR, u);
                 if (closeThreat == null)
                 {
                     float effSiegeR = GetEffectiveUnitRange(u);
                     float maxSiegeSearch = u.IsBurrowed ? (effSiegeR + u.Spec.Radius + 12f) : (effSiegeR + 160f);
                     var siegeTarget = FindNearestHostileBuilding(u.Faction, u.Position, maxSiegeSearch);
-                    if (siegeTarget != null && (!u.IsBurrowed || DistanceToBuildingFootprint(u.Position, siegeTarget) <= effSiegeR + u.Spec.Radius + 12f))
+                    if (siegeTarget != null && (!u.IsBurrowed || DistanceToBuildingFootprint(u.Position, siegeTarget) <= effSiegeR + u.Spec.Radius + 12f)
+                        && (DistanceToBuildingFootprint(u.Position, siegeTarget) <= effSiegeR + u.Spec.Radius + (u.Spec.IsRanged ? 48f : 18f)
+                            || siegeTarget.Spec.AttackDamage > 0f || siegeTarget.Type is BuildingType.Keep or BuildingType.Overhive
+                            || (u.Faction == FactionId.Player && ActiveMissionGoalKind == MissionGoalKind.DestroyStructures && siegeTarget.Type == MissionGoalTargetBuilding)))
                     { ExecuteCombatAgainstBuilding(u, siegeTarget, dt); return; }
                 }
             }
@@ -8917,11 +8969,14 @@ namespace ForsakenLords.Core
                 return;
             }
 
-            if (squad != null && (squad.Order == SquadOrderType.AttackTarget || squad.Order == SquadOrderType.HuntArea))
-            {
-                var hb = FindNearestHostileBuilding(u.Faction, u.Position, 340f);
-                if (hb != null) { ExecuteCombatAgainstBuilding(u, hb, dt); return; }
-            }
+            float bldScanR = (squad != null && (squad.Order == SquadOrderType.AttackTarget || squad.Order == SquadOrderType.HuntArea))
+                ? 340f
+                : MathF.Max(260f, GetEffectiveUnitRange(u) + 32f);
+            var nearBld = FindNearestHostileBuilding(u.Faction, u.Position, bldScanR);
+            if (nearBld != null && (squad != null && (squad.Order == SquadOrderType.AttackTarget || squad.Order == SquadOrderType.HuntArea)
+                || nearBld.Spec.AttackDamage > 0f
+                || DistanceToBuildingFootprint(u.Position, nearBld) <= MathF.Max(195f, GetEffectiveUnitRange(u) + 32f)))
+            { ExecuteCombatAgainstBuilding(u, nearBld, dt); return; }
             var nearCreep = FindNearestHostileCreepNode(u.Faction, u.Position, 190f);
             if (nearCreep != null)
             {
@@ -8944,11 +8999,22 @@ namespace ForsakenLords.Core
                 u.FacingAngle = MathF.Atan2(cn.Position.Y - u.Position.Y, cn.Position.X - u.Position.X);
                 if (u.AttackCooldownTimer <= 0f)
                 {
+                    if (u.Type == UnitType.BileBomber)
+                    {
+                        DetonateBileBomber(u, cn.Position, u.AttackDamage, u.Spec.SplashRadius);
+                        cn.Hp = 0f;
+                        Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, cn.Position, cn.Faction, 0f, "Bio-Creep Node"));
+                        UpdateFogOfWar();
+                        return;
+                    }
                     u.AttackCooldownTimer = ComputeEffectiveAttackCooldown(u);
                     u.AttackAnimTimer = 0.24f;
                     float dmg = MathF.Max(4f, u.AttackDamage);
                     cn.Hp -= dmg;
-                    Events.Add(new SimEvent(SimEventKind.Damage, cn.Position, cn.Faction, dmg, "CREEP_HIT"));
+                    if (u.Faction == FactionId.Player) TotalDamageDealt += dmg;
+                    else if (u.Faction == FactionId.Enemy) EnemyTotalDamageDealt += dmg;
+                    Events.Add(new SimEvent(u.Spec.IsRanged ? SimEventKind.AttackRanged : SimEventKind.AttackMelee, cn.Position, u.Faction, u.AttackSwingParity, u.Spec.IsXeno ? "XENO_MELEE" : ""));
+                    Events.Add(new SimEvent(SimEventKind.Damage, cn.Position, u.Faction, dmg, "CREEP_HIT"));
                     if (cn.Hp <= 0f)
                     {
                         Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, cn.Position, cn.Faction, 0f, "Bio-Creep Node"));
@@ -9073,8 +9139,8 @@ namespace ForsakenLords.Core
             bool isRuneblade = u.LtArchetype == LieutenantArchetype.RunebladeMarshal;
             bool isAstral = u.LtArchetype == LieutenantArchetype.AstralRanger;
 
-            // Pure ranged units kite; hybrid Warden, Vanguard Captain, Tri-Master Champion & Hold-Position units hold ground!
-            if (u.Spec.IsRanged && !u.HoldManualPosition && !isTriMaster && !isVanguardHybrid && !isWardenHybrid && dist < 65f && u.AttackCooldownTimer > 0.25f)
+            // Pure ranged non-siege units kite; hybrid Warden, Vanguard Captain, Tri-Master Champion, Siege, Burrowed & Hold-Position units hold ground!
+            if (u.Spec.IsRanged && !u.HoldManualPosition && !u.IsBurrowed && !u.Spec.IsSiege && !isTriMaster && !isVanguardHybrid && !isWardenHybrid && dist < 65f && u.AttackCooldownTimer > 0.25f)
             {
                 Vec2 away = u.Position - target.Position;
                 if (away.LengthSquared() > 1f)
@@ -9334,6 +9400,13 @@ namespace ForsakenLords.Core
             {
                 u.Velocity = Vec2.Zero;
                 u.StuckTimer = 0f; u.StuckRetries = 0; u.LastProgressPos = u.Position;
+                if (u.AutoCastEnabled && u.SpecialSkill1Cooldown <= 0f
+                    && !(u.Faction == FactionId.Enemy && Difficulty == SkirmishDifficulty.Squire)
+                    && u.Type is UnitType.Acolyte or UnitType.Warlock or UnitType.HiveLeviathan
+                    && (u.Type != UnitType.HiveLeviathan || distToEdge <= 120f))
+                {
+                    if (CastUnitSpecial1(u.Id)) return;
+                }
                 if (u.AttackCooldownTimer <= 0f)
                 {
                     u.AttackCooldownTimer = ComputeEffectiveAttackCooldown(u);
@@ -9619,7 +9692,12 @@ namespace ForsakenLords.Core
                 }
             }
             if (applySlow)
+            {
                 target.SlowTimer = Math.Max(target.SlowTimer, 2.8f + GetFaction(attackerFaction).ArcaneUpgradeLevel * 0.8f);
+                var slowAtk = attackerUnitId >= 0 ? GetUnit(attackerUnitId) : null;
+                target.SlowIsAcid = (slowAtk != null && (slowAtk.Spec.IsXeno || slowAtk.HasVenomOrb || slowAtk.HasRelic(RelicKind.VoidSymbioteCore)))
+                    || (slowAtk == null && GetFaction(attackerFaction).Race == RaceId.XenoHive);
+            }
 
             // Lifesteal from Vampiric Fang relic + directional hit-flinch recoil vector
             if (attackerUnitId >= 0)
@@ -9634,20 +9712,25 @@ namespace ForsakenLords.Core
                     if (atk.IsAlive && atk.CampaignHeroId == CampaignHeroId.Kael)
                         atk.Hp = Math.Min(atk.MaxHp, atk.Hp + dmg * 0.15f);
                     if (atk.CampaignHeroId == CampaignHeroId.Vexara)
-                        target.SlowTimer = Math.Max(target.SlowTimer, 2.0f);
+                    { target.SlowTimer = Math.Max(target.SlowTimer, 2.0f); target.SlowIsAcid = true; }
                     if (atk.HasRelic(RelicKind.VoidSymbioteCore))
-                        target.SlowTimer = Math.Max(target.SlowTimer, 2.5f);
+                    { target.SlowTimer = Math.Max(target.SlowTimer, 2.5f); target.SlowIsAcid = true; }
                     if (allowOnHitSplash && !_inOnHitSplash && (atk.HasRelic(RelicKind.RunebladeOfDawn) || atk.HasVenomOrb))
                     {
                         _inOnHitSplash = true;
                         try
                         {
                             if (atk.HasRelic(RelicKind.RunebladeOfDawn))
+                            {
                                 DamageEnemiesInRadius(attackerFaction, target.Position, 54f, baseRawDamage * 0.35f, applySlow: false, hitsAir: false, excludeUnitId: target.Id, attackerUnitId: atk.Id);
+                                Events.Add(new SimEvent(SimEventKind.AttackMagic, target.Position, attackerFaction, 54f, "CLEAVE_HIT"));
+                            }
                             if (atk.HasVenomOrb)
                             {
                                 target.SlowTimer = Math.Max(target.SlowTimer, 3.0f);
+                                target.SlowIsAcid = true;
                                 DamageEnemiesInRadius(attackerFaction, target.Position, 44f, baseRawDamage * 0.35f, applySlow: true, hitsAir: true, excludeUnitId: target.Id, attackerUnitId: atk.Id);
+                                Events.Add(new SimEvent(SimEventKind.AttackMagic, target.Position, attackerFaction, 44f, "ACID_HIT"));
                             }
                         }
                         finally { _inOnHitSplash = false; }
@@ -9855,7 +9938,7 @@ namespace ForsakenLords.Core
             }
             RemoveUnitFromSquad(u);
             Events.Add(new SimEvent(SimEventKind.UnitDied, u.Position, u.Faction, u.Id,
-                string.Create(CultureInfo.InvariantCulture, $"{(int)u.Type}|{(int)u.Rank}|{(int)u.HeroLineage}|{u.FacingAngle:F2}|{(int)u.LtArchetype}")));
+                string.Create(CultureInfo.InvariantCulture, $"{(int)u.Type}|{(int)u.Rank}|{(int)u.HeroLineage}|{u.FacingAngle:F2}|{(int)u.LtArchetype}|{(int)u.Faction}")));
             RefreshPopulation();
         }
 
@@ -10133,7 +10216,7 @@ namespace ForsakenLords.Core
                             {
                                 var ct = chainTargets[ci];
                                 if (tu != null && ct.Id == tu.Id) continue;
-                                ApplyDamageToUnit(ct, p.Amount * 0.65f, p.Faction, applySlow: false, p.ShooterUnitId, allowOnHitSplash: false);
+                                ApplyDamageToUnit(ct, p.Amount * 0.65f, p.Faction, applySlow: p.AppliesSlow, p.ShooterUnitId, allowOnHitSplash: false);
                                 string arcMeta = string.Format(CultureInfo.InvariantCulture, "LIGHTNING|{0:F0}|{1:F0}|{2:F0}|{3:F0}", prevPt.X, prevPt.Y, ct.Position.X, ct.Position.Y);
                                 Events.Add(new SimEvent(SimEventKind.AttackMagic, prevPt, p.Faction, 1.0f, arcMeta));
                                 prevPt = ct.Position;
@@ -10179,7 +10262,7 @@ namespace ForsakenLords.Core
                             {
                                 var bt = bTargets[bi];
                                 if (tu != null && bt.Id == tu.Id) continue;
-                                ApplyDamageToUnit(bt, p.Amount * 0.60f, p.Faction, applySlow: false, p.ShooterUnitId, allowOnHitSplash: false);
+                                ApplyDamageToUnit(bt, p.Amount * 0.60f, p.Faction, applySlow: p.AppliesSlow, p.ShooterUnitId, allowOnHitSplash: false);
                                 string bgMeta = string.Format(CultureInfo.InvariantCulture, "BIOGLAIVE|{0:F0}|{1:F0}|{2:F0}|{3:F0}", prevPt.X, prevPt.Y, bt.Position.X, bt.Position.Y);
                                 Events.Add(new SimEvent(SimEventKind.AttackMagic, prevPt, p.Faction, 0.8f, bgMeta));
                                 prevPt = bt.Position;
@@ -10714,7 +10797,7 @@ namespace ForsakenLords.Core
             }
             if (u.Type == UnitType.Champion && hDist <= 185f)
             {
-                if (u.SpecialSkill2Cooldown <= 0f && u.HpRatio < 0.85f) CastUnitSpecial2(u.Id);
+                if (u.SpecialSkill2Cooldown <= 0f && (u.HpRatio < 0.85f || FindHostilesInRadius(u.Faction, u.Position, 225f, 3).Count >= 3)) CastUnitSpecial2(u.Id);
                 else if (u.SpecialSkill1Cooldown <= 0f && !flying && hDist <= 118f) CastUnitSpecial1(u.Id);
             }
             else if (u.Type == UnitType.Templar && !flying && hDist <= 95f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
@@ -10753,7 +10836,17 @@ namespace ForsakenLords.Core
                     }
                     if (needHeal) castTransfuse = CastUnitSpecial1(u.Id);
                 }
-                if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);
+                if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f)
+                {
+                    bool needLarva = false;
+                    for (int bi = 0; bi < Buildings.Count; bi++)
+                    {
+                        var ov = Buildings[bi];
+                        if (ov.IsAlive && ov.IsConstructed && ov.Faction == u.Faction && ov.Type == BuildingType.Overhive && ov.LarvaCharges <= 2)
+                        { needLarva = true; break; }
+                    }
+                    if (needLarva) CastUnitSpecial2(u.Id);
+                }
             }
             else if (u.Type == UnitType.HiveLeviathan && !flying && hDist <= 118f && u.SpecialSkill1Cooldown <= 0f)
                 CastUnitSpecial1(u.Id);
@@ -11878,7 +11971,7 @@ namespace ForsakenLords.Core
                 for (int i = 0; i < Units.Count; i++)
                 {
                     var lu = Units[i];
-                    if (!lu.IsAlive || lu.IsHiddenInside || lu.Faction != FactionId.Enemy || lu.Type != UnitType.SporeLurker) continue;
+                    if (!lu.IsAlive || lu.IsHiddenInside || lu.HoldManualPosition || lu.Faction != FactionId.Enemy || lu.Type != UnitType.SporeLurker) continue;
                     float effLurkR = GetEffectiveUnitRange(lu);
                     float lurkFoeR = lu.IsBurrowed ? (effLurkR + 12f) : (effLurkR + 35f);
                     float lurkBldR = lu.IsBurrowed ? (effLurkR + 12f) : (effLurkR + 20f);
@@ -11944,7 +12037,7 @@ namespace ForsakenLords.Core
                 for (int i = 0; i < Units.Count && recalled < (fullMapRecall ? 20 : 16); i++)
                 {
                     var u = Units[i];
-                    if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside) continue;
+                    if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside || u.HoldManualPosition) continue;
                     if (!fullMapRecall && u.IsHero) continue;
                     if (u.State is UnitState.TrainingInside or UnitState.EnteringTraining or UnitState.Retreating) continue;
                     float distToThreat = Vec2.Distance(u.Position, threatPos.Value);
@@ -12216,7 +12309,7 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < Units.Count && sent < 3; i++)
                     {
                         var u = Units[i];
-                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.IsHiddenInside) continue;
+                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.IsHiddenInside || u.HoldManualPosition) continue;
                         if (u.State is UnitState.TrainingInside or UnitState.EnteringTraining or UnitState.Retreating) continue;
                         bool fast = u.Spec.IsMounted || u.Spec.IsFlying || u.Type == UnitType.Scytheling;
                         if (!fast || Vec2.Distance(u.Position, _enemyRallyPos) > 400f) continue;
@@ -12239,7 +12332,7 @@ namespace ForsakenLords.Core
                 var u = Units[i];
                 if (!u.IsAlive || !u.IsCombatUnit || u.IsHiddenInside) continue;
                 if (u.Faction == FactionId.Player) { totalPlayerCombat++; continue; }
-                if (u.Faction != FactionId.Enemy || u.State == UnitState.Retreating) continue;
+                if (u.Faction != FactionId.Enemy || u.State == UnitState.Retreating || u.HoldManualPosition) continue;
                 totalEnemyCombat++;
                 float dRally = Vec2.Distance(u.Position, _enemyRallyPos);
                 bool capturingRelay = false;
@@ -12339,7 +12432,7 @@ namespace ForsakenLords.Core
                 for (int i = 0; i < Units.Count; i++)
                 {
                     var u = Units[i];
-                    if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside) continue;
+                    if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside || u.HoldManualPosition) continue;
                     if (u.State is UnitState.TrainingInside or UnitState.EnteringTraining or UnitState.Retreating) continue;
                     // Keep 1 Brood Queen at home for continuous Larva Inject & Transfuse macro
                     if (u.Type == UnitType.BroodQueen && !decisiveKillPush && !keptHomeQueen) { keptHomeQueen = true; continue; }
@@ -13839,8 +13932,32 @@ namespace ForsakenLords.Core
                     else
                     {
                         float estIncoming = u.PendingIncomingDamage > 0f ? Math.Max(2f, u.PendingIncomingDamage - u.Armor * 0.55f) : 0f;
-                        if (attacker.Spec.AttackRange > 52f && u.PendingIncomingDamage > 0f && (u.Hp + u.ShieldHp) - estIncoming <= 0f)
+                        if ((attacker.Spec.AttackRange > 52f || attacker.Type == UnitType.BileBomber) && u.PendingIncomingDamage > 0f && (u.Hp + u.ShieldHp) - estIncoming <= 0f)
                             bonus -= 220f; // Overkill prevention aligned with flat armor mitigation
+                        else if (attacker.Type == UnitType.BileBomber)
+                        {
+                            // BileBomber seeks dense hostile clusters instead of suiciding on lone dying units
+                            int cluster = 0;
+                            if (_sepBuckets.Count > 0)
+                            {
+                                int bcx = (int)MathF.Floor(u.Position.X / 64f);
+                                int bcy = (int)MathF.Floor(u.Position.Y / 64f);
+                                for (int sdy = -1; sdy <= 1 && cluster < 4; sdy++)
+                                    for (int sdx = -1; sdx <= 1 && cluster < 4; sdx++)
+                                    {
+                                        if (!_sepBuckets.TryGetValue(SepCellKey(bcx + sdx, bcy + sdy), out var bkt)) continue;
+                                        for (int bk = 0; bk < bkt.Count && cluster < 4; bk++)
+                                        {
+                                            int bi = bkt[bk];
+                                            if (bi < 0 || bi >= Units.Count) continue;
+                                            var bu = Units[bi];
+                                            if (bu.Id == u.Id || !bu.IsAlive || bu.IsHiddenInside || bu.Faction != u.Faction) continue;
+                                            if (Vec2.DistanceSquared(bu.Position, u.Position) <= 72f * 72f) cluster++;
+                                        }
+                                    }
+                            }
+                            bonus += cluster * 35f;
+                        }
                         else if (u.HpRatio < 0.45f) bonus += 45f; // Focus-fire wounded combat enemies!
                         if (u.Type is UnitType.Acolyte or UnitType.Warlock or UnitType.BroodQueen or UnitType.Cerebrate or UnitType.Spellbow)
                             bonus += 35f; // Prioritize healers & casters
@@ -13854,12 +13971,12 @@ namespace ForsakenLords.Core
                             {
                                 int ucx = (int)MathF.Floor(u.Position.X / 64f);
                                 int ucy = (int)MathF.Floor(u.Position.Y / 64f);
-                                for (int sdy = -1; sdy <= 1 && nearbyMeleeAllies < 4; sdy++)
+                                for (int sdy = -1; sdy <= 1 && nearbyMeleeAllies < 6; sdy++)
                                 {
-                                    for (int sdx = -1; sdx <= 1 && nearbyMeleeAllies < 4; sdx++)
+                                    for (int sdx = -1; sdx <= 1 && nearbyMeleeAllies < 6; sdx++)
                                     {
                                         if (!_sepBuckets.TryGetValue(SepCellKey(ucx + sdx, ucy + sdy), out var bucket)) continue;
-                                        for (int bk = 0; bk < bucket.Count && nearbyMeleeAllies < 4; bk++)
+                                        for (int bk = 0; bk < bucket.Count && nearbyMeleeAllies < 6; bk++)
                                         {
                                             int ui = bucket[bk];
                                             if (ui < 0 || ui >= Units.Count) continue;
@@ -13872,7 +13989,7 @@ namespace ForsakenLords.Core
                             }
                             else
                             {
-                                for (int mi = 0; mi < Units.Count && nearbyMeleeAllies < 4; mi++)
+                                for (int mi = 0; mi < Units.Count && nearbyMeleeAllies < 6; mi++)
                                 {
                                     var au = Units[mi];
                                     if (au.Id == attacker.Id || !au.IsAlive || au.IsHiddenInside || au.Faction != myFaction || au.Spec.IsRanged) continue;
@@ -13880,7 +13997,9 @@ namespace ForsakenLords.Core
                                 }
                             }
                             if (nearbyMeleeAllies >= 2)
-                                bonus -= (nearbyMeleeAllies - 1) * 16f;
+                                bonus -= (nearbyMeleeAllies - 1) * 26f;
+                            if (attacker.StuckTimer >= 0.22f && dist <= GetEffectiveUnitRange(attacker) + u.Spec.Radius + 24f)
+                                bonus += 95f; // Stuck back-row melee cleanly switches to adjacent reachable enemy!
                         }
                     }
                     if (dist <= GetEffectiveUnitRange(attacker) + u.Spec.Radius + 10f)
@@ -13901,7 +14020,9 @@ namespace ForsakenLords.Core
                 if (!b.IsAlive || !AreHostile(myFaction, b.Faction)) continue;
                 float d = DistanceToBuildingFootprint(origin, b);
                 if (d >= radius) continue;
-                float bBonus = b.Spec.AttackDamage > 0f ? 140f : 0f; // Prioritize firing defensive towers over passive buildings
+                float bBonus = b.Spec.AttackDamage > 0f ? 140f
+                    : (b.Type is BuildingType.Keep or BuildingType.Overhive ? 75f
+                    : (b.Type is BuildingType.Hovel or BuildingType.BroodPit ? -45f : 35f));
                 if (myFaction == FactionId.Player && ActiveMissionId > 0 && ActiveMissionGoalKind == MissionGoalKind.DestroyStructures && b.Type == MissionGoalTargetBuilding)
                     bBonus = MathF.Max(bBonus, 165f); // Mission target structures take top siege priority
                 float score = d - bBonus;
@@ -13912,7 +14033,7 @@ namespace ForsakenLords.Core
 
         public static bool AreHostile(FactionId a, FactionId b) => a != b;
 
-        private static readonly float[] MeleeSurroundAngles = { 0f, 0.72f, -0.72f, 1.45f, -1.45f };
+        private static readonly float[] MeleeSurroundAngles = { 0f, 0.72f, -0.72f, 1.45f, -1.45f, 2.20f, -2.20f, 3.14f };
 
         private static readonly (int dx, int dy)[] AdjNeighborDirs =
         {

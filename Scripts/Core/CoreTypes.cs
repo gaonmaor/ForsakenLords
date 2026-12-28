@@ -1415,7 +1415,7 @@ namespace ForsakenLords.Core
                     HeroLineage.Warlord => $"{sk} (AoE 8.5s) & Lv.6 {ul} (Heal+Buff)",
                     HeroLineage.Shadowstalker => $"{sk} (4-Arrow Fan) & Lv.6 {ul} (7 Frost Bolts)",
                     HeroLineage.Archmage => $"{sk} (Slow Nova) & Lv.6 {ul} (Starfall+Heal)",
-                    HeroLineage.ApexBehemoth => $"{sk} (AoE Crush) & Lv.6 {ul} (Frenzy+Regen)",
+                    HeroLineage.ApexBehemoth => $"{sk} (AoE Crush) & Lv.6 {ul} (Heal+Shield+Buff)",
                     HeroLineage.VenomMatriarch => $"{sk} (5 Slow Globs) & Lv.6 {ul} (Corrosive AoE)",
                     HeroLineage.BroodSovereign => $"{sk} (Bio-Glaives) & Lv.6 {ul} (7 Glaives+Buff)",
                     HeroLineage.ElderCerebrate => $"{sk} (Psionic Slow) & Lv.6 {ul} (4 Scythes+Bomber)",
@@ -1533,13 +1533,13 @@ namespace ForsakenLords.Core
                 UnitType.PaladinRider => "Mounted Dawnstrider (Warhorse Stables): fast healer + heavy lance. Promotes to Dawnblade Lord!",
                 UnitType.Ballista => "Heavy Siege Engine (Blacksmith): 2.75× building damage, outranges Watchtowers (268 > 235), splashes foes.",
                 UnitType.Catapult => "Brimstone Trebuchet (Siege Foundry): massive 3.2× siege splash & long-range bombardment (315 range).",
-                UnitType.Berserker => "Fierce melee cleaver (Blacksmith): Bloodlust strikes cleave nearby foes and shred frontline ranks.",
+                UnitType.Berserker => "Fierce melee cleaver (Blacksmith): cleaves nearby foes; below 55% HP Bloodlust grants +39% attack speed & +18% move speed.",
                 UnitType.Crossbowman => "Heavy Arbalest (Blacksmith): pierces 60% of enemy armor; excels vs armored tanks and air units.",
                 UnitType.Warlock => "Arcane Pyromancer (Blacksmith): calls down Meteor AoE strikes and Ignite fire rings.",
                 UnitType.GryphonRider => "Flying Skyclaw Griffin (Warhorse Stables, Keep T2+): fast aerial striker with Chain Lightning bolts.",
                 UnitType.Dragon => "Flying Dragon (Wyrmspire): crosses rivers/forests, immune to melee, splash Dragonfire & 1.65× siege!",
                 UnitType.BileBomber => "Volatile acid crawler (Spawning Pool): sprints in and self-detonates in wide toxic splash (3× vs buildings!).",
-                UnitType.SporeLurker => "Armored spine-siege beast (Spore Nest, Tier 2): pierces foes with slow splash spines (1.95× vs buildings!).",
+                UnitType.SporeLurker => "Armored spine-siege beast (Spore Nest, Tier 2): pierces 50% armor with slow splash spines (1.95× vs buildings); Burrow [B] for stealth, +35% DMG & +30% range!",
                 UnitType.Drone => "Living Xeno worker: harvests Timber/Ore and morphs directly into Hive bio-structures.",
                 UnitType.Scytheling => "Fast swarm raptor (Spawning Pool): swift flanking melee rusher with self-regen.",
                 UnitType.AcidSpitter => "Ranged corrosive spitter (Spore Nest): splashes corrosive slow acid (+35% vs Air).",
@@ -1650,7 +1650,7 @@ namespace ForsakenLords.Core
         public static string GetKeepTierName(int tier) => GetKeepTierName(tier, RaceId.IronCrown);
 
         public static string GetKeepTierName(int tier, RaceId race) => race == RaceId.XenoHive
-            ? (tier switch { 2 => "Lair", 3 => "Overhive Apex", _ => "Hatchery" })
+            ? (tier switch { 2 => "Lair", 3 => "Overhive Apex", _ => "Overhive" })
             : (tier switch { 2 => "Stronghold", 3 => "Grand Citadel", _ => "Keep" });
 
         public static bool IsXenoBuilding(BuildingType bt) => GetBuilding(bt).IsOrganic;
@@ -1821,7 +1821,7 @@ namespace ForsakenLords.Core
             UpgradeKind.DragonfireScale => race == RaceId.XenoHive ? "+60 Max HP for all flying Hive organisms per level." : "+25% Dragon splash radius & +60 Max HP for all flying units per level.",
             UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
             UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Synapse Lord/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
-            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Hatchery -> Lair -> Apex Overhive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar, Foundry, Bulwark & Griffins; Altar unlocks Wyrmspire!",
+            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Overhive -> Lair -> Apex Overhive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar, Foundry, Bulwark & Griffins; Altar unlocks Wyrmspire!",
             _ => ""
         };
 

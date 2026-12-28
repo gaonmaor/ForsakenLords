@@ -56,6 +56,7 @@ namespace ForsakenLords
         private float _prePauseSpeed = 1.0f;
         private bool _endModalShown;
         private float _accum;
+        private float _bossMusicHoldTimer;
         private const float FixedDt = 1f / 30f;
 
         private int _selectedUnitId = -1;
@@ -1365,7 +1366,6 @@ namespace ForsakenLords
             {
                 if (_world != null && _world.ApplySurvivalBlessing(kind))
                 {
-                    _audio.PlayOrderAttack();
                     var m = SimulationWorld.GetBlessingMeta(kind);
                     _hud.ShowToast($"BLESSING: {m.Title}!", new Color(1f, 0.86f, 0.34f));
                 }
@@ -2416,7 +2416,7 @@ namespace ForsakenLords
                 else
                 {
                     if (_world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
-                    _hud.ShowToast("Need resources, Hatchery tier, or Brood Pit!", new Color(1f, 0.46f, 0.64f));
+                    _hud.ShowToast("Need resources, Overhive tier, or Brood Pit!", new Color(1f, 0.46f, 0.64f));
                 }
             };
             _hud.OnSetSimSpeed += spd =>
@@ -4058,8 +4058,10 @@ namespace ForsakenLords
                     for (int bi = 0; bi < _world.Units.Count; bi++)
                     {
                         var bu = _world.Units[bi];
-                        if (!bu.IsAlive || bu.Faction == _localFaction || bu.Faction == FactionId.Neutral) continue;
-                        if (!(bu.IsHero || bu.Type == UnitType.HiveLeviathan)) continue;
+                        if (!bu.IsAlive || bu.Faction == _localFaction) continue;
+                        bool isNeutralBossFighting = bu.Faction == FactionId.Neutral && SimulationWorld.IsNeutralBoss(bu.Type) && bu.State == UnitState.Combat;
+                        if (bu.Faction == FactionId.Neutral && !isNeutralBossFighting) continue;
+                        if (!(bu.IsHero || bu.Type == UnitType.HiveLeviathan || isNeutralBossFighting)) continue;
                         Int2 bt = _world.Map.WorldToTile(bu.Position);
                         if (_world.Map.GetFog(bt.X, bt.Y) != FogState.Visible) continue;
                         if (bu.State == UnitState.Combat || Vec2.DistanceSquared(bu.Position, camWorld) <= 950f * 950f)
@@ -4067,6 +4069,8 @@ namespace ForsakenLords
                     }
                 }
             }
+            if (bossActive) _bossMusicHoldTimer = 4.0f;
+            else if (_bossMusicHoldTimer > 0f) { _bossMusicHoldTimer -= (float)delta; bossActive = _bossMusicHoldTimer > 0f; }
             MatchStatus ResolveLocalMatchStatus() => _world == null
                 ? MatchStatus.Playing
                 : (_localFaction == FactionId.Enemy && _world.Status is MatchStatus.Victory or MatchStatus.Defeat
@@ -4074,11 +4078,21 @@ namespace ForsakenLords
                     : _world.Status);
             MatchStatus localStatus = ResolveLocalMatchStatus();
             RaceId localRace = _world?.GetFaction(_localFaction).Race ?? RaceId.IronCrown;
-            bool matchOrReplayAudio = _inMatch || _inReplayMode;
+            bool briefingOpen = _hud.IsCampaignBriefingVisible;
+            bool matchOrReplayAudio = (_inMatch && !briefingOpen) || _inReplayMode || _inMapEditor;
             _audio.LocalRaceIsXeno = matchOrReplayAudio && localRace == RaceId.XenoHive;
-            bool dramaActive = (!matchOrReplayAudio && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
+            float replayHeat = 0f;
+            if (_inReplayMode && _world != null && _replayPlayer != null && _replayPlayer.Playing)
+            {
+                int fighting = 0;
+                for (int ri = 0; ri < _world.Units.Count; ri++)
+                    if (_world.Units[ri].IsAlive && _world.Units[ri].State == UnitState.Combat) fighting++;
+                replayHeat = Math.Clamp(fighting * 0.08f + _world.Projectiles.Count * 0.06f, 0f, 1f);
+            }
+            bool dramaActive = (!matchOrReplayAudio && (_hud.IsLoreCodexVisible || briefingOpen)) || (_inMatch && !briefingOpen && _hud.IsCutsceneVisible);
             bool audioSoftened = _pauseMenuOpen || _hud.HasOpenSubModal || (_inReplayMode && _replayPlayer != null && !_replayPlayer.Playing);
-            _audio.SetMusicState(matchOrReplayAudio, audioSoftened, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world?.Preset ?? MapPreset.TwinFords);
+            MatchStatus musicStatus = (_inMapEditor || briefingOpen) ? MatchStatus.Playing : localStatus;
+            _audio.SetMusicState(matchOrReplayAudio, audioSoftened, _splash.IsPlaying, _world?.NightFactor ?? 0f, replayHeat, xenoMusic, !_inMapEditor && bossActive, dramaActive, musicStatus, _world?.Preset ?? MapPreset.TwinFords);
             _audio.UpdateAmbience(matchOrReplayAudio, audioSoftened, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, localRace);
 #if DEBUG
             if (_trailer != null && _trailer.Active)

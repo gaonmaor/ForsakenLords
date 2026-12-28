@@ -28,6 +28,7 @@ namespace ForsakenLords.Core
         public Vec2 LastHitFromDir { get; set; }
         public int LastHealTargetId { get; set; } = -1;
         public float SlowTimer { get; set; }
+        public bool SlowIsAcid { get; set; }
         public float BuffTimer { get; set; }
         public float WarcallerAuraTimer { get; set; }
         public float AnimPhase { get; set; }

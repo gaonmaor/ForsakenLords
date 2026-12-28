@@ -615,7 +615,12 @@ namespace ForsakenLords.Core
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Player || !u.IsCombatUnit) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 armyIds.Add(u.Id);
-                if (u.Type == UnitType.BroodQueen && u.SpecialSkill2Cooldown <= 0f) w.CastUnitSpecial2(u.Id);
+                if (u.Type == UnitType.BroodQueen && u.SpecialSkill2Cooldown <= 0f)
+                {
+                    var ov = w.GetKeep(FactionId.Player);
+                    if (ov != null && ov.Type == BuildingType.Overhive && ov.LarvaCharges <= 2)
+                        w.CastUnitSpecial2(u.Id);
+                }
             }
             if (armyIds.Count == 0) return;
 

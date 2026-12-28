@@ -571,6 +571,8 @@ namespace ForsakenLords.Tests
             Run("v1.72.0 Wave-70A: M4/M6/X6/X7/X8 Forsaken fortifications & M7 flying-boss/supply bot parity, Xeno Skirmish AI tempo symmetry, Depleted-resource duty anti-thrash & lone-Peasant build, ReviveFallenHero Keep/Playing guard, SideQuest hidden-Hero skip & Survival Blessing/Wave safety", TestV172Wave70ACampaignPacingSkirmishSymmetryDutiesRevivalAndSurvivalFixes);
             Run("v1.72.0 Wave-70B: Subtitle-over-modal headroom suppression, Title-Screen _hudInfoPopover _root parent, HUD long-press release & charge ring, RtsHud HashCode/zero-alloc hot paths, WorldRenderer badge caches, MapEditor pinned Undo/Redo, QuickMenu avoidance & Judge Stage 125/132 checks", TestV172Wave70BSubtitleModalTooltipParentTouchHoldPerfAndMapEditorFixes);
             Run("v1.72.0 Wave-71: Terrain/Fog shader branch & 4-tap bilinear optimization, Fog GPU diff-upload, Judge Stage 33 skipFrame parity, M5/M8/X2/X6 Forsaken fortification & Skirmish CrownBasin expansion/reserve", TestV172Wave71ShaderFogDiffJudgeStage33AndCampaignPacingFixes);
+            Run("v1.73.0 Wave-72A: Enemy AI HoldManualPosition Relic Guard leash (M5 48/48), weighted building/siege targeting, squadless tower self-defense, BileBomber cluster/overkill, 360° MeleeSurround & stuck pivot, Hold scoring, Starfall/Plague targeting, CreepNode attribution & CoreTypes Overhive/tooltip parity", TestV173Wave72ACombatMicroM5GuardsAndAbilityFixes);
+            Run("v1.73.0 Wave-72B: Acid vs Frost SlowIsAcid visuals, formatted centered floating ability text, BossTelegraph pos/radius parity, Awaiting Builder/Drone & bio-lime morph bars, Rally Follow pill & Lurker EXPOSED badge, Replay/Briefing/Editor/Boss music, Xeno UI click & onboarding hotkey sync", TestV173Wave72BVisualJuiceAudioMusicAndOnboardingFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2308,7 +2310,8 @@ namespace ForsakenLords.Tests
             StepSeconds(world, 9.0f);
             Assert(wt2.TowerMode == TowerUpgradeMode.HeavyCannon && wt2.MaxHp >= baseHp2 + 239f, $"Expected HeavyCannon complete +240 HP, got {wt2.TowerMode}.");
 
-            var sp = world.SpawnBuilding(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(keep.TileOrigin.X + 8, keep.TileOrigin.Y + 2), true);
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            var sp = world.SpawnBuilding(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(eKeep.TileOrigin.X - 4, eKeep.TileOrigin.Y + 2), true);
             world.Enemy.Timber = 500; world.Enemy.Ore = 500;
             Assert(world.StartTowerUpgrade(sp.Id, TowerUpgradeMode.VenomAcid, FactionId.Enemy), "Start VenomAcid upgrade failed.");
             StepSeconds(world, 8.0f);
@@ -7172,7 +7175,7 @@ namespace ForsakenLords.Tests
         private static void TestXenoUpgradeNameConsistency()
         {
             string tip = GameCatalog.GetUpgradeTooltip(UpgradeKind.KeepTierUpgrade, 0, RaceId.XenoHive);
-            Assert(tip.Contains("Hatchery -> Lair -> Apex Overhive"),
+            Assert(tip.Contains("Overhive -> Lair -> Apex Overhive"),
                 $"Xeno KeepTierUpgrade tooltip must match GetKeepTierName (got '{tip}').");
 
             string? repoRoot = FindRepoRoot();
@@ -9591,7 +9594,8 @@ namespace ForsakenLords.Tests
                 "WorldRenderer must parse numeric UnitDied enum IDs with InvariantCulture and orient LAN projectiles toward target.");
             Assert(sw.Contains("CultureInfo.InvariantCulture, $\"{(int)target.Type}")
                 && !sw.Contains("u.AutoCastEnabled || u.Faction == FactionId.Enemy")
-                && sw.Contains("if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);")
+                && (sw.Contains("if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);")
+                    || sw.Contains("if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f)"))
                 && (sw.Contains("hb.LarvaCharges < 4 && Vec2.Distance(u.Position, hb.Center) <= 680f")
                     || sw.Contains("hb.LarvaCharges <= 2 && Vec2.Distance(u.Position, hb.Center) <= 680f")),
                 "SimulationWorld must respect LAN AutoCastEnabled, avoid starving BroodQueen Inject Larva, and sync AI queen range 680f.");
@@ -11855,7 +11859,8 @@ namespace ForsakenLords.Tests
             Assert(main.Contains("\"hivemind_victory\" => \"Victory. All biomass belongs to the Swarm.\"")
                 && main.Contains("Three centuries the Iron Crown stood unbroken, bound by the six Sunforged Relics.")
                 && main.Contains("HIVE MIND: Fresh prey approaches the hive. Consume them.")
-                && main.Contains("if (!bu.IsAlive || bu.Faction == _localFaction || bu.Faction == FactionId.Neutral) continue;")
+                && (main.Contains("if (!bu.IsAlive || bu.Faction == _localFaction || bu.Faction == FactionId.Neutral) continue;")
+                    || main.Contains("bool isNeutralBossFighting = bu.Faction == FactionId.Neutral && SimulationWorld.IsNeutralBoss(bu.Type) && bu.State == UnitState.Combat;"))
                 && main.Contains("_world.Map.GetFog(bt.X, bt.Y) != FogState.Visible")
                 && main.Contains("_hud.OnStopLoreVoice += () => { _audio.StopVoice(); _hud.ClearSubtitle(); };")
                 && hud.Contains("public event Action? OnStopLoreVoice;")
@@ -14168,7 +14173,8 @@ namespace ForsakenLords.Tests
 
             // 7. Main: Replay Theater battle music/ambience, no dead need_ore voice, ResetMatchAudio on transitions
             Assert(!main.Contains("PlayHeraldVoice(\"need_ore\")")
-                && main.Contains("bool matchOrReplayAudio = _inMatch || _inReplayMode;")
+                && (main.Contains("bool matchOrReplayAudio = _inMatch || _inReplayMode;")
+                    || main.Contains("bool matchOrReplayAudio = (_inMatch && !briefingOpen) || _inReplayMode || _inMapEditor;"))
                 && main.Contains("_hud.IsTouchDevice = _isTouchDevice;"),
                 "Main must remove dead need_ore voice, enable battle music/ambience in Replay Theater, and forward IsTouchDevice to RtsHud.");
         }
@@ -15640,6 +15646,81 @@ namespace ForsakenLords.Tests
             Assert(cpj.Contains("bool crownCanSpendOre = !(workers < 6 && fs.Ore < 90);")
                 && cpj.Contains("w.Map.ExpansionOreTiles.Count > 0"),
                 "CampaignPlaytestJudge must keep Iron Crown worker Ore reserve and Skirmish expansion logic.");
+        }
+
+        private static void TestV173Wave72ACombatMicroM5GuardsAndAbilityFixes()
+        {
+            // 1. Enemy Relic Guards with HoldManualPosition stay at their shrines instead of abandoning them on AI tactics tick
+            var wm5 = SimulationWorld.CreateCampaignWorld(5, SkirmishDifficulty.Forsaken);
+            var holdGuards = new System.Collections.Generic.List<(UnitEntity U, Vec2 Start)>();
+            for (int i = 0; i < wm5.Units.Count; i++)
+            {
+                var u = wm5.Units[i];
+                if (u.IsAlive && u.Faction == FactionId.Enemy && u.HoldManualPosition)
+                    holdGuards.Add((u, u.Position));
+            }
+            Assert(holdGuards.Count >= 10, $"M5 Forsaken must spawn HoldManualPosition Relic Guards (got {holdGuards.Count}).");
+            StepSeconds(wm5, 4.0f);
+            int stayed = 0;
+            for (int i = 0; i < holdGuards.Count; i++)
+                if (holdGuards[i].U.HoldManualPosition && Vec2.Distance(holdGuards[i].U.Position, holdGuards[i].Start) <= 80f) stayed++;
+            Assert(stayed == holdGuards.Count,
+                $"Enemy AI tactics must NOT pull HoldManualPosition Relic Guards off their shrines ({stayed}/{holdGuards.Count} stayed).");
+
+            // 2. Acid slow sets SlowIsAcid=true while Frost slow sets SlowIsAcid=false
+            var wSlow = new SimulationWorld(1737201, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var pk = wSlow.GetKeep(FactionId.Player)!;
+            var spitter = wSlow.SpawnUnit(FactionId.Player, UnitType.AcidSpitter, pk.Center + new Vec2(100f, 0f));
+            var foe = wSlow.SpawnUnit(FactionId.Enemy, UnitType.RoyalGuard, spitter.Position + new Vec2(95f, 0f));
+            StepSeconds(wSlow, 1.5f);
+            Assert(foe.SlowTimer > 0f && foe.SlowIsAcid,
+                $"AcidSpitter slow must set SlowIsAcid=true (SlowTimer={foe.SlowTimer:F2}, SlowIsAcid={foe.SlowIsAcid}).");
+
+            // 3. GetKeepTierName(1, XenoHive) returns "Overhive" (no "Hatchery" contradiction) & tooltip accuracy
+            Assert(GameCatalog.GetKeepTierName(1, RaceId.XenoHive) == "Overhive",
+                $"Tier 1 Xeno Keep must be 'Overhive', got '{GameCatalog.GetKeepTierName(1, RaceId.XenoHive)}'.");
+            Assert(GameCatalog.GetUnitTooltip(UnitType.SporeLurker).Contains("Burrow [B]")
+                && GameCatalog.GetUnitTooltip(UnitType.Berserker).Contains("55% HP"),
+                "SporeLurker & Berserker tooltips must document Burrow [B] and 55% HP Bloodlust.");
+
+            // 4. Static checks for 360° MeleeSurroundAngles, weighted building priority, BileBomber cluster & CreepNode attribution
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("2.20f, -2.20f, 3.14f")
+                && sim.Contains("BuildingType.Hovel or BuildingType.BroodPit ? -45f : 35f")
+                && sim.Contains("BileBomber seeks dense hostile clusters")
+                && sim.Contains("Events.Add(new SimEvent(SimEventKind.Damage, cn.Position, u.Faction, dmg, \"CREEP_HIT\"))"),
+                "SimulationWorld must include 360° surround, weighted building priority, BileBomber cluster logic & CreepNode attribution.");
+        }
+
+        private static void TestV173Wave72BVisualJuiceAudioMusicAndOnboardingFixes()
+        {
+            string root = FindRepoRoot()!;
+            string ren = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(ren.Contains("u.SlowIsAcid ? new Color(0.70f, 1f, 0.62f")
+                && ren.Contains("FormatFloatingAbilityText(ev.Text)")
+                && ren.Contains("AWAITING DRONE")
+                && ren.Contains("string bTxt = exposed ? \"EXPOSED\" : \"BURROW\";")
+                && ren.Contains("ev.Value > 10f ? ev.Value : 86f"),
+                "WorldRenderer must render Acid slow green, format/center floating ability text, show Awaiting Drone/Builder & Exposed Burrow badges, and match Boss telegraph radius.");
+            Assert(aud.Contains("_musicTrackAge = 0f;")
+                && aud.Contains("_xenoMode ? \"sfx_xeno_chitter\" : \"sfx_select_unit\"")
+                && aud.Contains("ev.Text == \"RELIC_DROPPED\""),
+                "RtsAudioEngine must reset _musicTrackAge on track switch, use Xeno UI click SFX, and play RELIC_DROPPED feedback.");
+            Assert(main.Contains("_bossMusicHoldTimer")
+                && main.Contains("bool isNeutralBossFighting =")
+                && main.Contains("float replayHeat = 0f;")
+                && !main.Contains("Hatchery tier"),
+                "Main.cs must add boss music hysteresis + neutral bosses, replay combat music heat, and use Overhive wording.");
+            Assert(hud.Contains("Hold+Drag on open terrain")
+                && hud.Contains("Also hires Mercenaries")
+                && hud.Contains("IsCampaignBriefingVisible")
+                && !hud.Contains("\"Hatchery  •"),
+                "RtsHud must document Hold+Drag/MapEditor/Mercenaries, expose IsCampaignBriefingVisible, and use Overhive label.");
         }
     }
 }
