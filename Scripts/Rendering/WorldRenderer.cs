@@ -4441,6 +4441,12 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(sp, 6f, new Color(0.84f, 0.98f, 1f));
                     }
                     ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(0.76f, 0.96f, 1f, 0.52f * (1f - pulse * 0.5f)), 2.0f);
+                    for (int fm = 0; fm < 3; fm++)
+                    {
+                        float ft = (_animTime * 0.55f + fm * 0.33f + sh.Id * 0.21f) % 1f;
+                        Vector2 fp = sp + new Vector2(MathF.Sin(_animTime * 2.3f + fm * 2.1f + sh.Id) * 14f, -4f - ft * 34f);
+                        ci.DrawCircle(fp, 2.2f + ft * 1.2f, new Color(0.56f, 0.96f, 1f, MathF.Sin(ft * MathF.PI) * 0.72f));
+                    }
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, sp + new Vector2(-46f, -54f), "FOUNTAIN • HEAL", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.94f, 1f));
                 }
@@ -4454,6 +4460,12 @@ namespace ForsakenLords.Rendering
                         DrawTri(ci, sp + new Vector2(-10, 6), sp + new Vector2(0, -28f - pulse * 6f), sp + new Vector2(10, 6), new Color(1f, 0.84f, 0.26f, 0.92f));
                     }
                     ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(1f, 0.72f, 0.20f, 0.55f * (1f - pulse * 0.4f)), 2.2f);
+                    for (int fe = 0; fe < 3; fe++)
+                    {
+                        float ft = (_animTime * 0.72f + fe * 0.33f + sh.Id * 0.19f) % 1f;
+                        Vector2 fp = sp + new Vector2(MathF.Sin(_animTime * 3.1f + fe * 2.2f + sh.Id) * 13f, -6f - ft * 36f);
+                        ci.DrawCircle(fp, 2.3f * (1f - ft * 0.45f), new Color(1f, 0.62f - ft * 0.26f, 0.16f, MathF.Sin(ft * MathF.PI) * 0.88f));
+                    }
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, sp + new Vector2(-36f, -54f), "FURY • +DMG", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.74f, 0.32f));
                 }
@@ -4467,6 +4479,15 @@ namespace ForsakenLords.Rendering
                         ci.DrawRect(tent, new Color(0.95f, 0.78f, 0.28f), false, 2.5f);
                         DrawTri(ci, sp + new Vector2(-32, -16), sp + new Vector2(0, -40), sp + new Vector2(32, -16), new Color(0.78f, 0.24f, 0.18f));
                         ci.DrawCircle(sp + new Vector2(20, 14), 5f, new Color(1f, 0.90f, 0.36f));
+                    }
+                    Vector2 lamp = sp + new Vector2(18f, 10f);
+                    VisualCraft.DrawSoftGlow(ci, lamp, 14f + pulse * 5f, new Color(1f, 0.76f, 0.24f, 0.44f));
+                    ci.DrawCircle(lamp, 2.6f + pulse * 0.8f, new Color(1f, 0.94f, 0.60f, 0.92f));
+                    for (int ms = 0; ms < 2; ms++)
+                    {
+                        float mt = (_animTime * 0.42f + ms * 0.5f + sh.Id * 0.17f) % 1f;
+                        Vector2 mp = lamp + new Vector2(mt * (8f + _currentWindGust * 10f), -6f - mt * 22f);
+                        ci.DrawCircle(mp, 3.0f + mt * 3.5f, new Color(0.72f, 0.66f, 0.58f, MathF.Sin(mt * MathF.PI) * 0.22f));
                     }
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, sp + new Vector2(-46f, -56f), "MERCHANT • SHOP", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.42f));

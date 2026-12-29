@@ -1628,7 +1628,7 @@ namespace ForsakenLords.Rendering
                     UnitType.Dragon => UnitDragonBack ?? UnitDragonFlyDownBack ?? UnitDragon ?? UnitCommanderBack,
                     UnitType.Berserker => UnitIronbreakerBack ?? UnitBerserker ?? UnitFootmanBack,
                     UnitType.Crossbowman => UnitArbalestBack ?? UnitCrossbowman ?? UnitArcherBack,
-                    UnitType.Warlock => UnitWarlock ?? UnitAcolyteBack,
+                    UnitType.Warlock => UnitPyromancerBack ?? UnitWarlock ?? UnitAcolyteBack,
                     UnitType.Catapult => UnitCatapultBack ?? UnitCatapult ?? UnitBallista,
                     UnitType.GryphonRider => UnitGryphonBack ?? UnitGryphonRider ?? UnitDragon,
                     _ => UnitPeasantBack

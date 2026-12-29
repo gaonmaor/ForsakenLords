@@ -166,7 +166,14 @@
 - [x] Regenerated, visually verified (10/10 exact crimson-red/molten-gold/bone-tan base match), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired for 2-frame north-flight upstroke/downstroke wingbeat & Godot-imported `unit_dragon_back.png` (**16/25** priority poses complete!).
 - [x] CoreTests Wave-96 (`569/569`) + live windowed Judge v6 `100/100 S-Tier` (`116.6 FPS`, `STDERR_BYTES=0`).
 
-### Wave-97 — Ore Mineral Glints, Relic Treasure Sparkles & Complete 5-Pose Emberwyrm Dragon Suite (✅)
+### Wave-97 — Ore Mineral Glints, Relic Treasure Sparkles & Complete 5-Pose Emberwyrm Dragon Suite (`d52cc7d` ✅)
 - [x] Added twinkling crystal glints on `OreVein` tiles (brighter on rich veins) and dual ascending treasure sparkle stars on uncollected `RelicDrop` chests (cyan for Objective Relics, gold for standard Relics) in `WorldRenderer.cs`.
 - [x] Regenerated, visually verified (10/10 frame-by-frame animation pair with `unit_dragon_back.png`), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired & Godot-imported `unit_dragon_breath_back.png` — completing the **5-pose Emberwyrm Dragon suite** (**17/25** priority poses complete!).
-- [x] CoreTests Wave-97 (`570/570`) + live windowed Judge v6 verification.
+- [x] CoreTests Wave-97 (`570/570`) + live windowed Judge v6 `100/100 S-Tier` (`115.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-98 — Living Neutral Shrine Micro-FX & Complete 4-Pose Pyromancer Suite (✅)
+- [x] Added zero-alloc ambient micro-FX on all 3 Neutral Shrines in `WorldRenderer.cs`: `HealingFountain` aqua mist bubbles, `ShrineOfFury` fiery crimson-amber embers, and `MerchantCamp` flickering lantern flame + wind-drifted hearth smoke wisps.
+- [x] Regenerated, visually verified (10/10 exact royal-blue/crimson/gold robes & fiery orange gem staff match), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired & Godot-imported `unit_pyromancer_back.png` — completing the **4-pose Pyromancer suite** (**18/25** priority poses complete!).
+- [x] All 4 Wave-86 Iron Crown flagship sprites (`ironbreaker_back`, `dragon_back`, `dragon_breath_back`, `pyromancer_back`) are now 100% regenerated!
+- [x] Fixed `RtsHud.cs` pinned touch-popover hover-hijack bug (ROG Ally X / Windows touchscreen: stray `MouseEntered` can no longer overwrite or dismiss a pinned long-press tooltip).
+- [x] CoreTests Wave-98 (`571/571`) + live windowed Judge v6 verification.

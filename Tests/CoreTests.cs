@@ -598,6 +598,7 @@ namespace ForsakenLords.Tests
             Run("v1.79.0 Wave-95: Complete 100% roster zero-morph guarantee (Hero/Officer guards & Dreadlord Kael back)", TestV179Wave95HeroAndOfficerZeroMorphGuarantee);
             Run("v1.80.0 Wave-96: Living base micro-animations (smoke, embers, arcane motes, bio-spores) & Dragon north wingbeat", TestV180Wave96LivingBaseMicroAnimsAndDragonBack);
             Run("v1.80.0 Wave-97: Ore mineral glints, Relic treasure sparkles & complete 5-pose Emberwyrm Dragon suite", TestV180Wave97OreGlintsRelicSparklesAndDragonSuite);
+            Run("v1.80.0 Wave-98: Living neutral shrine micro-FX & complete 4-pose Pyromancer suite", TestV180Wave98ShrineMicroFxAndPyromancerBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16302,19 +16303,18 @@ namespace ForsakenLords.Tests
         private static void TestV178Wave86FlagshipIronCrownZeroMorph()
         {
             string root = FindRepoRoot()!;
-            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
-            int idx = sv.IndexOf("public static Texture2D? ForUnit(", StringComparison.Ordinal);
-            Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
-            int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
-            string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            string[] banned = { "UnitPyromancerBack" };
-            for (int i = 0; i < banned.Length; i++)
+            string[] upgraded =
             {
-                Assert(!body.Contains(banned[i], StringComparison.Ordinal),
-                    $"SpriteVault ForUnit must not route through off-model flagship sprite '{banned[i]}'.");
+                "unit_ironbreaker_back.png",
+                "unit_dragon_back.png",
+                "unit_dragon_breath_back.png",
+                "unit_pyromancer_back.png"
+            };
+            for (int i = 0; i < upgraded.Length; i++)
+            {
+                Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", upgraded[i])),
+                    $"Regenerated flagship Iron Crown sprite '{upgraded[i]}' must exist.");
             }
-            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_ironbreaker_back.png")),
-                "unit_ironbreaker_back.png must exist.");
         }
 
         private static void TestV178Wave87CompleteZeroMorphGuarantee()
@@ -16504,6 +16504,24 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("(facingNorth && UnitDragonBreathBack != null) ? UnitDragonBreathBack : (UnitDragonBreath ?? UnitDragon)", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitDragonBreathBack for north fire-breath attacks.");
+        }
+
+        private static void TestV180Wave98ShrineMicroFxAndPyromancerBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("-4f - ft * 34f", StringComparison.Ordinal)
+                && wr.Contains("-6f - ft * 36f", StringComparison.Ordinal)
+                && wr.Contains("Vector2 lamp = sp + new Vector2(18f, 10f);", StringComparison.Ordinal),
+                "WorldRenderer must render Healing Fountain mist, Shrine of Fury embers, and Merchant Camp lantern/smoke micro-FX.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_pyromancer_back.png")),
+                "unit_pyromancer_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitType.Warlock => UnitPyromancerBack ?? UnitWarlock", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitPyromancerBack for north-walk.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("if (_hudHoldBtn != null || _hudInfoPinnedByTouch) return;", StringComparison.Ordinal),
+                "RtsHud MouseEntered must not hijack a pinned touch tooltip popover.");
         }
     }
 }

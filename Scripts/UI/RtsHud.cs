@@ -9808,7 +9808,7 @@ namespace ForsakenLords.UI
             btn.MouseEntered += () =>
             {
                 if (OS.HasFeature("android") || OS.HasFeature("ios") || OS.HasFeature("mobile") || IsTouchDevice || _sawTouchInput) return;
-                if (_hudHoldBtn != null) return;
+                if (_hudHoldBtn != null || _hudInfoPinnedByTouch) return;
                 var info = provider();
                 ShowHudInfoPopover(btn, info.Title, info.Body, info.Icon, fromTouch: false);
             };
