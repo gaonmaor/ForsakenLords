@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.76.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.77.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.76.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.77.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -582,6 +582,7 @@ namespace ForsakenLords.Tests
             Run("v1.74.0 Wave-78/79: 11 handcrafted maps (112x76 & 128x88, 4-corner starts), O(1) connected components, prop chunk culling, CalderaRing volcanic ambience & animated landmarks", TestV174Wave78And79MapsAndEnvironment);
             Run("v1.75.0 Wave-80: Multi-stage campaign engine (Ally/Rogue 3-way diplomacy, Ward Pylons, Rescue flip, PrimaryObjectiveTarget & SaveCodec round-trip)", TestV175Wave80MultiStageCampaignEngine);
             Run("v1.76.0 Wave-81: All 16 campaigns across 11 presets (zero consecutive repeats, multi-stage specs & 48/48 voices present)", TestV176Wave81SixteenMissionOverhaul);
+            Run("v1.77.0 Wave-77/82: Stone causeways, Boss/Ward HUD bar, mid-stage radio banter & regenerated Champion back sprite", TestV177Wave77And82SpritesCausewaysBossBarAndBanter);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5022,7 +5023,7 @@ namespace ForsakenLords.Tests
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
                 && bqm.Contains("int maxBCols = Math.Clamp(")
-                && trailer.Contains("v1.76.0") && !trailer.Contains("v1.14.0")
+                && trailer.Contains("v1.77.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
@@ -16190,6 +16191,24 @@ namespace ForsakenLords.Tests
             }
             Assert(seenPresets.Count == WorldMap.PresetCount, $"Expected all {WorldMap.PresetCount} presets showcased across 16 missions, got {seenPresets.Count}.");
             Assert(multiStageCount >= 12, $"Expected >=12 multi-stage missions, got {multiStageCount}.");
+        }
+
+        private static void TestV177Wave77And82SpritesCausewaysBossBarAndBanter()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(wr.Contains("bool stoneCauseway = map.Preset is MapPreset.ShatteredArchipelago or MapPreset.TwinContinents or MapPreset.CalderaRing or MapPreset.SunkenCitadel;"),
+                "WorldRenderer must draw monumental carved stone causeways on archipelago/continent/caldera/citadel maps.");
+            Assert(hud.Contains("_bossWardBar") && hud.Contains("WARD SHIELD  •") && hud.Contains("BOSS: "),
+                "RtsHud must include slim responsive Boss/Ward Shield bar.");
+            int banterStages = 0;
+            for (int i = 0; i < CampaignCatalog.Missions.Length; i++)
+                foreach (var st in CampaignCatalog.Missions[i].Stages)
+                    if (!string.IsNullOrEmpty(st.StageDialogue)) banterStages++;
+            Assert(banterStages >= 8, $"Expected >=8 mid-stage radio banter dialogues, got {banterStages}.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_champion_back.png")),
+                "Regenerated unit_champion_back.png must exist.");
         }
     }
 }

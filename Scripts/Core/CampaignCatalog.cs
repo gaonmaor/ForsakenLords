@@ -26,6 +26,11 @@ namespace ForsakenLords.Core
         public BuildingType GoalTargetBuilding { get; init; } = BuildingType.SporeNest;
         public string StageBannerText { get; init; } = "";
         public string StageVoiceId { get; init; } = "";
+        public string StageSpeakerName { get; init; } = "";
+        public string StageSpeakerTitle { get; init; } = "";
+        public UnitType StageSpeakerPortrait { get; init; } = UnitType.Templar;
+        public FactionId StageSpeakerFaction { get; init; } = FactionId.Player;
+        public string StageDialogue { get; init; } = "";
         public string OnStartSpawnAction { get; init; } = "";
         public bool AllowEarlyStrongholdVictory { get; init; } = true;
     }
@@ -246,7 +251,7 @@ namespace ForsakenLords.Core
                 Stages = new[]
                 {
                     new MissionStageSpec { Title = "Rescue Border Watch", Objective = "Rescue the trapped garrison across the delta", GoalKind = MissionGoalKind.RescueGarrisons, GoalTargetCount = 1, StageBannerText = "STAGE 1/2: RESCUE THE GARRISON", OnStartSpawnAction = "SPAWN_RESCUE_GARRISON_1", AllowEarlyStrongholdVictory = false },
-                    new MissionStageSpec { Title = "Shatter Kael's Keep", Objective = "Destroy the Enemy Keep", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 2/2: GARRISON FREED — STORM THE KEEP!", AllowEarlyStrongholdVictory = true }
+                    new MissionStageSpec { Title = "Shatter Kael's Keep", Objective = "Destroy the Enemy Keep", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 2/2: GARRISON FREED — STORM THE KEEP!", StageSpeakerName = "COMMANDER ALDRIC", StageSpeakerTitle = "Delta Vanguard", StageSpeakerPortrait = UnitType.Footman, StageSpeakerFaction = FactionId.Player, StageDialogue = "The border watch stands with us again! Cross the delta fords and topple Kael's Keep!", AllowEarlyStrongholdVictory = true }
                 },
                 AllowedBuildingsMask = CrownM2Mask, MaxKeepTierAllowed = 1,
                 EnemyAllowedBuildingsMask = CrownM2Mask, EnemyMaxKeepTierAllowed = 1,
@@ -319,7 +324,7 @@ namespace ForsakenLords.Core
                 Stages = new[]
                 {
                     new MissionStageSpec { Title = "Break the Bio-Wards", Objective = "Shatter 2 Ward Pylons shielding the Overhive", GoalKind = MissionGoalKind.BreakWards, GoalTargetCount = 2, StageBannerText = "STAGE 1/2: SHATTER THE 2 WARD PYLONS", OnStartSpawnAction = "SPAWN_WARD_PYLONS_2", AllowEarlyStrongholdVictory = false },
-                    new MissionStageSpec { Title = "Purge the Overhive", Objective = "Destroy the Xeno Overhive", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 2/2: SHIELD DOWN — PURGE THE OVERHIVE!", AllowEarlyStrongholdVictory = true }
+                    new MissionStageSpec { Title = "Purge the Overhive", Objective = "Destroy the Xeno Overhive", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 2/2: SHIELD DOWN — PURGE THE OVERHIVE!", StageSpeakerName = "ARCHMAGE LYRA", StageSpeakerTitle = "Keeper of the Sun-Seal", StageSpeakerPortrait = UnitType.Spellbow, StageSpeakerFaction = FactionId.Player, StageDialogue = "The bio-ward shatters! Their Overhive stands naked — strike now before it regenerates!", AllowEarlyStrongholdVictory = true }
                 },
                 AllowedBuildingsMask = CrownM4Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = XenoX3Mask, EnemyMaxKeepTierAllowed = 2,
@@ -357,7 +362,7 @@ namespace ForsakenLords.Core
                 Stages = new[]
                 {
                     new MissionStageSpec { Title = "Claim Sunforged Relics", Objective = "Collect 3 Ancient Relics", GoalKind = MissionGoalKind.CollectRelics, GoalTargetCount = 3, StageBannerText = "STAGE 1/2: COLLECT 3 SUNFORGED RELICS", OnStartSpawnAction = "SPAWN_ROGUE_VANGUARD", AllowEarlyStrongholdVictory = false },
-                    new MissionStageSpec { Title = "Slay Vex'ara", Objective = "Defeat Brood Matriarch Vex'ara", GoalKind = MissionGoalKind.SlayBosses, GoalTargetCount = 1, StageBannerText = "STAGE 2/2: VEX'ARA ENTERS — SLAY HER!", OnStartSpawnAction = "SPAWN_BOSS_VEXARA", AllowEarlyStrongholdVictory = true }
+                    new MissionStageSpec { Title = "Slay Vex'ara", Objective = "Defeat Brood Matriarch Vex'ara", GoalKind = MissionGoalKind.SlayBosses, GoalTargetCount = 1, StageBannerText = "STAGE 2/2: VEX'ARA ENTERS — SLAY HER!", StageSpeakerName = "VEX'ARA", StageSpeakerTitle = "Brood Matriarch", StageSpeakerPortrait = UnitType.Ravager, StageSpeakerFaction = FactionId.Enemy, StageDialogue = "Those glowing stones belong to the Apex Will! I will tear them from your broken hands!", OnStartSpawnAction = "SPAWN_BOSS_VEXARA", AllowEarlyStrongholdVictory = true }
                 },
                 AllowedBuildingsMask = CrownM5Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = XenoX4Mask, EnemyMaxKeepTierAllowed = 2,
@@ -394,7 +399,7 @@ namespace ForsakenLords.Core
                 Stages = new[]
                 {
                     new MissionStageSpec { Title = "Purge Spore Nests", Objective = "Destroy 3 Xeno Spore Nests", GoalKind = MissionGoalKind.DestroyStructures, GoalTargetCount = 3, GoalTargetBuilding = BuildingType.SporeNest, StageBannerText = "STAGE 1/2: RAZE 3 SPORE NESTS", AllowEarlyStrongholdVictory = false },
-                    new MissionStageSpec { Title = "Clear the Archipelago", Objective = "Destroy the Xeno Overhive", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 2/2: GRIFFINS INBOUND — CRUSH THE HIVE!", OnStartSpawnAction = "M6_GRIFFINS", AllowEarlyStrongholdVictory = true }
+                    new MissionStageSpec { Title = "Clear the Archipelago", Objective = "Destroy the Xeno Overhive", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 2/2: GRIFFINS INBOUND — CRUSH THE HIVE!", StageSpeakerName = "MARSHAL BRAM", StageSpeakerTitle = "Master of Siegecraft", StageSpeakerPortrait = UnitType.GryphonRider, StageSpeakerFaction = FactionId.Player, StageDialogue = "Spore nests down! Skyclaw Griffins are sweeping the causeways — finish their Overhive!", OnStartSpawnAction = "M6_GRIFFINS", AllowEarlyStrongholdVictory = true }
                 },
                 AllowedBuildingsMask = CrownM6Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = XenoX4Mask, EnemyMaxKeepTierAllowed = 2,
@@ -432,7 +437,7 @@ namespace ForsakenLords.Core
                 Stages = new[]
                 {
                     new MissionStageSpec { Title = "Seize Strait Relays", Objective = "Capture 2 Starwarden Relays", GoalKind = MissionGoalKind.CaptureRelays, GoalTargetCount = 2, StageBannerText = "STAGE 1/2: CAPTURE 2 STRAIT RELAYS", AllowEarlyStrongholdVictory = false },
-                    new MissionStageSpec { Title = "Banish Elder Krax'thul", Objective = "Eliminate Elder Krax'thul", GoalKind = MissionGoalKind.SlayBosses, GoalTargetCount = 1, StageBannerText = "STAGE 2/2: KRAX'THUL AWAKENS — SLAY IT!", OnStartSpawnAction = "SPAWN_BOSS_KRAXTHUL", AllowEarlyStrongholdVictory = true }
+                    new MissionStageSpec { Title = "Banish Elder Krax'thul", Objective = "Eliminate Elder Krax'thul", GoalKind = MissionGoalKind.SlayBosses, GoalTargetCount = 1, StageBannerText = "STAGE 2/2: KRAX'THUL AWAKENS — SLAY IT!", StageSpeakerName = "ELDER KRAX'THUL", StageSpeakerTitle = "Synapse Lord", StageSpeakerPortrait = UnitType.Cerebrate, StageSpeakerFaction = FactionId.Enemy, StageDialogue = "You steal our relays across the great strait? Come then — witness the fury of the Apex Will!", OnStartSpawnAction = "SPAWN_BOSS_KRAXTHUL", AllowEarlyStrongholdVictory = true }
                 },
                 AllowedBuildingsMask = CrownM7Mask, MaxKeepTierAllowed = 3,
                 EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
@@ -471,7 +476,7 @@ namespace ForsakenLords.Core
                 {
                     new MissionStageSpec { Title = "Free the Vanguard", Objective = "Rescue the trapped vanguard", GoalKind = MissionGoalKind.RescueGarrisons, GoalTargetCount = 1, StageBannerText = "STAGE 1/3: RESCUE THE CALDERA VANGUARD", OnStartSpawnAction = "SPAWN_RESCUE_GARRISON_1", AllowEarlyStrongholdVictory = false },
                     new MissionStageSpec { Title = "Shatter Caldera Wards", Objective = "Destroy 3 Ward Pylons shielding the Overhive", GoalKind = MissionGoalKind.BreakWards, GoalTargetCount = 3, StageBannerText = "STAGE 2/3: SHATTER THE 3 WARD PYLONS", OnStartSpawnAction = "SPAWN_WARD_PYLONS_3", AllowEarlyStrongholdVictory = false },
-                    new MissionStageSpec { Title = "Purge the Apex Overhive", Objective = "Destroy the Apex Overhive", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 3/3: WARD FALLEN — FOR VALENREACH!", OnStartSpawnAction = "SPAWN_ALLY_REINFORCE", AllowEarlyStrongholdVictory = true }
+                    new MissionStageSpec { Title = "Purge the Apex Overhive", Objective = "Destroy the Apex Overhive", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 3/3: WARD FALLEN — FOR VALENREACH!", StageSpeakerName = "COMMANDER ALDRIC", StageSpeakerTitle = "High Marshal of Valenreach", StageSpeakerPortrait = UnitType.Champion, StageSpeakerFaction = FactionId.Player, StageDialogue = "The caldera shield breaks! Sound every horn — Valenreach claims this crater today!", OnStartSpawnAction = "SPAWN_ALLY_REINFORCE", AllowEarlyStrongholdVictory = true }
                 },
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
                 EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
@@ -581,7 +586,7 @@ namespace ForsakenLords.Core
                 Stages = new[]
                 {
                     new MissionStageSpec { Title = "Break Sanctum Wards", Objective = "Shatter 2 Crown Ward Pylons", GoalKind = MissionGoalKind.BreakWards, GoalTargetCount = 2, StageBannerText = "STAGE 1/2: BREAK 2 SANCTUM PYLONS", OnStartSpawnAction = "SPAWN_WARD_PYLONS_2", AllowEarlyStrongholdVictory = false },
-                    new MissionStageSpec { Title = "Consume the Highland Keep", Objective = "Destroy the Iron Crown Keep", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 2/2: CONSUME THE KEEP!", AllowEarlyStrongholdVictory = true }
+                    new MissionStageSpec { Title = "Consume the Highland Keep", Objective = "Destroy the Iron Crown Keep", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 2/2: CONSUME THE KEEP!", StageSpeakerName = "VEX'ARA", StageSpeakerTitle = "Brood Matriarch", StageSpeakerPortrait = UnitType.Ravager, StageSpeakerFaction = FactionId.Player, StageDialogue = "Their sanctum wards crumble into dust! Swarm up the ridge and feast upon their Keep!", AllowEarlyStrongholdVictory = true }
                 },
                 AllowedBuildingsMask = XenoX3Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM3Mask, EnemyMaxKeepTierAllowed = 2,
@@ -734,7 +739,7 @@ namespace ForsakenLords.Core
                 Stages = new[]
                 {
                     new MissionStageSpec { Title = "Seize Highland Relays", Objective = "Capture 3 Starwarden Relays", GoalKind = MissionGoalKind.CaptureRelays, GoalTargetCount = 3, StageBannerText = "STAGE 1/2: SEIZE ALL 3 RELAYS", AllowEarlyStrongholdVictory = false },
-                    new MissionStageSpec { Title = "Hold the Network", Objective = "Hold all 3 Relays for 0:45", GoalKind = MissionGoalKind.HoldRelaysTimer, GoalTargetCount = 3, GoalTimerSeconds = 45f, StageBannerText = "STAGE 2/2: HOLD THE RELAYS (0:45)!", AllowEarlyStrongholdVictory = true }
+                    new MissionStageSpec { Title = "Hold the Network", Objective = "Hold all 3 Relays for 0:45", GoalKind = MissionGoalKind.HoldRelaysTimer, GoalTargetCount = 3, GoalTimerSeconds = 45f, StageBannerText = "STAGE 2/2: HOLD THE RELAYS (0:45)!", StageSpeakerName = "ELDER KRAX'THUL", StageSpeakerTitle = "Synapse Lord", StageSpeakerPortrait = UnitType.Cerebrate, StageSpeakerFaction = FactionId.Player, StageDialogue = "All three crystals hum beneath our creep. Hold the ridge until their sightlines burn away!", AllowEarlyStrongholdVictory = true }
                 },
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
                 EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
@@ -774,7 +779,7 @@ namespace ForsakenLords.Core
                 {
                     new MissionStageSpec { Title = "Crack Citadel Wards", Objective = "Shatter 3 Ward Pylons shielding the Citadel", GoalKind = MissionGoalKind.BreakWards, GoalTargetCount = 3, StageBannerText = "STAGE 1/3: SHATTER THE 3 WARD PYLONS", OnStartSpawnAction = "SPAWN_WARD_PYLONS_3", AllowEarlyStrongholdVictory = false },
                     new MissionStageSpec { Title = "Slay Lord Aldric", Objective = "Eliminate Grand Marshal Aldric", GoalKind = MissionGoalKind.SlayBosses, GoalTargetCount = 1, StageBannerText = "STAGE 2/3: SLAY GRAND MARSHAL ALDRIC!", OnStartSpawnAction = "SPAWN_BOSS_ALDRIC", AllowEarlyStrongholdVictory = false },
-                    new MissionStageSpec { Title = "Endless Eclipse", Objective = "Destroy the High Crown Citadel", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 3/3: SHATTER THE HIGH CROWN CITADEL!", AllowEarlyStrongholdVictory = true }
+                    new MissionStageSpec { Title = "Endless Eclipse", Objective = "Destroy the High Crown Citadel", GoalKind = MissionGoalKind.DestroyStronghold, StageBannerText = "STAGE 3/3: SHATTER THE HIGH CROWN CITADEL!", StageSpeakerName = "ELDER KRAX'THUL", StageSpeakerTitle = "Voice of the Apex Will", StageSpeakerPortrait = UnitType.Cerebrate, StageSpeakerFaction = FactionId.Player, StageDialogue = "Their champion lies silenced in the ash. Tear down the High Crown Citadel — bring the endless eclipse!", AllowEarlyStrongholdVictory = true }
                 },
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
                 EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,

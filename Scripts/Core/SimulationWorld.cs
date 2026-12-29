@@ -1794,6 +1794,27 @@ namespace ForsakenLords.Core
                 if (hs.Faction == FactionId.Player && hu.SquadId < 0) TryAutoJoinSquad(hu);
             }
 
+            // Forsaken-only tension escorts on fast mid/late missions (Squire stays casual, Veteran balanced!)
+            if (effDiff == SkirmishDifficulty.Forsaken && eKeepForHero != null && spec.Id is 4 or 5 or 7 or 11 or 14)
+            {
+                Enemy.Timber += 140;
+                Enemy.Ore += 180;
+                if (Enemy.Race == RaceId.XenoHive)
+                {
+                    var rv = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Ravager, eKeepForHero.Center + new Vec2(-95f, 48f));
+                    rv.MaxHp = MathF.Round(rv.MaxHp * 1.20f); rv.Hp = rv.MaxHp;
+                    SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.AcidSpitter, eKeepForHero.Center + new Vec2(-120f, -20f));
+                    if (spec.Id != 4)
+                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, eKeepForHero.Center + new Vec2(-70f, 82f));
+                }
+                else
+                {
+                    var rg = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.RoyalGuard, eKeepForHero.Center + new Vec2(-95f, 48f));
+                    rg.MaxHp = MathF.Round(rg.MaxHp * 1.25f); rg.Hp = rg.MaxHp;
+                    SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Crossbowman, eKeepForHero.Center + new Vec2(-120f, -20f));
+                    SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.GryphonRider, eKeepForHero.Center + new Vec2(-70f, 82f));
+                }
+            }
             // Initialize mission's optional Bonus Side Quest
             var sq = CampaignCatalog.GetSideQuest(spec.Id);
             SideQuestActive = false;
@@ -14416,6 +14437,13 @@ namespace ForsakenLords.Core
                 if (!string.IsNullOrEmpty(st.Objective)) ActiveMissionObjective = st.Objective;
                 string banner = !string.IsNullOrEmpty(st.StageBannerText) ? st.StageBannerText : $"STAGE {ActiveStageIndex + 1}/{MissionStages.Length}: {st.Title}";
                 Events.Add(new SimEvent(SimEventKind.ObjectiveUpdated, fxPos, FactionId.Player, ActiveStageIndex + 1, banner));
+                if (!string.IsNullOrEmpty(st.StageDialogue))
+                {
+                    string spk = string.IsNullOrEmpty(st.StageSpeakerName) ? "COMMAND" : st.StageSpeakerName;
+                    string ttl = st.StageSpeakerTitle ?? "";
+                    Events.Add(new SimEvent(SimEventKind.CinematicLine, fxPos, st.StageSpeakerFaction, (float)(int)st.StageSpeakerPortrait,
+                        $"{spk}|{ttl}||0|{st.StageDialogue}"));
+                }
                 if (!string.IsNullOrEmpty(st.OnStartSpawnAction)) ExecuteStageSpawnAction(st.OnStartSpawnAction);
                 return;
             }

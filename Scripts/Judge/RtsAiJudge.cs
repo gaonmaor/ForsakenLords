@@ -1362,7 +1362,7 @@ namespace ForsakenLords.Judge
                     hud.BindWorld(_stressWorld, camera);
                     camera.MinZoom = 0.38f;
                     camera.Zoom = new Vector2(0.46f, 0.46f);
-                    camera.FocusWorldPosition(new Vector2(_stressWorld.Map.WorldWidth * 0.5f, _stressWorld.Map.WorldHeight * 0.5f));
+                    camera.FocusWorldPosition(new Vector2(_stressWorld.Map.WorldWidth * 0.42f, _stressWorld.Map.WorldHeight * 0.46f));
                     _stage = 134;
                     _stageWallTimer = 0f;
                     _skipNextFrame = true;
@@ -3524,7 +3524,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.76.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.77.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)

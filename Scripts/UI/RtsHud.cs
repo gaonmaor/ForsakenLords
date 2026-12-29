@@ -892,6 +892,10 @@ namespace ForsakenLords.UI
         private LineEdit _lanPortEdit = null!;
         private PanelContainer _missionPill = null!;
         private Label _missionPillLbl = null!;
+        private PanelContainer? _bossWardBar;
+        private ColorRect? _bossWardFill;
+        private Label? _bossWardLbl;
+        private int _lastBossWardHash;
         private Button? _callWaveBtn;
         public event Action? OnClickMissionPill;
         public event Action? OnCallSurvivalWaveEarly;
@@ -2343,8 +2347,31 @@ namespace ForsakenLords.UI
                 if (_callWaveBtn != null)
                     _callWaveBtn.CustomMinimumSize = shortPhone ? new Vector2(104, 34) : new Vector2(114, 40);
             }
+            if (_bossWardBar != null)
+            {
+                float bwTop = pillTop + pillH + 3f;
+                float bwH = shortPhone ? 18f : 22f;
+                if (portraitSafe)
+                {
+                    _bossWardBar.AnchorLeft = 0f; _bossWardBar.AnchorRight = 1f;
+                    _bossWardBar.OffsetLeft = 8f + inLeft;
+                    _bossWardBar.OffsetRight = -(164f + inRight);
+                }
+                else
+                {
+                    float bwHalfW = MathF.Min(210f, mpHalfW);
+                    _bossWardBar.AnchorLeft = 0.5f; _bossWardBar.AnchorRight = 0.5f;
+                    _bossWardBar.OffsetLeft = -bwHalfW;
+                    _bossWardBar.OffsetRight = bwHalfW;
+                }
+                _bossWardBar.OffsetTop = bwTop;
+                _bossWardBar.OffsetBottom = bwTop + bwH;
+            }
             float bpHalfW = vpW < 980f ? MathF.Min(215f, (vpW - 40f - inLeft - inRight) * 0.5f) : 238f;
-            float bannerTop = MathF.Max((shortPhone ? 79f : 92f) + inTop, (_missionPill != null && _missionPill.Visible ? pillTop + pillH + 4f : (shortPhone ? 79f : 92f) + inTop));
+            float bannerBase = (_missionPill != null && _missionPill.Visible ? pillTop + pillH + 4f : (shortPhone ? 79f : 92f) + inTop);
+            if (_bossWardBar != null && _bossWardBar.Visible)
+                bannerBase = MathF.Max(bannerBase, pillTop + pillH + (shortPhone ? 24f : 28f));
+            float bannerTop = MathF.Max((shortPhone ? 79f : 92f) + inTop, bannerBase);
             if (_bannerPanel != null)
             {
                 if (portraitSafe)
@@ -5654,6 +5681,47 @@ namespace ForsakenLords.UI
                     ApplyOverlaySafeZones(Math.Max(480f, vpNow.X), Math.Max(320f, vpNow.Y), vpNow.Y < 520f, mmHNow);
                 }
             }
+            if (_bossWardBar != null && _bossWardFill != null && _bossWardLbl != null)
+            {
+                bool modalOrCine = (_activeTopModal != null && _activeTopModal.Visible) || IsCutsceneVisible;
+                var warded = !modalOrCine && _world.ActiveMissionId > 0 ? _world.GetWardedStronghold() : null;
+                var objBoss = warded == null && !modalOrCine && _world.ActiveMissionId > 0 ? _world.GetPrimaryObjectiveBoss() : null;
+                bool showBw = warded != null || objBoss != null;
+                bool bwChanged = _bossWardBar.Visible != showBw;
+                _bossWardBar.Visible = showBw;
+                if (showBw)
+                {
+                    if (warded != null)
+                    {
+                        int pyl = _world.CountAliveWardPylons(warded.ShieldNodeGroupId);
+                        int bwHash = HashCode.Combine(1, warded.Id, pyl);
+                        if (bwHash != _lastBossWardHash || bwChanged)
+                        {
+                            _lastBossWardHash = bwHash;
+                            _bossWardFill.Color = new Color(0.24f, 0.72f, 0.98f, 0.52f);
+                            _bossWardFill.AnchorRight = Math.Clamp(pyl / 3f, 0.2f, 1.0f);
+                            _bossWardLbl.Text = $"WARD SHIELD  •  {pyl} PYLON{(pyl == 1 ? "" : "S")} REMAINING";
+                        }
+                    }
+                    else if (objBoss != null)
+                    {
+                        int bwHash = HashCode.Combine(2, objBoss.Id, (int)objBoss.Hp, (int)objBoss.MaxHp);
+                        if (bwHash != _lastBossWardHash || bwChanged)
+                        {
+                            _lastBossWardHash = bwHash;
+                            _bossWardFill.Color = new Color(0.86f, 0.22f, 0.20f, 0.60f);
+                            _bossWardFill.AnchorRight = Math.Clamp(objBoss.HpRatio, 0.02f, 1.0f);
+                            _bossWardLbl.Text = $"BOSS: {(string.IsNullOrEmpty(objBoss.Name) ? objBoss.Spec.Name : objBoss.Name).ToUpperInvariant()}  •  {(int)MathF.Ceiling(objBoss.Hp)}/{(int)MathF.Ceiling(objBoss.MaxHp)}";
+                        }
+                    }
+                }
+                if (bwChanged)
+                {
+                    Vector2 vpNow = GetViewport().GetVisibleRect().Size;
+                    int mmHNow = vpNow.Y < 520f ? 106 : (vpNow.X < 1180f ? 128 : (vpNow.X >= 1760f ? 172 : 152));
+                    ApplyOverlaySafeZones(Math.Max(480f, vpNow.X), Math.Max(320f, vpNow.Y), vpNow.Y < 520f, mmHNow);
+                }
+            }
             bool inSpecialMode = _replayModeActive || _editorModeActive || _spectatorModeActive;
             RefreshBlessingOverlay();
             var (alertTimer, _, alertCat) = _world.GetAlertState(LocalFaction);
@@ -8828,6 +8896,31 @@ namespace ForsakenLords.UI
             pillRow.AddChild(_callWaveBtn);
             _missionPill.AddChild(pillRow);
             _hudLayer.AddChild(_missionPill);
+
+            // Slim Boss / Ward Shield bar tucked neatly under _missionPill when active
+            _bossWardBar = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _bossWardBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.12f, 0.90f), new Color(0.42f, 0.78f, 1.0f, 0.78f), 1, 8, 1));
+            _bossWardBar.AnchorLeft = 0.5f; _bossWardBar.AnchorRight = 0.5f; _bossWardBar.AnchorTop = 0; _bossWardBar.AnchorBottom = 0;
+            _bossWardBar.OffsetLeft = -200; _bossWardBar.OffsetRight = 200; _bossWardBar.OffsetTop = 91; _bossWardBar.OffsetBottom = 113;
+            var bwOverlay = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            _bossWardFill = new ColorRect { Color = new Color(0.24f, 0.72f, 0.98f, 0.55f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            _bossWardFill.AnchorLeft = 0f; _bossWardFill.AnchorTop = 0f; _bossWardFill.AnchorBottom = 1f; _bossWardFill.AnchorRight = 1f;
+            bwOverlay.AddChild(_bossWardFill);
+            _bossWardLbl = new Label
+            {
+                Text = "",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                ClipText = true,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            _bossWardLbl.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _bossWardLbl.AddThemeFontOverride("font", _fontBold);
+            _bossWardLbl.AddThemeFontSizeOverride("font_size", 10);
+            _bossWardLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.98f, 1.0f));
+            bwOverlay.AddChild(_bossWardLbl);
+            _bossWardBar.AddChild(bwOverlay);
+            _hudLayer.AddChild(_bossWardBar);
 
             // Live Drag-Box Lasso visual marquee
             _lassoVisual = new ColorRect { Visible = false, Color = new Color(0.32f, 0.96f, 0.56f, 0.18f), MouseFilter = Control.MouseFilterEnum.Ignore, ZAsRelative = false, ZIndex = 190 };

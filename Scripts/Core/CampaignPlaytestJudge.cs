@@ -64,7 +64,7 @@ namespace ForsakenLords.Core
     public sealed class FullPlaythroughReport
     {
         public string GeneratedAt { get; set; } = "";
-        public string Version { get; set; } = "1.76.0";
+        public string Version { get; set; } = "1.77.0";
         public float WallSeconds { get; set; }
         public int TotalRuns { get; set; }
         public int Wins { get; set; }
@@ -917,7 +917,7 @@ namespace ForsakenLords.Core
         private static void RunSkirmishDifficultyMatrix(FullPlaythroughReport report)
         {
             var tiers = new[] { SkirmishDifficulty.Squire, SkirmishDifficulty.Lord, SkirmishDifficulty.Forsaken };
-            var maps = new[] { MapPreset.TwinFords, MapPreset.CrownBasin };
+            var maps = new[] { MapPreset.TwinFords, MapPreset.CrownBasin, MapPreset.ShatteredArchipelago, MapPreset.BastionHighlands };
             var matchups = new[] { (RaceId.IronCrown, RaceId.XenoHive), (RaceId.XenoHive, RaceId.IronCrown) };
             int seedBase = 16240;
             for (int ti = 0; ti < tiers.Length; ti++)

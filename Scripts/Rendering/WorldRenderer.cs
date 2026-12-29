@@ -5028,13 +5028,44 @@ namespace ForsakenLords.Rendering
                     }
                     else if (kind == TileKind.Bridge)
                     {
+                        bool stoneCauseway = map.Preset is MapPreset.ShatteredArchipelago or MapPreset.TwinContinents or MapPreset.CalderaRing or MapPreset.SunkenCitadel;
+                        bool wN = map.GetTile(tx, ty - 1) is TileKind.Water or TileKind.Lava;
+                        bool wS = map.GetTile(tx, ty + 1) is TileKind.Water or TileKind.Lava;
+                        bool wW = map.GetTile(tx - 1, ty) is TileKind.Water or TileKind.Lava;
+                        bool wE = map.GetTile(tx + 1, ty) is TileKind.Water or TileKind.Lava;
+                        if (stoneCauseway)
+                        {
+                            // Monumental carved stone causeway masonry with mortar seams & outer edge parapets only
+                            bool volcanicStone = map.Preset == MapPreset.CalderaRing;
+                            Color baseStone = volcanicStone ? new Color(0.32f, 0.28f, 0.29f) : new Color(0.50f, 0.48f, 0.44f);
+                            Color altStone = volcanicStone ? new Color(0.26f, 0.23f, 0.24f) : new Color(0.44f, 0.42f, 0.39f);
+                            Color mortarCol = new Color(0.14f, 0.13f, 0.12f, 0.65f);
+                            Color railTop = volcanicStone ? new Color(0.54f, 0.44f, 0.38f) : new Color(0.72f, 0.69f, 0.62f);
+                            if (wS) VisualCraft.DrawDropShadow(this, c + new Vector2(0, ts * 0.52f), ts * 0.58f, 8f, 0.45f);
+                            Rect2 br = new(tx * ts - 1f, ty * ts - 1f, ts + 2f, ts + 2f);
+                            DrawRect(br, ((tx + ty) & 1) == 0 ? baseStone : altStone);
+                            // Ashlar flagstone grid seams
+                            float midY = ty * ts + ts * 0.5f;
+                            float midX = tx * ts + ts * 0.5f;
+                            DrawLine(new Vector2(tx * ts, midY), new Vector2((tx + 1) * ts, midY), mortarCol, 1.3f);
+                            DrawLine(new Vector2(midX, ty * ts), new Vector2(midX, midY), mortarCol, 1.3f);
+                            DrawLine(new Vector2(tx * ts + ts * 0.25f, midY), new Vector2(tx * ts + ts * 0.25f, (ty + 1) * ts), mortarCol, 1.3f);
+                            DrawLine(new Vector2(tx * ts + ts * 0.75f, midY), new Vector2(tx * ts + ts * 0.75f, (ty + 1) * ts), mortarCol, 1.3f);
+                            // Subtle corner bevel highlight
+                            DrawLine(new Vector2(tx * ts + 2f, ty * ts + 2f), new Vector2((tx + 1) * ts - 2f, ty * ts + 2f), new Color(1f, 0.96f, 0.88f, 0.14f), 1.2f);
+                            // Raised stone parapets ONLY along edges directly bordering Water/Lava!
+                            if (wN) { DrawRect(new Rect2(tx * ts, ty * ts, ts, 5f), railTop); DrawLine(new Vector2(tx * ts, ty * ts + 5f), new Vector2((tx + 1) * ts, ty * ts + 5f), mortarCol, 1.5f); }
+                            if (wS) { DrawRect(new Rect2(tx * ts, (ty + 1) * ts - 5f, ts, 5f), railTop); DrawLine(new Vector2(tx * ts, (ty + 1) * ts - 5f), new Vector2((tx + 1) * ts, (ty + 1) * ts - 5f), mortarCol, 1.5f); }
+                            if (wW) { DrawRect(new Rect2(tx * ts, ty * ts, 5f, ts), railTop); DrawLine(new Vector2(tx * ts + 5f, ty * ts), new Vector2(tx * ts + 5f, (ty + 1) * ts), mortarCol, 1.5f); }
+                            if (wE) { DrawRect(new Rect2((tx + 1) * ts - 5f, ty * ts, 5f, ts), railTop); DrawLine(new Vector2((tx + 1) * ts - 5f, ty * ts), new Vector2((tx + 1) * ts - 5f, (ty + 1) * ts), mortarCol, 1.5f); }
+                        }
+                        else
+                        {
                         VisualCraft.DrawDropShadow(this, c + new Vector2(0, 10f), ts * 0.62f, ts * 0.45f, 0.40f);
                         Rect2 br = new(tx * ts - 1f, ty * ts - 1f, ts + 2f, ts + 2f);
                         DrawRect(br, new Color(0.32f, 0.22f, 0.13f));
-                        bool hazardNS = map.GetTile(tx, ty - 1) is TileKind.Water or TileKind.Lava
-                            || map.GetTile(tx, ty + 1) is TileKind.Water or TileKind.Lava;
-                        bool hazardEW = map.GetTile(tx - 1, ty) is TileKind.Water or TileKind.Lava
-                            || map.GetTile(tx + 1, ty) is TileKind.Water or TileKind.Lava;
+                        bool hazardNS = wN || wS;
+                        bool hazardEW = wW || wE;
                         bool ewBridge = hazardNS && !hazardEW;
                         if (ewBridge)
                         {
@@ -5083,6 +5114,7 @@ namespace ForsakenLords.Rendering
                                 DrawCircle(new Vector2((tx + 1) * ts - 3f, ty * ts + 6f), 3.6f, new Color(0.62f, 0.56f, 0.46f));
                                 DrawCircle(new Vector2((tx + 1) * ts - 3f, (ty + 1) * ts - 6f), 3.6f, new Color(0.62f, 0.56f, 0.46f));
                             }
+                        }
                         }
                     }
                     else if (kind == TileKind.Cliff)
