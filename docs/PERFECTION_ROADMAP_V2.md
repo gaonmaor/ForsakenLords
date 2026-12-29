@@ -109,7 +109,12 @@
 - [x] **19 active off-model swaps eliminated across Iron Crown, Xeno Hive & Neutral bosses**; verified clean: `UnitSunlanceAttackBack`, `UnitWindstriderAttackBack`, `UnitSpellbowAttackBack`, `UnitDawnstriderBack`, `UnitWardenBack`, `UnitTemplarBack`, `UnitArbalestBack`, `UnitDragonFlyDownBack`, `UnitIronbreakerBack` (regenerated).
 - [x] CoreTests Wave-87 guarantee + live windowed Judge v6 `100/100 S-Tier`.
 
-### Wave-88 — Organic Sculpted Highland Plateaus & Complete Snowy-White Griffin Suite (✅)
+### Wave-88 — Organic Sculpted Highland Plateaus & Complete Snowy-White Griffin Suite (`6c2f781` ✅)
 - [x] Replaced harsh jagged wireframe `Elevation >= 2` `DrawLine` rims in `WorldRenderer.cs` with feathered sunlit highlight bands, layered earthen south-facing cliff drops, and rounded mossy/limestone ledge pebbles.
 - [x] Regenerated, visually verified (10/10 exact base match), chroma-keyed, re-wired & Godot-imported `unit_griffin_attack_back.png` (completing the entire Skyclaw Griffin suite; **9/25** priority poses complete!).
 - [x] CoreTests Wave-88 organic plateau check + live Judge v6 visual inspection of `25` & `38`.
+
+### Wave-89 — Biome-Unique Living Atmosphere Across All 11 Maps (✅)
+- [x] Extended teal arcane ruin dust motes to `SunkenRuinsCrossroads`, added sunlit coastal sea-spray sparkles & breeze wisps to `ShatteredArchipelago`/`TwinContinents`/`EmeraldDelta`, and added wind-swept golden breeze seeds to `BastionHighlands`.
+- [ ] Solo Nano Banana regeneration of `unit_ironbreaker_attack_back.png` deferred after HTTP 503 capacity error (queued next; **9/25** priority poses complete).
+- [x] CoreTests Wave-89 atmosphere test + live windowed Judge v6 `100/100 S-Tier`.

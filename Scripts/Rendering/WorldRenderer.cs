@@ -4826,7 +4826,7 @@ namespace ForsakenLords.Rendering
                     WeatherParticlesRendered++;
                 }
             }
-            else if (_world.Preset == MapPreset.SunkenCitadel)
+            else if (_world.Preset is MapPreset.SunkenCitadel or MapPreset.SunkenRuinsCrossroads)
             {
                 for (int i = 0; i < 18; i++)
                 {
@@ -4834,6 +4834,42 @@ namespace ForsakenLords.Rendering
                     float sx = ((wp.Offset.X + _animTime * 16f + i * 83f) % boxW + boxW) % boxW - halfBoxW;
                     float sy = ((wp.Offset.Y + MathF.Sin(_animTime * 1.6f + i) * 14f + i * 59f) % boxH + boxH) % boxH - halfBoxH;
                     ci.DrawCircle(camPos + new Vector2(sx, sy), 2.0f + (i % 2) * 0.8f, new Color(0.62f, 0.92f, 1f, 0.40f));
+                    WeatherParticlesRendered++;
+                }
+            }
+            else if (_world.Preset is MapPreset.ShatteredArchipelago or MapPreset.TwinContinents or MapPreset.EmeraldDelta && w == WeatherKind.Clear)
+            {
+                // Sparkling coastal sea-spray motes & gentle drifting ocean breeze wisps
+                for (int i = 0; i < 14; i++)
+                {
+                    var wp = _weatherPool[(i + 60) % _weatherPool.Length];
+                    float sx = ((wp.Offset.X + _animTime * 22f + i * 79f) % boxW + boxW) % boxW - halfBoxW;
+                    float sy = ((wp.Offset.Y + _animTime * 7f + MathF.Sin(_animTime * 2.0f + i) * 10f + i * 61f) % boxH + boxH) % boxH - halfBoxH;
+                    float sp = 0.55f + 0.45f * MathF.Sin(_animTime * 3.4f + wp.Phase);
+                    Color sc = (i & 1) == 0 ? new Color(0.76f, 0.96f, 1.0f, 0.42f * sp) : new Color(0.95f, 0.98f, 1.0f, 0.36f * sp);
+                    ci.DrawCircle(camPos + new Vector2(sx, sy), 1.6f + (i % 2) * 0.6f, sc);
+                    WeatherParticlesRendered++;
+                }
+                for (int mi = 0; mi < 3; mi++)
+                {
+                    var mpw = _weatherPool[(mi + 76) % _weatherPool.Length];
+                    float mx = ((mpw.Offset.X + _animTime * (12f + mi * 3f) + mi * 240f) % boxW + boxW) % boxW - halfBoxW;
+                    float my = ((mpw.Offset.Y + MathF.Sin(_animTime * 0.6f + mi) * 28f + mi * 170f) % boxH + boxH) % boxH - halfBoxH;
+                    ci.DrawTextureRect(VisualCraft.SoftGlowTex,
+                        new Rect2(camPos + new Vector2(mx - 140f, my - 46f), new Vector2(280f, 92f)),
+                        false, new Color(0.84f, 0.96f, 1.0f, 0.06f));
+                    WeatherParticlesRendered++;
+                }
+            }
+            else if (_world.Preset == MapPreset.BastionHighlands && w == WeatherKind.Clear)
+            {
+                // Wind-swept golden highland breeze seeds across the fortified plateau
+                for (int i = 0; i < 16; i++)
+                {
+                    var wp = _weatherPool[(i + 80) % _weatherPool.Length];
+                    float gx = ((wp.Offset.X + _animTime * 30f + i * 71f) % boxW + boxW) % boxW - halfBoxW;
+                    float gy = ((wp.Offset.Y + _animTime * 10f + MathF.Sin(_animTime * 2.8f + i) * 9f + i * 43f) % boxH + boxH) % boxH - halfBoxH;
+                    ci.DrawCircle(camPos + new Vector2(gx, gy), 1.8f + (i % 2) * 0.5f, new Color(0.96f, 0.90f, 0.62f, 0.46f));
                     WeatherParticlesRendered++;
                 }
             }

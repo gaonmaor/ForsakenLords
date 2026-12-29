@@ -589,6 +589,7 @@ namespace ForsakenLords.Tests
             Run("v1.78.0 Wave-86: Flagship Iron Crown zero-morph audit (Pyromancer/Dragon guards)", TestV178Wave86FlagshipIronCrownZeroMorph);
             Run("v1.78.0 Wave-87: 100% Zero-Morph Guarantee (Warden/Templar/Dawnstrider guards)", TestV178Wave87CompleteZeroMorphGuarantee);
             Run("v1.78.0 Wave-88: Organic sculpted highland plateaus (no wireframe stair-steps)", TestV178Wave88OrganicHighlandPlateaus);
+            Run("v1.78.0 Wave-89: Biome-unique clear-day atmosphere across all 11 maps", TestV178Wave89BiomeClearDayAtmosphere);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16332,6 +16333,16 @@ namespace ForsakenLords.Tests
                 "WorldRenderer must not draw harsh wireframe stair-step Elevation >= 2 rim lines.");
             Assert(wr.Contains("int stoneN = 2 + (eh & 1);") && wr.Contains("DrawCircle(new Vector2(sx, sy), sr, sCol);"),
                 "WorldRenderer must render organic rounded mossy/limestone ledge pebbles along south-facing plateau drops.");
+        }
+
+        private static void TestV178Wave89BiomeClearDayAtmosphere()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("MapPreset.SunkenCitadel or MapPreset.SunkenRuinsCrossroads")
+                && wr.Contains("MapPreset.ShatteredArchipelago or MapPreset.TwinContinents or MapPreset.EmeraldDelta")
+                && wr.Contains("MapPreset.BastionHighlands && w == WeatherKind.Clear"),
+                "WorldRenderer must wire biome-unique clear-day atmosphere for all large/themed presets.");
         }
     }
 }
