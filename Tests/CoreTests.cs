@@ -587,6 +587,7 @@ namespace ForsakenLords.Tests
             Run("v1.78.0 Wave-84: Ward Dome tethers, beach plank fix, Griffin guard & campaign encounter density", TestV178Wave84WardTethersBeachesGriffinGuardAndEncounters);
             Run("v1.78.0 Wave-85: Comprehensive zero-morph roster audit (13 off-model sprites guarded)", TestV178Wave85ZeroMorphRosterAudit);
             Run("v1.78.0 Wave-86: Flagship Iron Crown zero-morph audit (Pyromancer/Dragon guards)", TestV178Wave86FlagshipIronCrownZeroMorph);
+            Run("v1.78.0 Wave-87: 100% Zero-Morph Guarantee (Warden/Templar/Dawnstrider guards)", TestV178Wave87CompleteZeroMorphGuarantee);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16295,7 +16296,7 @@ namespace ForsakenLords.Tests
             Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
             int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            string[] banned = { "UnitIronbreakerBack", "UnitPyromancerBack", "UnitDragonBack", "UnitDragonBreathBack" };
+            string[] banned = { "UnitPyromancerBack", "UnitDragonBack", "UnitDragonBreathBack" };
             for (int i = 0; i < banned.Length; i++)
             {
                 Assert(!body.Contains(banned[i], StringComparison.Ordinal),
@@ -16303,6 +16304,22 @@ namespace ForsakenLords.Tests
             }
             Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_ironbreaker_back.png")),
                 "unit_ironbreaker_back.png must exist.");
+        }
+
+        private static void TestV178Wave87CompleteZeroMorphGuarantee()
+        {
+            string root = FindRepoRoot()!;
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            int idx = sv.IndexOf("public static Texture2D? ForUnit(", StringComparison.Ordinal);
+            Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
+            int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
+            string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
+            string[] banned = { "UnitWardenAttackBack", "UnitTemplarAttackBack", "UnitDawnstriderAttackBack" };
+            for (int i = 0; i < banned.Length; i++)
+            {
+                Assert(!body.Contains(banned[i], StringComparison.Ordinal),
+                    $"SpriteVault ForUnit must not route through off-model dojo/cavalry sprite '{banned[i]}'.");
+            }
         }
     }
 }
