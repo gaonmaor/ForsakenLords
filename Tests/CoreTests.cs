@@ -583,6 +583,7 @@ namespace ForsakenLords.Tests
             Run("v1.75.0 Wave-80: Multi-stage campaign engine (Ally/Rogue 3-way diplomacy, Ward Pylons, Rescue flip, PrimaryObjectiveTarget & SaveCodec round-trip)", TestV175Wave80MultiStageCampaignEngine);
             Run("v1.76.0 Wave-81: All 16 campaigns across 11 presets (zero consecutive repeats, multi-stage specs & 48/48 voices present)", TestV176Wave81SixteenMissionOverhaul);
             Run("v1.77.0 Wave-77/82: Stone causeways, Boss/Ward HUD bar, mid-stage radio banter & regenerated Champion back sprite", TestV177Wave77And82SpritesCausewaysBossBarAndBanter);
+            Run("v1.78.0 Wave-83: Zero-morph back-pose guards, clean beaches, weathered causeways & M7 sky patrol", TestV178Wave83IdentityGuardsCausewayWeatheringAndM7SkyPatrol);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16209,6 +16210,23 @@ namespace ForsakenLords.Tests
             Assert(banterStages >= 8, $"Expected >=8 mid-stage radio banter dialogues, got {banterStages}.");
             Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_champion_back.png")),
                 "Regenerated unit_champion_back.png must exist.");
+        }
+
+        private static void TestV178Wave83IdentityGuardsCausewayWeatheringAndM7SkyPatrol()
+        {
+            string root = FindRepoRoot()!;
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(!sv.Contains("UnitType.Berserker when !u.IsHero => UnitBerserkerAttackBack,")
+                && !sv.Contains("UnitType.Crossbowman when !u.IsHero => UnitCrossbowmanAttackBack,")
+                && sv.Contains("UnitIronbreakerAttackBack ?? UnitIronbreakerBack ?? UnitIronbreakerAttack")
+                && sv.Contains("UnitArbalestAttackBack ?? UnitArbalestBack ?? UnitArbalestAttack"),
+                "SpriteVault must prevent Ironbreaker/Arbalest from swapping to legacy off-model back-attack sprites.");
+            Assert(wr.Contains("if (adjWater) continue;") && wr.Contains("ch % 4 == 1"),
+                "WorldRenderer must keep sandy beaches clean of fallen logs and paint weathered causeway cracks/moss.");
+            var m7 = SimulationWorld.CreateCampaignWorld(7, SkirmishDifficulty.Lord);
+            int m7Mutas = m7.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Mutalisk);
+            Assert(m7Mutas >= 2, $"M7 must spawn >=2 Vesperwing sky interceptors patrolling strait relays (got {m7Mutas}).");
         }
     }
 }

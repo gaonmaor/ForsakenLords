@@ -1794,6 +1794,18 @@ namespace ForsakenLords.Core
                 if (hs.Faction == FactionId.Player && hu.SquadId < 0) TryAutoJoinSquad(hu);
             }
 
+            // M7 TwinContinents sky duel patrol: Vesperwings contest the strait relays!
+            if (spec.Id == 7 && Enemy.Race == RaceId.XenoHive && ControlBeacons.Count > 0)
+            {
+                int skyCnt = effDiff == SkirmishDifficulty.Forsaken ? 3 : 2;
+                for (int si = 0; si < skyCnt; si++)
+                {
+                    var cb = ControlBeacons[si % ControlBeacons.Count];
+                    var mv = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, cb.Position + new Vec2(-40f + si * 38f, -35f + si * 18f));
+                    mv.ManualGuardPos = cb.Position;
+                    mv.HoldManualPosition = true;
+                }
+            }
             // Forsaken-only tension escorts on fast mid/late missions (Squire stays casual, Veteran balanced!)
             if (effDiff == SkirmishDifficulty.Forsaken && eKeepForHero != null && spec.Id is 4 or 5 or 7 or 11 or 14)
             {

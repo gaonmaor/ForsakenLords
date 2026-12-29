@@ -1,24 +1,24 @@
 # Forsaken Lords — Autonomous RTS Judge Report (`v1.77.0`)
 
-> **Generated:** `2026-12-29 16:24:36` | **Logical Viewport:** `1280x720` | **Physical:** `2560x1440` | **Boot:** `0.8 ms` | **Sim Elapsed:** `6.5s` | **Wall Runtime:** `100.3s`
+> **Generated:** `2026-12-29 16:43:24` | **Logical Viewport:** `1280x720` | **Physical:** `2560x1440` | **Boot:** `1.7 ms` | **Sim Elapsed:** `6.5s` | **Wall Runtime:** `101.2s`
 
 ## Live Telemetry Summary
 
 | Metric | Value |
 | :--- | :--- |
-| Frame Pacing | Avg `16.02 ms` (`62.4 FPS`), P95 `18.12 ms`, P99 `26.17 ms` |
+| Frame Pacing | Avg `16.07 ms` (`62.2 FPS`), P95 `18.04 ms`, P99 `26.01 ms` |
 | HUD Audit | `43` buttons, Min Height `44 px`, Overlap `False`, Text Overflows `0`, Build Icons Valid `True` |
 | Multi-Res QA (`Judge v6`) | Tested `95` screens (`844×390`, `915×412`, `430×932`, `1024×600`, `1280×720`, `1920×1080`) • Clips `0`, Overlaps `0`, Hidden Footers `0`, Bad HScrolls `0` |
 | AAA UI & v1.1.4 Content | 15/15 UI Kit `True`, 14/14 New Sprites `True`, 16-Mission Arcs `True` |
-| Economy & Base | Peak `1413 T / 1847 O`, `10` placed, Max Pop `36`, Enemy Bldgs `20`, Enemy Hero `True` |
-| Living World & Weather | Decor Props `681`, Stumps `0`, Weather Particles `46610` |
-| Combat & Heroes | Kills `31`, Losses `0`, Max Hero `Lv.9`, Skills `42`, Ults `6` |
-| Action Animations | Action Pose Frames `2773`, Slash Arcs `195`, Heal Beams `31`, Tree Shakes `55`, Corpses `0` |
-| Orchestral Audio | Loaded `22` Music / `78` SFX / `487` Voices; Played `8` Themes / `53` SFX |
+| Economy & Base | Peak `1413 T / 1971 O`, `10` placed, Max Pop `33`, Enemy Bldgs `19`, Enemy Hero `True` |
+| Living World & Weather | Decor Props `681`, Stumps `0`, Weather Particles `46750` |
+| Combat & Heroes | Kills `38`, Losses `3`, Max Hero `Lv.9`, Skills `39`, Ults `5` |
+| Action Animations | Action Pose Frames `2849`, Slash Arcs `138`, Heal Beams `45`, Tree Shakes `56`, Corpses `0` |
+| Orchestral Audio | Loaded `22` Music / `78` SFX / `487` Voices; Played `8` Themes / `54` SFX |
 | Compact Phone HUD | Overlap Detected: `False` |
 | Playable Xeno Hive Audit | Verified: `True` (Creep, Burrow, Bile Bomber, Hero & 6+6 TRAIN/HIVE) |
 | Memory & Orphan Nodes | Multi-Res Orphan Node Delta: `0` |
-| Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `120`) |
+| Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `128`) |
 | Map Editor & Replay | Map Editor: `True` • Replay Theater: `True` • Menu Z-Order: `True` |
 | Strategic Rival AI | Style `Turtle`, Counter `None`, Real Produced `17`, Towers Up `2`, Scouts `3` |
 
@@ -33,7 +33,7 @@ _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobil
 | Economy & Tech Depth | `15` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 5 maps |
 | Combat & Faction Asymmetry | `15` | 15 | 39 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |
 | Touch & Desktop HUD | `15` | 15 | Zero overlap, 0 text overflows, bespoke AAA plaques, Xeno chitin HUD |
-| Frame Pacing & Stability | `8` | 10 | Avg 62.4 FPS, P99 26.17 ms, Boot 0.8 ms |
+| Frame Pacing & Stability | `8` | 10 | Avg 62.2 FPS, P99 26.01 ms, Boot 1.7 ms |
 
 ### Next Polish Opportunities
 - Raise Frame Pacing (8/10): tighten P99 spikes or boot latency.
@@ -88,6 +88,7 @@ _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobil
 - `132_phone_port_survival_blessing.png`
 - `133_phone_land_end_rewards_ledger.png`
 - `134_archipelago_128x88_living_world.png`
+- `135_warded_citadel_boss_bar.png`
 - `14_xeno_player_gameplay.png`
 - `15_campaign_modal.png`
 - `16_idle_workers_and_duty_tab.png`

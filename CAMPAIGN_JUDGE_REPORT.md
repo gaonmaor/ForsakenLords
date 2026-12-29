@@ -1,13 +1,13 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.77.0`)
 
-> **Generated:** `2026-12-29 16:22:04` | **Wall Runtime:** `18.8s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
+> **Generated:** `2026-12-29 16:40:49` | **Wall Runtime:** `18.1s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
 
 ## Composite Playtest Score: **`94 / 100`**
 
 | Pillar | Score | Max | Summary |
 | :--- | :---: | :---: | :--- |
 | Difficulty & Pacing Curve | `94` | 100 | Across all 16 campaign missions & difficulties |
-| Fun, Action & Engagement | `84` | 100 | Combat density, unit diversity, skills, tension & side-quests |
+| Fun, Action & Engagement | `85` | 100 | Combat density, unit diversity, skills, tension & side-quests |
 | Story, Voices & Narrative | `100` | 100 | Cutscene beats, speaker diversity, `.ogg` coverage & unlocks |
 | Game Features & Modes | `100` | 100 | Tutorial `5/5`, Survival Crown W`7` (`1` boss, `2` bless) & Xeno W`5`, Skirmish C:`True` X:`True` |
 | Skirmish 3-Tier Matrix | `100%` Squire | 100 | Squire `8/8` • Lord `8/8` • Forsaken `8/8` |
@@ -71,9 +71,9 @@
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Story | `Victory` | 79s | 100% | 16/1 | 27 | 10 | 100 | 90 | 94 |  |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Veteran | `Victory` | 145s | 100% | 21/18 | 24 | 12 | 100 | 90 | 94 |  |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Forsaken | `Victory` | 100s | 100% | 28/8 | 22 | 10 | 100 | 90 | 94 |  |
-| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Story | `Victory` | 62s | 100% | 3/1 | 15 | 8 | 100 | 74 | 94 |  |
-| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Veteran | `Victory` | 66s | 100% | 2/2 | 15 | 8 | 100 | 74 | 94 |  |
-| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 77s | 100% | 6/2 | 17 | 8 | 100 | 80 | 94 |  |
+| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Story | `Victory` | 72s | 100% | 5/2 | 20 | 8 | 100 | 79 | 94 |  |
+| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Veteran | `Victory` | 75s | 100% | 4/3 | 16 | 8 | 100 | 79 | 94 |  |
+| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 96s | 100% | 10/8 | 17 | 8 | 100 | 90 | 94 |  |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Story | `Victory` | 65s | 100% | 18/0 | 27 | 13 | 100 | 80 | 94 |  |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Veteran | `Victory` | 74s | 100% | 25/5 | 19 | 13 | 100 | 90 | 94 |  |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 348s | 37% | 94/42 | 19 | 14 | 100 | 100 | 94 |  |

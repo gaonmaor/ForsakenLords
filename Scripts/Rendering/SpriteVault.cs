@@ -399,6 +399,9 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoDroneCarryBack { get; private set; }
         public static Texture2D? UnitBerserkerAttackBack { get; private set; }
         public static Texture2D? UnitCrossbowmanAttackBack { get; private set; }
+        public static Texture2D? UnitIronbreakerAttackBack { get; private set; }
+        public static Texture2D? UnitArbalestAttackBack { get; private set; }
+        public static Texture2D? UnitXenoBroodlordBack { get; private set; }
         public static Texture2D? UnitWarlockCastBack { get; private set; }
         public static Texture2D? UnitAcolyteCastBack { get; private set; }
         public static Texture2D? UnitGryphonAttackBack { get; private set; }
@@ -844,6 +847,12 @@ namespace ForsakenLords.Rendering
             UnitXenoDroneCarryBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_carry_back.png");
             UnitBerserkerAttackBack = LoadTex("res://Assets/Sprites/units/unit_berserker_attack_back.png");
             UnitCrossbowmanAttackBack = LoadTex("res://Assets/Sprites/units/unit_crossbowman_attack_back.png");
+            UnitIronbreakerAttackBack = ResourceLoader.Exists("res://Assets/Sprites/units/unit_ironbreaker_attack_back.png")
+                ? LoadTex("res://Assets/Sprites/units/unit_ironbreaker_attack_back.png") : null;
+            UnitArbalestAttackBack = ResourceLoader.Exists("res://Assets/Sprites/units/unit_arbalest_attack_back.png")
+                ? LoadTex("res://Assets/Sprites/units/unit_arbalest_attack_back.png") : null;
+            UnitXenoBroodlordBack = ResourceLoader.Exists("res://Assets/Sprites/units/unit_xeno_broodlord_back.png")
+                ? LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord_back.png") : null;
             UnitWarlockCastBack = LoadTex("res://Assets/Sprites/units/unit_warlock_cast_back.png");
             UnitAcolyteCastBack = LoadTex("res://Assets/Sprites/units/unit_acolyte_cast_back.png");
             UnitGryphonAttackBack = LoadTex("res://Assets/Sprites/units/unit_griffin_attack_back.png");
@@ -1291,6 +1300,7 @@ namespace ForsakenLords.Rendering
             if (u.Type == UnitType.Broodlord)
             {
                 if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f) return UnitXenoBroodlordAttack ?? UnitXenoBroodlord;
+                if (facingNorth && UnitXenoBroodlordBack != null) return UnitXenoBroodlordBack;
                 if (inWindupPose) return UnitXenoBroodlordDown ?? UnitXenoBroodlord;
                 return UnitXenoBroodlord;
             }
@@ -1567,11 +1577,11 @@ namespace ForsakenLords.Rendering
                         UnitType.Warden when !u.IsHero && !u.IsLieutenant => UnitWardenAttackBack,
                         UnitType.Templar when !u.IsHero && !u.IsLieutenant => UnitTemplarAttackBack,
                         UnitType.Spellbow when !u.IsHero && !u.IsLieutenant => UnitSpellbowAttackBack,
-                        UnitType.Berserker when !u.IsHero => UnitBerserkerAttackBack,
-                        UnitType.Crossbowman when !u.IsHero => UnitCrossbowmanAttackBack,
+                        UnitType.Berserker when !u.IsHero => UnitIronbreakerAttackBack ?? UnitIronbreakerBack ?? UnitIronbreakerAttack,
+                        UnitType.Crossbowman when !u.IsHero => UnitArbalestAttackBack ?? UnitArbalestBack ?? UnitArbalestAttack,
                         UnitType.Warlock when !u.IsHero => UnitWarlockCastBack,
                         UnitType.Acolyte when !u.IsHero => UnitAcolyteCastBack,
-                        UnitType.Champion when !u.IsHero => UnitChampionAttackBack,
+                        UnitType.Champion when !u.IsHero => UnitChampionAttackBack ?? UnitChampionBack ?? UnitChampionAttack,
                         _ => null
                     };
                     if (nb != null) return nb;

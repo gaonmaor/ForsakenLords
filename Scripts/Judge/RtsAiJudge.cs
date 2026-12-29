@@ -1381,6 +1381,39 @@ namespace ForsakenLords.Judge
                 }
                 if (_shots.Contains("134_archipelago_128x88_living_world.png") && _stageWallTimer > 0.90f)
                 {
+                    // Stage 135: Warded SunkenCitadel M4 + live Boss/Ward HUD bar!
+                    _stressWorld = SimulationWorld.CreateCampaignWorld(4, SkirmishDifficulty.Lord);
+                    _stressWorld.DisableEnemyAi = true;
+                    _stressWorld.Map.RevealAll();
+                    renderer.IsTitleDiorama = false;
+                    renderer.BindWorld(_stressWorld);
+                    hud.BindWorld(_stressWorld, camera);
+                    var ek4 = _stressWorld.GetKeep(FactionId.Enemy);
+                    if (ek4 != null)
+                    {
+                        camera.MinZoom = 0.52f;
+                        camera.Zoom = new Vector2(0.86f, 0.86f);
+                        camera.FocusWorldPosition(new Vector2(ek4.Center.X - 60f, ek4.Center.Y + 40f));
+                    }
+                    _stage = 135;
+                    _stageWallTimer = 0f;
+                    _skipNextFrame = true;
+                    return;
+                }
+            }
+
+            // STAGE 135: M4 SunkenCitadel Warded Overhive + Pylons + Boss/Ward Bar -> Shot 135 -> Stage 34
+            if (_stage == 135 && _stressWorld != null)
+            {
+                _stressWorld.Step(dt);
+                hud.Refresh(1f, false);
+                if (_stageWallTimer > 0.45f && !_shots.Contains("135_warded_citadel_boss_bar.png"))
+                {
+                    QueueShot("135_warded_citadel_boss_bar.png", 0.15f);
+                    return;
+                }
+                if (_shots.Contains("135_warded_citadel_boss_bar.png") && _stageWallTimer > 0.90f)
+                {
                     renderer.IsTitleDiorama = false;
                     renderer.BindWorld(world);
                     hud.BindWorld(world, camera);

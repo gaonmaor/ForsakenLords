@@ -2381,6 +2381,9 @@ namespace ForsakenLords.Rendering
                         bool adjForest = map.GetTile(tx - 1, ty) == TileKind.Forest || map.GetTile(tx + 1, ty) == TileKind.Forest
                             || map.GetTile(tx, ty - 1) == TileKind.Forest || map.GetTile(tx, ty + 1) == TileKind.Forest;
                         if (!adjForest) continue;
+                        bool adjWater = map.GetTile(tx - 1, ty) == TileKind.Water || map.GetTile(tx + 1, ty) == TileKind.Water
+                            || map.GetTile(tx, ty - 1) == TileKind.Water || map.GetTile(tx, ty + 1) == TileKind.Water;
+                        if (adjWater) continue;
                         int hh = Hash2(tx + 19, ty + 37);
                         if ((hh % 100) < 9 && SpriteVault.PropFallenLog != null)
                         {
@@ -5053,6 +5056,12 @@ namespace ForsakenLords.Rendering
                             DrawLine(new Vector2(tx * ts + ts * 0.75f, midY), new Vector2(tx * ts + ts * 0.75f, (ty + 1) * ts), mortarCol, 1.3f);
                             // Subtle corner bevel highlight
                             DrawLine(new Vector2(tx * ts + 2f, ty * ts + 2f), new Vector2((tx + 1) * ts - 2f, ty * ts + 2f), new Color(1f, 0.96f, 0.88f, 0.14f), 1.2f);
+                            // Deterministic weathered cracks & coastal moss flecks so flagstones look hand-painted
+                            int ch = ((tx * 19 + ty * 37) & 0x7FFFFFFF);
+                            if (ch % 5 == 0)
+                                DrawLine(new Vector2(tx * ts + 8f + (ch % 10), ty * ts + 6f), new Vector2(tx * ts + 18f + (ch % 8), ty * ts + 22f), new Color(0.16f, 0.15f, 0.13f, 0.36f), 1.1f);
+                            if (!volcanicStone && ch % 4 == 1)
+                                DrawCircle(new Vector2(tx * ts + 6f + (ch % 30), ty * ts + 8f + ((ch >> 3) % 28)), 3.2f, new Color(0.24f, 0.38f, 0.22f, 0.28f));
                             // Raised stone parapets ONLY along edges directly bordering Water/Lava!
                             if (wN) { DrawRect(new Rect2(tx * ts, ty * ts, ts, 5f), railTop); DrawLine(new Vector2(tx * ts, ty * ts + 5f), new Vector2((tx + 1) * ts, ty * ts + 5f), mortarCol, 1.5f); }
                             if (wS) { DrawRect(new Rect2(tx * ts, (ty + 1) * ts - 5f, ts, 5f), railTop); DrawLine(new Vector2(tx * ts, (ty + 1) * ts - 5f), new Vector2((tx + 1) * ts, (ty + 1) * ts - 5f), mortarCol, 1.5f); }
