@@ -4969,21 +4969,40 @@ namespace ForsakenLords.Rendering
                 for (int tx = minTx; tx <= maxTx; tx++)
                 {
                     TileKind kind = map.GetTile(tx, ty);
-                    // Sculpted highland plateau rim contour & layered south-facing cliff face shadow
+                    // Organic sculpted highland plateau shading & rounded mossy/limestone ledge pebbles (no wireframe box lines!)
                     if (map.GetElevation(tx, ty) >= 2 && (kind is TileKind.Grass or TileKind.Dirt))
                     {
                         float rx0 = tx * ts, ry0 = ty * ts, rx1 = (tx + 1) * ts, ry1 = (ty + 1) * ts;
-                        Color rim = new(0.88f, 0.80f, 0.58f, 0.34f);
-                        if (map.GetElevation(tx, ty - 1) < 2) DrawLine(new Vector2(rx0, ry0 + 1), new Vector2(rx1, ry0 + 1), rim, 2.4f);
+                        int eh = ((tx * 31 + ty * 17) & 0x7FFFFFFF);
+                        if (map.GetElevation(tx, ty - 1) < 2)
+                        {
+                            DrawRect(new Rect2(rx0, ry0, ts, 5f), new Color(0.92f, 0.88f, 0.68f, 0.11f));
+                            DrawRect(new Rect2(rx0, ry0 + 5f, ts, 3f), new Color(0.92f, 0.88f, 0.68f, 0.06f));
+                        }
                         if (map.GetElevation(tx, ty + 1) < 2)
                         {
-                            // Rich south-facing rock cliff face drop + limestone strata highlight
-                            DrawRect(new Rect2(rx0, ry1 - 6f, ts, 9f), new Color(0.14f, 0.12f, 0.10f, 0.42f));
-                            DrawLine(new Vector2(rx0, ry1 - 6f), new Vector2(rx1, ry1 - 6f), new Color(0.62f, 0.56f, 0.44f, 0.38f), 1.6f);
-                            DrawLine(new Vector2(rx0, ry1 + 3f), new Vector2(rx1, ry1 + 3f), new Color(0.06f, 0.05f, 0.04f, 0.32f), 2.4f);
+                            // Soft layered earthen cliff drop shadow & organic rounded ledge stones
+                            DrawRect(new Rect2(rx0, ry1 - 5f, ts, 10f), new Color(0.11f, 0.10f, 0.08f, 0.34f));
+                            DrawRect(new Rect2(rx0, ry1 + 5f, ts, 5f), new Color(0.06f, 0.05f, 0.04f, 0.16f));
+                            int stoneN = 2 + (eh & 1);
+                            for (int si = 0; si < stoneN; si++)
+                            {
+                                float sx = rx0 + 8f + ((eh + si * 19) % (int)(ts - 16f));
+                                float sy = ry1 - 2f + (((eh >> (si + 1)) % 5) - 2f);
+                                float sr = 2.6f + ((eh + si * 7) % 3) * 0.8f;
+                                Color sCol = ((eh + si) & 1) == 0 ? new Color(0.46f, 0.44f, 0.38f, 0.46f) : new Color(0.32f, 0.38f, 0.26f, 0.42f);
+                                DrawCircle(new Vector2(sx, sy), sr, sCol);
+                            }
                         }
-                        if (map.GetElevation(tx - 1, ty) < 2) DrawLine(new Vector2(rx0 + 1, ry0), new Vector2(rx0 + 1, ry1), rim, 2.0f);
-                        if (map.GetElevation(tx + 1, ty) < 2) DrawLine(new Vector2(rx1 - 1, ry0), new Vector2(rx1 - 1, ry1), new Color(0.10f, 0.08f, 0.06f, 0.34f), 2.8f);
+                        if (map.GetElevation(tx - 1, ty) < 2)
+                        {
+                            DrawRect(new Rect2(rx0, ry0, 5f, ts), new Color(0.92f, 0.88f, 0.68f, 0.10f));
+                            DrawRect(new Rect2(rx0 + 5f, ry0, 3f, ts), new Color(0.92f, 0.88f, 0.68f, 0.05f));
+                        }
+                        if (map.GetElevation(tx + 1, ty) < 2)
+                        {
+                            DrawRect(new Rect2(rx1 - 6f, ry0, 6f, ts), new Color(0.09f, 0.08f, 0.06f, 0.16f));
+                        }
                     }
                     if (kind == TileKind.Grass || kind == TileKind.Dirt || kind == TileKind.Stone) continue;
                     Vector2 c = new((tx + 0.5f) * ts, (ty + 0.5f) * ts);

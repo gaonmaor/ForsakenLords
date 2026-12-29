@@ -108,3 +108,8 @@
 - [x] Guarded final 3 off-model Iron Crown dojo/cavalry swaps: `UnitWardenAttackBack` (bow rogue vs spear hoplite), `UnitTemplarAttackBack` (2H greatsword vs mace/shield paladin) & `UnitDawnstriderAttackBack` (brown horse vs white sun-halo horse).
 - [x] **19 active off-model swaps eliminated across Iron Crown, Xeno Hive & Neutral bosses**; verified clean: `UnitSunlanceAttackBack`, `UnitWindstriderAttackBack`, `UnitSpellbowAttackBack`, `UnitDawnstriderBack`, `UnitWardenBack`, `UnitTemplarBack`, `UnitArbalestBack`, `UnitDragonFlyDownBack`, `UnitIronbreakerBack` (regenerated).
 - [x] CoreTests Wave-87 guarantee + live windowed Judge v6 `100/100 S-Tier`.
+
+### Wave-88 — Organic Sculpted Highland Plateaus & Complete Snowy-White Griffin Suite (✅)
+- [x] Replaced harsh jagged wireframe `Elevation >= 2` `DrawLine` rims in `WorldRenderer.cs` with feathered sunlit highlight bands, layered earthen south-facing cliff drops, and rounded mossy/limestone ledge pebbles.
+- [x] Regenerated, visually verified (10/10 exact base match), chroma-keyed, re-wired & Godot-imported `unit_griffin_attack_back.png` (completing the entire Skyclaw Griffin suite; **9/25** priority poses complete!).
+- [x] CoreTests Wave-88 organic plateau check + live Judge v6 visual inspection of `25` & `38`.

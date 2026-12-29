@@ -588,6 +588,7 @@ namespace ForsakenLords.Tests
             Run("v1.78.0 Wave-85: Comprehensive zero-morph roster audit (13 off-model sprites guarded)", TestV178Wave85ZeroMorphRosterAudit);
             Run("v1.78.0 Wave-86: Flagship Iron Crown zero-morph audit (Pyromancer/Dragon guards)", TestV178Wave86FlagshipIronCrownZeroMorph);
             Run("v1.78.0 Wave-87: 100% Zero-Morph Guarantee (Warden/Templar/Dawnstrider guards)", TestV178Wave87CompleteZeroMorphGuarantee);
+            Run("v1.78.0 Wave-88: Organic sculpted highland plateaus (no wireframe stair-steps)", TestV178Wave88OrganicHighlandPlateaus);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16238,8 +16239,9 @@ namespace ForsakenLords.Tests
             string root = FindRepoRoot()!;
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
-            Assert(!sv.Contains("facingNorth && UnitGryphonAttackBack != null"),
-                "SpriteVault must temporarily guard Griffin north-attack off-model golden-wing sprite.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_griffin_attack_back.png"))
+                && sv.Contains("facingNorth && UnitGryphonAttackBack != null"),
+                "Regenerated snowy-white unit_griffin_attack_back.png must exist and be wired in SpriteVault.");
             Assert(wr.Contains("IsBuildingFootprintExplored(b))") && wr.Contains("pb.IsWardPylon") && wr.Contains("pb.WardGroupId != b.ShieldNodeGroupId") && wr.Contains("ci.DrawLine(pc, bc"),
                 "WorldRenderer must render Arcane Ward Dome & cyan Pylon energy tether beams for explored warded strongholds.");
             Assert(wr.Contains("bool waterBothNS =") && wr.Contains("!nearBridge && (waterBothNS || waterBothEW)"),
@@ -16320,6 +16322,16 @@ namespace ForsakenLords.Tests
                 Assert(!body.Contains(banned[i], StringComparison.Ordinal),
                     $"SpriteVault ForUnit must not route through off-model dojo/cavalry sprite '{banned[i]}'.");
             }
+        }
+
+        private static void TestV178Wave88OrganicHighlandPlateaus()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(!wr.Contains("Color rim = new(0.88f, 0.80f, 0.58f, 0.34f)", StringComparison.Ordinal),
+                "WorldRenderer must not draw harsh wireframe stair-step Elevation >= 2 rim lines.");
+            Assert(wr.Contains("int stoneN = 2 + (eh & 1);") && wr.Contains("DrawCircle(new Vector2(sx, sy), sr, sCol);"),
+                "WorldRenderer must render organic rounded mossy/limestone ledge pebbles along south-facing plateau drops.");
         }
     }
 }
