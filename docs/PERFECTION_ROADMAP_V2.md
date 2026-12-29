@@ -135,8 +135,14 @@
 - [x] Regenerated, visually verified (10/10 exact species/vent/tusk match), green-screen keyed (`--bg green`), re-wired & Godot-imported `unit_xeno_ravager_attack_back.png` (**12/25** priority poses complete!).
 - [x] CoreTests Wave-92 test + live windowed Judge v6 `100/100 S-Tier`.
 
-### Wave-93 — Complete Xeno North-Walk Zero-Morph Audit, Ravager/Templar Melee VFX & Cerebrate Back (✅)
+### Wave-93 — Complete Xeno North-Walk Zero-Morph Audit, Ravager/Templar Melee VFX & Cerebrate Back (`cd9b848` ✅)
 - [x] Audited every Xeno `_back` sprite vs its base sprite; guarded off-model `UnitXenoDroneBack`, `UnitXenoScythelingBack`, `UnitXenoScythelingAttackBack`, `UnitXenoSporeLurkerBack`, `UnitXenoBroodQueenBack`, and `UnitXenoLeviathanBack` in `SpriteVault.cs` (`AcidSpitterBack`, `RavagerBack`, `BileBomberBack`, and `VoidStingerBack` visually verified clean).
 - [x] Regenerated, visually verified (10/10 exact brain/carapace/tendril match), green-screen keyed (`--bg green`) & Godot-imported `unit_xeno_cerebrate_back.png` (**13/25** priority poses complete!).
 - [x] Upgraded `Templar` melee strike from static `+` cross to a radiating golden 4-point sunburst with soft halo glow; added dedicated `Ravager` fiery orange-amber tusk cleave + ground-slam shockwave VFX matching its bio-vents.
-- [x] CoreTests Wave-93 test + live windowed Judge v6 verification.
+- [x] CoreTests Wave-93 (`566/566`) + live windowed Judge v6 `100/100 S-Tier` (`115.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-94 — Neutral Boss Zero-Morph Audit, Xeno Cast Vortex, Ranged Starburst & Spore Lurker Back (✅)
+- [x] Audited all Neutral boss `_back` sprites; guarded off-model `UnitNeutralForestGolemAttackBack`, `UnitNeutralVoidStalkerBack`, and `UnitNeutralBoneColossusBack` in `SpriteVault.cs` (clean `ForestGolemBack`, `EmberDrakeBack`, `EmberDrakeBreathBack`, `MagmaBehemothBack`, `CrystalBasiliskBack`, `DireWolfBack`, `BoneColossusAttackBack` kept).
+- [x] Regenerated, visually verified (10/10 exact purple crystal/vent/6-leg match), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired & Godot-imported `unit_xeno_spore_lurker_back.png` (**14/25** priority poses complete!).
+- [x] Added directional 4-ray ranged muzzle starburst for heavy/arcane/psionic/crossbow shots and pulsing Xeno cast vortex (psionic violet for `Cerebrate`, bio-emerald for other Xeno) with 3 orbiting motes in `WorldRenderer.cs`.
+- [x] CoreTests Wave-94 (`567/567`) + live windowed Judge v6 verification.

@@ -6975,6 +6975,14 @@ namespace ForsakenLords.Rendering
                         : (u.IsHero ? new Color(0.42f, 1f, 0.62f, t * 0.95f) : new Color(1f, 0.95f, 0.72f, t * 0.92f))));
                     ci.DrawArc(pAir + fwd * 6f, r + 6f, visFacing - 0.7f, visFacing + 0.7f, 10, glint, 2.5f * t + 0.8f);
                     ci.DrawCircle(tip, 4.8f * t + 1f, glint);
+                    if (u.Type is UnitType.Warlock or UnitType.Sapper or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.Spellbow or UnitType.Champion or UnitType.GryphonRider or UnitType.Crossbowman or UnitType.CrystalBasilisk)
+                    {
+                        float sparkLen = 8.5f * t + 2.0f;
+                        Vector2 perp = new(-fwd.Y, fwd.X);
+                        Color sparkCore = new(1f, 0.98f, 0.92f, t * 0.92f);
+                        ci.DrawLine(tip - fwd * sparkLen, tip + fwd * (sparkLen * 1.25f), glint, 2.0f * t + 0.6f);
+                        ci.DrawLine(tip - perp * (sparkLen * 0.85f), tip + perp * (sparkLen * 0.85f), sparkCore, 1.8f * t + 0.5f);
+                    }
                 }
             }
 
@@ -6982,9 +6990,26 @@ namespace ForsakenLords.Rendering
             if (u.CastAnimTimer > 0.04f && u.Type is not (UnitType.Dragon or UnitType.EmberDrake))
             {
                 float ct = Math.Clamp(u.CastAnimTimer / 0.45f, 0f, 1f);
-                Color rc = u.CanHeal ? new Color(0.36f, 1f, 0.72f, ct * 0.82f) : (u.IsHero ? new Color(1f, 0.86f, 0.30f, ct * 0.85f) : new Color(0.42f, 0.90f, 1f, ct * 0.82f));
-                ci.DrawArc(pAir + new Vector2(0, 4), r + 14f, _animTime * 4f, _animTime * 4f + 1.8f, 12, rc, 2.4f);
-                ci.DrawArc(pAir + new Vector2(0, 4), r + 14f, _animTime * 4f + MathF.PI, _animTime * 4f + MathF.PI + 1.8f, 12, rc, 2.4f);
+                if (u.Spec.IsXeno)
+                {
+                    Color xCast = u.Type == UnitType.Cerebrate
+                        ? new Color(0.84f, 0.36f, 1f, ct * 0.88f)
+                        : new Color(0.46f, 1f, 0.30f, ct * 0.86f);
+                    float swirlR = r + 13f + MathF.Sin(_animTime * 9f + u.Id) * 2.5f;
+                    for (int vx = 0; vx < 3; vx++)
+                    {
+                        float va = -_animTime * 4.6f + vx * (Mathf.Tau / 3f);
+                        ci.DrawArc(pAir + new Vector2(0, 4), swirlR, va, va + 1.15f, 10, xCast, 2.6f * ct + 0.7f);
+                        Vector2 mote = pAir + new Vector2(0, 4) + new Vector2(MathF.Cos(va + 1.15f), MathF.Sin(va + 1.15f)) * swirlR;
+                        ci.DrawCircle(mote, 2.8f * ct + 0.9f, new Color(1f, 0.96f, 1f, ct * 0.94f));
+                    }
+                }
+                else
+                {
+                    Color rc = u.CanHeal ? new Color(0.36f, 1f, 0.72f, ct * 0.82f) : (u.IsHero ? new Color(1f, 0.86f, 0.30f, ct * 0.85f) : new Color(0.42f, 0.90f, 1f, ct * 0.82f));
+                    ci.DrawArc(pAir + new Vector2(0, 4), r + 14f, _animTime * 4f, _animTime * 4f + 1.8f, 12, rc, 2.4f);
+                    ci.DrawArc(pAir + new Vector2(0, 4), r + 14f, _animTime * 4f + MathF.PI, _animTime * 4f + MathF.PI + 1.8f, 12, rc, 2.4f);
+                }
                 if (u.CanHeal && u.LastHealTargetId >= 0 && _world != null)
                 {
                     var ht = _world.GetUnit(u.LastHealTargetId);

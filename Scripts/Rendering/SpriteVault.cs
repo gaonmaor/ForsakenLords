@@ -1244,7 +1244,7 @@ namespace ForsakenLords.Rendering
             {
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralForestGolemWindup ?? UnitNeutralForestGolem;
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
-                    return (facingNorth && UnitNeutralForestGolemAttackBack != null) ? UnitNeutralForestGolemAttackBack : (UnitNeutralForestGolemAttack ?? UnitNeutralForestGolem);
+                    return UnitNeutralForestGolemAttack ?? UnitNeutralForestGolem;
                 if (facingNorth && UnitNeutralForestGolemBack != null) return UnitNeutralForestGolemBack;
                 return UnitNeutralForestGolem;
             }
@@ -1261,7 +1261,6 @@ namespace ForsakenLords.Rendering
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralVoidStalkerPhase ?? UnitNeutralVoidStalker;
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
                     return UnitNeutralVoidStalkerAttack ?? UnitNeutralVoidStalker;
-                if (facingNorth && UnitNeutralVoidStalkerBack != null) return UnitNeutralVoidStalkerBack;
                 return UnitNeutralVoidStalker;
             }
             if (u.Type == UnitType.BoneColossus)
@@ -1269,7 +1268,6 @@ namespace ForsakenLords.Rendering
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralBoneColossusWindup ?? UnitNeutralBoneColossus;
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
                     return (facingNorth && UnitNeutralBoneColossusAttackBack != null) ? UnitNeutralBoneColossusAttackBack : (UnitNeutralBoneColossusAttack ?? UnitNeutralBoneColossus);
-                if (facingNorth && UnitNeutralBoneColossusBack != null) return UnitNeutralBoneColossusBack;
                 return UnitNeutralBoneColossus;
             }
             if (u.Type == UnitType.MagmaBehemoth)
@@ -1408,7 +1406,7 @@ namespace ForsakenLords.Rendering
                         UnitType.Ravager => UnitXenoRavagerBack,
                         UnitType.BileBomber => UnitXenoBileBomberBack,
                         UnitType.Mutalisk => UnitXenoMutalisk,
-                        UnitType.SporeLurker => UnitXenoSporeLurker,
+                        UnitType.SporeLurker => UnitXenoSporeLurkerBack,
                         UnitType.Cerebrate => UnitXenoCerebrateBack,
                         UnitType.BroodQueen => UnitXenoBroodQueen,
                         UnitType.HiveLeviathan => UnitXenoHiveLeviathan,
