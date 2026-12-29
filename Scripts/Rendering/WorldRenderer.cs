@@ -274,7 +274,7 @@ namespace ForsakenLords.Rendering
         private string _lastFollowUnitName = "";
         private string _lastFollowTag = "RALLY";
         private readonly WeatherParticle[] _weatherPool = new WeatherParticle[120];
-        private readonly AmbientCritter[] _critters = new AmbientCritter[22];
+        private readonly AmbientCritter[] _critters = new AmbientCritter[48];
         private bool _crittersReady;
         private readonly List<int> _staleIds = new();
         private readonly HashSet<int> _seenUnitIds = new();
@@ -2111,7 +2111,7 @@ namespace ForsakenLords.Rendering
             Texture2D? grassTex = SpriteVault.PropGrassTuft;
             Texture2D? flowerTex = SpriteVault.PropWildflowerBush;
             Texture2D? pillarTex = SpriteVault.PropRuinedPillar;
-            bool isCaldera = _world.Preset == MapPreset.ObsidianCaldera;
+            bool isCaldera = _world.Preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing;
 
             var map = _world.Map;
             float ts = WorldMap.TileSize;
@@ -2529,10 +2529,11 @@ namespace ForsakenLords.Rendering
             Array.Clear(_critters, 0, _critters.Length);
             if (_world == null) return;
             var map = _world.Map;
-            bool xenoFlavor = map.Preset == MapPreset.ObsidianCaldera;
+            bool xenoFlavor = map.Preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing;
+            int targetCritters = Math.Clamp((int)MathF.Round(24f * (map.Width * map.Height) / (88f * 60f)), 18, _critters.Length);
             var rng = new Random(map.Seed ^ 0x44A1);
             int placed = 0;
-            for (int attempt = 0; attempt < 360 && placed < _critters.Length; attempt++)
+            for (int attempt = 0; attempt < 640 && placed < targetCritters; attempt++)
             {
                 int tx = rng.Next(6, Math.Max(7, map.Width - 6));
                 int ty = rng.Next(6, Math.Max(7, map.Height - 6));
@@ -3585,9 +3586,15 @@ namespace ForsakenLords.Rendering
                 Vector3 biomeTint = map.Preset switch
                 {
                     MapPreset.ObsidianCaldera => new Vector3(1.06f, 0.88f, 0.82f),
+                    MapPreset.CalderaRing => new Vector3(1.08f, 0.84f, 0.78f),
                     MapPreset.ShatteredHighland => new Vector3(0.95f, 0.92f, 0.88f),
+                    MapPreset.BastionHighlands => new Vector3(0.92f, 0.98f, 1.03f),
                     MapPreset.CrownBasin => new Vector3(0.94f, 1.04f, 1.00f),
                     MapPreset.SunkenCitadel => new Vector3(0.88f, 0.98f, 1.08f),
+                    MapPreset.SunkenRuinsCrossroads => new Vector3(1.04f, 0.98f, 0.88f),
+                    MapPreset.ShatteredArchipelago => new Vector3(0.92f, 1.05f, 1.08f),
+                    MapPreset.TwinContinents => new Vector3(0.96f, 1.03f, 0.98f),
+                    MapPreset.EmeraldDelta => new Vector3(0.90f, 1.08f, 0.96f),
                     _ => new Vector3(1.02f, 1.02f, 0.96f)
                 };
                 _terrainMat.SetShaderParameter("u_biome_tint", biomeTint);
@@ -4875,15 +4882,46 @@ namespace ForsakenLords.Rendering
                     WeatherParticlesRendered++;
                 }
             }
+            else if (_world != null && _world.Preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing)
+            {
+                // Rising glowing volcanic embers & drifting ash flecks across caldera wastes
+                for (int i = 0; i < 32; i++)
+                {
+                    var wp = _weatherPool[i];
+                    float pulse = 0.45f + 0.55f * MathF.Sin(_animTime * 3.8f + wp.Phase);
+                    Vector2 ep = camPos + wp.Offset - new Vector2(0f, (_animTime * (16f + (i % 5) * 3f) + i * 17f) % 120f);
+                    if (i % 3 == 0)
+                    {
+                        ci.DrawCircle(ep, 1.6f, new Color(0.24f, 0.22f, 0.22f, 0.42f * pulse));
+                    }
+                    else
+                    {
+                        VisualCraft.DrawSoftGlow(ci, ep, 9f * pulse + 3f, new Color(1.0f, 0.48f, 0.14f, 0.34f * pulse));
+                        ci.DrawCircle(ep, 1.5f, new Color(1.0f, 0.84f, 0.38f, 0.80f * pulse));
+                    }
+                    WeatherParticlesRendered++;
+                }
+            }
             else
             {
-                // Warm sunlit pollen motes drifting on clear days
+                // Warm sunlit pollen motes & fluttering meadow butterflies on clear days
                 for (int i = 0; i < 24; i++)
                 {
                     var wp = _weatherPool[i];
                     float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 2.5f + wp.Phase);
                     Vector2 mp = camPos + wp.Offset;
-                    VisualCraft.DrawSoftGlow(ci, mp, 6.5f, new Color(1f, 0.95f, 0.68f, 0.22f * pulse));
+                    if (i < 6)
+                    {
+                        float flutter = MathF.Sin(_animTime * 11.5f + wp.Phase * 2f);
+                        float wingW = 1.6f + MathF.Abs(flutter) * 2.4f;
+                        Color bc = (i % 2 == 0) ? new Color(1.0f, 0.90f, 0.45f, 0.78f) : new Color(0.76f, 0.92f, 1.0f, 0.74f);
+                        ci.DrawLine(mp + new Vector2(-wingW, -1f), mp + new Vector2(wingW, -1f), bc, 2.0f);
+                        ci.DrawCircle(mp, 1.1f, new Color(0.22f, 0.18f, 0.14f, 0.65f));
+                    }
+                    else
+                    {
+                        VisualCraft.DrawSoftGlow(ci, mp, 6.5f, new Color(1f, 0.95f, 0.68f, 0.22f * pulse));
+                    }
                     WeatherParticlesRendered++;
                 }
             }
@@ -4912,15 +4950,21 @@ namespace ForsakenLords.Rendering
                 for (int tx = minTx; tx <= maxTx; tx++)
                 {
                     TileKind kind = map.GetTile(tx, ty);
-                    // Subtle warm highland plateau rim contour so elevation reads cleanly at a glance
+                    // Sculpted highland plateau rim contour & layered south-facing cliff face shadow
                     if (map.GetElevation(tx, ty) >= 2 && (kind is TileKind.Grass or TileKind.Dirt))
                     {
                         float rx0 = tx * ts, ry0 = ty * ts, rx1 = (tx + 1) * ts, ry1 = (ty + 1) * ts;
-                        Color rim = new(0.86f, 0.78f, 0.56f, 0.28f);
-                        if (map.GetElevation(tx, ty - 1) < 2) DrawLine(new Vector2(rx0, ry0 + 1), new Vector2(rx1, ry0 + 1), rim, 2.0f);
-                        if (map.GetElevation(tx, ty + 1) < 2) DrawLine(new Vector2(rx0, ry1 - 1), new Vector2(rx1, ry1 - 1), new Color(0.08f, 0.07f, 0.05f, 0.34f), 3.0f);
-                        if (map.GetElevation(tx - 1, ty) < 2) DrawLine(new Vector2(rx0 + 1, ry0), new Vector2(rx0 + 1, ry1), rim, 1.8f);
-                        if (map.GetElevation(tx + 1, ty) < 2) DrawLine(new Vector2(rx1 - 1, ry0), new Vector2(rx1 - 1, ry1), new Color(0.10f, 0.08f, 0.06f, 0.28f), 2.2f);
+                        Color rim = new(0.88f, 0.80f, 0.58f, 0.34f);
+                        if (map.GetElevation(tx, ty - 1) < 2) DrawLine(new Vector2(rx0, ry0 + 1), new Vector2(rx1, ry0 + 1), rim, 2.4f);
+                        if (map.GetElevation(tx, ty + 1) < 2)
+                        {
+                            // Rich south-facing rock cliff face drop + limestone strata highlight
+                            DrawRect(new Rect2(rx0, ry1 - 6f, ts, 9f), new Color(0.14f, 0.12f, 0.10f, 0.42f));
+                            DrawLine(new Vector2(rx0, ry1 - 6f), new Vector2(rx1, ry1 - 6f), new Color(0.62f, 0.56f, 0.44f, 0.38f), 1.6f);
+                            DrawLine(new Vector2(rx0, ry1 + 3f), new Vector2(rx1, ry1 + 3f), new Color(0.06f, 0.05f, 0.04f, 0.32f), 2.4f);
+                        }
+                        if (map.GetElevation(tx - 1, ty) < 2) DrawLine(new Vector2(rx0 + 1, ry0), new Vector2(rx0 + 1, ry1), rim, 2.0f);
+                        if (map.GetElevation(tx + 1, ty) < 2) DrawLine(new Vector2(rx1 - 1, ry0), new Vector2(rx1 - 1, ry1), new Color(0.10f, 0.08f, 0.06f, 0.34f), 2.8f);
                     }
                     if (kind == TileKind.Grass || kind == TileKind.Dirt || kind == TileKind.Stone) continue;
                     Vector2 c = new((tx + 0.5f) * ts, (ty + 0.5f) * ts);
@@ -4941,10 +4985,31 @@ namespace ForsakenLords.Rendering
                             DrawLine(c + new Vector2(-10 + drift * 0.5f, -3), c + new Vector2(8 + drift * 0.5f, -3),
                                 new Color(0.62f, 0.88f, 1.0f, 0.38f * (shimmer - 0.45f) * 1.8f), 2.0f);
                         }
-                        if (shimmer > 0.82f)
+                        if (shimmer > 0.80f)
                         {
-                            DrawArc(c + new Vector2(drift * 0.3f, 4f), 6f + (shimmer - 0.82f) * 32f, 0, Mathf.Tau, 12,
-                                new Color(0.72f, 0.92f, 1.0f, 0.25f), 1.2f);
+                            float wAlpha = (shimmer - 0.80f) * 1.4f;
+                            DrawLine(c + new Vector2(-12f + drift * 0.4f, 5f), c + new Vector2(10f + drift * 0.4f, 5f),
+                                new Color(0.76f, 0.94f, 1.0f, 0.22f * wAlpha), 1.3f);
+                        }
+                        // Occasional silver leaping fish splash ripple on deterministic open water tiles
+                        if (((tx * 31 + ty * 17) & 31) == 7)
+                        {
+                            float fishT = (_animTime * 0.55f + (tx * 0.37f + ty * 0.23f)) % 5.5f;
+                            if (fishT < 0.75f)
+                            {
+                                float ft = fishT / 0.75f;
+                                float arcY = -MathF.Sin(ft * MathF.PI) * 7f;
+                                DrawArc(c + new Vector2(0f, 2f), 3f + ft * 12f, 0, Mathf.Tau, 12, new Color(0.86f, 0.96f, 1.0f, (1f - ft) * 0.45f), 1.2f);
+                                if (ft < 0.85f)
+                                    DrawCircle(c + new Vector2((ft - 0.5f) * 10f, arcY), 1.9f, new Color(0.86f, 0.93f, 0.98f, (1f - ft) * 0.88f));
+                            }
+                        }
+                        // Wet stepping stones & shallow foam where Dirt fords meet Water
+                        if (map.GetTile(tx - 1, ty) == TileKind.Dirt || map.GetTile(tx + 1, ty) == TileKind.Dirt
+                            || map.GetTile(tx, ty - 1) == TileKind.Dirt || map.GetTile(tx, ty + 1) == TileKind.Dirt)
+                        {
+                            DrawCircle(c + new Vector2(-8f, -4f), 3.6f, new Color(0.54f, 0.52f, 0.46f, 0.55f));
+                            DrawCircle(c + new Vector2(7f, 5f), 3.0f, new Color(0.50f, 0.48f, 0.42f, 0.52f));
                         }
                     }
                     else if (kind == TileKind.Bridge)
@@ -5042,6 +5107,51 @@ namespace ForsakenLords.Rendering
                     float op = 0.5f + 0.5f * MathF.Sin(_animTime * 3.1f + li);
                     // Subtle ambient crystal shimmer only (no ground ring so decorative obelisk never impersonates a Relay!)
                     VisualCraft.DrawSoftGlow(this, lp + new Vector2(0, -18), 42f + op * 10f, new Color(0.28f, 0.90f, 1.0f, 0.18f + op * 0.10f));
+                }
+                else if (lm.Kind == LandmarkKind.Watermill)
+                {
+                    // Gentle spinning wheel spokes & churning stream foam beneath the watermill
+                    Vector2 wheelPos = lp + new Vector2(22f, 2f);
+                    float ang = _animTime * 1.45f + li;
+                    for (int s = 0; s < 4; s++)
+                    {
+                        float a = ang + s * (MathF.PI * 0.25f);
+                        Vector2 d = new Vector2(MathF.Cos(a), MathF.Sin(a)) * 13f;
+                        DrawLine(wheelPos - d, wheelPos + d, new Color(0.36f, 0.24f, 0.14f, 0.72f), 2.2f);
+                    }
+                    float splash = 0.5f + 0.5f * MathF.Sin(_animTime * 6.0f + li);
+                    DrawLine(wheelPos + new Vector2(-10f, 14f), wheelPos + new Vector2(12f, 14f), new Color(0.84f, 0.95f, 1.0f, 0.34f + splash * 0.24f), 2.6f);
+                }
+                else if (lm.Kind == LandmarkKind.RuinedCastle)
+                {
+                    // Fluttering tattered banner pennant atop the ruined keep turret
+                    Vector2 poleBase = lp + new Vector2(-18f, -54f);
+                    float wave = MathF.Sin(_animTime * 4.2f + li) * 3.5f;
+                    DrawLine(poleBase, poleBase + new Vector2(0f, -14f), new Color(0.28f, 0.24f, 0.20f, 0.85f), 1.8f);
+                    DrawLine(poleBase + new Vector2(0f, -13f), poleBase + new Vector2(12f, -10f + wave), new Color(0.76f, 0.22f, 0.20f, 0.82f), 3.6f);
+                    DrawLine(poleBase + new Vector2(0f, -11f), poleBase + new Vector2(10f, -9f + wave * 0.8f), new Color(0.92f, 0.78f, 0.32f, 0.72f), 1.4f);
+                }
+                else if (lm.Kind == LandmarkKind.VarionStatue)
+                {
+                    // Soft rising golden sun-motes around the ancient guardian statue
+                    for (int m = 0; m < 3; m++)
+                    {
+                        float mt = (_animTime * 0.42f + m * 0.33f + li * 0.2f) % 1.0f;
+                        Vector2 mp = lp + new Vector2(MathF.Sin(_animTime * 1.8f + m * 2.1f) * 16f, -10f - mt * 46f);
+                        VisualCraft.DrawSoftGlow(this, mp, 6.5f, new Color(1.0f, 0.88f, 0.42f, MathF.Sin(mt * MathF.PI) * 0.42f));
+                    }
+                }
+                else if (lm.Kind == LandmarkKind.CrashedPod)
+                {
+                    // Crackling alien-hull cyan electrical arcs & faint damage smoke pulse
+                    float sp = (_animTime * 2.7f + li) % 2.4f;
+                    if (sp < 0.22f)
+                    {
+                        Vector2 p0 = lp + new Vector2(-10f, -14f);
+                        Vector2 p1 = p0 + new Vector2(12f, -8f + MathF.Sin(_animTime * 41f) * 4f);
+                        DrawLine(p0, p1, new Color(0.46f, 0.90f, 1.0f, 0.85f), 2.0f);
+                        VisualCraft.DrawSoftGlow(this, p1, 16f, new Color(0.32f, 0.82f, 1.0f, 0.38f));
+                    }
                 }
             }
 

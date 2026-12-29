@@ -1326,11 +1326,10 @@ namespace ForsakenLords.Judge
                         float cAvg = _calderaFrameTimesMs.Average();
                         _calderaAvgFps = cAvg > 0.1f ? 1000f / cAvg : 60f;
                     }
-                    // Restore original world bindings & open Battle Setup AI Style showcase
+                    // Restore original world bindings & refresh Shot 32b with rich 105s timeline telemetry from Caldera!
                     renderer.IsTitleDiorama = false;
                     renderer.BindWorld(world);
                     hud.BindWorld(world, camera);
-                    // Refresh Shot 32 with rich 105s timeline telemetry from _stressWorld!
                     hud.ShowEndModal(MatchStatus.Victory, _stressWorld.ElapsedTime, 1, _stressWorld);
                     _stage = 35;
                     _stageWallTimer = 0f;
@@ -1339,7 +1338,7 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 35: Upgraded Victory Report WITH Live 105s War Timeline Curves -> Shot 32 -> Stage 34
+            // STAGE 35: Upgraded Victory Report WITH Live 105s War Timeline Curves -> Shot 32b -> Stage 134 (128x88 Archipelago) -> Stage 34
             if (_stage == 35)
             {
                 if (_stageWallTimer > 0.30f && !_shots.Contains("32b_victory_timeline_graph.png"))
@@ -1350,6 +1349,41 @@ namespace ForsakenLords.Judge
                 if (_shots.Contains("32b_victory_timeline_graph.png") && _stageWallTimer > 0.70f)
                 {
                     hud.HideEndModal();
+                    _stressWorld = new SimulationWorld(
+                        seed: 7770,
+                        preset: MapPreset.ShatteredArchipelago,
+                        difficulty: SkirmishDifficulty.Lord,
+                        playerRace: RaceId.IronCrown,
+                        enemyRace: RaceId.XenoHive,
+                        disableEnemyAi: true);
+                    _stressWorld.Map.RevealAll();
+                    renderer.IsTitleDiorama = true;
+                    renderer.BindWorld(_stressWorld);
+                    hud.BindWorld(_stressWorld, camera);
+                    camera.MinZoom = 0.38f;
+                    camera.Zoom = new Vector2(0.46f, 0.46f);
+                    camera.FocusWorldPosition(new Vector2(_stressWorld.Map.WorldWidth * 0.5f, _stressWorld.Map.WorldHeight * 0.5f));
+                    _stage = 134;
+                    _stageWallTimer = 0f;
+                    _skipNextFrame = true;
+                    return;
+                }
+            }
+
+            // STAGE 134: 128x88 ShatteredArchipelago Living World & Prop Chunk Culling -> Shot 134 -> Stage 34
+            if (_stage == 134 && _stressWorld != null)
+            {
+                _stressWorld.Step(dt);
+                if (_stageWallTimer > 0.45f && !_shots.Contains("134_archipelago_128x88_living_world.png"))
+                {
+                    QueueShot("134_archipelago_128x88_living_world.png", 0.15f);
+                    return;
+                }
+                if (_shots.Contains("134_archipelago_128x88_living_world.png") && _stageWallTimer > 0.90f)
+                {
+                    renderer.IsTitleDiorama = false;
+                    renderer.BindWorld(world);
+                    hud.BindWorld(world, camera);
                     hud.ShowBattleSetupModal();
                     _stage = 34;
                     _stageWallTimer = 0f;
@@ -3452,10 +3486,12 @@ namespace ForsakenLords.Judge
                             hud.TriggerHudTooltipPopoverForJudge("Crown of Valor", "Hero Relic: +15% Attack Damage & +60 Max HP.\nLong-press Relic sockets, Stat Chips, or Queue slots to inspect.", fromTouch: false);
                             camera.FocusWorldPosition(new Vector2(hc.Position.X, hc.Position.Y));
                             camera.Zoom = new Vector2(1.06f, 1.06f);
-                            // Also verify FLMAP2 custom objective encode/decode round-trip cleanly
+                            // Also verify FLMAP2 custom objective encode/decode round-trip cleanly on guaranteed walkable tiles
                             hcw.Map.CustomObjectives.Clear();
-                            hcw.Map.CustomObjectives.Add((new Int2(20, 20), 0));
-                            hcw.Map.CustomObjectives.Add((new Int2(28, 22), 2));
+                            var objT1 = hcw.Map.FindNearestWalkableTile(20, 20, 6);
+                            var objT2 = hcw.Map.FindNearestWalkableTile(28, 22, 6);
+                            hcw.Map.CustomObjectives.Add((objT1, 0));
+                            hcw.Map.CustomObjectives.Add((objT2, 2));
                             string mapCode = hcw.Map.EncodeCustomMapCode();
                             var checkMap = new WorldMap(hcw.Map.Width, hcw.Map.Height);
                             bool codeOk = checkMap.TryApplyCustomMapCode(mapCode, out _, out _) && checkMap.CustomObjectives.Count == 2;

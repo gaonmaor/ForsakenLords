@@ -887,15 +887,37 @@ namespace ForsakenLords.Core
             CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 10.0f);
             CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 10.0f);
 
-            PaintCluster(PlayerKeepTile.X - 4, PlayerKeepTile.Y - 7, 3, 4, TileKind.Forest, 140);
-            PaintCluster(PlayerKeepTile.X + 8, PlayerKeepTile.Y + 5, 3, 2, TileKind.Forest, 140);
-            PaintOreVein(PlayerKeepTile.X - 3, PlayerKeepTile.Y + 5, 3);
-            PaintOreVein(PlayerKeepTile.X + 6, PlayerKeepTile.Y - 3, 2);
+            if (GetPresetMeta(preset).SupportsVariableStart)
+            {
+                // Mirror starter Timber/Ore cleanly inward for all 4 rotated corner spawns!
+                void PaintMirroredStarterResources(Int2 kt)
+                {
+                    int dxIn = kt.X < midX ? 1 : -1;
+                    int dyIn = kt.Y < midY ? 1 : -1;
+                    int fx1 = dxIn > 0 ? kt.X - 3 : kt.X + 4;
+                    int fy1 = dyIn > 0 ? kt.Y + 6 : kt.Y - 7;
+                    int fx2 = dxIn > 0 ? kt.X + 7 : kt.X - 8;
+                    int fy2 = dyIn > 0 ? kt.Y - 3 : kt.Y + 4;
+                    PaintCluster(fx1, fy1, 3, 4, TileKind.Forest, 140);
+                    PaintCluster(fx2, fy2, 3, 2, TileKind.Forest, 140);
+                    PaintOreVein(kt.X + dxIn * 5, kt.Y + dyIn * 2, 3);
+                    PaintOreVein(kt.X + dxIn * 2, kt.Y + dyIn * 5, 2);
+                }
+                PaintMirroredStarterResources(PlayerKeepTile);
+                PaintMirroredStarterResources(EnemyKeepTile);
+            }
+            else
+            {
+                PaintCluster(PlayerKeepTile.X - 4, PlayerKeepTile.Y - 7, 3, 4, TileKind.Forest, 140);
+                PaintCluster(PlayerKeepTile.X + 8, PlayerKeepTile.Y + 5, 3, 2, TileKind.Forest, 140);
+                PaintOreVein(PlayerKeepTile.X - 3, PlayerKeepTile.Y + 5, 3);
+                PaintOreVein(PlayerKeepTile.X + 6, PlayerKeepTile.Y - 3, 2);
 
-            PaintCluster(EnemyKeepTile.X + 5, EnemyKeepTile.Y + 6, 3, 4, TileKind.Forest, 140);
-            PaintCluster(EnemyKeepTile.X - 8, EnemyKeepTile.Y - 4, 3, 2, TileKind.Forest, 140);
-            PaintOreVein(EnemyKeepTile.X + 5, EnemyKeepTile.Y - 3, 3);
-            PaintOreVein(EnemyKeepTile.X - 5, EnemyKeepTile.Y + 5, 2);
+                PaintCluster(EnemyKeepTile.X + 5, EnemyKeepTile.Y + 6, 3, 4, TileKind.Forest, 140);
+                PaintCluster(EnemyKeepTile.X - 8, EnemyKeepTile.Y - 4, 3, 2, TileKind.Forest, 140);
+                PaintOreVein(EnemyKeepTile.X + 5, EnemyKeepTile.Y - 3, 3);
+                PaintOreVein(EnemyKeepTile.X - 5, EnemyKeepTile.Y + 5, 2);
+            }
 
             // 6 Tournament-Symmetric Neutral Boss & Relic Camps guarding contested Ore expansions (clear of center bridge & Heart Relay!)
             int c0x = (int)(Width * 0.24f), c0y = (int)(Height * 0.26f);

@@ -579,6 +579,7 @@ namespace ForsakenLords.Tests
             Run("v1.73.0 Wave-74B: X7 relay HoldManualPosition, Campaign start PopCap headroom, Lord Turtle tower deadlock, Survival W8-20 cap/rosters/clear, Dojo promo/merge/succession guards, Idle worker rescan throttle, Unique Commander kits, 16 unique Campaign briefings & Trailer pacing", TestV173Wave74BAiSurvivalCommandersAndCampaignBriefings);
             Run("v1.73.0 Wave-75: TouchGoldSlider _Input, safe-area inset sx/sy & docks, HUD hold drift guard, WebAudio tab-hide/decode-queue/appMuted/LRU, Settings SFX->Voice visual sync, 48/48 bespoke cutscene voices & franchise-clean Xeno audio, Tutorial Step 1-4 UX & Commander/Codex tooltips", TestV173Wave75TouchWebAudioVoicesTutorialAndTooltips);
             Run("v1.74.0 Wave-76: Battlefield circle de-clutter, smoothstep shader (zero center tear), C1 attack curves & IsBossSlam, foot-anchored shadows/overlays, Hero/Officer silhouette preservation & 256x256 normalized sprites", TestV174Wave76CirclesAnimationAndNormalization);
+            Run("v1.74.0 Wave-78/79: 11 handcrafted maps (112x76 & 128x88, 4-corner starts), O(1) connected components, prop chunk culling, CalderaRing volcanic ambience & animated landmarks", TestV174Wave78And79MapsAndEnvironment);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16053,6 +16054,48 @@ namespace ForsakenLords.Tests
                 && sv.Contains("UnitType.Warden or UnitType.Templar or UnitType.Spellbow or UnitType.KnightRider")
                 && sv.Contains("u.CampaignHeroId == CampaignHeroId.Kael && HeroDreadlord != null"),
                 "SpriteVault must preserve mounted/flying/siege Hero silhouettes & officer identity, and gate Dreadlord on Kael.");
+        }
+
+        private static void TestV174Wave78And79MapsAndEnvironment()
+        {
+            Assert(WorldMap.PresetCount == 11 && WorldMap.AllPresets.Length == 11, "WorldMap must expose 11 presets.");
+            var names = new System.Collections.Generic.HashSet<string>();
+            foreach (var p in WorldMap.AllPresets)
+            {
+                var meta = WorldMap.GetPresetMeta(p);
+                Assert(!string.IsNullOrWhiteSpace(meta.Name) && !string.IsNullOrWhiteSpace(meta.ShortName) && !string.IsNullOrWhiteSpace(meta.Tag),
+                    $"Preset {p} metadata must be non-empty.");
+                Assert(names.Add(meta.Name), $"Duplicate preset name: {meta.Name}");
+                Assert(meta.Width >= 88 && meta.Height >= 60, $"Preset {p} dimensions too small.");
+            }
+
+            // All 4 rotated corner starts on large flagship presets must be connected & pathable
+            MapPreset[] varPresets = { MapPreset.ShatteredArchipelago, MapPreset.BastionHighlands, MapPreset.CalderaRing };
+            foreach (var p in varPresets)
+            {
+                var (w, h) = WorldMap.GetPresetDimensions(p);
+                for (int seed = 0; seed < 4; seed++)
+                {
+                    var m = new WorldMap(w, h);
+                    m.GenerateSkirmishMap(seed, p);
+                    var pk = new Int2(m.PlayerKeepTile.X + 1, m.PlayerKeepTile.Y + 1);
+                    var ek = new Int2(m.EnemyKeepTile.X + 1, m.EnemyKeepTile.Y + 1);
+                    Assert(m.AreTilesConnected(pk, ek), $"{p} seed {seed} Keep tiles must be connected.");
+                    var path = m.FindPath(m.TileToWorldCenter(m.PlayerKeepTile.X + 2, m.PlayerKeepTile.Y + 1), m.TileToWorldCenter(ek.X, ek.Y));
+                    Assert(path.Count >= 4 && Vec2.Distance(path[^1], m.TileToWorldCenter(ek.X, ek.Y)) < WorldMap.TileSize * 5.5f,
+                        $"{p} seed {seed} Keep-to-Keep path failed.");
+                }
+            }
+
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string au = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(wr.Contains("UpdatePropChunkVisibility()") && wr.Contains("new AmbientCritter[48]")
+                && wr.Contains("MapPreset.CalderaRing") && wr.Contains("LandmarkKind.Watermill")
+                && wr.Contains("LandmarkKind.CrashedPod") && wr.Contains("LandmarkKind.RuinedCastle"),
+                "WorldRenderer must include prop chunk culling, 48 critters, CalderaRing biome, and animated landmarks.");
+            Assert(au.Contains("MapPreset.ObsidianCaldera or MapPreset.CalderaRing"),
+                "RtsAudioEngine must route CalderaRing to volcanic music & magma ambience.");
         }
     }
 }

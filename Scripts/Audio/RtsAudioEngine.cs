@@ -774,15 +774,15 @@ namespace ForsakenLords.Audio
             else
             {
                 if (heat > 0.25f)
-                    desiredId = (preset == MapPreset.ObsidianCaldera)
+                    desiredId = (preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing)
                         ? ((_musicVariantIndex % 2 == 0) ? "music_caldera_war" : "music_crown_siege")
                         : ((_musicVariantIndex % 2 == 0) ? "music_battle" : "music_crown_siege");
                 else if (nightFactor > 0.55f)
-                    desiredId = preset == MapPreset.ObsidianCaldera ? "music_caldera_war" : "music_night";
+                    desiredId = (preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing) ? "music_caldera_war" : "music_night";
                 else
                     desiredId = (_musicVariantIndex % 5) switch
                     {
-                        0 => preset == MapPreset.ObsidianCaldera ? "music_crown_citadel" : "music_peacetime",
+                        0 => (preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing) ? "music_crown_citadel" : "music_peacetime",
                         1 => "music_crown_march",
                         2 => "music_crown_dawn",
                         3 => "music_crown_citadel",
@@ -2062,7 +2062,7 @@ namespace ForsakenLords.Audio
                 }
                 string wDesired = (weather is WeatherKind.Rain or WeatherKind.Storm) ? "amb_rain_storm"
                     : playerRace == RaceId.XenoHive ? "amb_caldera_hive"
-                    : preset == MapPreset.ObsidianCaldera ? "amb_volcano_magma"
+                    : preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing ? "amb_volcano_magma"
                     : isNight ? "amb_night_crickets" : "amb_day_forest";
                 float g = (paused ? 0.08f : 0.20f) * _ambienceVolume * _musicDuckCurrent;
                 if (_activeAmbienceId != wDesired || MathF.Abs(g - _lastWebAmbGain) > 0.005f)
