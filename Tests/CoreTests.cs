@@ -590,6 +590,7 @@ namespace ForsakenLords.Tests
             Run("v1.78.0 Wave-87: 100% Zero-Morph Guarantee (Warden/Templar/Dawnstrider guards)", TestV178Wave87CompleteZeroMorphGuarantee);
             Run("v1.78.0 Wave-88: Organic sculpted highland plateaus (no wireframe stair-steps)", TestV178Wave88OrganicHighlandPlateaus);
             Run("v1.78.0 Wave-89: Biome-unique clear-day atmosphere across all 11 maps", TestV178Wave89BiomeClearDayAtmosphere);
+            Run("v1.79.0 Wave-90: 100% multi-stage campaign radio banter & lore map-name parity", TestV179Wave90CompleteMultiStageBanterAndLoreParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16343,6 +16344,31 @@ namespace ForsakenLords.Tests
                 && wr.Contains("MapPreset.ShatteredArchipelago or MapPreset.TwinContinents or MapPreset.EmeraldDelta")
                 && wr.Contains("MapPreset.BastionHighlands && w == WeatherKind.Clear"),
                 "WorldRenderer must wire biome-unique clear-day atmosphere for all large/themed presets.");
+        }
+
+        private static void TestV179Wave90CompleteMultiStageBanterAndLoreParity()
+        {
+            for (int i = 0; i < CampaignCatalog.Missions.Length; i++)
+            {
+                var m = CampaignCatalog.Missions[i];
+                if (m.Stages == null || m.Stages.Length < 2) continue;
+                for (int si = 1; si < m.Stages.Length; si++)
+                {
+                    Assert(!string.IsNullOrWhiteSpace(m.Stages[si].StageSpeakerName)
+                        && !string.IsNullOrWhiteSpace(m.Stages[si].StageDialogue),
+                        $"Mission {m.Code} Stage {si + 1}/{m.Stages.Length} must define StageSpeakerName & StageDialogue.");
+                }
+            }
+            var m4 = CampaignCatalog.GetMission(4)!;
+            var m6 = CampaignCatalog.GetMission(6)!;
+            var x3 = CampaignCatalog.GetMission(11)!;
+            Assert(m4.Briefing.Contains("Sunken Citadel", StringComparison.Ordinal)
+                && m4.StoryPrologue.Contains("Sunken Citadel", StringComparison.Ordinal),
+                "M4 lore must reference Sunken Citadel.");
+            Assert(m6.StoryPrologue.Contains("Shattered Archipelago", StringComparison.Ordinal),
+                "M6 prologue must reference Shattered Archipelago.");
+            Assert(x3.Objective.Contains("Ward", StringComparison.OrdinalIgnoreCase),
+                "X3 objective must reflect its multi-stage Sanctum Ward assault.");
         }
     }
 }

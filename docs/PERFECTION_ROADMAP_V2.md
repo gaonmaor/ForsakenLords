@@ -114,7 +114,13 @@
 - [x] Regenerated, visually verified (10/10 exact base match), chroma-keyed, re-wired & Godot-imported `unit_griffin_attack_back.png` (completing the entire Skyclaw Griffin suite; **9/25** priority poses complete!).
 - [x] CoreTests Wave-88 organic plateau check + live Judge v6 visual inspection of `25` & `38`.
 
-### Wave-89 — Biome-Unique Living Atmosphere Across All 11 Maps (✅)
+### Wave-89 — Biome-Unique Living Atmosphere Across All 11 Maps (`4b71353` ✅)
 - [x] Extended teal arcane ruin dust motes to `SunkenRuinsCrossroads`, added sunlit coastal sea-spray sparkles & breeze wisps to `ShatteredArchipelago`/`TwinContinents`/`EmeraldDelta`, and added wind-swept golden breeze seeds to `BastionHighlands`.
 - [ ] Solo Nano Banana regeneration of `unit_ironbreaker_attack_back.png` deferred after HTTP 503 capacity error (queued next; **9/25** priority poses complete).
-- [x] CoreTests Wave-89 atmosphere test + live windowed Judge v6 `100/100 S-Tier`.
+- [x] CoreTests Wave-89 atmosphere test + live windowed Judge v6 `98–100/100 S-Tier`.
+
+### Wave-90 — 100% Multi-Stage Campaign Radio Banter, Lore Map Parity & Complete Ironbreaker Suite (✅)
+- [x] Added reactive character banter to all 6 remaining Stage 2/3 transitions (`M8`, `X2`, `X4`, `X5`, `X6`, `X8`) — **15/15** Stage 2/3 transitions now speak in character!
+- [x] Updated stale map-name lore (`M4` -> Sunken Citadel, `M6` -> Shattered Archipelago, `X3` briefing/objective matched to 2-stage Sanctum Wards).
+- [x] Regenerated, visually verified (10/10 exact base match), chroma-keyed & Godot-imported `unit_ironbreaker_attack_back.png` (completing the entire Ironbreaker suite; **10/25** priority poses complete!).
+- [x] CoreTests Wave-90 banter/lore audit + `CampaignPlaytestJudge` `48/48 W`.
