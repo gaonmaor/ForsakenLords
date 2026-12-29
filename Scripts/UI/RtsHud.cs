@@ -2163,7 +2163,7 @@ namespace ForsakenLords.UI
             }
             if (_pauseBtn != null) _pauseBtn.CustomMinimumSize = new Vector2(portraitPhone ? 34 : 36, shortPhone ? 38 : 44);
             if (_dayNightWell != null) _dayNightWell.Visible = vpW >= 1160f;
-            if (_zonesBtn != null) _zonesBtn.Visible = vpW >= 1080f;
+            if (_zonesBtn != null) _zonesBtn.Visible = vpW >= 900f;
             if (_lassoBtn != null) _lassoBtn.Visible = vpW >= 1040f;
             if (_cycleSpeedBtn != null) _cycleSpeedBtn.Visible = vpW >= 1060f;
             if (_manualBtn != null) _manualBtn.Visible = vpW >= 960f;

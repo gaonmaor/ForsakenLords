@@ -1,6 +1,6 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.73.0`)
 
-> **Generated:** `2026-12-28 21:49:00` | **Wall Runtime:** `7.0s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
+> **Generated:** `2026-12-29 14:57:38` | **Wall Runtime:** `6.7s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
 
 ## Composite Playtest Score: **`93 / 100`**
 
@@ -62,8 +62,8 @@
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Story | `Victory` | 53s | 100% | 15/0 | 18 | 9 | 100 | 90 | 94 |  |
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Veteran | `Victory` | 58s | 100% | 19/2 | 16 | 8 | 100 | 90 | 94 |  |
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 67s | 100% | 18/7 | 15 | 8 | 100 | 90 | 62 | Forsaken too easy |
-| `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Story | `Victory` | 47s | 100% | 16/1 | 21 | 13 | 100 | 80 | 94 |  |
-| `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Veteran | `Victory` | 53s | 100% | 21/2 | 18 | 13 | 100 | 80 | 94 |  |
+| `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Story | `Victory` | 46s | 100% | 13/1 | 21 | 13 | 100 | 80 | 94 |  |
+| `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Veteran | `Victory` | 46s | 100% | 18/1 | 19 | 13 | 100 | 80 | 94 |  |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 84s | 100% | 26/10 | 18 | 13 | 100 | 90 | 94 |  |
 | `X1` First Hatching | Xeno Hive | DestroyStronghold | Story | `Victory` | 64s | 100% | 7/2 | 9 | 3 | 100 | 71 | 94 |  |
 | `X1` First Hatching | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 78s | 100% | 10/4 | 11 | 3 | 100 | 79 | 94 |  |
@@ -86,19 +86,19 @@
 | `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Story | `Victory` | 66s | 100% | 12/0 | 22 | 8 | 100 | 90 | 94 |  |
 | `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Veteran | `Victory` | 66s | 100% | 12/0 | 22 | 8 | 100 | 90 | 94 |  |
 | `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Forsaken | `Victory` | 80s | 100% | 30/2 | 22 | 8 | 100 | 90 | 94 |  |
-| `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Story | `Victory` | 48s | 100% | 13/1 | 21 | 10 | 100 | 90 | 94 |  |
-| `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 55s | 100% | 16/5 | 18 | 10 | 100 | 90 | 94 |  |
+| `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Story | `Victory` | 48s | 100% | 11/1 | 21 | 10 | 100 | 90 | 94 |  |
+| `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 51s | 100% | 16/4 | 18 | 10 | 100 | 90 | 94 |  |
 | `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Forsaken | `Victory` | 111s | 100% | 27/13 | 23 | 10 | 100 | 90 | 94 |  |
 
 ## Compressed Retrospective Highlights (`judge_output/retrospectives/`)
 
-> **Total SSD Footprint:** **`341.0 KB`** / `10 MB` cap (raw `7041.2 KB` -> **`95.2%` gzip reduction**)
+> **Total SSD Footprint:** **`344.7 KB`** / `10 MB` cap (raw `7094.8 KB` -> **`95.1%` gzip reduction**)
 
 | Highlight | File | Mission | Diff | Outcome | Time | Raw | GZip | Saved |
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: |
 | Closest Victory | `highlight_closest_win.flrep.gz` | `M1` | Story | `Victory` | 47s | 689.3 KB | 32.6 KB | 95.3% |
 | Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2697.3 KB | 129.1 KB | 95.2% |
-| Fastest Clear | `highlight_fastest.flrep.gz` | `M5` | Veteran | `Victory` | 46s | 1103.6 KB | 51.9 KB | 95.3% |
+| Fastest Clear | `highlight_fastest.flrep.gz` | `M8` | Veteran | `Victory` | 46s | 1157.2 KB | 55.7 KB | 95.2% |
 | Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X6` | Veteran | `Victory` | 48s | 1157.2 KB | 61.7 KB | 94.7% |
 | Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1393.8 KB | 65.6 KB | 95.3% |
 

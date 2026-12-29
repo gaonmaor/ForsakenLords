@@ -109,6 +109,7 @@
                     if (musicUrls.has(id)) fetchAsset(id, musicUrls.get(id));
                     return;
                 }
+                trackStreamLru(id);
                 const now = c.currentTime;
                 if (musicNode && musicGainNode) {
                     if (fadingMusicNode) { try { fadingMusicNode.stop(); } catch (_) { } fadingMusicNode = null; }
@@ -254,6 +255,15 @@
 
             function fetchAsset(id, url) {
                 if (buffers.has(id)) return Promise.resolve(buffers.get(id));
+                if (rawCache.has(id)) {
+                    const c = ensureCtx();
+                    if (!c || c.state !== 'running') return Promise.resolve(null);
+                    const ab = rawCache.get(id);
+                    rawCache.delete(id);
+                    const dp = decodeArrayBuffer(id, ab).finally(() => inflight.delete(id));
+                    inflight.set(id, dp);
+                    return dp;
+                }
                 if (isAssetTemporarilyFailed(id)) return Promise.resolve(null);
                 if (inflight.has(id)) return inflight.get(id);
                 const p = fetch(url)
@@ -343,23 +353,46 @@
                 src.start();
             }
 
-            const flushRawCache = () => {
-                if (rawCache.size === 0) return;
-                const entries = Array.from(rawCache.entries());
-                rawCache.clear();
-                for (const [id, ab] of entries) {
+            const rawDecodeQueue = [];
+            let activeRawDecodes = 0;
+            const MAX_CONCURRENT_DECODES = 4;
+            const pumpRawDecodeQueue = () => {
+                while (activeRawDecodes < MAX_CONCURRENT_DECODES && rawDecodeQueue.length > 0) {
+                    const [id, ab] = rawDecodeQueue.shift();
                     if (buffers.has(id) || inflight.has(id)) continue;
-                    const dp = decodeArrayBuffer(id, ab).finally(() => inflight.delete(id));
+                    activeRawDecodes++;
+                    const dp = decodeArrayBuffer(id, ab).finally(() => {
+                        inflight.delete(id);
+                        activeRawDecodes = Math.max(0, activeRawDecodes - 1);
+                        pumpRawDecodeQueue();
+                    });
                     inflight.set(id, dp);
                 }
             };
+            const flushRawCache = () => {
+                if (rawCache.size === 0) return;
+                const priorityIds = new Set();
+                if (pendingNarration) priorityIds.add(pendingNarration.id);
+                if (pendingMusic) priorityIds.add(pendingMusic.id);
+                if (pendingAmbience) priorityIds.add(pendingAmbience.id);
+                const urgent = [];
+                const normal = [];
+                for (const entry of rawCache.entries()) {
+                    if (priorityIds.has(entry[0])) urgent.push(entry);
+                    else normal.push(entry);
+                }
+                rawCache.clear();
+                for (const entry of urgent) rawDecodeQueue.unshift(entry);
+                for (const entry of normal) rawDecodeQueue.push(entry);
+                pumpRawDecodeQueue();
+            };
 
             const unlock = () => {
-                if (document.hidden) return;
-                appMuted = false;
+                if (document.hidden || appMuted) return;
                 tabHidden = false;
                 const c = ensureCtx();
                 if (!c) return;
+                if (c.state === 'running' && rawCache.size === 0 && rawDecodeQueue.length === 0 && !pendingMusic && !pendingAmbience && !pendingNarration) return;
                 if (c.state !== 'running') {
                     c.resume().then(() => {
                         if (isAudioBlocked()) return;
@@ -467,7 +500,7 @@
                                 if (!isCur()) return;
                                 if (b && !isAudioBlocked() && c.state === 'running' && (performance.now() - t0) < maxFetchMs) {
                                     startBuf(b);
-                                } else if (useNarr && c.state !== 'running') {
+                                } else if (useNarr && (isAudioBlocked() || c.state !== 'running')) {
                                     pendingNarration = { id, gain };
                                 }
                             }).finally(() => {
@@ -637,6 +670,7 @@
                             return;
                         }
                         pendingAmbience = null;
+                        trackStreamLru(id);
                         if (ambId === id && ambNode && ambGainNode) {
                             const now = c.currentTime;
                             if (typeof ambGainNode.gain.cancelAndHoldAtTime === 'function') {

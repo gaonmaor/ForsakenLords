@@ -61,57 +61,57 @@ void fragment() {
     vec2 uv = UV;
     float bank_inner = 0.0;
 
-    // 1. 8-direction 3D perspective yaw banking
+    // 1. 8-direction 3D perspective yaw banking (smoothly blended across center — zero vertical seam!)
     if (abs(u_bank) > 0.005) {
         float dx = uv.x - 0.5;
-        float side_sign = dx < 0.0 ? -1.0 : 1.0;
-        bank_inner = clamp(side_sign * u_bank, -1.0, 1.0);
-        float scale_x = bank_inner > 0.0 ? (1.0 + bank_inner * 0.24) : (1.0 + bank_inner * 0.08);
+        float side_blend = smoothstep(-0.14, 0.14, dx) * 2.0 - 1.0;
+        bank_inner = clamp(side_blend * u_bank, -1.0, 1.0);
+        float scale_x = 1.0 + mix(-0.06, 0.16, smoothstep(-1.0, 1.0, bank_inner)) * abs(u_bank);
         uv.x = 0.5 + dx * scale_x;
-        uv.y += max(0.0, bank_inner) * abs(dx) * 0.08;
+        uv.y += max(0.0, bank_inner) * abs(dx) * 0.06;
     }
 
-    // 2. Archetype-aware motion cycles
+    // 2. Archetype-aware motion cycles (continuous smoothstep blending — zero center-seam tearing!)
     if (u_anim_mode == 1) {
-        // Flying Dragon: sweeping wing-membrane arc + subtle wing-tip flutter + serpentine tail whip
+        // Flying Dragon/Griffin/Mutalisk: sweeping wing-membrane arc + subtle wing-tip flutter + serpentine tail whip
         float wing_mask = (1.0 - smoothstep(0.14, 0.62, uv.y)) * smoothstep(0.10, 0.44, abs(uv.x - 0.5));
-        float side_s = uv.x < 0.5 ? -1.0 : 1.0;
+        float side_s = smoothstep(-0.14, 0.14, uv.x - 0.5) * 2.0 - 1.0;
         float tip_mask = smoothstep(0.28, 0.48, abs(uv.x - 0.5)) * (1.0 - smoothstep(0.12, 0.55, uv.y));
-        float tip_flutter = sin(u_wing_phase * 2.0 - 0.9) * 0.024 * tip_mask;
-        uv.y += sin(u_wing_phase) * 0.088 * wing_mask + tip_flutter;
-        uv.x += cos(u_wing_phase) * 0.030 * wing_mask * side_s;
+        float tip_flutter = sin(u_wing_phase * 2.0 - 0.9) * 0.018 * tip_mask;
+        uv.y += sin(u_wing_phase) * 0.056 * wing_mask + tip_flutter;
+        uv.x += cos(u_wing_phase) * 0.022 * wing_mask * side_s;
         float tail_mask = smoothstep(0.58, 0.92, uv.y) * (1.0 - smoothstep(0.25, 0.68, uv.x));
-        uv.x += sin(u_time * 4.2 + uv.y * 8.0) * 0.025 * tail_mask;
+        uv.x += sin(u_time * 4.2 + uv.y * 8.0) * 0.020 * tail_mask;
     } else if (u_anim_mode == 2) {
-        // Wheeled Siege Ballista: cobblestone axle rolling rumble + subtle wheel shimmer
+        // Wheeled Siege Ballista/Trebuchet: cobblestone axle rolling rumble + subtle wheel shimmer
         if (u_walk_amp > 0.001) {
-            float rumble = sin(u_walk_phase * 2.5) * 0.006 * (u_walk_amp * 20.0);
+            float rumble = sin(u_walk_phase * 2.5) * 0.005 * (u_walk_amp * 20.0);
             uv.y += rumble;
             float wheel_band = smoothstep(0.55, 0.88, uv.y);
-            uv.x += sin(u_walk_phase * 3.0 + uv.y * 12.0) * 0.005 * wheel_band;
+            uv.x += sin(u_walk_phase * 3.0 + uv.y * 12.0) * 0.004 * wheel_band;
         }
     } else if (u_anim_mode == 3) {
-        // Mounted Cavalry: 4-beat opposite-phase foreleg/hindleg gallop scissor + rider plume ripple
+        // Mounted Cavalry: smoothly blended foreleg/hindleg gallop scissor + rider plume ripple
         if (u_walk_amp > 0.001) {
-            float leg_mask = smoothstep(0.56, 0.94, uv.y);
-            bool is_front = uv.x >= 0.5;
-            float gp = is_front ? u_walk_phase : (u_walk_phase + 2.2);
+            float leg_mask = smoothstep(0.58, 0.94, uv.y);
+            float front_blend = smoothstep(-0.18, 0.18, uv.x - 0.5);
+            float gp = u_walk_phase + (1.0 - front_blend) * 2.2;
             float gs = sin(gp);
-            uv.x += gs * u_walk_amp * 1.15 * leg_mask;
-            uv.y += max(0.0, gs) * u_walk_amp * 0.55 * leg_mask;
+            uv.x += gs * u_walk_amp * 0.90 * leg_mask;
+            uv.y += max(0.0, gs) * u_walk_amp * 0.42 * leg_mask;
             float plume_mask = 1.0 - smoothstep(0.08, 0.36, uv.y);
-            uv.x += sin(u_time * 8.5 + uv.y * 10.0) * u_walk_amp * 0.55 * plume_mask;
+            uv.x += sin(u_time * 8.5 + uv.y * 10.0) * u_walk_amp * 0.42 * plume_mask;
         }
     } else {
-        // Humanoid biped: articulated leg-stride shear & subtle hip counter-sway
+        // Humanoid biped: smoothly blended leg-stride shear & subtle hip counter-sway
         if (u_walk_amp > 0.001) {
-            float leg_mask = smoothstep(0.54, 0.92, uv.y);
+            float leg_mask = smoothstep(0.56, 0.92, uv.y);
             float torso_mask = smoothstep(0.25, 0.52, uv.y) * (1.0 - smoothstep(0.52, 0.75, uv.y));
-            float side = uv.x < 0.5 ? -1.0 : 1.0;
+            float side = smoothstep(-0.15, 0.15, uv.x - 0.5) * 2.0 - 1.0;
             float stride = sin(u_walk_phase);
-            uv.x += stride * u_walk_amp * 1.10 * leg_mask * (0.65 + 0.35 * side);
-            uv.y += max(0.0, stride * side) * u_walk_amp * 0.85 * leg_mask;
-            uv.x -= stride * u_walk_amp * 0.22 * torso_mask;
+            uv.x += stride * u_walk_amp * 0.88 * leg_mask * (0.65 + 0.35 * side);
+            uv.y += max(0.0, stride * side) * u_walk_amp * 0.60 * leg_mask;
+            uv.x -= stride * u_walk_amp * 0.18 * torso_mask;
         }
     }
 
@@ -120,12 +120,13 @@ void fragment() {
         if (u_anim_mode == 2) {
             // Ballista torsion bow-arm flex (back during cocking, snaps forward on release)
             float arm_mask = 1.0 - smoothstep(0.18, 0.65, uv.y);
-            uv.x += u_action_swing * 0.042 * arm_mask * (uv.x < 0.5 ? -0.6 : 1.0);
-            uv.y += u_action_swing * 0.018 * arm_mask;
+            float arm_side = mix(-0.6, 1.0, smoothstep(-0.14, 0.14, uv.x - 0.5));
+            uv.x += u_action_swing * 0.036 * arm_mask * arm_side;
+            uv.y += u_action_swing * 0.015 * arm_mask;
         } else {
             float upper = 1.0 - smoothstep(0.14, 0.72, uv.y);
-            uv.x -= u_action_swing * 0.062 * upper;
-            uv.y += abs(u_action_swing) * 0.024 * upper * (uv.x - 0.5);
+            uv.x -= u_action_swing * 0.052 * upper;
+            uv.y += abs(u_action_swing) * 0.020 * upper * (uv.x - 0.5);
         }
     }
 
@@ -157,12 +158,12 @@ void fragment() {
             rgb *= (1.0 - max(0.0, bank_inner) * 0.10 + max(0.0, -bank_inner) * 0.06);
         }
 
-        // Faction color shift (enemy crimson / neutral bronze / colorblind cyan-amber) targeting Iron Crown blue & Xeno bio-lime accents
+        // Faction color shift focused tightly on saturated Iron Crown blue & Xeno bio-lime trim (keeps skin/wood/steel crisp!)
         if (u_team_tint > 0.01) {
-            float blue_bias = clamp((tex.b - max(tex.r * 0.85, tex.g * 0.85)) * 2.8, 0.0, 1.0);
-            float xeno_bias = clamp((tex.g - max(tex.r * 0.90, tex.b * 0.90)) * 2.5, 0.0, 1.0);
+            float blue_bias = clamp((tex.b - max(tex.r * 0.85, tex.g * 0.85)) * 3.0, 0.0, 1.0);
+            float xeno_bias = clamp((tex.g - max(tex.r * 0.90, tex.b * 0.90)) * 2.8, 0.0, 1.0);
             float accent_bias = max(blue_bias, xeno_bias);
-            float mask = clamp(max(accent_bias, 0.28) * (1.0 - smoothstep(0.75, 0.98, lum) * 0.55), 0.0, 1.0);
+            float mask = clamp(max(accent_bias, 0.12) * (1.0 - smoothstep(0.75, 0.98, lum) * 0.60), 0.0, 1.0);
             vec3 tinted = mix(rgb, u_team_col.rgb * (0.42 + lum * 1.15), u_team_tint * mask);
             rgb = tinted;
         }

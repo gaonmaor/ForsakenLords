@@ -933,18 +933,26 @@ namespace ForsakenLords.Rendering
         /// to Lieutenant or Commander (e.g. a Dawnstrider mounted mage stays a mounted mage commander, never a generic foot/horse knight).
         /// </summary>
         public static bool PreservesOwnOfficerSprite(UnitType type) => type is
-            UnitType.PaladinRider or UnitType.HorseArcher
+            UnitType.Warden or UnitType.Templar or UnitType.Spellbow or UnitType.KnightRider
+            or UnitType.PaladinRider or UnitType.HorseArcher
             or UnitType.Warlock or UnitType.Crossbowman or UnitType.Berserker or UnitType.RoyalGuard
             or UnitType.GryphonRider or UnitType.Dragon or UnitType.Acolyte or UnitType.Archer
             or UnitType.Sapper or UnitType.Ballista or UnitType.Catapult or UnitType.Champion;
+
+        public static bool PreservesOwnHeroSilhouette(UnitType type) => type is
+            UnitType.Dragon or UnitType.GryphonRider or UnitType.KnightRider
+            or UnitType.PaladinRider or UnitType.HorseArcher or UnitType.Ballista
+            or UnitType.Catapult or UnitType.Sapper or UnitType.RoyalGuard;
 
         public static Texture2D? ForUnit(UnitEntity u)
         {
             EnsureLoaded();
             if (u.Spec.IsXeno)
                 return ForUnitType(u.Type);
-            if (u.IsHero && u.Faction == FactionId.Enemy && HeroDreadlord != null)
+            if (u.IsHero && u.CampaignHeroId == CampaignHeroId.Kael && HeroDreadlord != null)
                 return HeroDreadlord;
+            if (u.IsHero && PreservesOwnHeroSilhouette(u.Type))
+                return ForUnitType(u.Type);
             if (!u.IsHero && PreservesOwnOfficerSprite(u.Type))
                 return ForUnitType(u.Type);
             if (!u.IsHero && u.IsLieutenant && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
@@ -1197,12 +1205,29 @@ namespace ForsakenLords.Rendering
         public static Texture2D? ForUnitDirectional(UnitEntity u, bool facingNorth, bool inActionPose, TileKind? gatherTileKind = null, bool inWindupPose = false, bool isCarrying = false)
         {
             EnsureLoaded();
-            if (u.IsHero && u.Faction == FactionId.Enemy && !u.Spec.IsXeno && HeroDreadlord != null)
+            if (u.IsHero && u.CampaignHeroId == CampaignHeroId.Kael && !u.Spec.IsXeno && HeroDreadlord != null)
             {
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
                     return (facingNorth && HeroDreadlordAttackBack != null) ? HeroDreadlordAttackBack : (HeroDreadlordAttack ?? HeroDreadlord);
                 if (facingNorth && HeroDreadlordBack != null) return HeroDreadlordBack;
                 return HeroDreadlord;
+            }
+            if (u.IsHero && PreservesOwnHeroSilhouette(u.Type))
+            {
+                // Keep mounted/flying/siege Hero body identity intact rather than swapping to a ground footman hero!
+                Texture2D? baseH = u.Type switch
+                {
+                    UnitType.Dragon => (u.CastAnimTimer > 0.04f || inActionPose) ? ((facingNorth && UnitDragonBreathBack != null) ? UnitDragonBreathBack : (UnitDragonBreath ?? UnitDragon))
+                        : (facingNorth ? ((inWindupPose && UnitDragonFlyDownBack != null) ? UnitDragonFlyDownBack : (UnitDragonBack ?? UnitDragon)) : (inWindupPose ? (UnitDragonFlyDown ?? UnitDragon) : UnitDragon)),
+                    UnitType.GryphonRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitGryphonAttackBack != null) ? UnitGryphonAttackBack : (UnitGryphonAttack ?? UnitGryphonRider))
+                        : (facingNorth ? ((inWindupPose && UnitGryphonFlyDownBack != null) ? UnitGryphonFlyDownBack : (UnitGryphonBack ?? UnitGryphonRider)) : (inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider)),
+                    UnitType.KnightRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitSunlanceAttackBack != null) ? UnitSunlanceAttackBack : (UnitSunlanceAttack ?? UnitKnightRider)) : (facingNorth ? (UnitSunlanceBack ?? UnitKnightRider) : UnitKnightRider),
+                    UnitType.PaladinRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitDawnstriderAttackBack != null) ? UnitDawnstriderAttackBack : (UnitDawnstriderAttack ?? UnitPaladinRider)) : (facingNorth ? (UnitDawnstriderBack ?? UnitPaladinRider) : UnitPaladinRider),
+                    UnitType.HorseArcher => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitWindstriderAttackBack != null) ? UnitWindstriderAttackBack : (UnitWindstriderAttack ?? UnitHorseArcher)) : (facingNorth ? (UnitWindstriderBack ?? UnitHorseArcher) : UnitHorseArcher),
+                    UnitType.RoyalGuard => (inActionPose || u.AttackAnimTimer > 0.04f) ? (UnitRoyalGuardAttack ?? UnitRoyalGuard) : (facingNorth ? (UnitRoyalGuardBack ?? UnitRoyalGuard) : UnitRoyalGuard),
+                    _ => ForUnitType(u.Type)
+                };
+                if (baseH != null) return baseH;
             }
 
             // Neutral Boss Monsters: bespoke attack, windup/telegraph, breath & flight downstroke poses
@@ -1294,25 +1319,21 @@ namespace ForsakenLords.Rendering
                 return UnitDragon;
             }
 
-            // Ironbolt Ballista & Brimstone Trebuchet: sprung post-fire recoil/reloading pose (allow North travel to switch cleanly to Back sprite!)
+            // Ironbolt Ballista & Brimstone Trebuchet: keep north-facing siege engines on Back sprite instead of 180° flipping to front Fired sprite!
             if (u.Type == UnitType.Ballista && !u.IsHero)
             {
-                if (facingNorth && u.AttackAnimTimer <= 0.02f && u.Velocity.LengthSquared() > 25f && UnitBallistaBack != null)
+                if (facingNorth && UnitBallistaBack != null)
                     return UnitBallistaBack;
                 if (u.AttackAnimTimer > 0.02f || u.AttackCooldownTimer > u.Spec.AttackCooldown * 0.45f)
                     return UnitBallistaFired ?? UnitBallista;
-                if (facingNorth && UnitBallistaBack != null)
-                    return UnitBallistaBack;
                 return UnitBallista;
             }
             if (u.Type == UnitType.Catapult && !u.IsHero)
             {
-                if (facingNorth && u.AttackAnimTimer <= 0.02f && u.Velocity.LengthSquared() > 25f && UnitCatapultBack != null)
+                if (facingNorth && UnitCatapultBack != null)
                     return UnitCatapultBack;
                 if (u.AttackAnimTimer > 0.02f || u.AttackCooldownTimer > u.Spec.AttackCooldown * 0.50f)
                     return UnitCatapultFired ?? UnitCatapult;
-                if (facingNorth && UnitCatapultBack != null)
-                    return UnitCatapultBack;
                 return UnitCatapult;
             }
             // Skyclaw Griffin & Brood Mutalisk: alternating wingbeat downstroke/upstroke + attack keyframes
@@ -1601,16 +1622,6 @@ namespace ForsakenLords.Rendering
                     UnitType.Warlock => UnitPyromancerBack ?? UnitWarlock ?? UnitAcolyteBack,
                     UnitType.Catapult => UnitCatapultBack ?? UnitCatapult ?? UnitBallista,
                     UnitType.GryphonRider => UnitGryphonBack ?? UnitGryphonRider ?? UnitDragon,
-                    UnitType.Drone => UnitXenoDroneBack ?? UnitXenoDrone,
-                    UnitType.Scytheling => UnitXenoScythelingBack ?? UnitXenoScytheling,
-                    UnitType.AcidSpitter => UnitXenoSpitterBack ?? UnitXenoSpitter,
-                    UnitType.Ravager => UnitXenoRavagerBack ?? UnitXenoRavager,
-                    UnitType.Mutalisk => UnitXenoMutalisk,
-                    UnitType.Cerebrate => UnitXenoCerebrate,
-                    UnitType.BileBomber => UnitXenoBileBomber,
-                    UnitType.SporeLurker => UnitXenoSporeLurker,
-                    UnitType.BroodQueen => UnitXenoBroodQueen,
-                    UnitType.HiveLeviathan => UnitXenoHiveLeviathan,
                     _ => UnitPeasantBack
                 };
                 if (ub != null) return ub;

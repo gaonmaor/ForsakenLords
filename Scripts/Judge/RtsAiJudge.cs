@@ -3706,12 +3706,12 @@ namespace ForsakenLords.Judge
                         _multiResIssueSamples.Add($"[{tag}] Unique Commander title lost: '{ctxTitle}'");
                         GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Unique PaladinRider Commander title lost ('{ctxTitle}')!");
                     }
-                    int expectedZones = _stage == 121 ? 1 : 0;
-                    if (renderer.SquadZoneCirclesDrawnLastFrame != expectedZones)
+                    // Single-unit selection no longer pops the huge 220px Squad Zone circle (opt-in via Squad select / [Z])!
+                    if (renderer.SquadZoneCirclesDrawnLastFrame != 0)
                     {
                         _multiResOverlaps++;
-                        _multiResIssueSamples.Add($"[{tag}] SquadZoneCircles={renderer.SquadZoneCirclesDrawnLastFrame} != expected {expectedZones}");
-                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: SquadZoneCirclesDrawnLastFrame={renderer.SquadZoneCirclesDrawnLastFrame}, expected {expectedZones}!");
+                        _multiResIssueSamples.Add($"[{tag}] SquadZoneCircles={renderer.SquadZoneCirclesDrawnLastFrame} != expected 0");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: SquadZoneCirclesDrawnLastFrame={renderer.SquadZoneCirclesDrawnLastFrame}, expected 0!");
                     }
                 }
                 if (_stage == 123)

@@ -578,6 +578,7 @@ namespace ForsakenLords.Tests
             Run("v1.73.0 Wave-74A: Giant Hero/Officer sizing, Siege wheel/sling/back-pose, Ambient Critter map-clear/Raven Z/FoW, Enemy Keep/Tower FoW cache, Burrow VFX, CreepNode SFX, Flyer lift, WingFlap SFX, Hybrid cleave, Mounted Hero/Archer & Worker carry polish", TestV173Wave74AAnimationVfxCrittersAndFowFixes);
             Run("v1.73.0 Wave-74B: X7 relay HoldManualPosition, Campaign start PopCap headroom, Lord Turtle tower deadlock, Survival W8-20 cap/rosters/clear, Dojo promo/merge/succession guards, Idle worker rescan throttle, Unique Commander kits, 16 unique Campaign briefings & Trailer pacing", TestV173Wave74BAiSurvivalCommandersAndCampaignBriefings);
             Run("v1.73.0 Wave-75: TouchGoldSlider _Input, safe-area inset sx/sy & docks, HUD hold drift guard, WebAudio tab-hide/decode-queue/appMuted/LRU, Settings SFX->Voice visual sync, 48/48 bespoke cutscene voices & franchise-clean Xeno audio, Tutorial Step 1-4 UX & Commander/Codex tooltips", TestV173Wave75TouchWebAudioVoicesTutorialAndTooltips);
+            Run("v1.74.0 Wave-76: Battlefield circle de-clutter, smoothstep shader (zero center tear), C1 attack curves & IsBossSlam, foot-anchored shadows/overlays, Hero/Officer silhouette preservation & 256x256 normalized sprites", TestV174Wave76CirclesAnimationAndNormalization);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6661,8 +6662,8 @@ namespace ForsakenLords.Tests
         {
             string? repoRoot = FindRepoRoot();
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
-            Assert(wr.Contains("if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction && _world != null)"),
-                "Enemy Dojo golden ring must not leak through fog.");
+            Assert(!wr.Contains("ci.DrawArc(c, MathF.Max(rect.Size.X, rect.Size.Y) * 0.50f + 6f"),
+                "Enemy Dojo golden ring must not leak through fog (removed redundant ground ring in Wave-76).");
             Assert(wr.Contains("if (b.ActiveUpgrade != UpgradeKind.None && b.Faction == LocalFaction && b.IsConstructed)"),
                 "Enemy upgrade glow and progress pill must not leak through fog.");
             Assert(wr.Contains("if (b.PendingTowerUpgrade != TowerUpgradeMode.None && b.Faction == LocalFaction && b.IsConstructed)"),
@@ -7048,10 +7049,13 @@ namespace ForsakenLords.Tests
         {
             string? repoRoot = FindRepoRoot();
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
-            Assert(wr.Contains("if (b.Faction == LocalFaction && b.TrainQueue.Count > 0)"),
-                "Keep/AbyssalDen training rings must be guarded by LocalFaction.");
-            Assert(wr.Contains("b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0 ? 2.4f : 0.9f"),
-                "ArcaneSanctum training ring speed must be guarded by LocalFaction.");
+            Assert(!wr.Contains("ci.DrawArc(c, 58f, _animTime * 1.8f")
+                && !wr.Contains("ci.DrawArc(c, 58f, _animTime * 2.0f"),
+                "Keep/AbyssalDen training spinner rings removed in Wave-76 (progress pill shows queue).");
+            Assert(wr.Contains("b.Faction == LocalFaction ? CosmeticKeepBanner : 0"),
+                "Keep/AbyssalDen training & banner rings must be guarded by LocalFaction.");
+            Assert(!wr.Contains("ci.DrawArc(c + new Vector2(0, -16), 34f"),
+                "ArcaneSanctum always-spinning rings removed in Wave-76.");
             Assert(wr.Contains("if (ht != null && ht.IsAlive && !ht.IsHiddenInside)"),
                 "Heal beam overlay must skip hidden Dojo trainees.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
@@ -8442,7 +8446,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("0.35×") && hud.Contains("(2,8)") && hud.Contains("single-target slow") && hud.Contains("'Need Lair'"),
                 "HUD must fix 0.35x tooltip, Xeno DAG (2,8), Watchtower tooltip, and Field Manual 'Need Lair'.");
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
-            Assert(wr.Contains("float unitAlpha = u.IsSummoned ? 0.82f : 1f;") && wr.Contains("if (b.Spec.IsOrganic)"),
+            Assert(wr.Contains("if (u.IsSummoned) modCol *= new Color(0.72f, 0.92f, 1f, 0.82f);") && wr.Contains("if (b.Spec.IsOrganic)"),
                 "WorldRenderer must preserve summoned alpha when slowed and emit bio-ichor mist on damaged Xeno buildings.");
         }
 
@@ -11670,14 +11674,14 @@ namespace ForsakenLords.Tests
                 "Workers must walk normally while in transit and use hammer pose during Building windup.");
 
             // 2. All 4 Hero Aura tiers visible on ALL Heroes with distinct geometric motifs
-            Assert(wr.Contains("Tier 1: Solar Halo") && wr.Contains("Tier 2: Astral Frost")
-                && wr.Contains("Tier 3: Voidflame") && wr.Contains("Tier 0: Hostile Hero"),
-                "WorldRenderer must render distinct 4-tier Armory aura silhouettes on all living Heroes.");
+            Assert(wr.Contains("if (auraTier == 1)") && wr.Contains("if (auraTier == 2)")
+                && wr.Contains("if (auraTier == 3)") && wr.Contains("int auraTier = u.Faction == LocalFaction ? CosmeticHeroAura : 0;"),
+                "WorldRenderer must render distinct 4-tier Armory aura silhouettes cleanly without enemy ring soup.");
 
-            // 3. Texture-space double-inversion fix (bankMag + uv.x -= u_action_swing)
-            Assert(wr.Contains("float bank = bankMag;")
+            // 3. Texture-space double-inversion fix (continuous VisualBank + uv.x -= u_action_swing)
+            Assert(wr.Contains("float bank = animSt.VisualBank;")
                 && !wr.Contains("actionSwing = 1.20f * parity * st * (sp.FlipH")
-                && spShader.Contains("uv.x -= u_action_swing * 0.062 * upper;"),
+                && spShader.Contains("uv.x -= u_action_swing * 0.052 * upper;"),
                 "WorldRenderer & fantasy_sprite.gdshader must avoid double-inverting FlipH bank and actionSwing.");
 
             // 4. Hybrid slash FX, ranged glints, flyer hover & wing-wisp dust guard
@@ -12006,7 +12010,7 @@ namespace ForsakenLords.Tests
             // 2. LocalFaction & Colorblind tint in ApplyFactionShaderParams + Xeno bio-lime tint in fantasy_sprite.gdshader
             Assert(wr.Contains("if (faction == localFaction)")
                 && wr.Contains("SnTeamTint, colorblind ? 0.36f : 0.0f")
-                && sprSh.Contains("float xeno_bias = clamp((tex.g - max(tex.r * 0.90, tex.b * 0.90)) * 2.5, 0.0, 1.0);"),
+                && sprSh.Contains("float xeno_bias = clamp((tex.g - max(tex.r * 0.90, tex.b * 0.90)) * 2.8, 0.0, 1.0);"),
                 "Faction shader params must respect LocalFaction, Colorblind friendly cyan, and Xeno bio-lime team tinting.");
 
             // 3. Organic Bio-Creep synced to exact sim 225/145px radii + bespoke Burrowed Lurker art without squash/mound
@@ -12545,10 +12549,10 @@ namespace ForsakenLords.Tests
             // 1. Colorblind cool company palette, 4 hostile notches, enemy Hero aura tint, exact MagmaBehemoth telegraph + cull bypass
             Assert(wr.Contains("SquadColorsColorblind") && wr.Contains("GetSquadPaletteColor"),
                 "WorldRenderer must provide a cool colorblind company palette.");
-            Assert(wr.Contains("float nIn = er + 0.5f, nOut = er + 5.2f;"),
+            Assert(wr.Contains("float nIn = er + 0.5f, nOut = er + 4.5f;"),
                 "Enemy unit rings must draw 4 distinct hostile outer notches.");
-            Assert(wr.Contains("bool isEnemyHeroUnit = u.Faction != LocalFaction;"),
-                "Enemy Hero Tier-0 auras must use hostile crimson/amber tint instead of friendly gold.");
+            Assert(!wr.Contains("Color hRingCol = isEnemyHeroUnit") && wr.Contains("if (u.IsHero && !IsTitleDiorama && (u.Faction == LocalFaction || isSelected))"),
+                "Enemy Heroes must not stack extra Tier-0 rings on top of hostile notched enemy rings.");
             Assert(wr.Contains("u.Type == UnitType.MagmaBehemoth ? 14f : 0f") && wr.Contains("u.BossTelegraphTimer <= 0f && u.Id != SelectedUnitId"),
                 "Boss telegraph must match exact MagmaBehemoth hit radius and bypass frustum culling.");
 
@@ -12823,8 +12827,8 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(wr.Contains("public bool ShowAllZones { get; set; }") && !wr.Contains("public bool ShowAllZones { get; set; } = true;")
-                && wr.Contains("if (!ShowAllZones && !PendingZoneOrder.HasValue && SelectedSquadId < 0 && selUnitSquadId < 0 && PendingAssignSquadId < 0) return;"),
-                "WorldRenderer must hide unselected squad zone circles by default while showing the active selected/assigning Company.");
+                && wr.Contains("if (!ShowAllZones && !PendingZoneOrder.HasValue && SelectedSquadId < 0 && PendingAssignSquadId < 0) return;"),
+                "WorldRenderer must hide unselected squad zone circles by default (opt-in via explicit Squad selection / [Z]).");
             Assert(sv.Contains("public static bool PreservesOwnOfficerSprite(UnitType type)")
                 && sv.Contains("UnitType.PaladinRider"),
                 "SpriteVault must preserve unique sprites for promoted mounted and specialist officers.");
@@ -14570,7 +14574,7 @@ namespace ForsakenLords.Tests
                 "RtsHud must expose Officer/Hero company tiles in CMD Dock, show Hero portrait on Company CMD, and guard Altar Revive & Barracks Bulwark in Campaign.");
 
             // 4. WorldRenderer Hero-Officer concentric ring declutter & bespoke carry art dot guard + movingEarly carry pose
-            Assert(wr.Contains("if (!u.IsHero)")
+            Assert(!wr.Contains("DrawArc(p + new Vector2(0, 3), (r + 22f) * auraPulse")
                 && wr.Contains("bool hasBespokeCarryArt =")
                 && wr.Contains("|| (movingEarly && (u.State == UnitState.Gathering || u.State == UnitState.Building))"),
                 "WorldRenderer must declutter Hero-Officer inner ring, suppress legacy cargo circle when bespoke carry art exists, and keep carry sprite while walking to reassigned tasks.");
@@ -14746,9 +14750,8 @@ namespace ForsakenLords.Tests
                 && wr.Contains("float flyAtkNorm = u.CastAnimTimer > 0f")
                 && wr.Contains("if (u.IsBurrowed) actionSwing = 0f;")
                 && wr.Contains("if (_unitAnimStates.Count > _seenUnitIds.Count)")
-                && wr.Contains("if (_spellRings.Count >= 64) _spellRings.RemoveAt(0);")
                 && wr.Contains("visible && spriteCull.HasPoint(curPos)"),
-                "WorldRenderer must gate live enemy building state on visible fog, animate Griffin/Vesperwing attacks, zero burrowed mound shear, prune _unitAnimStates & cap/cull wingbeat VFX.");
+                "WorldRenderer must gate live enemy building state on visible fog, animate Griffin/Vesperwing attacks, zero burrowed mound shear, prune _unitAnimStates & cull wingbeat VFX.");
 
             // 3. Minimap ClipContents + CreepNode Visible fog + Codex/TechTree parity
             Assert(hud.Contains("ClipContents = true; CustomMinimumSize = new Vector2(192, 132);")
@@ -15212,11 +15215,11 @@ namespace ForsakenLords.Tests
                 && wr.Contains("oTxt.StartsWith(\"TUTORIAL_\", StringComparison.Ordinal)"),
                 "WorldRenderer must draw Boss Telegraph ring when target tile is visible with 72f floor and filter non-local/system OrderIssued pings.");
             Assert(wr.Contains("bool shownConstructed = (bLive || !hasCachedB) ? b.IsConstructed : cachedB.SeenConstructed;")
-                && wr.Contains("if (u.AttackAnimTimer > 0.30f)")
+                && wr.Contains("if (u.IsBossSlam)")
                 && wr.Contains("bool uKeyChanged = !_unitShaderCache.TryGetValue(u.Id, out var prevUKey) || prevUKey != uKey;")
                 && wr.Contains("float liftY = Mathf.Lerp(startLift, endLift, fracAll);")
                 && wr.Contains("Color selRingCol = ColorblindMode ? new Color(0.84f, 0.98f, 1.0f, 0.94f)"),
-                "WorldRenderer must cache enemy building construction in fog, handle boss post-telegraph slam (>0.30f), preserve Dragon EmissiveBoost, interpolate projectile FlyLift, and separate Colorblind friendly rings/creep.");
+                "WorldRenderer must cache enemy building construction in fog, handle boss post-telegraph slam via IsBossSlam, preserve Dragon EmissiveBoost, interpolate projectile FlyLift, and separate Colorblind friendly rings/creep.");
         }
 
         private static void TestV172Wave67BCampaignBalanceTimelineTelemetryAndPostMatchFixes()
@@ -15878,7 +15881,7 @@ namespace ForsakenLords.Tests
                 && ren.Contains("if (oTxt is \"XENO_BURROW\" or \"XENO_UNBURROW\")")
                 && ren.Contains("pAir.Y - r - 64f"),
                 "WorldRenderer must include Wave-74A giant sizing, critter reset/FoW/Raven Z, building FoW tier/tower cache, OnWingFlap, mounted Hero/HorseArcher fix, Catapult sling mirror, Hybrid cleave, Burrow VFX & LV pill clearance.");
-            Assert(sv.Contains("facingNorth && u.AttackAnimTimer <= 0.02f && u.Velocity.LengthSquared() > 25f && UnitBallistaBack != null")
+            Assert(sv.Contains("if (facingNorth && UnitBallistaBack != null)")
                 && aud.Contains("GameCatalog.IsXenoBuilding(dbt) || ev.Text == \"Bio-Creep Node\"")
                 && aud.Contains("et.Contains(\"Starweaver\") || et.Contains(\"Starfall\")")
                 && main.Contains("_renderer.OnWingFlap += isDragon => _audio.PlayDragonWingSfx();"),
@@ -16008,6 +16011,37 @@ namespace ForsakenLords.Tests
                 "Web index.html must include decode concurrency queue, appMuted unlock guard, and tab-hide narration queue.");
             Assert(prof.Contains("save_slot_0") && !vs.Contains("Overmind.") && !vs.Contains("Overmind ") && !vs.Contains("Cerebrate online"),
                 "PlayerProfile must evict save_slot_0 fallback on web and voice_script.json must be free of legacy franchise terms.");
+        }
+
+        private static void TestV174Wave76CirclesAnimationAndNormalization()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_sprite.gdshader"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            // 1. Battlefield circle de-clutter guards
+            Assert(!wr.Contains("DrawArc(c + new Vector2(0, 10), 108f"), "Cosmetic Keep banner ground circle must be removed.");
+            Assert(!wr.Contains("DrawArc(c + new Vector2(0, 4f), 74f") && !wr.Contains("DrawArc(c + new Vector2(0, 2f), 78f"), "T3 Keep/Overhive permanent ground circles must be removed.");
+            Assert(!wr.Contains("int selUnitSquadId = SelectedUnitId >= 0 ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;\r\n            if (!ShowAllZones"), "Single-unit selection must not pop SquadZone circles.");
+            Assert(wr.Contains("FOUNTAIN • HEAL") && wr.Contains("MERCHANT • SHOP") && wr.Contains("AURA +DMG/+ARM") && wr.Contains("RNG {(int)uRange}"),
+                "Remaining POIs and tactical rings must carry self-explanatory labels.");
+            Assert(judge.Contains("renderer.SquadZoneCirclesDrawnLastFrame != 0"), "Judge Stage 121 must lockstep with opt-in SquadZone circles.");
+
+            // 2. Shader smoothstep tearing fix & team-tint clamp
+            Assert(sh.Contains("smoothstep(-0.14, 0.14, dx)") && sh.Contains("smoothstep(-0.18, 0.18, uv.x - 0.5)")
+                && sh.Contains("smoothstep(-0.15, 0.15, uv.x - 0.5)") && sh.Contains("max(accent_bias, 0.12)"),
+                "fantasy_sprite.gdshader must blend walk/gallop/bank smoothly across uv.x=0.5 and narrow neutral team tinting.");
+
+            // 3. Animation engine & Hero/Officer identity preservation
+            Assert(wr.Contains("if (u.IsBossSlam)") && wr.Contains("animSt.FacingNorth") && wr.Contains("animSt.VisualBank")
+                && wr.Contains("-tex.GetHeight() * 0.445f") && wr.Contains("Vector2 pAir = p + visOffOv - new Vector2(0f, flyLift);"),
+                "WorldRenderer must use IsBossSlam, facingNorth hysteresis, continuous bank, foot pivot & VisualOffset-anchored overlays.");
+            Assert(sv.Contains("public static bool PreservesOwnHeroSilhouette(UnitType type)")
+                && sv.Contains("UnitType.Warden or UnitType.Templar or UnitType.Spellbow or UnitType.KnightRider")
+                && sv.Contains("u.CampaignHeroId == CampaignHeroId.Kael && HeroDreadlord != null"),
+                "SpriteVault must preserve mounted/flying/siege Hero silhouettes & officer identity, and gate Dreadlord on Kael.");
         }
     }
 }

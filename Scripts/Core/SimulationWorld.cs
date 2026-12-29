@@ -7989,13 +7989,22 @@ namespace ForsakenLords.Core
                     if (u.SummonLifeRemaining <= 0f) { RemoveUnitFromSquad(u); u.Hp = 0f; u.State = UnitState.Dead; continue; }
                 }
 
-                u.AnimPhase += dt * (u.Velocity.Length() > 5f ? 9.5f : 2.5f);
+                float spd = u.Velocity.Length();
+                float sizeScale = Math.Clamp(16f / MathF.Max(10f, u.Spec.Radius), 0.65f, 1.25f);
+                if (spd > 5f)
+                    u.AnimPhase += dt * Math.Clamp(spd / 72f, 0.55f, 2.2f) * 9.2f * sizeScale;
+                else
+                    u.AnimPhase = MathF.Sin(u.AnimPhase) * Math.Max(0f, 1f - dt * 10f) * 0.5f + MathF.Round(u.AnimPhase / MathF.Tau) * MathF.Tau;
                 if (u.AttackCooldownTimer > 0f)
                     u.AttackCooldownTimer = Math.Max(0f, u.AttackCooldownTimer - dt * (u.VeterancyRank >= 3 ? 1.12f : 1f));
                 if (u.HealCooldownTimer > 0f) u.HealCooldownTimer = Math.Max(0f, u.HealCooldownTimer - dt);
                 if (u.HitFlashTimer > 0f) u.HitFlashTimer = Math.Max(0f, u.HitFlashTimer - dt);
                 if (u.HealFlashTimer > 0f) u.HealFlashTimer = Math.Max(0f, u.HealFlashTimer - dt);
-                if (u.AttackAnimTimer > 0f) u.AttackAnimTimer = Math.Max(0f, u.AttackAnimTimer - dt);
+                if (u.AttackAnimTimer > 0f)
+                {
+                    u.AttackAnimTimer = Math.Max(0f, u.AttackAnimTimer - dt);
+                    if (u.AttackAnimTimer <= 0f) u.IsBossSlam = false;
+                }
                 if (u.CastAnimTimer > 0f)
                 {
                     u.CastAnimTimer = Math.Max(0f, u.CastAnimTimer - dt);
@@ -13782,6 +13791,8 @@ namespace ForsakenLords.Core
             Vec2 pos = u.BossTelegraphPos;
             float rad = Math.Max(72f, u.BossTelegraphRadius);
             u.AttackAnimTimer = 0.45f;
+            u.AttackAnimDuration = 0.45f;
+            u.IsBossSlam = true;
             if (u.Type == UnitType.ForestGolem)
             {
                 DamageEnemiesInRadius(u.Faction, pos, rad, u.AttackDamage * 1.65f, applySlow: true, hitsAir: false, excludeUnitId: u.Id, attackerUnitId: u.Id);

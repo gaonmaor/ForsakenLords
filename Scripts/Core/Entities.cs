@@ -23,6 +23,8 @@ namespace ForsakenLords.Core
         public float HitFlashTimer { get; set; }
         public float HealFlashTimer { get; set; }
         public float AttackAnimTimer { get; set; }
+        public float AttackAnimDuration { get; set; } = 0.28f;
+        public bool IsBossSlam { get; set; }
         public float CastAnimTimer { get; set; }
         public int AttackSwingParity { get; set; }
         public bool LastAttackWasMelee { get; set; }
