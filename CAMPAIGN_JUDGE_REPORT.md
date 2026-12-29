@@ -1,6 +1,6 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.77.0`)
 
-> **Generated:** `2026-12-29 16:40:49` | **Wall Runtime:** `18.1s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
+> **Generated:** `2026-12-29 16:59:52` | **Wall Runtime:** `70.5s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
 
 ## Composite Playtest Score: **`94 / 100`**
 
@@ -53,9 +53,9 @@
 
 | Mission | Arc | Goal | Diff | Result | Time | Min Keep | K/L | Units | Div | Story | Fun | DiffScore | Note |
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | :---: | ---: | ---: | :---: | :---: | :---: | :--- |
-| `M1` Lumber & Steel | Iron Crown | DestroyStronghold | Story | `Victory` | 47s | 100% | 6/1 | 10 | 2 | 100 | 71 | 94 |  |
-| `M1` Lumber & Steel | Iron Crown | DestroyStronghold | Veteran | `Victory` | 87s | 100% | 10/5 | 14 | 2 | 100 | 78 | 94 |  |
-| `M1` Lumber & Steel | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 75s | 100% | 11/5 | 11 | 2 | 100 | 74 | 94 |  |
+| `M1` Lumber & Steel | Iron Crown | DestroyStronghold | Story | `Victory` | 67s | 100% | 9/3 | 9 | 2 | 100 | 72 | 94 |  |
+| `M1` Lumber & Steel | Iron Crown | DestroyStronghold | Veteran | `Victory` | 76s | 100% | 11/5 | 10 | 2 | 100 | 78 | 94 |  |
+| `M1` Lumber & Steel | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 177s | 97% | 19/22 | 8 | 2 | 100 | 84 | 94 |  |
 | `M2` Twin Fords Vanguard | Iron Crown | DestroyStronghold | Story | `Victory` | 63s | 100% | 14/1 | 17 | 4 | 100 | 78 | 94 |  |
 | `M2` Twin Fords Vanguard | Iron Crown | DestroyStronghold | Veteran | `Victory` | 88s | 100% | 21/4 | 18 | 4 | 100 | 84 | 94 |  |
 | `M2` Twin Fords Vanguard | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 140s | 100% | 30/9 | 21 | 4 | 100 | 84 | 94 |  |
@@ -71,9 +71,9 @@
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Story | `Victory` | 79s | 100% | 16/1 | 27 | 10 | 100 | 90 | 94 |  |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Veteran | `Victory` | 145s | 100% | 21/18 | 24 | 12 | 100 | 90 | 94 |  |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Forsaken | `Victory` | 100s | 100% | 28/8 | 22 | 10 | 100 | 90 | 94 |  |
-| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Story | `Victory` | 72s | 100% | 5/2 | 20 | 8 | 100 | 79 | 94 |  |
-| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Veteran | `Victory` | 75s | 100% | 4/3 | 16 | 8 | 100 | 79 | 94 |  |
-| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 96s | 100% | 10/8 | 17 | 8 | 100 | 90 | 94 |  |
+| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Story | `Victory` | 72s | 100% | 9/1 | 19 | 8 | 100 | 85 | 94 |  |
+| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Veteran | `Victory` | 77s | 100% | 9/0 | 17 | 8 | 100 | 82 | 94 |  |
+| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 79s | 100% | 9/6 | 19 | 8 | 100 | 90 | 94 |  |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Story | `Victory` | 65s | 100% | 18/0 | 27 | 13 | 100 | 80 | 94 |  |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Veteran | `Victory` | 74s | 100% | 25/5 | 19 | 13 | 100 | 90 | 94 |  |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 348s | 37% | 94/42 | 19 | 14 | 100 | 100 | 94 |  |
@@ -104,13 +104,13 @@
 
 ## Compressed Retrospective Highlights (`judge_output/retrospectives/`)
 
-> **Total SSD Footprint:** **`446.9 KB`** / `10 MB` cap (raw `8499.2 KB` -> **`94.7%` gzip reduction**)
+> **Total SSD Footprint:** **`539.9 KB`** / `10 MB` cap (raw `9854.7 KB` -> **`94.5%` gzip reduction**)
 
 | Highlight | File | Mission | Diff | Outcome | Time | Raw | GZip | Saved |
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: |
 | Closest Victory | `highlight_closest_win.flrep.gz` | `M8` | Forsaken | `Victory` | 348s | 2550.7 KB | 146.3 KB | 94.3% |
 | Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2665.9 KB | 133.8 KB | 95.0% |
-| Fastest Clear | `highlight_fastest.flrep.gz` | `M1` | Story | `Victory` | 47s | 689.3 KB | 32.6 KB | 95.3% |
-| Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X6` | Veteran | `Victory` | 49s | 1199.5 KB | 68.5 KB | 94.3% |
+| Fastest Clear | `highlight_fastest.flrep.gz` | `X6` | Veteran | `Victory` | 49s | 1199.5 KB | 68.5 KB | 94.3% |
+| Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Forsaken | `Victory` | 144s | 2044.8 KB | 125.7 KB | 93.9% |
 | Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1393.8 KB | 65.6 KB | 95.3% |
 

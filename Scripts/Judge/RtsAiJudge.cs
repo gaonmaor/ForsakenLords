@@ -1391,6 +1391,9 @@ namespace ForsakenLords.Judge
                     var ek4 = _stressWorld.GetKeep(FactionId.Enemy);
                     if (ek4 != null)
                     {
+                        _stressWorld.SpawnUnit(FactionId.Player, UnitType.Footman, ek4.Center + new Vec2(-235f, 130f));
+                        _stressWorld.SpawnUnit(FactionId.Player, UnitType.Footman, ek4.Center + new Vec2(-212f, 152f));
+                        _stressWorld.SpawnUnit(FactionId.Player, UnitType.Archer, ek4.Center + new Vec2(-258f, 158f));
                         camera.MinZoom = 0.52f;
                         camera.Zoom = new Vector2(0.86f, 0.86f);
                         camera.FocusWorldPosition(new Vector2(ek4.Center.X - 60f, ek4.Center.Y + 40f));
@@ -1406,6 +1409,7 @@ namespace ForsakenLords.Judge
             if (_stage == 135 && _stressWorld != null)
             {
                 _stressWorld.Step(dt);
+                _stressWorld.Map.RevealAll();
                 hud.Refresh(1f, false);
                 if (_stageWallTimer > 0.45f && !_shots.Contains("135_warded_citadel_boss_bar.png"))
                 {

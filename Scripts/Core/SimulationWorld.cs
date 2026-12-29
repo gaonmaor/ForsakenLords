@@ -1195,6 +1195,14 @@ namespace ForsakenLords.Core
                     var guardType = Enemy.Race == RaceId.XenoHive ? UnitType.Scytheling : UnitType.Footman;
                     SpawnCampaignUnitSafe(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-82f, 52f));
                     SpawnCampaignUnitSafe(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-56f, 88f));
+                    if (spec.Id == 1 && pKeep != null)
+                    {
+                        // Mid-path vanguard raider near the Waystone/Shrine trail for earlier crisp skirmish action
+                        Vec2 trailPt = Vec2.Lerp(pKeep.Center, starterEnemyKeep.Center, 0.50f) + new Vec2(32f, -24f);
+                        var vr = SpawnCampaignUnitSafe(FactionId.Enemy, guardType, trailPt);
+                        vr.MaxHp = MathF.Round(vr.MaxHp * 0.80f);
+                        vr.Hp = vr.MaxHp;
+                    }
                     if (starterForgiving && pKeep != null)
                     {
                         SpawnCampaignUnitSafe(FactionId.Enemy, guardType, Vec2.Lerp(pKeep.Center, starterEnemyKeep.Center, 0.58f));
@@ -1794,7 +1802,7 @@ namespace ForsakenLords.Core
                 if (hs.Faction == FactionId.Player && hu.SquadId < 0) TryAutoJoinSquad(hu);
             }
 
-            // M7 TwinContinents sky duel patrol: Vesperwings contest the strait relays!
+            // M7 TwinContinents sky duel & coastal guard patrol: Vesperwings + ground swarm contest the strait relays!
             if (spec.Id == 7 && Enemy.Race == RaceId.XenoHive && ControlBeacons.Count > 0)
             {
                 int skyCnt = effDiff == SkirmishDifficulty.Forsaken ? 3 : 2;
@@ -1805,6 +1813,17 @@ namespace ForsakenLords.Core
                     mv.ManualGuardPos = cb.Position;
                     mv.HoldManualPosition = true;
                 }
+                var midCb = ControlBeacons[ControlBeacons.Count / 2];
+                int groundScy = effDiff == SkirmishDifficulty.Forsaken ? 3 : 2;
+                for (int gi = 0; gi < groundScy; gi++)
+                {
+                    var gs = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Scytheling, midCb.Position + new Vec2(-28f + gi * 26f, 28f + (gi & 1) * 16f));
+                    gs.ManualGuardPos = midCb.Position;
+                    gs.HoldManualPosition = true;
+                }
+                var spGuard = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.AcidSpitter, midCb.Position + new Vec2(36f, -18f));
+                spGuard.ManualGuardPos = midCb.Position;
+                spGuard.HoldManualPosition = true;
             }
             // Forsaken-only tension escorts on fast mid/late missions (Squire stays casual, Veteran balanced!)
             if (effDiff == SkirmishDifficulty.Forsaken && eKeepForHero != null && spec.Id is 4 or 5 or 7 or 11 or 14)

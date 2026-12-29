@@ -2349,9 +2349,11 @@ namespace ForsakenLords.Rendering
                     for (int tx = 2; tx < map.Width - 2; tx++)
                     {
                         if (map.GetTile(tx, ty) != TileKind.Dirt) continue;
-                        bool waterNS = map.GetTile(tx, ty - 2) == TileKind.Water || map.GetTile(tx, ty + 2) == TileKind.Water;
-                        bool waterEW = map.GetTile(tx - 2, ty) == TileKind.Water || map.GetTile(tx + 2, ty) == TileKind.Water;
-                        if ((waterNS || waterEW) && ((tx + ty) % 3 == 0))
+                        bool waterBothNS = map.GetTile(tx, ty - 2) == TileKind.Water && map.GetTile(tx, ty + 2) == TileKind.Water;
+                        bool waterBothEW = map.GetTile(tx - 2, ty) == TileKind.Water && map.GetTile(tx + 2, ty) == TileKind.Water;
+                        bool nearBridge = map.GetTile(tx - 1, ty) == TileKind.Bridge || map.GetTile(tx + 1, ty) == TileKind.Bridge
+                            || map.GetTile(tx, ty - 1) == TileKind.Bridge || map.GetTile(tx, ty + 1) == TileKind.Bridge;
+                        if (!nearBridge && (waterBothNS || waterBothEW) && ((tx + ty) % 3 == 0))
                         {
                             Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts);
                             var sp = new Sprite2D
@@ -5038,35 +5040,95 @@ namespace ForsakenLords.Rendering
                         bool wE = map.GetTile(tx + 1, ty) is TileKind.Water or TileKind.Lava;
                         if (stoneCauseway)
                         {
-                            // Monumental carved stone causeway masonry with mortar seams & outer edge parapets only
+                            // Monumental carved stone causeway masonry with 4-tone weathered ashlar, moss flecks & balustrade posts
                             bool volcanicStone = map.Preset == MapPreset.CalderaRing;
-                            Color baseStone = volcanicStone ? new Color(0.32f, 0.28f, 0.29f) : new Color(0.50f, 0.48f, 0.44f);
-                            Color altStone = volcanicStone ? new Color(0.26f, 0.23f, 0.24f) : new Color(0.44f, 0.42f, 0.39f);
-                            Color mortarCol = new Color(0.14f, 0.13f, 0.12f, 0.65f);
-                            Color railTop = volcanicStone ? new Color(0.54f, 0.44f, 0.38f) : new Color(0.72f, 0.69f, 0.62f);
-                            if (wS) VisualCraft.DrawDropShadow(this, c + new Vector2(0, ts * 0.52f), ts * 0.58f, 8f, 0.45f);
+                            int ch = ((tx * 19 + ty * 37) & 0x7FFFFFFF);
+                            Color[] stonePalette = volcanicStone
+                                ? new[]
+                                {
+                                    new Color(0.34f, 0.29f, 0.30f),
+                                    new Color(0.28f, 0.24f, 0.25f),
+                                    new Color(0.31f, 0.26f, 0.28f),
+                                    new Color(0.25f, 0.22f, 0.23f)
+                                }
+                                : new[]
+                                {
+                                    new Color(0.51f, 0.49f, 0.44f),
+                                    new Color(0.45f, 0.43f, 0.39f),
+                                    new Color(0.48f, 0.47f, 0.43f),
+                                    new Color(0.42f, 0.41f, 0.38f)
+                                };
+                            Color mortarCol = new Color(0.13f, 0.12f, 0.11f, 0.72f);
+                            Color bevelHi = volcanicStone ? new Color(0.62f, 0.50f, 0.42f, 0.22f) : new Color(0.95f, 0.92f, 0.82f, 0.20f);
+                            Color railTop = volcanicStone ? new Color(0.56f, 0.45f, 0.38f) : new Color(0.73f, 0.70f, 0.62f);
+                            Color postTop = volcanicStone ? new Color(0.64f, 0.52f, 0.44f) : new Color(0.82f, 0.79f, 0.70f);
+                            if (wS) VisualCraft.DrawDropShadow(this, c + new Vector2(0, ts * 0.56f), ts * 0.60f, 9f, 0.48f);
                             Rect2 br = new(tx * ts - 1f, ty * ts - 1f, ts + 2f, ts + 2f);
-                            DrawRect(br, ((tx + ty) & 1) == 0 ? baseStone : altStone);
-                            // Ashlar flagstone grid seams
+                            DrawRect(br, stonePalette[ch & 3]);
+                            // Staggered inner flagstone shade variations for richer hand-painted masonry texture
                             float midY = ty * ts + ts * 0.5f;
                             float midX = tx * ts + ts * 0.5f;
-                            DrawLine(new Vector2(tx * ts, midY), new Vector2((tx + 1) * ts, midY), mortarCol, 1.3f);
-                            DrawLine(new Vector2(midX, ty * ts), new Vector2(midX, midY), mortarCol, 1.3f);
-                            DrawLine(new Vector2(tx * ts + ts * 0.25f, midY), new Vector2(tx * ts + ts * 0.25f, (ty + 1) * ts), mortarCol, 1.3f);
-                            DrawLine(new Vector2(tx * ts + ts * 0.75f, midY), new Vector2(tx * ts + ts * 0.75f, (ty + 1) * ts), mortarCol, 1.3f);
-                            // Subtle corner bevel highlight
-                            DrawLine(new Vector2(tx * ts + 2f, ty * ts + 2f), new Vector2((tx + 1) * ts - 2f, ty * ts + 2f), new Color(1f, 0.96f, 0.88f, 0.14f), 1.2f);
+                            DrawRect(new Rect2(tx * ts + 1f, ty * ts + 1f, ts * 0.5f - 2f, ts * 0.5f - 2f), stonePalette[(ch + 1) & 3]);
+                            DrawRect(new Rect2(tx * ts + ts * 0.25f + 1f, midY + 1f, ts * 0.5f - 2f, ts * 0.5f - 2f), stonePalette[(ch + 2) & 3]);
+                            // Ashlar flagstone mortar grid seams
+                            DrawLine(new Vector2(tx * ts, midY), new Vector2((tx + 1) * ts, midY), mortarCol, 1.5f);
+                            DrawLine(new Vector2(midX, ty * ts), new Vector2(midX, midY), mortarCol, 1.5f);
+                            DrawLine(new Vector2(tx * ts + ts * 0.25f, midY), new Vector2(tx * ts + ts * 0.25f, (ty + 1) * ts), mortarCol, 1.4f);
+                            DrawLine(new Vector2(tx * ts + ts * 0.75f, midY), new Vector2(tx * ts + ts * 0.75f, (ty + 1) * ts), mortarCol, 1.4f);
+                            // Crisp bevel highlights on upper course edges + subtle inner shadow along lower course
+                            DrawLine(new Vector2(tx * ts + 2f, ty * ts + 2f), new Vector2((tx + 1) * ts - 2f, ty * ts + 2f), bevelHi, 1.3f);
+                            DrawLine(new Vector2(tx * ts + 2f, midY + 2f), new Vector2((tx + 1) * ts - 2f, midY + 2f), bevelHi, 1.1f);
+                            DrawLine(new Vector2(tx * ts + 2f, (ty + 1) * ts - 2f), new Vector2((tx + 1) * ts - 2f, (ty + 1) * ts - 2f), new Color(0.10f, 0.09f, 0.08f, 0.28f), 1.3f);
                             // Deterministic weathered cracks & coastal moss flecks so flagstones look hand-painted
-                            int ch = ((tx * 19 + ty * 37) & 0x7FFFFFFF);
-                            if (ch % 5 == 0)
-                                DrawLine(new Vector2(tx * ts + 8f + (ch % 10), ty * ts + 6f), new Vector2(tx * ts + 18f + (ch % 8), ty * ts + 22f), new Color(0.16f, 0.15f, 0.13f, 0.36f), 1.1f);
-                            if (!volcanicStone && ch % 4 == 1)
-                                DrawCircle(new Vector2(tx * ts + 6f + (ch % 30), ty * ts + 8f + ((ch >> 3) % 28)), 3.2f, new Color(0.24f, 0.38f, 0.22f, 0.28f));
-                            // Raised stone parapets ONLY along edges directly bordering Water/Lava!
-                            if (wN) { DrawRect(new Rect2(tx * ts, ty * ts, ts, 5f), railTop); DrawLine(new Vector2(tx * ts, ty * ts + 5f), new Vector2((tx + 1) * ts, ty * ts + 5f), mortarCol, 1.5f); }
-                            if (wS) { DrawRect(new Rect2(tx * ts, (ty + 1) * ts - 5f, ts, 5f), railTop); DrawLine(new Vector2(tx * ts, (ty + 1) * ts - 5f), new Vector2((tx + 1) * ts, (ty + 1) * ts - 5f), mortarCol, 1.5f); }
-                            if (wW) { DrawRect(new Rect2(tx * ts, ty * ts, 5f, ts), railTop); DrawLine(new Vector2(tx * ts + 5f, ty * ts), new Vector2(tx * ts + 5f, (ty + 1) * ts), mortarCol, 1.5f); }
-                            if (wE) { DrawRect(new Rect2((tx + 1) * ts - 5f, ty * ts, 5f, ts), railTop); DrawLine(new Vector2((tx + 1) * ts - 5f, ty * ts), new Vector2((tx + 1) * ts - 5f, (ty + 1) * ts), mortarCol, 1.5f); }
+                            if (ch % 4 == 0)
+                                DrawLine(new Vector2(tx * ts + 8f + (ch % 10), ty * ts + 6f), new Vector2(tx * ts + 19f + (ch % 8), ty * ts + 24f), new Color(0.14f, 0.13f, 0.11f, 0.42f), 1.2f);
+                            if (ch % 7 == 2)
+                                DrawLine(new Vector2(tx * ts + 28f, midY + 4f), new Vector2(tx * ts + 39f, (ty + 1) * ts - 6f), new Color(0.14f, 0.13f, 0.11f, 0.36f), 1.0f);
+                            if (!volcanicStone && (ch % 3 == 1))
+                                DrawCircle(new Vector2(tx * ts + 6f + (ch % 30), ty * ts + 8f + ((ch >> 3) % 28)), 3.6f, new Color(0.22f, 0.38f, 0.21f, 0.32f));
+                            if (!volcanicStone && (ch % 5 == 3))
+                                DrawCircle(new Vector2(tx * ts + 12f + ((ch >> 2) % 22), midY + 5f + (ch % 12)), 2.5f, new Color(0.26f, 0.44f, 0.24f, 0.26f));
+                            // Raised stone parapets & carved balustrade posts every 2nd tile along Water/Lava edges
+                            if (wN)
+                            {
+                                DrawRect(new Rect2(tx * ts, ty * ts, ts, 5f), railTop);
+                                DrawLine(new Vector2(tx * ts, ty * ts + 5f), new Vector2((tx + 1) * ts, ty * ts + 5f), mortarCol, 1.5f);
+                                if (((tx + ty) & 1) == 0)
+                                {
+                                    DrawRect(new Rect2(midX - 4f, ty * ts - 2f, 8f, 8f), mortarCol);
+                                    DrawRect(new Rect2(midX - 3f, ty * ts - 1f, 6f, 6f), postTop);
+                                }
+                            }
+                            if (wS)
+                            {
+                                DrawRect(new Rect2(tx * ts, (ty + 1) * ts - 5f, ts, 5f), railTop);
+                                DrawLine(new Vector2(tx * ts, (ty + 1) * ts - 5f), new Vector2((tx + 1) * ts, (ty + 1) * ts - 5f), mortarCol, 1.5f);
+                                if (((tx + ty) & 1) == 0)
+                                {
+                                    DrawRect(new Rect2(midX - 4f, (ty + 1) * ts - 6f, 8f, 8f), mortarCol);
+                                    DrawRect(new Rect2(midX - 3f, (ty + 1) * ts - 5f, 6f, 6f), postTop);
+                                }
+                            }
+                            if (wW)
+                            {
+                                DrawRect(new Rect2(tx * ts, ty * ts, 5f, ts), railTop);
+                                DrawLine(new Vector2(tx * ts + 5f, ty * ts), new Vector2(tx * ts + 5f, (ty + 1) * ts), mortarCol, 1.5f);
+                                if (((tx + ty) & 1) == 0)
+                                {
+                                    DrawRect(new Rect2(tx * ts - 2f, midY - 4f, 8f, 8f), mortarCol);
+                                    DrawRect(new Rect2(tx * ts - 1f, midY - 3f, 6f, 6f), postTop);
+                                }
+                            }
+                            if (wE)
+                            {
+                                DrawRect(new Rect2((tx + 1) * ts - 5f, ty * ts, 5f, ts), railTop);
+                                DrawLine(new Vector2((tx + 1) * ts - 5f, ty * ts), new Vector2((tx + 1) * ts - 5f, (ty + 1) * ts), mortarCol, 1.5f);
+                                if (((tx + ty) & 1) == 0)
+                                {
+                                    DrawRect(new Rect2((tx + 1) * ts - 6f, midY - 4f, 8f, 8f), mortarCol);
+                                    DrawRect(new Rect2((tx + 1) * ts - 5f, midY - 3f, 6f, 6f), postTop);
+                                }
+                            }
                         }
                         else
                         {
@@ -5920,24 +5982,6 @@ namespace ForsakenLords.Rendering
                             ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.92f) : new Color(0.92f, 0.32f, 0.28f, 0.85f))
                             : (isSel ? new Color(1f, 0.88f, 0.36f, 0.95f) : new Color(0.55f, 0.52f, 0.44f, 0.65f))));
                 ci.DrawRect(bar, borderCol, false, 1f);
-                // Arcane Ward Dome over shielded strongholds/gates while linked Ward Pylons live
-                if (b.IsConstructed && b.ShieldNodeGroupId > 0 && _world != null && _world.HasAliveWardPylon(b.ShieldNodeGroupId))
-                {
-                    float wp = 0.5f + 0.5f * MathF.Sin(_animTime * 4.2f + b.Id);
-                    float wRad = MathF.Max(rect.Size.X, rect.Size.Y) * 0.62f;
-                    Vector2 bc = new(b.Center.X, b.Center.Y);
-                    VisualCraft.DrawSoftGlow(ci, bc, wRad * 1.15f, new Color(0.42f, 0.72f, 1.0f, 0.16f + wp * 0.10f));
-                    ci.DrawArc(bc, wRad, 0, Mathf.Tau, 32, new Color(0.52f, 0.82f, 1.0f, 0.55f + wp * 0.30f), 2.8f);
-                    if (_fontBold != null)
-                        ci.DrawString(_fontBold, new Vector2(b.Center.X - 28f, rect.Position.Y - 12f), "WARDED", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.92f, 1.0f, 0.95f));
-                }
-                else if (b.IsConstructed && b.IsWardPylon)
-                {
-                    float pp = 0.5f + 0.5f * MathF.Sin(_animTime * 5.2f + b.Id);
-                    ci.DrawArc(new Vector2(b.Center.X, b.Center.Y), rect.Size.X * 0.60f + pp * 4f, 0, Mathf.Tau, 24, new Color(1.0f, 0.86f, 0.28f, 0.65f + pp * 0.25f), 2.4f);
-                    if (_fontBold != null)
-                        ci.DrawString(_fontBold, new Vector2(b.Center.X - 22f, rect.Position.Y - 12f), "PYLON", HorizontalAlignment.Left, -1, 11, new Color(1.0f, 0.90f, 0.42f, 0.95f));
-                }
                 if ((isSel || isDamaged) && _fontBold != null)
                 {
                     int hpKey = b.IsConstructed ? ((((int)b.Hp) << 16) ^ ((int)b.MaxHp) ^ 0x40000000) : (((int)(b.BuildRatio * 100)) | (b.Spec.IsOrganic ? 0x1000 : 0));
@@ -5949,6 +5993,48 @@ namespace ForsakenLords.Rendering
                     }
                     ci.DrawString(_fontBold, new Vector2(bar.Position.X + 2f, bar.End.Y + 13f), hpEnt.Text, HorizontalAlignment.Left, -1, 12,
                         new Color(0.98f, 0.96f, 0.88f, 0.95f));
+                }
+            }
+
+            // Mission-critical Arcane Ward Dome & Ward Pylon Beacons (visible even in explored shroud so scouted objectives read clearly!)
+            if (!IsTitleDiorama && _world != null && (b.Faction == LocalFaction || IsBuildingFootprintExplored(b)))
+            {
+                if (b.IsConstructed && b.ShieldNodeGroupId > 0 && _world.HasAliveWardPylon(b.ShieldNodeGroupId))
+                {
+                    float wp = 0.5f + 0.5f * MathF.Sin(_animTime * 4.2f + b.Id);
+                    float wRad = MathF.Max(rect.Size.X, rect.Size.Y) * 0.64f;
+                    Vector2 bc = new(b.Center.X, b.Center.Y);
+                    // Glowing cyan energy tether beams linking each alive Ward Pylon to this shielded Citadel
+                    for (int pi = 0; pi < _world.Buildings.Count; pi++)
+                    {
+                        var pb = _world.Buildings[pi];
+                        if (!pb.IsAlive || !pb.IsConstructed || !pb.IsWardPylon || pb.WardGroupId != b.ShieldNodeGroupId) continue;
+                        Vector2 pc = new(pb.Center.X, pb.Center.Y);
+                        ci.DrawLine(pc, bc, new Color(0.28f, 0.74f, 1.0f, 0.24f), 5.5f);
+                        ci.DrawLine(pc, bc, new Color(0.72f, 0.94f, 1.0f, 0.78f), 2.0f);
+                        for (int m = 0; m < 2; m++)
+                        {
+                            float t = (_animTime * 0.65f + m * 0.5f + pb.Id * 0.17f) % 1f;
+                            Vector2 mp = pc.Lerp(bc, t);
+                            VisualCraft.DrawSoftGlow(ci, mp, 9f, new Color(0.45f, 0.86f, 1.0f, 0.55f));
+                            ci.DrawCircle(mp, 3.0f, new Color(0.88f, 0.98f, 1.0f, 0.95f));
+                        }
+                    }
+                    ci.DrawCircle(bc, wRad, new Color(0.36f, 0.72f, 1.0f, 0.08f + wp * 0.04f));
+                    VisualCraft.DrawSoftGlow(ci, bc, wRad * 1.18f, new Color(0.42f, 0.74f, 1.0f, 0.18f + wp * 0.12f));
+                    ci.DrawArc(bc, wRad, 0, Mathf.Tau, 40, new Color(0.54f, 0.86f, 1.0f, 0.62f + wp * 0.30f), 3.0f);
+                    ci.DrawArc(bc, wRad * 0.88f, 0, Mathf.Tau, 32, new Color(0.76f, 0.94f, 1.0f, 0.30f + wp * 0.20f), 1.6f);
+                    if (_fontBold != null)
+                        ci.DrawString(_fontBold, new Vector2(b.Center.X - 28f, rect.Position.Y - 12f), "WARDED", HorizontalAlignment.Left, -1, 11, new Color(0.72f, 0.94f, 1.0f, 0.98f));
+                }
+                else if (b.IsConstructed && b.IsWardPylon)
+                {
+                    float pp = 0.5f + 0.5f * MathF.Sin(_animTime * 5.2f + b.Id);
+                    Vector2 pc = new(b.Center.X, b.Center.Y);
+                    VisualCraft.DrawSoftGlow(ci, pc, rect.Size.X * 0.72f, new Color(1.0f, 0.82f, 0.24f, 0.22f + pp * 0.14f));
+                    ci.DrawArc(pc, rect.Size.X * 0.60f + pp * 4f, 0, Mathf.Tau, 28, new Color(1.0f, 0.86f, 0.28f, 0.72f + pp * 0.24f), 2.6f);
+                    if (_fontBold != null)
+                        ci.DrawString(_fontBold, new Vector2(b.Center.X - 22f, rect.Position.Y - 12f), "PYLON", HorizontalAlignment.Left, -1, 11, new Color(1.0f, 0.92f, 0.44f, 0.98f));
                 }
             }
 

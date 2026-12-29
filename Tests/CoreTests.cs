@@ -584,6 +584,7 @@ namespace ForsakenLords.Tests
             Run("v1.76.0 Wave-81: All 16 campaigns across 11 presets (zero consecutive repeats, multi-stage specs & 48/48 voices present)", TestV176Wave81SixteenMissionOverhaul);
             Run("v1.77.0 Wave-77/82: Stone causeways, Boss/Ward HUD bar, mid-stage radio banter & regenerated Champion back sprite", TestV177Wave77And82SpritesCausewaysBossBarAndBanter);
             Run("v1.78.0 Wave-83: Zero-morph back-pose guards, clean beaches, weathered causeways & M7 sky patrol", TestV178Wave83IdentityGuardsCausewayWeatheringAndM7SkyPatrol);
+            Run("v1.78.0 Wave-84: Ward Dome tethers, beach plank fix, Griffin guard & campaign encounter density", TestV178Wave84WardTethersBeachesGriffinGuardAndEncounters);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16222,11 +16223,35 @@ namespace ForsakenLords.Tests
                 && sv.Contains("UnitIronbreakerAttackBack ?? UnitIronbreakerBack ?? UnitIronbreakerAttack")
                 && sv.Contains("UnitArbalestAttackBack ?? UnitArbalestBack ?? UnitArbalestAttack"),
                 "SpriteVault must prevent Ironbreaker/Arbalest from swapping to legacy off-model back-attack sprites.");
-            Assert(wr.Contains("if (adjWater) continue;") && wr.Contains("ch % 4 == 1"),
+            Assert(wr.Contains("if (adjWater) continue;") && (wr.Contains("ch % 4 == 1") || wr.Contains("ch % 3 == 1")),
                 "WorldRenderer must keep sandy beaches clean of fallen logs and paint weathered causeway cracks/moss.");
             var m7 = SimulationWorld.CreateCampaignWorld(7, SkirmishDifficulty.Lord);
             int m7Mutas = m7.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Mutalisk);
             Assert(m7Mutas >= 2, $"M7 must spawn >=2 Vesperwing sky interceptors patrolling strait relays (got {m7Mutas}).");
+        }
+
+        private static void TestV178Wave84WardTethersBeachesGriffinGuardAndEncounters()
+        {
+            string root = FindRepoRoot()!;
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(!sv.Contains("facingNorth && UnitGryphonAttackBack != null"),
+                "SpriteVault must temporarily guard Griffin north-attack off-model golden-wing sprite.");
+            Assert(wr.Contains("IsBuildingFootprintExplored(b))") && wr.Contains("pb.IsWardPylon") && wr.Contains("pb.WardGroupId != b.ShieldNodeGroupId") && wr.Contains("ci.DrawLine(pc, bc"),
+                "WorldRenderer must render Arcane Ward Dome & cyan Pylon energy tether beams for explored warded strongholds.");
+            Assert(wr.Contains("bool waterBothNS =") && wr.Contains("!nearBridge && (waterBothNS || waterBothEW)"),
+                "WorldRenderer must restrict PropBridgeFord planks to genuine river crossings away from beaches and bridges.");
+            Assert(wr.Contains("stonePalette[ch & 3]") && wr.Contains("postTop"),
+                "WorldRenderer must render 4-tone weathered ashlar causeway masonry with carved balustrade posts.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_champion_cast.png")),
+                "Regenerated unit_champion_cast.png must exist.");
+            var m7 = SimulationWorld.CreateCampaignWorld(7, SkirmishDifficulty.Lord);
+            Assert(m7.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Scytheling) >= 2
+                && m7.CountAliveUnitsOfType(FactionId.Enemy, UnitType.AcidSpitter) >= 1,
+                "M7 must include Xeno ground coastal guards near the central strait relay.");
+            var m1 = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Lord);
+            Assert(m1.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Footman) >= 5,
+                "M1 Veteran must include the mid-path vanguard raider along the Waystone trail.");
         }
     }
 }
