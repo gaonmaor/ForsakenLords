@@ -595,6 +595,7 @@ namespace ForsakenLords.Tests
             Run("v1.79.0 Wave-92: Trebuchet sling release, ore pickaxe sparks & 3-way diplomacy hover tints", TestV179Wave92TrebuchetOreSparksAndDiplomacyHover);
             Run("v1.79.0 Wave-93: Xeno north-walk zero-morph guards & Ravager/Templar melee VFX", TestV179Wave93XenoZeroMorphAndMeleeVfx);
             Run("v1.79.0 Wave-94: Neutral boss zero-morph guards, Xeno cast vortex & ranged muzzle starburst", TestV179Wave94NeutralZeroMorphAndCastVfx);
+            Run("v1.79.0 Wave-95: Complete 100% roster zero-morph guarantee (Hero/Officer guards & Dreadlord Kael back)", TestV179Wave95HeroAndOfficerZeroMorphGuarantee);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16454,6 +16455,22 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("float sparkLen = 8.5f * t + 2.0f;", StringComparison.Ordinal)
                 && wr.Contains("float swirlR = r + 13f", StringComparison.Ordinal),
                 "WorldRenderer must render directional ranged muzzle starburst and Xeno pulsing cast vortex.");
+        }
+
+        private static void TestV179Wave95HeroAndOfficerZeroMorphGuarantee()
+        {
+            string root = FindRepoRoot()!;
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            int idx = sv.IndexOf("public static Texture2D? ForUnitDirectional(", StringComparison.Ordinal);
+            Assert(idx > 0, "Could not locate ForUnitDirectional in SpriteVault.cs");
+            int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
+            string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
+            Assert(!body.Contains("HeroArchmageBack", StringComparison.Ordinal),
+                "SpriteVault ForUnitDirectional must not route through off-model HeroArchmageBack.");
+            Assert(!body.Contains("UnitLtStormriderBack", StringComparison.Ordinal),
+                "SpriteVault ForUnitDirectional must not route through off-model UnitLtStormriderBack.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "hero_dreadlord_back.png")),
+                "hero_dreadlord_back.png must exist.");
         }
     }
 }

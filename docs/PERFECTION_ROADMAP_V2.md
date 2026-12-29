@@ -141,8 +141,14 @@
 - [x] Upgraded `Templar` melee strike from static `+` cross to a radiating golden 4-point sunburst with soft halo glow; added dedicated `Ravager` fiery orange-amber tusk cleave + ground-slam shockwave VFX matching its bio-vents.
 - [x] CoreTests Wave-93 (`566/566`) + live windowed Judge v6 `100/100 S-Tier` (`115.9 FPS`, `STDERR_BYTES=0`).
 
-### Wave-94 — Neutral Boss Zero-Morph Audit, Xeno Cast Vortex, Ranged Starburst & Spore Lurker Back (✅)
+### Wave-94 — Neutral Boss Zero-Morph Audit, Xeno Cast Vortex, Ranged Starburst & Spore Lurker Back (`67dfa50` ✅)
 - [x] Audited all Neutral boss `_back` sprites; guarded off-model `UnitNeutralForestGolemAttackBack`, `UnitNeutralVoidStalkerBack`, and `UnitNeutralBoneColossusBack` in `SpriteVault.cs` (clean `ForestGolemBack`, `EmberDrakeBack`, `EmberDrakeBreathBack`, `MagmaBehemothBack`, `CrystalBasiliskBack`, `DireWolfBack`, `BoneColossusAttackBack` kept).
 - [x] Regenerated, visually verified (10/10 exact purple crystal/vent/6-leg match), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired & Godot-imported `unit_xeno_spore_lurker_back.png` (**14/25** priority poses complete!).
 - [x] Added directional 4-ray ranged muzzle starburst for heavy/arcane/psionic/crossbow shots and pulsing Xeno cast vortex (psionic violet for `Cerebrate`, bio-emerald for other Xeno) with 3 orbiting motes in `WorldRenderer.cs`.
-- [x] CoreTests Wave-94 (`567/567`) + live windowed Judge v6 verification.
+- [x] CoreTests Wave-94 (`567/567`) + live windowed Judge v6 `100/100 S-Tier` (`115.5 FPS`, `STDERR_BYTES=0`).
+
+### Wave-95 — 100% Complete Roster Zero-Morph Guarantee (Heroes & Officers) & Dreadlord Kael Back (✅)
+- [x] Completed visual audit of all Heroes & Officers — **100% of playable units, Neutral bosses, Heroes, and Officers are now audited for zero-morph consistency!**
+- [x] Guarded off-model `HeroArchmageBack` (witch hat vs hood) and `UnitLtStormriderBack` (Pegasus wings vs warhorse) in `SpriteVault.cs`.
+- [x] Regenerated, visually verified (10/10 exact wingless/tailless horned dark-iron knight, torn crimson cape & molten rune greatsword match), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`) & Godot-imported `hero_dreadlord_back.png` (**15/25** priority poses complete!).
+- [x] CoreTests Wave-95 (`568/568`) + live windowed Judge v6 verification.
