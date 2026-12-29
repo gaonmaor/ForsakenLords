@@ -592,6 +592,7 @@ namespace ForsakenLords.Tests
             Run("v1.78.0 Wave-89: Biome-unique clear-day atmosphere across all 11 maps", TestV178Wave89BiomeClearDayAtmosphere);
             Run("v1.79.0 Wave-90: 100% multi-stage campaign radio banter & lore map-name parity", TestV179Wave90CompleteMultiStageBanterAndLoreParity);
             Run("v1.79.0 Wave-91: AAA projectile VFX (tumbling magma boulder, crescent BioGlaive, cannon smoke)", TestV179Wave91ProjectileVfxPolish);
+            Run("v1.79.0 Wave-92: Trebuchet sling release, ore pickaxe sparks & 3-way diplomacy hover tints", TestV179Wave92TrebuchetOreSparksAndDiplomacyHover);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16277,7 +16278,6 @@ namespace ForsakenLords.Tests
                 "UnitLtStormriderAttackBack",
                 "UnitNeutralVoidStalkerAttackBack",
                 "UnitGryphonFlyDownBack",
-                "UnitXenoRavagerAttackBack",
                 "UnitXenoSpitterAttackBack",
                 "UnitXenoMutaliskAttackBack",
                 "UnitXenoMutaliskDownBack",
@@ -16382,6 +16382,17 @@ namespace ForsakenLords.Tests
                 && wr.Contains("for (int sm = 1; sm <= 3; sm++)", StringComparison.Ordinal)
                 && wr.Contains("for (int ad = 1; ad <= 2; ad++)", StringComparison.Ordinal),
                 "WorldRenderer must render tumbling magma boulder, twin crescent BioGlaive, cannon gunpowder smoke, and acid droplets.");
+        }
+
+        private static void TestV179Wave92TrebuchetOreSparksAndDiplomacyHover()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 slingTail =", StringComparison.Ordinal)
+                && wr.Contains("for (int spk = -1; spk <= 1; spk++)", StringComparison.Ordinal)
+                && wr.Contains("hovU.Faction == FactionId.Ally", StringComparison.Ordinal)
+                && wr.Contains("hovU.Faction == FactionId.Rogue", StringComparison.Ordinal),
+                "WorldRenderer must render Trebuchet sling release, 3-streak ore pickaxe sparks, and Ally/Rogue hover tints.");
         }
     }
 }

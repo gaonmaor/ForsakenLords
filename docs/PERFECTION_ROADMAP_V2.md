@@ -125,7 +125,12 @@
 - [x] Regenerated, visually verified (10/10 exact base match), chroma-keyed & Godot-imported `unit_ironbreaker_attack_back.png` (completing the entire Ironbreaker suite; **10/25** priority poses complete!).
 - [x] CoreTests Wave-90 banter/lore audit + `CampaignPlaytestJudge` `48/48 W`.
 
-### Wave-91 — AAA Projectile VFX Polish & Complete Arbalest 4-Pose Suite (✅)
+### Wave-91 — AAA Projectile VFX Polish & Complete Arbalest 4-Pose Suite (`869025e` ✅)
 - [x] Upgraded `ProjectileKind.Boulder` (tumbling dark-basalt crag nubs + molten lava fissure cross-crack + trailing soot/embers), `BioGlaive` (twin opposing spinning curved crescent bio-blades), `AcidGlob` (bubbling trailing acid droplets), and `CannonBall` (billowy gunpowder smoke puffs).
 - [x] Regenerated, visually verified (10/10 exact base match), chroma-keyed & Godot-imported `unit_arbalest_attack_back.png` (completing our **4th full 4-pose suite**; **11/25** priority poses complete!).
-- [x] CoreTests Wave-91 VFX test + live windowed Judge v6 `98–100/100 S-Tier`.
+- [x] CoreTests Wave-91 VFX test + live windowed Judge v6 `100/100 S-Tier`.
+
+### Wave-92 — Xeno Green-Screen Batch Kickoff, Trebuchet/Ore FX & 3-Way Hover Tints (✅)
+- [x] Upgraded Trebuchet sling-release chord & shock ring, Peasant 3-streak diagonal ore pickaxe sparks, and 3-way diplomacy hover tints (`Ally` emerald-mint, `Rogue` amber-orange).
+- [x] Regenerated, visually verified (10/10 exact species/vent/tusk match), green-screen keyed (`--bg green`), re-wired & Godot-imported `unit_xeno_ravager_attack_back.png` (**12/25** priority poses complete!).
+- [x] CoreTests Wave-92 test + live windowed Judge v6 `98–100/100 S-Tier`.

@@ -6837,7 +6837,10 @@ namespace ForsakenLords.Rendering
                         float startA = facingSign >= 0f ? -MathF.PI * 0.85f : -MathF.PI * 0.15f;
                         float sweepA = startA + (1f - ct) * 1.65f * facingSign;
                         Vector2 tip = pivot + new Vector2(MathF.Cos(sweepA) * 28f, MathF.Sin(sweepA) * 28f);
+                        Vector2 slingTail = tip + new Vector2(MathF.Cos(sweepA - 1.35f * facingSign) * 14f, MathF.Sin(sweepA - 1.35f * facingSign) * 14f);
                         ci.DrawLine(pivot, tip, new Color(0.96f, 0.82f, 0.46f, ct * 0.92f), 3.2f);
+                        ci.DrawLine(tip, slingTail, new Color(0.76f, 0.56f, 0.30f, ct * 0.84f), 2.0f);
+                        ci.DrawArc(tip, 6f + (1f - ct) * 14f, 0, Mathf.Tau, 14, new Color(1f, 0.78f, 0.34f, ct * 0.62f), 1.8f);
                         VisualCraft.DrawSoftGlow(ci, tip, 22f * ct + 6f, new Color(1f, 0.64f, 0.20f, ct * 0.76f));
                     }
                 }
@@ -6867,8 +6870,13 @@ namespace ForsakenLords.Rendering
                     else if (u.TargetTile.HasValue && _world != null && _world.Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) == TileKind.OreVein)
                     {
                         ci.DrawArc(p, r + 14f, visFacing - 0.95f, visFacing + 0.95f, 10, new Color(1f, 0.88f, 0.32f, t * 0.72f), 3.6f * t + 1f);
-                        ci.DrawLine(imp - new Vector2(10, 0), imp + new Vector2(10, 0), new Color(1f, 0.96f, 0.62f, t * 0.95f), 2.4f * t + 0.8f);
-                        ci.DrawLine(imp - new Vector2(0, 10), imp + new Vector2(0, 10), new Color(1f, 0.96f, 0.62f, t * 0.95f), 2.4f * t + 0.8f);
+                        float spTravel = (1f - t) * 9f;
+                        for (int spk = -1; spk <= 1; spk++)
+                        {
+                            float sa = visFacing + spk * 0.68f + MathF.PI;
+                            Vector2 sDir = new(MathF.Cos(sa), MathF.Sin(sa));
+                            ci.DrawLine(imp + sDir * (2f + spTravel), imp + sDir * (10f + spTravel), new Color(1f, 0.95f, 0.54f, t * 0.96f), 2.2f * t + 0.7f);
+                        }
                     }
                     else
                     {
@@ -7741,9 +7749,13 @@ namespace ForsakenLords.Rendering
             if (hovU != null)
             {
                 bool hostile = SimulationWorld.AreHostile(LocalFaction, hovU.Faction);
-                Color col = hostile
-                    ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.88f) : new Color(1f, 0.36f, 0.30f, 0.88f))
-                    : new Color(0.38f, 0.94f, 1f, 0.82f);
+                Color col = hovU.Faction == FactionId.Ally
+                    ? new Color(0.28f, 0.94f, 0.68f, 0.88f)
+                    : (hovU.Faction == FactionId.Rogue
+                        ? new Color(1f, 0.60f, 0.16f, 0.90f)
+                        : (hostile
+                            ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.88f) : new Color(1f, 0.36f, 0.30f, 0.88f))
+                            : new Color(0.38f, 0.94f, 1f, 0.82f)));
                 Vector2 up = new(hovU.Position.X, hovU.Position.Y);
                 float hovLift = _unitAnimStates.TryGetValue(hovU.Id, out var huAnim) ? huAnim.FlyLift : (hovU.Spec.IsFlying ? 30f : 0f);
                 ci.DrawArc(up, hovU.Spec.Radius + 7f + MathF.Sin(_animTime * 6f) * 1.5f, 0, Mathf.Tau, 24, col, 2.0f);
