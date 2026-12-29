@@ -1226,8 +1226,8 @@ namespace ForsakenLords.Rendering
                 // Keep mounted/flying/siege Hero body identity intact rather than swapping to a ground footman hero!
                 Texture2D? baseH = u.Type switch
                 {
-                    UnitType.Dragon => (u.CastAnimTimer > 0.04f || inActionPose) ? ((facingNorth && UnitDragonBreathBack != null) ? UnitDragonBreathBack : (UnitDragonBreath ?? UnitDragon))
-                        : (facingNorth ? ((inWindupPose && UnitDragonFlyDownBack != null) ? UnitDragonFlyDownBack : (UnitDragonBack ?? UnitDragon)) : (inWindupPose ? (UnitDragonFlyDown ?? UnitDragon) : UnitDragon)),
+                    UnitType.Dragon => (u.CastAnimTimer > 0.04f || inActionPose) ? (UnitDragonBreath ?? UnitDragon)
+                        : (facingNorth ? (UnitDragonFlyDownBack ?? UnitDragon) : (inWindupPose ? (UnitDragonFlyDown ?? UnitDragon) : UnitDragon)),
                     UnitType.GryphonRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? (UnitGryphonAttack ?? UnitGryphonRider)
                         : (facingNorth ? (UnitGryphonBack ?? UnitGryphonRider) : (inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider)),
                     UnitType.KnightRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitSunlanceAttackBack != null) ? UnitSunlanceAttackBack : (UnitSunlanceAttack ?? UnitKnightRider)) : (facingNorth ? (UnitSunlanceBack ?? UnitKnightRider) : UnitKnightRider),
@@ -1321,9 +1321,9 @@ namespace ForsakenLords.Rendering
             if (u.Type == UnitType.Dragon && !u.IsHero)
             {
                 if (u.CastAnimTimer > 0.04f || inActionPose)
-                    return (facingNorth && UnitDragonBreathBack != null) ? UnitDragonBreathBack : (UnitDragonBreath ?? UnitDragon);
+                    return UnitDragonBreath ?? UnitDragon;
                 if (facingNorth)
-                    return (inWindupPose && UnitDragonFlyDownBack != null) ? UnitDragonFlyDownBack : (UnitDragonBack ?? UnitDragon);
+                    return UnitDragonFlyDownBack ?? UnitDragon;
                 if (inWindupPose)
                     return UnitDragonFlyDown ?? UnitDragon;
                 return UnitDragon;
@@ -1577,7 +1577,7 @@ namespace ForsakenLords.Rendering
                         UnitType.Warden when !u.IsHero && !u.IsLieutenant => UnitWardenAttackBack,
                         UnitType.Templar when !u.IsHero && !u.IsLieutenant => UnitTemplarAttackBack,
                         UnitType.Spellbow when !u.IsHero && !u.IsLieutenant => UnitSpellbowAttackBack,
-                        UnitType.Berserker when !u.IsHero => UnitIronbreakerAttackBack ?? UnitIronbreakerBack ?? UnitIronbreakerAttack,
+                        UnitType.Berserker when !u.IsHero => UnitIronbreakerAttackBack ?? UnitIronbreakerAttack,
                         UnitType.Crossbowman when !u.IsHero => UnitArbalestAttackBack ?? UnitArbalestBack ?? UnitArbalestAttack,
                         UnitType.Warlock when !u.IsHero => UnitWarlockCastBack,
                         UnitType.Acolyte when !u.IsHero => UnitAcolyteCast ?? UnitAcolyteBack ?? UnitAcolyte,
@@ -1626,10 +1626,10 @@ namespace ForsakenLords.Rendering
                     UnitType.HorseArcher => UnitWindstriderBack ?? UnitHorseArcher ?? UnitArcherBack,
                     UnitType.PaladinRider => UnitDawnstriderBack ?? UnitPaladinRider ?? UnitTemplarBack,
                     UnitType.Ballista => UnitBallistaBack ?? UnitBallista ?? UnitArcherBack,
-                    UnitType.Dragon => UnitDragonBack ?? UnitDragon ?? UnitCommanderBack,
-                    UnitType.Berserker => UnitIronbreakerBack ?? UnitBerserker ?? UnitFootmanBack,
+                    UnitType.Dragon => UnitDragonFlyDownBack ?? UnitDragon ?? UnitCommanderBack,
+                    UnitType.Berserker => UnitBerserker ?? UnitFootmanBack,
                     UnitType.Crossbowman => UnitArbalestBack ?? UnitCrossbowman ?? UnitArcherBack,
-                    UnitType.Warlock => UnitPyromancerBack ?? UnitWarlock ?? UnitAcolyteBack,
+                    UnitType.Warlock => UnitWarlock ?? UnitAcolyteBack,
                     UnitType.Catapult => UnitCatapultBack ?? UnitCatapult ?? UnitBallista,
                     UnitType.GryphonRider => UnitGryphonBack ?? UnitGryphonRider ?? UnitDragon,
                     _ => UnitPeasantBack

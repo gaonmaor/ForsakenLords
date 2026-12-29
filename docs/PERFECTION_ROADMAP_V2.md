@@ -97,3 +97,8 @@
 - [x] Audited & guarded **13 verified off-model legacy back/attack/cast sprites** in `SpriteVault.cs` (`AcolyteCastBack`, `LtStormriderAttackBack`, `NeutralVoidStalkerAttackBack`, `GryphonFlyDownBack`, `XenoRavagerAttackBack`, `XenoSpitterAttackBack`, `XenoMutaliskAttackBack`, `XenoMutaliskDownBack`, `XenoMutaliskBack`, `XenoSporeLurkerAttackBack`, `XenoCerebrateCastBack`, `XenoBroodQueenCastBack`, `XenoLeviathanAttackBack`).
 - [x] Regenerated, visually verified (10/10 exact base match), chroma-keyed & Godot-imported `unit_griffin_back.png` (snowy-white wings & blue helmet plume; **7/25** priority poses complete!).
 - [x] CoreTests Wave-85 zero-morph audit + live windowed Judge v6 `100/100 S-Tier`.
+
+### Wave-86 — Flagship Iron Crown Zero-Morph Guards (✅)
+- [x] Guarded off-model `UnitIronbreakerBack` (horned viking/red fur cape), `UnitPyromancerBack` (winged demon), `UnitDragonBack` (black obsidian dragon) & `UnitDragonBreathBack` (black obsidian cropped dragon) in `SpriteVault.cs` (both Hero & unit paths; `UnitDragonFlyDownBack` and `UnitArbalestBack` visually verified clean and kept).
+- [ ] Solo Nano Banana regeneration of `unit_ironbreaker_back.png` deferred after HTTP 503 capacity error (queued next; **7/25** priority poses complete).
+- [x] CoreTests Wave-86 zero-morph audit + live windowed Judge v6 `100/100 S-Tier`.

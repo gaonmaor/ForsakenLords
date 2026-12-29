@@ -586,6 +586,7 @@ namespace ForsakenLords.Tests
             Run("v1.78.0 Wave-83: Zero-morph back-pose guards, clean beaches, weathered causeways & M7 sky patrol", TestV178Wave83IdentityGuardsCausewayWeatheringAndM7SkyPatrol);
             Run("v1.78.0 Wave-84: Ward Dome tethers, beach plank fix, Griffin guard & campaign encounter density", TestV178Wave84WardTethersBeachesGriffinGuardAndEncounters);
             Run("v1.78.0 Wave-85: Comprehensive zero-morph roster audit (13 off-model sprites guarded)", TestV178Wave85ZeroMorphRosterAudit);
+            Run("v1.78.0 Wave-86: Flagship Iron Crown zero-morph audit (Pyromancer/Dragon guards)", TestV178Wave86FlagshipIronCrownZeroMorph);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16221,7 +16222,7 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(!sv.Contains("UnitType.Berserker when !u.IsHero => UnitBerserkerAttackBack,")
                 && !sv.Contains("UnitType.Crossbowman when !u.IsHero => UnitCrossbowmanAttackBack,")
-                && sv.Contains("UnitIronbreakerAttackBack ?? UnitIronbreakerBack ?? UnitIronbreakerAttack")
+                && (sv.Contains("UnitIronbreakerAttackBack ?? UnitIronbreakerBack ?? UnitIronbreakerAttack") || sv.Contains("UnitIronbreakerAttackBack ?? UnitIronbreakerAttack"))
                 && sv.Contains("UnitArbalestAttackBack ?? UnitArbalestBack ?? UnitArbalestAttack"),
                 "SpriteVault must prevent Ironbreaker/Arbalest from swapping to legacy off-model back-attack sprites.");
             Assert(wr.Contains("if (adjWater) continue;") && (wr.Contains("ch % 4 == 1") || wr.Contains("ch % 3 == 1")),
@@ -16284,6 +16285,24 @@ namespace ForsakenLords.Tests
                 Assert(!body.Contains(banned[i], StringComparison.Ordinal),
                     $"SpriteVault ForUnit/GetUnitTexture must not route through off-model sprite '{banned[i]}'.");
             }
+        }
+
+        private static void TestV178Wave86FlagshipIronCrownZeroMorph()
+        {
+            string root = FindRepoRoot()!;
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            int idx = sv.IndexOf("public static Texture2D? ForUnit(", StringComparison.Ordinal);
+            Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
+            int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
+            string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
+            string[] banned = { "UnitIronbreakerBack", "UnitPyromancerBack", "UnitDragonBack", "UnitDragonBreathBack" };
+            for (int i = 0; i < banned.Length; i++)
+            {
+                Assert(!body.Contains(banned[i], StringComparison.Ordinal),
+                    $"SpriteVault ForUnit must not route through off-model flagship sprite '{banned[i]}'.");
+            }
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_ironbreaker_back.png")),
+                "unit_ironbreaker_back.png must exist.");
         }
     }
 }
