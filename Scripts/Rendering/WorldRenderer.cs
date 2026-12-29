@@ -5699,6 +5699,12 @@ namespace ForsakenLords.Rendering
                             break;
                         }
                     case BuildingType.Blacksmith:
+                        for (int sm = 0; sm < 2; sm++)
+                        {
+                            float st = (_animTime * 0.45f + sm * 0.5f + b.Id * 0.17f) % 1f;
+                            Vector2 sp = c + new Vector2(-18f + st * (10f + _currentWindGust * 14f) + MathF.Sin(_animTime * 2.2f + sm) * 2.5f, -34f - st * 26f);
+                            ci.DrawCircle(sp, 4.0f + st * 4.5f, new Color(0.62f, 0.58f, 0.54f, MathF.Sin(st * MathF.PI) * 0.24f));
+                        }
                         if ((IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b)) && b.WorkPulseTimer > 0f)
                         {
                             float flash = 0.5f + 0.5f * MathF.Sin(_animTime * 11f + b.Id);
@@ -5728,6 +5734,12 @@ namespace ForsakenLords.Rendering
                             float flick = 0.70f + 0.30f * MathF.Sin(_animTime * (ownTr ? 11f : 5.5f) + b.Id);
                             Vector2 caldera = c + new Vector2(0, -34f);
                             VisualCraft.DrawSoftGlow(ci, caldera, 42f * flick + (ownTr ? 14f : 0f), new Color(1f, 0.42f, 0.08f, 0.44f * flick));
+                            for (int em = 0; em < 3; em++)
+                            {
+                                float et = (_animTime * (ownTr ? 0.95f : 0.55f) + em * 0.33f + b.Id * 0.19f) % 1f;
+                                Vector2 ep = caldera + new Vector2(MathF.Sin(_animTime * 3.1f + em * 2.1f + b.Id) * 12f + et * _currentWindGust * 8f, -et * 34f);
+                                ci.DrawCircle(ep, 2.2f * (1f - et * 0.5f), new Color(1f, 0.64f - et * 0.24f, 0.14f, MathF.Sin(et * MathF.PI) * 0.85f));
+                            }
                             break;
                         }
                     case BuildingType.LumberMill:
@@ -5746,6 +5758,12 @@ namespace ForsakenLords.Rendering
                         {
                             float ap = 0.72f + 0.28f * MathF.Sin(_animTime * (b.ActiveTraineeIds.Count > 0 ? 7f : 3.2f) + b.Id);
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -24f), 26f * ap, new Color(0.42f, 0.92f, 1f, 0.42f * ap));
+                            for (int am = 0; am < 2; am++)
+                            {
+                                float at = (_animTime * 0.48f + am * 0.5f + b.Id * 0.23f) % 1f;
+                                Vector2 mp = c + new Vector2(MathF.Cos(_animTime * 2.1f + am * MathF.PI + b.Id) * 15f, -14f - at * 32f);
+                                ci.DrawCircle(mp, 2.2f, new Color(0.56f, 0.96f, 1f, MathF.Sin(at * MathF.PI) * 0.78f));
+                            }
                             break;
                         }
                     case BuildingType.ArcheryRange:
@@ -5916,12 +5934,24 @@ namespace ForsakenLords.Rendering
                             bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
                             float p = 0.68f + 0.32f * MathF.Sin(_animTime * (ownTr ? 9f : 4.2f) + b.Id);
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(10f, -2f), 28f * p, new Color(1f, 0.50f, 0.14f, 0.36f * p));
+                            for (int sm = 0; sm < 2; sm++)
+                            {
+                                float st = (_animTime * (ownTr ? 0.72f : 0.42f) + sm * 0.5f + b.Id * 0.21f) % 1f;
+                                Vector2 sp = c + new Vector2(-16f + st * (9f + _currentWindGust * 14f), -32f - st * 24f);
+                                ci.DrawCircle(sp, 3.8f + st * 4.2f, new Color(0.50f, 0.46f, 0.44f, MathF.Sin(st * MathF.PI) * 0.26f));
+                            }
                             break;
                         }
                     case BuildingType.SpawningPool:
                         {
                             float p = 0.65f + 0.35f * MathF.Sin(_animTime * 3.8f + b.Id);
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 4f), 28f * p, new Color(0.42f, 0.96f, 0.24f, 0.26f));
+                            for (int sb = 0; sb < 2; sb++)
+                            {
+                                float bt = (_animTime * 0.52f + sb * 0.5f + b.Id * 0.29f) % 1f;
+                                Vector2 bp = c + new Vector2((sb == 0 ? -11f : 10f) + MathF.Sin(_animTime * 2.5f + sb) * 3f, 6f - bt * 22f);
+                                ci.DrawCircle(bp, 2.4f + bt * 1.4f, new Color(0.50f, 1f, 0.28f, MathF.Sin(bt * MathF.PI) * 0.58f));
+                            }
                             break;
                         }
                     case BuildingType.EvoChamber:
@@ -5934,6 +5964,12 @@ namespace ForsakenLords.Rendering
                         {
                             float p = 0.72f + 0.28f * MathF.Sin(_animTime * 4.6f + b.Id);
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -40f), 24f * p, new Color(0.76f, 0.34f, 1f, 0.48f * p));
+                            for (int bs = 0; bs < 2; bs++)
+                            {
+                                float bt = (_animTime * 0.46f + bs * 0.5f + b.Id * 0.31f) % 1f;
+                                Vector2 bp = c + new Vector2(MathF.Sin(_animTime * 2.4f + bs * 3.1f + b.Id) * 14f, -34f - bt * 28f);
+                                ci.DrawCircle(bp, 2.3f, new Color(0.84f, 0.44f, 1f, MathF.Sin(bt * MathF.PI) * 0.72f));
+                            }
                             break;
                         }
                     case BuildingType.AltarOfLords:

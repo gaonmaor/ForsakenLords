@@ -1227,7 +1227,7 @@ namespace ForsakenLords.Rendering
                 Texture2D? baseH = u.Type switch
                 {
                     UnitType.Dragon => (u.CastAnimTimer > 0.04f || inActionPose) ? (UnitDragonBreath ?? UnitDragon)
-                        : (facingNorth ? (UnitDragonFlyDownBack ?? UnitDragon) : (inWindupPose ? (UnitDragonFlyDown ?? UnitDragon) : UnitDragon)),
+                        : (facingNorth ? (inWindupPose ? (UnitDragonFlyDownBack ?? UnitDragonBack ?? UnitDragon) : (UnitDragonBack ?? UnitDragonFlyDownBack ?? UnitDragon)) : (inWindupPose ? (UnitDragonFlyDown ?? UnitDragon) : UnitDragon)),
                     UnitType.GryphonRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitGryphonAttackBack != null) ? UnitGryphonAttackBack : (UnitGryphonAttack ?? UnitGryphonRider))
                         : (facingNorth ? (UnitGryphonBack ?? UnitGryphonRider) : (inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider)),
                     UnitType.KnightRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitSunlanceAttackBack != null) ? UnitSunlanceAttackBack : (UnitSunlanceAttack ?? UnitKnightRider)) : (facingNorth ? (UnitSunlanceBack ?? UnitKnightRider) : UnitKnightRider),
@@ -1321,7 +1321,7 @@ namespace ForsakenLords.Rendering
                 if (u.CastAnimTimer > 0.04f || inActionPose)
                     return UnitDragonBreath ?? UnitDragon;
                 if (facingNorth)
-                    return UnitDragonFlyDownBack ?? UnitDragon;
+                    return inWindupPose ? (UnitDragonFlyDownBack ?? UnitDragonBack ?? UnitDragon) : (UnitDragonBack ?? UnitDragonFlyDownBack ?? UnitDragon);
                 if (inWindupPose)
                     return UnitDragonFlyDown ?? UnitDragon;
                 return UnitDragon;
@@ -1624,7 +1624,7 @@ namespace ForsakenLords.Rendering
                     UnitType.HorseArcher => UnitWindstriderBack ?? UnitHorseArcher ?? UnitArcherBack,
                     UnitType.PaladinRider => UnitDawnstriderBack ?? UnitPaladinRider ?? UnitTemplarBack,
                     UnitType.Ballista => UnitBallistaBack ?? UnitBallista ?? UnitArcherBack,
-                    UnitType.Dragon => UnitDragonFlyDownBack ?? UnitDragon ?? UnitCommanderBack,
+                    UnitType.Dragon => UnitDragonBack ?? UnitDragonFlyDownBack ?? UnitDragon ?? UnitCommanderBack,
                     UnitType.Berserker => UnitIronbreakerBack ?? UnitBerserker ?? UnitFootmanBack,
                     UnitType.Crossbowman => UnitArbalestBack ?? UnitCrossbowman ?? UnitArcherBack,
                     UnitType.Warlock => UnitWarlock ?? UnitAcolyteBack,

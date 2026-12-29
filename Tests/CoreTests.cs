@@ -596,6 +596,7 @@ namespace ForsakenLords.Tests
             Run("v1.79.0 Wave-93: Xeno north-walk zero-morph guards & Ravager/Templar melee VFX", TestV179Wave93XenoZeroMorphAndMeleeVfx);
             Run("v1.79.0 Wave-94: Neutral boss zero-morph guards, Xeno cast vortex & ranged muzzle starburst", TestV179Wave94NeutralZeroMorphAndCastVfx);
             Run("v1.79.0 Wave-95: Complete 100% roster zero-morph guarantee (Hero/Officer guards & Dreadlord Kael back)", TestV179Wave95HeroAndOfficerZeroMorphGuarantee);
+            Run("v1.80.0 Wave-96: Living base micro-animations (smoke, embers, arcane motes, bio-spores) & Dragon north wingbeat", TestV180Wave96LivingBaseMicroAnimsAndDragonBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16305,7 +16306,7 @@ namespace ForsakenLords.Tests
             Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
             int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            string[] banned = { "UnitPyromancerBack", "UnitDragonBack", "UnitDragonBreathBack" };
+            string[] banned = { "UnitPyromancerBack", "UnitDragonBreathBack" };
             for (int i = 0; i < banned.Length; i++)
             {
                 Assert(!body.Contains(banned[i], StringComparison.Ordinal),
@@ -16471,6 +16472,23 @@ namespace ForsakenLords.Tests
                 "SpriteVault ForUnitDirectional must not route through off-model UnitLtStormriderBack.");
             Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "hero_dreadlord_back.png")),
                 "hero_dreadlord_back.png must exist.");
+        }
+
+        private static void TestV180Wave96LivingBaseMicroAnimsAndDragonBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("-34f - st * 26f", StringComparison.Ordinal)
+                && wr.Contains("-et * 34f", StringComparison.Ordinal)
+                && wr.Contains("-14f - at * 32f", StringComparison.Ordinal)
+                && wr.Contains("6f - bt * 22f", StringComparison.Ordinal)
+                && wr.Contains("-34f - bt * 28f", StringComparison.Ordinal),
+                "WorldRenderer must render living base smoke, embers, arcane motes, and bio-spore micro-animations.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_dragon_back.png")),
+                "unit_dragon_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitDragonBack ?? UnitDragonFlyDownBack ?? UnitDragon", StringComparison.Ordinal),
+                "SpriteVault must wire UnitDragonBack for north-flight 2-frame wingbeat alternation.");
         }
     }
 }
