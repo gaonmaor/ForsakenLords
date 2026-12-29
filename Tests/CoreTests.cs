@@ -597,6 +597,7 @@ namespace ForsakenLords.Tests
             Run("v1.79.0 Wave-94: Neutral boss zero-morph guards, Xeno cast vortex & ranged muzzle starburst", TestV179Wave94NeutralZeroMorphAndCastVfx);
             Run("v1.79.0 Wave-95: Complete 100% roster zero-morph guarantee (Hero/Officer guards & Dreadlord Kael back)", TestV179Wave95HeroAndOfficerZeroMorphGuarantee);
             Run("v1.80.0 Wave-96: Living base micro-animations (smoke, embers, arcane motes, bio-spores) & Dragon north wingbeat", TestV180Wave96LivingBaseMicroAnimsAndDragonBack);
+            Run("v1.80.0 Wave-97: Ore mineral glints, Relic treasure sparkles & complete 5-pose Emberwyrm Dragon suite", TestV180Wave97OreGlintsRelicSparklesAndDragonSuite);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16306,7 +16307,7 @@ namespace ForsakenLords.Tests
             Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
             int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            string[] banned = { "UnitPyromancerBack", "UnitDragonBreathBack" };
+            string[] banned = { "UnitPyromancerBack" };
             for (int i = 0; i < banned.Length; i++)
             {
                 Assert(!body.Contains(banned[i], StringComparison.Ordinal),
@@ -16489,6 +16490,20 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("UnitDragonBack ?? UnitDragonFlyDownBack ?? UnitDragon", StringComparison.Ordinal),
                 "SpriteVault must wire UnitDragonBack for north-flight 2-frame wingbeat alternation.");
+        }
+
+        private static void TestV180Wave97OreGlintsRelicSparklesAndDragonSuite()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("if (glint > 0.72f)", StringComparison.Ordinal)
+                && wr.Contains("Vector2 spPos = rp +", StringComparison.Ordinal),
+                "WorldRenderer must render Ore mineral crystal glints and Relic treasure sparkles.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_dragon_breath_back.png")),
+                "unit_dragon_breath_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("(facingNorth && UnitDragonBreathBack != null) ? UnitDragonBreathBack : (UnitDragonBreath ?? UnitDragon)", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitDragonBreathBack for north fire-breath attacks.");
         }
     }
 }

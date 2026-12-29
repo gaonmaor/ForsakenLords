@@ -4374,6 +4374,16 @@ namespace ForsakenLords.Rendering
                     if (chestTex != null) ci.DrawTextureRect(chestTex, new Rect2(rp - new Vector2(19f, 19f), new Vector2(38f, 38f)), false);
                     else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(1f, 0.84f, 0.30f), false, 2.5f); }
                 }
+                for (int sp = 0; sp < 2; sp++)
+                {
+                    float st = (_animTime * 0.65f + sp * 0.5f + rd.Id * 0.27f) % 1f;
+                    float sa = MathF.Sin(st * MathF.PI);
+                    Vector2 spPos = rp + new Vector2((sp == 0 ? -9f : 9f) + MathF.Sin(_animTime * 2.8f + sp * 2f) * 3f, -4f - st * 22f);
+                    Color spCol = rd.IsObjectiveRelic ? new Color(0.72f, 0.98f, 1f, sa * 0.90f) : new Color(1f, 0.94f, 0.58f, sa * 0.88f);
+                    float sl = 3.2f * sa + 0.8f;
+                    ci.DrawLine(spPos - new Vector2(sl, 0f), spPos + new Vector2(sl, 0f), spCol, 1.3f);
+                    ci.DrawLine(spPos - new Vector2(0f, sl), spPos + new Vector2(0f, sl), spCol, 1.3f);
+                }
             }
 
             // 4b. Neutral Map Shrines (Healing Fountain, Merchant Camp & Shrine of Fury)
@@ -5049,6 +5059,17 @@ namespace ForsakenLords.Rendering
                         VisualCraft.DrawDropShadow(this, c + new Vector2(3, 10), 30f, 14f, 0.52f);
                         float shimmer = 0.20f + 0.12f * MathF.Sin(_animTime * 2.8f + tx * 1.9f + ty);
                         VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -4), 34f, new Color(1f, 0.84f, 0.30f, shimmer));
+                        float glint = MathF.Sin(_animTime * 3.7f + tx * 4.3f + ty * 2.9f);
+                        if (glint > 0.72f)
+                        {
+                            float ga = (glint - 0.72f) / 0.28f;
+                            int hOre = (tx * 73 + ty * 37) & 7;
+                            Vector2 gp = c + new Vector2(-8f + hOre * 2.2f, -10f + (hOre & 3) * 3.0f);
+                            float gs = (map.GetResource(tx, ty) >= 240 ? 5.2f : 3.8f) * ga;
+                            Color gc = new(1f, 0.96f, 0.68f, ga * 0.92f);
+                            DrawLine(gp - new Vector2(gs, 0f), gp + new Vector2(gs, 0f), gc, 1.4f);
+                            DrawLine(gp - new Vector2(0f, gs), gp + new Vector2(0f, gs), gc, 1.4f);
+                        }
                     }
                     else if (kind == TileKind.Water)
                     {

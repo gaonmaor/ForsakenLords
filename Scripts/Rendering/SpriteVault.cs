@@ -1226,7 +1226,8 @@ namespace ForsakenLords.Rendering
                 // Keep mounted/flying/siege Hero body identity intact rather than swapping to a ground footman hero!
                 Texture2D? baseH = u.Type switch
                 {
-                    UnitType.Dragon => (u.CastAnimTimer > 0.04f || inActionPose) ? (UnitDragonBreath ?? UnitDragon)
+                    UnitType.Dragon => (u.CastAnimTimer > 0.04f || inActionPose)
+                        ? ((facingNorth && UnitDragonBreathBack != null) ? UnitDragonBreathBack : (UnitDragonBreath ?? UnitDragon))
                         : (facingNorth ? (inWindupPose ? (UnitDragonFlyDownBack ?? UnitDragonBack ?? UnitDragon) : (UnitDragonBack ?? UnitDragonFlyDownBack ?? UnitDragon)) : (inWindupPose ? (UnitDragonFlyDown ?? UnitDragon) : UnitDragon)),
                     UnitType.GryphonRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitGryphonAttackBack != null) ? UnitGryphonAttackBack : (UnitGryphonAttack ?? UnitGryphonRider))
                         : (facingNorth ? (UnitGryphonBack ?? UnitGryphonRider) : (inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider)),
@@ -1319,7 +1320,7 @@ namespace ForsakenLords.Rendering
             if (u.Type == UnitType.Dragon && !u.IsHero)
             {
                 if (u.CastAnimTimer > 0.04f || inActionPose)
-                    return UnitDragonBreath ?? UnitDragon;
+                    return (facingNorth && UnitDragonBreathBack != null) ? UnitDragonBreathBack : (UnitDragonBreath ?? UnitDragon);
                 if (facingNorth)
                     return inWindupPose ? (UnitDragonFlyDownBack ?? UnitDragonBack ?? UnitDragon) : (UnitDragonBack ?? UnitDragonFlyDownBack ?? UnitDragon);
                 if (inWindupPose)

@@ -161,7 +161,12 @@
   - **Android ARM64** (`dist/ForsakenLords_v1.79.0.apk`, `113.85 MiB`): build `#2967613`
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.79.0_Web_HTML5.zip`, `135.31 MB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2967622`
 
-### Wave-96 — Living Base Micro-Animations & Emberwyrm Dragon North Wingbeat (✅)
+### Wave-96 — Living Base Micro-Animations & Emberwyrm Dragon North Wingbeat (`069f506` ✅)
 - [x] Added zero-alloc ambient micro-animations across 6 structures in `WorldRenderer.cs`: `Blacksmith` & `SiegeWorkshop` wind-drifted chimney smoke, `DragonRoost` rising caldera embers, `ArcaneSanctum` ascending sapphire arcane motes, `SpawningPool` bubbling lime bio-spores, and `BioSpire` psionic violet crown spores.
 - [x] Regenerated, visually verified (10/10 exact crimson-red/molten-gold/bone-tan base match), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired for 2-frame north-flight upstroke/downstroke wingbeat & Godot-imported `unit_dragon_back.png` (**16/25** priority poses complete!).
-- [x] CoreTests Wave-96 (`569/569`) + live windowed Judge v6 verification.
+- [x] CoreTests Wave-96 (`569/569`) + live windowed Judge v6 `100/100 S-Tier` (`116.6 FPS`, `STDERR_BYTES=0`).
+
+### Wave-97 — Ore Mineral Glints, Relic Treasure Sparkles & Complete 5-Pose Emberwyrm Dragon Suite (✅)
+- [x] Added twinkling crystal glints on `OreVein` tiles (brighter on rich veins) and dual ascending treasure sparkle stars on uncollected `RelicDrop` chests (cyan for Objective Relics, gold for standard Relics) in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified (10/10 frame-by-frame animation pair with `unit_dragon_back.png`), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired & Godot-imported `unit_dragon_breath_back.png` — completing the **5-pose Emberwyrm Dragon suite** (**17/25** priority poses complete!).
+- [x] CoreTests Wave-97 (`570/570`) + live windowed Judge v6 verification.
