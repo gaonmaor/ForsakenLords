@@ -213,7 +213,20 @@ namespace ForsakenLords.Core
     }
 
     public enum SkirmishDifficulty { Squire = 0, Lord = 1, Forsaken = 2 }
-    public enum MapPreset { TwinFords = 0, ShatteredHighland = 1, CrownBasin = 2, ObsidianCaldera = 3, SunkenCitadel = 4 }
+    public enum MapPreset
+    {
+        TwinFords = 0,
+        ShatteredHighland = 1,
+        CrownBasin = 2,
+        ObsidianCaldera = 3,
+        SunkenCitadel = 4,
+        ShatteredArchipelago = 5,
+        BastionHighlands = 6,
+        TwinContinents = 7,
+        SunkenRuinsCrossroads = 8,
+        CalderaRing = 9,
+        EmeraldDelta = 10
+    }
     public enum ShrineKind : byte { HealingFountain = 0, MerchantCamp = 1, ShrineOfFury = 2 }
     public enum MerchantItemKind : byte { HealingSalve = 0, TownPortal = 1, OrbOfVenom = 2 }
     public enum MercenaryKind : byte { IroncladSellsword = 0, FrostbowOutrider = 1, PowderSapper = 2 }

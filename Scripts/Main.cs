@@ -290,10 +290,11 @@ namespace ForsakenLords
 
         private void InitTitleDiorama()
         {
-            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, WorldMap.PresetCount - 1);
             _world = new SimulationWorld(seed: 1337, preset: preset, difficulty: SkirmishDifficulty.Lord);
             _world.SimSpeed = 0.6f;
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+            _camera.MinZoom = (_world.Map.Width >= 112 || _world.Map.Height >= 76) ? 0.38f : 0.52f;
             _renderer.IsTitleDiorama = true;
             _renderer.BindWorld(_world);
             var keep = _world.GetKeep(FactionId.Player);
@@ -1485,7 +1486,7 @@ namespace ForsakenLords
             _hud.OnHostLanMatch += port =>
             {
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
-                var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
+                var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, WorldMap.PresetCount - 1);
                 _lan.HostMatch(port, pRace, preset);
             };
             _hud.OnJoinLanMatch += (ip, port) =>
@@ -2186,7 +2187,7 @@ namespace ForsakenLords
             {
                 if (!_inMapEditor || _world == null) return;
                 _hud.ClearMapEditorCodeFocus();
-                var next = (MapPreset)(((int)_world.Map.Preset + 1) % 5);
+                var next = (MapPreset)(((int)_world.Map.Preset + 1) % WorldMap.PresetCount);
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
                 var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
                 _world = new SimulationWorld(_world.Map.Seed, next, SkirmishDifficulty.Lord, pRace, eRace) { DisableEnemyAi = true };
@@ -2194,6 +2195,7 @@ namespace ForsakenLords
                 _renderer.BindWorld(_world);
                 _hud.BindWorld(_world, _camera);
                 _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+            _camera.MinZoom = (_world.Map.Width >= 112 || _world.Map.Height >= 76) ? 0.38f : 0.52f;
                 _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
                 _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
                 SyncMapEditorUndoRedoUi();
@@ -2255,6 +2257,7 @@ namespace ForsakenLords
                 _renderer.BindWorld(_world);
                 _hud.BindWorld(_world, _camera);
                 _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+            _camera.MinZoom = (_world.Map.Width >= 112 || _world.Map.Height >= 76) ? 0.38f : 0.52f;
                 _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
                 _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
                 SyncMapEditorUndoRedoUi();
@@ -3415,7 +3418,7 @@ namespace ForsakenLords
         {
             FlushActiveMatchTelemetry(evaluateAndSave: true);
             _localFaction = FactionId.Player;
-            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, WorldMap.PresetCount - 1);
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
@@ -3571,7 +3574,7 @@ namespace ForsakenLords
         {
             FlushActiveMatchTelemetry(evaluateAndSave: true);
             _localFaction = FactionId.Player;
-            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, WorldMap.PresetCount - 1);
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
@@ -3676,7 +3679,7 @@ namespace ForsakenLords
             _hud.SetReplayFogModeLabel(0);
             CancelPendingModes();
             _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
-            var repPreset = (MapPreset)Math.Clamp(data.Header.MapPreset, 0, 4);
+            var repPreset = (MapPreset)Math.Clamp(data.Header.MapPreset, 0, WorldMap.PresetCount - 1);
             var repPRace = (RaceId)Math.Clamp(data.Header.PlayerRace, 0, 1);
             var repERace = (RaceId)Math.Clamp(data.Header.EnemyRace, 0, 1);
             var repDiff = (SkirmishDifficulty)Math.Clamp(data.Header.Difficulty, 0, 2);
@@ -3714,6 +3717,7 @@ namespace ForsakenLords
             _hud.ShowGameplayHud();
             _hud.SetReplayMode(true);
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+            _camera.MinZoom = (_world.Map.Width >= 112 || _world.Map.Height >= 76) ? 0.38f : 0.52f;
             _camera.InputEnabled = true;
             _replayPlayer = new ReplayPlayer(data) { Playing = true, Speed = 1.0f };
             _replayPlayer.Seek(_replayPlayer.StartTime, _world);
@@ -3752,7 +3756,7 @@ namespace ForsakenLords
             _hud.SetReplayFogModeLabel(0);
             CancelPendingModes();
             _hud.SetReplayMode(false); _hud.SetSpectatorMode(false);
-            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, WorldMap.PresetCount - 1);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
             _world = new SimulationWorld(1337, preset, SkirmishDifficulty.Lord, pRace, eRace, _profile.Data.CustomMapCode);
@@ -3777,6 +3781,7 @@ namespace ForsakenLords
             _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
             SyncMapEditorUndoRedoUi();
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+            _camera.MinZoom = (_world.Map.Width >= 112 || _world.Map.Height >= 76) ? 0.38f : 0.52f;
             _camera.InputEnabled = true;
             _camera.SetZoomImmediate(0.76f);
             _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
@@ -4040,6 +4045,7 @@ namespace ForsakenLords
             SyncControlGroupPinsToHud();
 
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+            _camera.MinZoom = (_world.Map.Width >= 112 || _world.Map.Height >= 76) ? 0.38f : 0.52f;
             _camera.InputEnabled = true;
             _renderer.LocalFaction = _localFaction;
             _hud.LocalFaction = _localFaction;

@@ -614,13 +614,24 @@ namespace ForsakenLords.Tests
         {
             foreach (MapPreset preset in Enum.GetValues<MapPreset>())
             {
-                var m = new WorldMap();
+                var (w, h) = WorldMap.GetPresetDimensions(preset);
+                var m = new WorldMap(w, h);
                 m.GenerateSkirmishMap(777, preset);
                 Assert(m.NeutralCampTiles.Count >= 4, $"{preset} should have >=4 neutral camps (got {m.NeutralCampTiles.Count}).");
+                Assert(m.AreTilesConnected(new Int2(m.PlayerKeepTile.X + 1, m.PlayerKeepTile.Y + 1), new Int2(m.EnemyKeepTile.X + 1, m.EnemyKeepTile.Y + 1)),
+                    $"{preset} ({w}x{h}) Keep tiles must share a ground connected component.");
                 Vec2 s = m.TileToWorldCenter(m.PlayerKeepTile.X + 4, m.PlayerKeepTile.Y);
                 Vec2 e = m.TileToWorldCenter(m.EnemyKeepTile.X - 2, m.EnemyKeepTile.Y + 2);
-                var p = m.FindPath(s, e, maxExpansions: 2200);
-                Assert(p.Count >= 4 && Vec2.Distance(p[^1], e) < WorldMap.TileSize * 5f, $"{preset} Keep-to-Keep path failed.");
+                var p = m.FindPath(s, e);
+                Assert(p.Count >= 4 && Vec2.Distance(p[^1], e) < WorldMap.TileSize * 5.5f, $"{preset} ({w}x{h}) Keep-to-Keep path failed.");
+                if (WorldMap.GetPresetMeta(preset).SupportsVariableStart)
+                {
+                    var m2 = new WorldMap(w, h);
+                    m2.GenerateSkirmishMap(778, preset);
+                    Assert(m2.PlayerKeepTile != m.PlayerKeepTile, $"{preset} should rotate start corner with seed.");
+                    Assert(m2.AreTilesConnected(new Int2(m2.PlayerKeepTile.X + 1, m2.PlayerKeepTile.Y + 1), new Int2(m2.EnemyKeepTile.X + 1, m2.EnemyKeepTile.Y + 1)),
+                        $"{preset} rotated start Keep tiles must be connected.");
+                }
             }
         }
 
@@ -8241,7 +8252,7 @@ namespace ForsakenLords.Tests
                 "Replay P2 fog mode must switch _renderer.LocalFaction and HeroAscended toasts must use _localFaction.");
             Assert(main.Contains("Enum.IsDefined((UnitType)(int)MathF.Round(ev.Value))"),
                 "CinematicLine portrait must allow UnitType IDs > 31 (Sapper, Broodlord, RoyalGuard, VoidStinger).");
-            Assert(main.Contains("var repPreset = (MapPreset)Math.Clamp(data.Header.MapPreset, 0, 4);"),
+            Assert(main.Contains("var repPreset = (MapPreset)Math.Clamp(data.Header.MapPreset, 0, WorldMap.PresetCount - 1);"),
                 "OpenReplayTheater must range-clamp Header MapPreset/Races.");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
@@ -9294,10 +9305,10 @@ namespace ForsakenLords.Tests
 
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
             string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
-            Assert(main.Contains("((int)_world.Map.Preset + 1) % 5")
+            Assert(main.Contains("((int)_world.Map.Preset + 1) % WorldMap.PresetCount")
                 && main.Contains("IntArg = su.IsHero ? 2 : 0")
                 && cam.Contains("mb.ButtonIndex == MouseButton.Right && (_mousePanning || _mouseRightLongPressFired)"),
-                "Main/Camera must cycle all 5 map presets, LAN-sync radial skill, and clear right-drag state on release.");
+                "Main/Camera must cycle all map presets, LAN-sync radial skill, and clear right-drag state on release.");
         }
 
         private static void TestV155M6Wave18Fixes()

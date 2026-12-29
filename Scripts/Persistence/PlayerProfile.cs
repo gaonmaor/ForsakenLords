@@ -235,7 +235,7 @@ namespace ForsakenLords.Persistence
                     parsed.HighestXenoCampaignUnlocked = Math.Clamp(parsed.HighestXenoCampaignUnlocked, 9, 16);
                     parsed.LastPlayerRace = Math.Clamp(parsed.LastPlayerRace, 0, 1);
                     parsed.LastEnemyRace = Math.Clamp(parsed.LastEnemyRace, 0, 1);
-                    parsed.LastMapPreset = Math.Clamp(parsed.LastMapPreset, 0, 4);
+                    parsed.LastMapPreset = Math.Clamp(parsed.LastMapPreset, 0, WorldMap.PresetCount - 1);
                     parsed.LastDifficulty = Math.Clamp(parsed.LastDifficulty, 0, 2);
                     parsed.LastAiStrategy = Math.Clamp(parsed.LastAiStrategy, -1, 4);
                     parsed.LastDoctrine = Math.Clamp(parsed.LastDoctrine, 0, 4);

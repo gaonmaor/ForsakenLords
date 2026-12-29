@@ -257,6 +257,10 @@ namespace ForsakenLords.Rendering
         private readonly List<Sprite2D> _propSprites = new();
         private readonly List<Sprite2D> _decorSprites = new();
         private readonly List<Sprite2D> _stumpSprites = new();
+        private const int PropChunkTiles = 16;
+        private readonly Dictionary<(int cx, int cy), List<Sprite2D>> _propChunks = new();
+        private readonly HashSet<(int cx, int cy)> _visiblePropChunks = new();
+        private (int x0, int y0, int x1, int y1) _lastPropChunkRange = (-999, -999, -999, -999);
         private readonly List<FallingTreeAnim> _fallingTrees = new();
         private readonly List<RainRippleFx> _rainRipples = new();
         private static readonly string[] _sealedRelicLabels =
@@ -651,6 +655,9 @@ namespace ForsakenLords.Rendering
             _propSprites.Clear();
             _decorSprites.Clear();
             _stumpSprites.Clear();
+            _propChunks.Clear();
+            _visiblePropChunks.Clear();
+            _lastPropChunkRange = (-999, -999, -999, -999);
             _fallingTrees.Clear();
             _corpses.Clear();
         }
@@ -1773,6 +1780,7 @@ namespace ForsakenLords.Rendering
                 EmitAmbientUnitParticles(dt);
                 EmitAmbientBuildingParticles(dt);
                 SyncEntitySprites((float)delta);
+                UpdatePropChunkVisibility();
             }
 
             QueueRedraw();
@@ -2086,6 +2094,9 @@ namespace ForsakenLords.Rendering
             _propSprites.Clear();
             _decorSprites.Clear();
             _stumpSprites.Clear();
+            _propChunks.Clear();
+            _visiblePropChunks.Clear();
+            _lastPropChunkRange = (-999, -999, -999, -999);
             _propSpritesByTile.Clear();
             _propShakeTimers.Clear();
             DecorPropsPlaced = 0;
@@ -2444,6 +2455,71 @@ namespace ForsakenLords.Rendering
                 _spriteLayer.AddChild(sp);
                 _decorSprites.Add(sp);
                 DecorPropsPlaced++;
+            }
+            RebuildPropChunks();
+        }
+
+        private void RebuildPropChunks()
+        {
+            _propChunks.Clear();
+            _visiblePropChunks.Clear();
+            _lastPropChunkRange = (-999, -999, -999, -999);
+            float chunkPx = PropChunkTiles * WorldMap.TileSize;
+            void BucketList(List<Sprite2D> list)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var sp = list[i];
+                    if (!GodotObject.IsInstanceValid(sp)) continue;
+                    var key = ((int)MathF.Floor(sp.Position.X / chunkPx), (int)MathF.Floor(sp.Position.Y / chunkPx));
+                    if (!_propChunks.TryGetValue(key, out var bucket))
+                    {
+                        bucket = new List<Sprite2D>(32);
+                        _propChunks[key] = bucket;
+                    }
+                    bucket.Add(sp);
+                    sp.Visible = true;
+                    _visiblePropChunks.Add(key);
+                }
+            }
+            BucketList(_propSprites);
+            BucketList(_decorSprites);
+        }
+
+        private void UpdatePropChunkVisibility()
+        {
+            if (_propChunks.Count == 0 || _world == null) return;
+            var cam = GetViewport().GetCamera2D();
+            if (cam == null) return;
+            float zx = MathF.Max(0.25f, cam.Zoom.X);
+            float zy = MathF.Max(0.25f, cam.Zoom.Y);
+            Vector2 vp = GetViewportRect().Size;
+            float halfW = (vp.X * 0.5f) / zx + 260f;
+            float halfH = (vp.Y * 0.5f) / zy + 260f;
+            Vector2 cp = cam.Position;
+            float chunkPx = PropChunkTiles * WorldMap.TileSize;
+            int x0 = (int)MathF.Floor((cp.X - halfW) / chunkPx);
+            int y0 = (int)MathF.Floor((cp.Y - halfH) / chunkPx);
+            int x1 = (int)MathF.Floor((cp.X + halfW) / chunkPx);
+            int y1 = (int)MathF.Floor((cp.Y + halfH) / chunkPx);
+            var range = (x0, y0, x1, y1);
+            if (range == _lastPropChunkRange) return;
+            _lastPropChunkRange = range;
+
+            foreach (var kv in _propChunks)
+            {
+                var k = kv.Key;
+                bool want = k.cx >= x0 && k.cx <= x1 && k.cy >= y0 && k.cy <= y1;
+                bool had = _visiblePropChunks.Contains(k);
+                if (want == had) continue;
+                if (want) _visiblePropChunks.Add(k);
+                else _visiblePropChunks.Remove(k);
+                var bucket = kv.Value;
+                for (int i = 0; i < bucket.Count; i++)
+                {
+                    var sp = bucket[i];
+                    if (GodotObject.IsInstanceValid(sp)) sp.Visible = want;
+                }
             }
         }
 

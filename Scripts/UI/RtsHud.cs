@@ -4061,14 +4061,7 @@ namespace ForsakenLords.UI
             }
             if (_battleSummaryLbl != null)
             {
-                string mapName = (MapPreset)Math.Clamp(profile.LastMapPreset, 0, 4) switch
-                {
-                    MapPreset.ShatteredHighland => "Highland",
-                    MapPreset.CrownBasin => "Crown Basin",
-                    MapPreset.ObsidianCaldera => "Caldera",
-            MapPreset.SunkenCitadel => "Sunken Citadel",
-                    _ => "Twin Fords"
-                };
+                string mapName = WorldMap.GetPresetMeta((MapPreset)Math.Clamp(profile.LastMapPreset, 0, WorldMap.PresetCount - 1)).ShortName;
                 string diffName = (SkirmishDifficulty)Math.Clamp(profile.LastDifficulty, 0, 2) switch
                 {
                     SkirmishDifficulty.Squire => "Squire",
@@ -4845,14 +4838,7 @@ namespace ForsakenLords.UI
                 {
                     string pR = meta.PlayerRace == (int)RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
                     string eR = meta.EnemyRace == (int)RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
-                    string mName = (MapPreset)Math.Clamp(meta.MapPreset, 0, 4) switch
-                    {
-                        MapPreset.ShatteredHighland => "Shattered Highland",
-                        MapPreset.CrownBasin => "Crown Basin",
-                        MapPreset.ObsidianCaldera => "Obsidian Caldera",
-                        MapPreset.SunkenCitadel => "Sunken Citadel",
-                        _ => "Twin Fords"
-                    };
+                    string mName = WorldMap.GetPresetMeta((MapPreset)Math.Clamp(meta.MapPreset, 0, WorldMap.PresetCount - 1)).Name;
                     string tStr = $"{(int)(meta.ElapsedSec / 60f):00}:{(int)(meta.ElapsedSec % 60f):00}";
                     detail = $"{pR} vs {eR}  •  {mName}  •  {tStr}  •  {meta.AliveUnits} units\nSaved {meta.Timestamp}";
                 }
@@ -6556,14 +6542,7 @@ namespace ForsakenLords.UI
         private void RefreshBattleSummaryLabel(PlayerProfileData profile)
         {
             if (_battleSummaryLbl == null) return;
-            string mapName = (MapPreset)Math.Clamp(profile.LastMapPreset, 0, 4) switch
-            {
-                MapPreset.ShatteredHighland => "Highland",
-                MapPreset.CrownBasin => "Crown Basin",
-                MapPreset.ObsidianCaldera => "Caldera",
-                MapPreset.SunkenCitadel => "Sunken Citadel",
-                _ => "Twin Fords"
-            };
+            string mapName = WorldMap.GetPresetMeta((MapPreset)Math.Clamp(profile.LastMapPreset, 0, WorldMap.PresetCount - 1)).ShortName;
             string diffName = (SkirmishDifficulty)Math.Clamp(profile.LastDifficulty, 0, 2) switch
             {
                 SkirmishDifficulty.Squire => "Squire",
@@ -11417,17 +11396,19 @@ namespace ForsakenLords.UI
             mapGroup.AddThemeStyleboxOverride("panel", MakeAppleGroupCardStyle(14, 12));
             var mapGrid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _setupMapGrid = mapGrid;
-            mapGrid.AddThemeConstantOverride("h_separation", 10); mapGrid.AddThemeConstantOverride("v_separation", 10);
-            AddMapBtn(mapGrid, "TWIN FORDS", MapPreset.TwinFords);
-            AddMapBtn(mapGrid, "HIGHLAND", MapPreset.ShatteredHighland);
-            AddMapBtn(mapGrid, "CROWN BASIN", MapPreset.CrownBasin);
-            AddMapBtn(mapGrid, "CALDERA", MapPreset.ObsidianCaldera);
-            AddMapBtn(mapGrid, "SUNKEN CITADEL", MapPreset.SunkenCitadel);
-            var rndMapBtn = MakeAppleButton("RANDOM MAP", new Color(0.28f, 0.36f, 0.50f), 48, 13, primary: false, SpriteVault.IconStatMagic, 16);
+            mapGrid.AddThemeConstantOverride("h_separation", 8); mapGrid.AddThemeConstantOverride("v_separation", 8);
+            foreach (var mp in WorldMap.AllPresets)
+            {
+                var meta = WorldMap.GetPresetMeta(mp);
+                AddMapBtn(mapGrid, $"{meta.ShortName.ToUpperInvariant()}\n{meta.Width}x{meta.Height} · {meta.Tag}", mp);
+            }
+            var rndMapBtn = MakeAppleButton("RANDOM MAP\nAny Size", new Color(0.28f, 0.36f, 0.50f), 54, 12, primary: false, SpriteVault.IconStatMagic, 16);
             rndMapBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            rndMapBtn.CustomMinimumSize = new Vector2(128, 54);
+            rndMapBtn.TooltipText = "Pick a random battlefield across all 11 standard and large maps.";
             rndMapBtn.Pressed += () =>
             {
-                MapPreset[] allMaps = { MapPreset.TwinFords, MapPreset.ShatteredHighland, MapPreset.CrownBasin, MapPreset.ObsidianCaldera, MapPreset.SunkenCitadel };
+                var allMaps = WorldMap.AllPresets;
                 var pick = allMaps[System.Random.Shared.Next(allMaps.Length)];
                 OnSelectMapPreset?.Invoke(pick);
             };
@@ -12442,9 +12423,11 @@ namespace ForsakenLords.UI
 
         private void AddMapBtn(Container row, string label, MapPreset preset)
         {
-            var b = MakeAppleButton(label, new Color(0.16f, 0.22f, 0.30f), 48, 14);
+            var meta = WorldMap.GetPresetMeta(preset);
+            var b = MakeAppleButton(label, new Color(0.16f, 0.22f, 0.30f), 54, 11);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            b.CustomMinimumSize = new Vector2(140, 48);
+            b.CustomMinimumSize = new Vector2(128, 54);
+            b.TooltipText = $"{meta.Name} ({meta.Width}x{meta.Height} · {meta.Tag}): {meta.Summary}";
             b.Pressed += () => OnSelectMapPreset?.Invoke(preset);
             _mapBtns[preset] = b; row.AddChild(b);
         }

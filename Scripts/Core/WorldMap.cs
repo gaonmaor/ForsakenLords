@@ -3,18 +3,60 @@ using System.Collections.Generic;
 
 namespace ForsakenLords.Core
 {
+    public readonly record struct MapPresetMeta(
+        MapPreset Preset,
+        string Name,
+        string ShortName,
+        int Width,
+        int Height,
+        string Tag,
+        string Summary,
+        bool SupportsVariableStart);
+
     public sealed class WorldMap
     {
         public const int DefaultWidth = 88;
         public const int DefaultHeight = 60;
         public const float TileSize = 48f;
+        public const int PresetCount = 11;
+        public const int DefaultPathExpansions = 3200;
 
-        public static (int width, int height) GetPresetDimensions(MapPreset preset) => preset switch
+        public static readonly MapPreset[] AllPresets =
         {
-            MapPreset.ObsidianCaldera => (96, 64),
-            MapPreset.SunkenCitadel => (88, 60),
-            _ => (DefaultWidth, DefaultHeight)
+            MapPreset.TwinFords,
+            MapPreset.ShatteredHighland,
+            MapPreset.CrownBasin,
+            MapPreset.ObsidianCaldera,
+            MapPreset.SunkenCitadel,
+            MapPreset.ShatteredArchipelago,
+            MapPreset.BastionHighlands,
+            MapPreset.TwinContinents,
+            MapPreset.SunkenRuinsCrossroads,
+            MapPreset.CalderaRing,
+            MapPreset.EmeraldDelta
         };
+
+        public static MapPresetMeta GetPresetMeta(MapPreset preset) => preset switch
+        {
+            MapPreset.TwinFords => new(preset, "Twin Fords", "Twin Fords", 88, 60, "River", "3-bridge river valley with cliff flanks", false),
+            MapPreset.ShatteredHighland => new(preset, "Shattered Highland", "Highland", 88, 60, "Highland", "Canyon ridges & rich central ore plateau", false),
+            MapPreset.CrownBasin => new(preset, "Crown Basin", "Crown Basin", 88, 60, "Moat", "Sacred central island ringed by deep water", false),
+            MapPreset.ObsidianCaldera => new(preset, "Obsidian Caldera", "Caldera", 96, 64, "Volcanic", "Lava moat citadel & charred ash wastes", false),
+            MapPreset.SunkenCitadel => new(preset, "Sunken Citadel", "Sunken Citadel", 88, 60, "Symmetric", "4-bridge tournament citadel & ore ridges", false),
+            MapPreset.ShatteredArchipelago => new(preset, "Shattered Archipelago", "Archipelago", 128, 88, "Islands", "Island-hopping sea lanes & stone causeways", true),
+            MapPreset.BastionHighlands => new(preset, "Bastion Highlands", "Bastions", 112, 76, "Fortified", "Cliff-rimmed protected bases & terraced center", true),
+            MapPreset.TwinContinents => new(preset, "Twin Continents", "Continents", 128, 88, "Epic", "Two vast realms linked by 3 fortified bridges", true),
+            MapPreset.SunkenRuinsCrossroads => new(preset, "Sunken Crossroads", "Crossroads", 112, 76, "Ruins", "Ancient plaza with 4 corner expansions", true),
+            MapPreset.CalderaRing => new(preset, "Caldera Ring", "Caldera Ring", 128, 88, "Volcanic", "Massive lava ring, outer flanks & rich core", true),
+            MapPreset.EmeraldDelta => new(preset, "Emerald Delta", "Delta", 112, 76, "Delta", "Braided river islands, groves & 4-way fords", true),
+            _ => new(MapPreset.TwinFords, "Twin Fords", "Twin Fords", DefaultWidth, DefaultHeight, "River", "3-bridge river valley with cliff flanks", false)
+        };
+
+        public static (int width, int height) GetPresetDimensions(MapPreset preset)
+        {
+            var meta = GetPresetMeta(preset);
+            return (meta.Width, meta.Height);
+        }
 
         public int Width { get; }
         public int Height { get; }
@@ -26,6 +68,9 @@ namespace ForsakenLords.Core
         public int[] TileResource { get; }
         public int[] BuildingOccupancy { get; }
         public FogState[] FogOfWar { get; }
+        private readonly int[] _walkableRegionId;
+        private readonly int[] _regionQueue;
+        private bool _regionsDirty = true;
 
         private bool _terrainDirty = true;
         public int TerrainVersion { get; private set; } = 1;
@@ -148,6 +193,8 @@ namespace ForsakenLords.Core
             _stamp = new int[total];
             _closed = new bool[total];
             _tileCongestion = new byte[total];
+            _walkableRegionId = new int[total];
+            _regionQueue = new int[total];
             _open = new PriorityQueue<int, float>(256);
         }
 
@@ -390,8 +437,10 @@ namespace ForsakenLords.Core
             for (int x = 0; x < Width; x++) { SetTile(x, 0, TileKind.Stone); SetTile(x, Height - 1, TileKind.Stone); }
             for (int y = 0; y < Height; y++) { SetTile(0, y, TileKind.Stone); SetTile(Width - 1, y, TileKind.Stone); }
 
-            // Scatter lush forest groves scaled to larger 88x60 / 96x64 maps
-            int groveCount = preset == MapPreset.ShatteredHighland ? 56 : 66;
+            bool isLarge = Width >= 112 || Height >= 76;
+            // Scatter lush forest groves scaled to map area (88x60 -> ~66, 128x88 -> ~140)
+            int baseGrove = preset == MapPreset.ShatteredHighland ? 56 : (preset == MapPreset.ShatteredArchipelago ? 42 : 66);
+            int groveCount = Math.Max(40, (int)MathF.Round(baseGrove * (Width * Height) / (float)(DefaultWidth * DefaultHeight)));
             for (int i = 0; i < groveCount; i++)
             {
                 int cx = rng.Next(4, Width - 4);
@@ -399,18 +448,48 @@ namespace ForsakenLords.Core
                 PaintEllipse(cx, cy, 2.2f + (float)rng.NextDouble() * 3.4f, 2.0f + (float)rng.NextDouble() * 2.8f, TileKind.Forest, 120, 0.72f, rng);
             }
 
-            // Scatter natural dirt clearings
-            for (int i = 0; i < 24; i++)
+            // Scatter natural dirt clearings scaled to map area
+            int dirtCount = Math.Max(20, (int)MathF.Round(24f * (Width * Height) / (float)(DefaultWidth * DefaultHeight)));
+            for (int i = 0; i < dirtCount; i++)
             {
                 int cx = rng.Next(6, Width - 6);
                 int cy = rng.Next(6, Height - 6);
                 PaintEllipse(cx, cy, 2.5f + (float)rng.NextDouble() * 2.8f, 2.0f + (float)rng.NextDouble() * 2.4f, TileKind.Dirt, 0, 0.65f, rng);
             }
 
-            PlayerKeepTile = new Int2(8, Height - 11);
-            EnemyKeepTile = new Int2(Width - 12, 8);
             int midX = Width / 2;
             int midY = Height / 2;
+            Int2[] cornerStarts =
+            {
+                new(9, Height - 12),          // 0: SW (default player)
+                new(Width - 13, 9),           // 1: NE (default enemy)
+                new(9, 9),                    // 2: NW
+                new(Width - 13, Height - 12)  // 3: SE
+            };
+            if (GetPresetMeta(preset).SupportsVariableStart)
+            {
+                // Deterministic 4-corner rotation on new large presets so replays stay fresh!
+                int pair = Math.Abs(seed) % 4;
+                PlayerKeepTile = pair switch
+                {
+                    1 => cornerStarts[1],
+                    2 => cornerStarts[2],
+                    3 => cornerStarts[3],
+                    _ => cornerStarts[0]
+                };
+                EnemyKeepTile = pair switch
+                {
+                    1 => cornerStarts[0],
+                    2 => cornerStarts[3],
+                    3 => cornerStarts[2],
+                    _ => cornerStarts[1]
+                };
+            }
+            else
+            {
+                PlayerKeepTile = new Int2(8, Height - 11);
+                EnemyKeepTile = new Int2(Width - 12, 8);
+            }
 
             if (preset == MapPreset.TwinFords)
             {
@@ -514,6 +593,271 @@ namespace ForsakenLords.Core
                 Landmarks.Add(new MapLandmark(LandmarkKind.Watermill, TileToWorldCenter(midX - 14, midY - 5)));
                 Landmarks.Add(new MapLandmark(LandmarkKind.VarionStatue, TileToWorldCenter(midX + 14, midY + 5)));
             }
+            else if (preset == MapPreset.ShatteredArchipelago)
+            {
+                // 128x88 dramatic sea-lane archipelago: open ocean base, 4 corner stronghold islands,
+                // 3 stepping-stone mid islands & wide fortified stone causeways!
+                for (int y = 2; y < Height - 2; y++)
+                    for (int x = 2; x < Width - 2; x++)
+                        SetTile(x, y, TileKind.Water, 0);
+
+                void PaintLandIsland(int cx, int cy, float rx, float ry)
+                {
+                    int x0 = Math.Max(2, (int)MathF.Floor(cx - rx - 1));
+                    int x1 = Math.Min(Width - 3, (int)MathF.Ceiling(cx + rx + 1));
+                    int y0 = Math.Max(2, (int)MathF.Floor(cy - ry - 1));
+                    int y1 = Math.Min(Height - 3, (int)MathF.Ceiling(cy + ry + 1));
+                    for (int y = y0; y <= y1; y++)
+                        for (int x = x0; x <= x1; x++)
+                        {
+                            float nx = (x - cx) / rx, ny = (y - cy) / ry;
+                            float d = nx * nx + ny * ny;
+                            if (d <= 0.96f)
+                                SetTile(x, y, d > 0.72f ? TileKind.Dirt : TileKind.Grass, 0);
+                        }
+                }
+                void CarveCauseway(Int2 a, Int2 b, int hw)
+                {
+                    int steps = Math.Max(Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));
+                    if (steps == 0) return;
+                    for (int i = 0; i <= steps; i++)
+                    {
+                        float t = i / (float)steps;
+                        int cx = (int)MathF.Round(a.X + (b.X - a.X) * t);
+                        int cy = (int)MathF.Round(a.Y + (b.Y - a.Y) * t);
+                        for (int dy = -hw; dy <= hw; dy++)
+                            for (int dx = -hw; dx <= hw; dx++)
+                            {
+                                int x = cx + dx, y = cy + dy;
+                                if (x > 2 && y > 2 && x < Width - 3 && y < Height - 3 && GetTile(x, y) == TileKind.Water)
+                                    SetTile(x, y, TileKind.Bridge, 0);
+                            }
+                    }
+                }
+
+                // 4 Corner stronghold islands
+                Int2 sw = new(13, Height - 15), ne = new(Width - 15, 13);
+                Int2 nw = new(15, 15), se = new(Width - 16, Height - 16);
+                PaintLandIsland(sw.X, sw.Y, 15.5f, 13.5f);
+                PaintLandIsland(ne.X, ne.Y, 15.5f, 13.5f);
+                PaintLandIsland(nw.X, nw.Y, 13.5f, 11.5f);
+                PaintLandIsland(se.X, se.Y, 13.5f, 11.5f);
+                // Central jewel island + 2 flank relay islands + 2 ore atolls
+                PaintLandIsland(midX, midY, 14.0f, 11.0f);
+                PaintLandIsland((int)(Width * 0.33f), (int)(Height * 0.52f), 9.5f, 8.0f);
+                PaintLandIsland((int)(Width * 0.67f), (int)(Height * 0.48f), 9.5f, 8.0f);
+                PaintLandIsland(midX, (int)(Height * 0.18f), 9.5f, 7.5f);
+                PaintLandIsland(midX, (int)(Height * 0.82f), 9.5f, 7.5f);
+
+                // Lush timber groves on each island
+                PaintEllipse(sw.X + 7, sw.Y - 6, 3.0f, 2.4f, TileKind.Forest, 140, 0.78f, rng);
+                PaintEllipse(ne.X - 7, ne.Y + 6, 3.0f, 2.4f, TileKind.Forest, 140, 0.78f, rng);
+                PaintEllipse(nw.X - 5, nw.Y + 5, 3.2f, 2.6f, TileKind.Forest, 140, 0.78f, rng);
+                PaintEllipse(se.X + 5, se.Y - 5, 3.2f, 2.6f, TileKind.Forest, 140, 0.78f, rng);
+                PaintEllipse(midX - 6, midY - 4, 2.6f, 2.2f, TileKind.Forest, 140, 0.75f, rng);
+                PaintEllipse(midX + 6, midY + 4, 2.6f, 2.2f, TileKind.Forest, 140, 0.75f, rng);
+                // Rich contested island ore
+                PaintOreVein(midX - 2, midY, 4);
+                PaintOreVein(midX + 2, midY - 1, 3);
+                PaintOreVein(midX, (int)(Height * 0.18f), 3);
+                PaintOreVein(midX, (int)(Height * 0.82f), 3);
+
+                // Wide stone causeways linking every island into a rich tactical web
+                Int2 wMid = new((int)(Width * 0.33f), (int)(Height * 0.52f));
+                Int2 eMid = new((int)(Width * 0.67f), (int)(Height * 0.48f));
+                Int2 nMid = new(midX, (int)(Height * 0.18f));
+                Int2 sMid = new(midX, (int)(Height * 0.82f));
+                CarveCauseway(sw, wMid, 2); CarveCauseway(wMid, nw, 2);
+                CarveCauseway(wMid, new Int2(midX, midY), 2);
+                CarveCauseway(sw, sMid, 2); CarveCauseway(sMid, se, 2);
+                CarveCauseway(sMid, new Int2(midX, midY), 2);
+                CarveCauseway(nw, nMid, 2); CarveCauseway(nMid, ne, 2);
+                CarveCauseway(nMid, new Int2(midX, midY), 2);
+                CarveCauseway(se, eMid, 2); CarveCauseway(eMid, ne, 2);
+                CarveCauseway(eMid, new Int2(midX, midY), 2);
+
+                Landmarks.Add(new MapLandmark(LandmarkKind.Watermill, TileToWorldCenter(wMid.X - 5, wMid.Y + 4)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.VarionStatue, TileToWorldCenter(midX - 5, midY - 5)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(nMid.X + 4, nMid.Y - 2)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.CrashedPod, TileToWorldCenter(sMid.X - 4, sMid.Y + 2)));
+            }
+            else if (preset == MapPreset.BastionHighlands)
+            {
+                // 112x76 cliff-rimmed protected corner plateaus with carved ramp gateways & terraced central citadel!
+                void PaintBastionWall(int cx, int cy, float rx, float ry, int openDx, int openDy)
+                {
+                    int x0 = Math.Max(2, (int)(cx - rx - 2)), x1 = Math.Min(Width - 3, (int)(cx + rx + 2));
+                    int y0 = Math.Max(2, (int)(cy - ry - 2)), y1 = Math.Min(Height - 3, (int)(cy + ry + 2));
+                    for (int y = y0; y <= y1; y++)
+                        for (int x = x0; x <= x1; x++)
+                        {
+                            float dx = (x - cx) / rx, dy = (y - cy) / ry;
+                            float d = MathF.Sqrt(dx * dx + dy * dy);
+                            if (d >= 0.84f && d <= 1.06f)
+                            {
+                                // Keep wide twin ramp openings facing the map interior
+                                bool gapA = Math.Abs(x - (cx + openDx)) <= 4 && Math.Abs(y - (cy + openDy * 0.15f)) <= 5;
+                                bool gapB = Math.Abs(y - (cy + openDy)) <= 4 && Math.Abs(x - (cx + openDx * 0.15f)) <= 5;
+                                if (!gapA && !gapB) SetTile(x, y, TileKind.Cliff, 0);
+                            }
+                        }
+                }
+                PaintBastionWall(11, Height - 13, 15.5f, 13.5f, 14, -12);
+                PaintBastionWall(Width - 12, 11, 15.5f, 13.5f, -14, 12);
+                PaintBastionWall(12, 12, 12.5f, 11.0f, 11, 10);
+                PaintBastionWall(Width - 13, Height - 13, 12.5f, 11.0f, -11, -10);
+
+                // Central cliff terraces & dual winding mountain streams
+                PaintEllipse((int)(Width * 0.36f), (int)(Height * 0.34f), 4.6f, 3.2f, TileKind.Cliff, 0, 0.90f, rng);
+                PaintEllipse((int)(Width * 0.64f), (int)(Height * 0.66f), 4.6f, 3.2f, TileKind.Cliff, 0, 0.90f, rng);
+                CarveClearing(midX, midY, 9.5f);
+                PaintOreVein(midX - 2, midY - 1, 4);
+                PaintOreVein(midX + 2, midY + 1, 3);
+                // Fortified highway grid connecting all 4 bastions through the central terrace
+                CarveRoad(new Int2(11, Height - 13), new Int2(midX, midY), 2);
+                CarveRoad(new Int2(Width - 12, 11), new Int2(midX, midY), 2);
+                CarveRoad(new Int2(12, 12), new Int2(midX, midY), 2);
+                CarveRoad(new Int2(Width - 13, Height - 13), new Int2(midX, midY), 2);
+                CarveRoad(new Int2(11, Height - 13), new Int2(12, 12), 2);
+                CarveRoad(new Int2(Width - 12, 11), new Int2(Width - 13, Height - 13), 2);
+                CarveRoad(new Int2(12, 12), new Int2(Width - 12, 11), 2);
+                CarveRoad(new Int2(11, Height - 13), new Int2(Width - 13, Height - 13), 2);
+                Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(midX - 7, midY - 5)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.VarionStatue, TileToWorldCenter(midX + 7, midY + 5)));
+            }
+            else if (preset == MapPreset.TwinContinents)
+            {
+                // 128x88 vast twin continents split by a winding central ocean strait with 3 grand stone bridges!
+                int StraitCenterX(int y)
+                {
+                    float t = (y - 3f) / (Height - 6f);
+                    return (int)MathF.Round(midX + MathF.Sin(t * MathF.PI * 2.0f) * 6.5f);
+                }
+                for (int y = 2; y < Height - 2; y++)
+                {
+                    int sx = StraitCenterX(y);
+                    int hw = 5 + (int)MathF.Round(MathF.Abs(MathF.Cos(y * 0.14f)) * 2.2f);
+                    for (int x = sx - hw; x <= sx + hw; x++)
+                        if (x > 2 && x < Width - 3) SetTile(x, y, TileKind.Water, 0);
+                }
+                // Flank mountain spines inside each continent
+                PaintEllipse((int)(Width * 0.25f), (int)(Height * 0.45f), 4.0f, 6.2f, TileKind.Cliff, 0, 0.88f, rng);
+                PaintEllipse((int)(Width * 0.75f), (int)(Height * 0.55f), 4.0f, 6.2f, TileKind.Cliff, 0, 0.88f, rng);
+                // 3 Grand fortified bridges (North, Center Oasis Island, South)
+                int ny = (int)(Height * 0.20f), sy = (int)(Height * 0.80f);
+                CarveBridge(StraitCenterX(ny), ny, 4);
+                CarveBridge(StraitCenterX(midY), midY, 4);
+                CarveBridge(StraitCenterX(sy), sy, 4);
+                // Mid-strait contested fortress island
+                CarveClearing(StraitCenterX(midY), midY, 9.2f);
+                PaintOreVein(StraitCenterX(midY) - 2, midY, 4);
+                PaintOreVein(StraitCenterX(midY) + 2, midY - 1, 4);
+                // Continental roads linking corners to all 3 crossings
+                CarveRoad(new Int2(9, Height - 12), new Int2(StraitCenterX(sy), sy), 2);
+                CarveRoad(new Int2(9, Height - 12), new Int2(StraitCenterX(midY), midY), 2);
+                CarveRoad(new Int2(9, 9), new Int2(StraitCenterX(ny), ny), 2);
+                CarveRoad(new Int2(9, 9), new Int2(StraitCenterX(midY), midY), 2);
+                CarveRoad(new Int2(Width - 13, 9), new Int2(StraitCenterX(ny), ny), 2);
+                CarveRoad(new Int2(Width - 13, 9), new Int2(StraitCenterX(midY), midY), 2);
+                CarveRoad(new Int2(Width - 13, Height - 12), new Int2(StraitCenterX(sy), sy), 2);
+                CarveRoad(new Int2(Width - 13, Height - 12), new Int2(StraitCenterX(midY), midY), 2);
+                CarveRoad(new Int2(9, 9), new Int2(9, Height - 12), 2);
+                CarveRoad(new Int2(Width - 13, 9), new Int2(Width - 13, Height - 12), 2);
+                Landmarks.Add(new MapLandmark(LandmarkKind.Watermill, TileToWorldCenter(StraitCenterX(ny) - 9, ny + 4)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.Watermill, TileToWorldCenter(StraitCenterX(sy) + 9, sy - 4)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(StraitCenterX(midY), midY - 6)));
+            }
+            else if (preset == MapPreset.SunkenRuinsCrossroads)
+            {
+                // 112x76 ancient symmetrical sunken stone crossroads with 4 corner expansions & flood pools
+                for (int dy = -1; dy <= 1; dy += 2)
+                    for (int dx = -1; dx <= 1; dx += 2)
+                    {
+                        int px = midX + dx * 20;
+                        int py = midY + dy * 14;
+                        PaintEllipse(px, py, 7.2f, 5.2f, TileKind.Water, 0, 0.96f, rng);
+                        PaintEllipse(px + dx * 4, py - dy * 3, 2.8f, 2.2f, TileKind.Cliff, 0, 0.90f, rng);
+                    }
+                CarveClearing(midX, midY, 10.5f);
+                PaintOreVein(midX - 3, midY - 2, 4);
+                PaintOreVein(midX + 3, midY + 2, 4);
+                // Grand cross + diagonal causeways
+                CarveRoad(new Int2(9, Height - 12), new Int2(Width - 13, 9), 2);
+                CarveRoad(new Int2(9, 9), new Int2(Width - 13, Height - 12), 2);
+                CarveRoad(new Int2(8, midY), new Int2(Width - 9, midY), 2);
+                CarveRoad(new Int2(midX, 8), new Int2(midX, Height - 9), 2);
+                Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(midX - 9, midY + 5)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(midX + 9, midY - 5)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.VarionStatue, TileToWorldCenter(midX - 8, midY - 6)));
+            }
+            else if (preset == MapPreset.CalderaRing)
+            {
+                // 128x88 epic volcanic lava moat ring with blazing inner citadel, 4 stone causeways & outer perimeter loop!
+                for (int y = midY - 24; y <= midY + 24; y++)
+                    for (int x = midX - 28; x <= midX + 28; x++)
+                    {
+                        float dx = (x - midX) / 23.0f;
+                        float dy = (y - midY) / 18.0f;
+                        float d = MathF.Sqrt(dx * dx + dy * dy);
+                        if (d >= 0.72f && d <= 0.98f) SetTile(x, y, TileKind.Lava, 0);
+                    }
+                // Inner crater obsidian cliffs framing rich ore veins
+                PaintEllipse(midX - 9, midY - 7, 3.2f, 2.4f, TileKind.Cliff, 0, 0.92f, rng);
+                PaintEllipse(midX + 9, midY + 7, 3.2f, 2.4f, TileKind.Cliff, 0, 0.92f, rng);
+                CarveClearing(midX, midY, 12.0f);
+                PaintOreVein(midX - 3, midY, 4);
+                PaintOreVein(midX + 3, midY, 4);
+                PaintOreVein(midX, midY - 4, 3);
+                CarveBridge(midX - 20, midY, 4);
+                CarveBridge(midX + 20, midY, 4);
+                CarveBridge(midX, midY - 15, 4);
+                CarveBridge(midX, midY + 15, 4);
+                // Outer ring road + radial spokes
+                CarveRoad(new Int2(9, 9), new Int2(Width - 13, 9), 2);
+                CarveRoad(new Int2(9, Height - 12), new Int2(Width - 13, Height - 12), 2);
+                CarveRoad(new Int2(9, 9), new Int2(9, Height - 12), 2);
+                CarveRoad(new Int2(Width - 13, 9), new Int2(Width - 13, Height - 12), 2);
+                CarveRoad(new Int2(9, midY), new Int2(Width - 9, midY), 2);
+                CarveRoad(new Int2(midX, 9), new Int2(midX, Height - 10), 2);
+                Landmarks.Add(new MapLandmark(LandmarkKind.CrashedPod, TileToWorldCenter(midX + 6, midY - 6)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(midX - 6, midY + 6)));
+            }
+            else if (preset == MapPreset.EmeraldDelta)
+            {
+                // 112x76 braided emerald river delta with sandy islands, lush timber pockets & 4-way stepping-stone fords!
+                for (int x = 3; x < Width - 3; x++)
+                {
+                    float t = (x - 3f) / (Width - 6f);
+                    int r1 = (int)MathF.Round(Height * 0.30f + MathF.Sin(t * MathF.PI * 2.4f) * 8.5f);
+                    int r2 = (int)MathF.Round(Height * 0.70f - MathF.Sin(t * MathF.PI * 2.4f + 0.8f) * 8.5f);
+                    for (int w = -1; w <= 1; w++)
+                    {
+                        if (r1 + w > 2 && r1 + w < Height - 3) SetTile(x, r1 + w, TileKind.Water, 0);
+                        if (r2 + w > 2 && r2 + w < Height - 3) SetTile(x, r2 + w, TileKind.Water, 0);
+                    }
+                }
+                // Carve 4 wide fords across each river channel + lush central delta island
+                for (int k = 1; k <= 3; k++)
+                {
+                    int fx = (int)(Width * (0.25f * k));
+                    float t = (fx - 3f) / (Width - 6f);
+                    int r1 = (int)MathF.Round(Height * 0.30f + MathF.Sin(t * MathF.PI * 2.4f) * 8.5f);
+                    int r2 = (int)MathF.Round(Height * 0.70f - MathF.Sin(t * MathF.PI * 2.4f + 0.8f) * 8.5f);
+                    CarveFord(fx, r1, 3);
+                    CarveFord(fx, r2, 3);
+                    CarveRoad(new Int2(fx, 8), new Int2(fx, Height - 9), 2);
+                }
+                CarveClearing(midX, midY, 8.8f);
+                PaintOreVein(midX - 2, midY, 4);
+                PaintOreVein(midX + 2, midY, 3);
+                CarveRoad(new Int2(9, Height - 12), new Int2(midX, midY), 2);
+                CarveRoad(new Int2(midX, midY), new Int2(Width - 13, 9), 2);
+                CarveRoad(new Int2(9, 9), new Int2(midX, midY), 2);
+                CarveRoad(new Int2(midX, midY), new Int2(Width - 13, Height - 12), 2);
+                Landmarks.Add(new MapLandmark(LandmarkKind.Watermill, TileToWorldCenter(midX - 16, (int)(Height * 0.36f))));
+                Landmarks.Add(new MapLandmark(LandmarkKind.Watermill, TileToWorldCenter(midX + 16, (int)(Height * 0.64f))));
+                Landmarks.Add(new MapLandmark(LandmarkKind.VarionStatue, TileToWorldCenter(midX + 6, midY - 4)));
+            }
             else // CrownBasin
             {
                 // Ring moat surrounding a sacred central island clearing with 4 Bridges
@@ -568,22 +912,37 @@ namespace ForsakenLords.Core
             };
             foreach (var camp in camps)
             {
-                CarveClearing(camp.X, camp.Y, 5.2f);
+                // Preserve natural tactical flanking Cliffs on presets 0..4 (only clear Forest/Stone/Ore!)
+                CarveClearingKeepCliffs(camp.X, camp.Y, 5.2f);
                 PaintOreVein(camp.X - 1, camp.Y - 1, 2);
                 NeutralCampTiles.Add(camp);
                 ExpansionOreTiles.Add(camp);
             }
 
-            // 2 Tournament-Symmetric Natural Expansions (safe unguarded 2nd-base Ore clusters flanking each Keep on full-size maps!)
+            // 2-4 Tournament-Symmetric Natural Expansions flanking corners on full/large maps!
             if (Width >= 76 && Height >= 52)
             {
                 Int2 natP = new(Math.Max(23, (int)(Width * 0.26f)), Height - 7);
                 Int2 natE = new(Width - 1 - natP.X, Height - 1 - natP.Y);
-                foreach (var nat in new[] { natP, natE })
+                if (isLarge)
                 {
-                    CarveClearing(nat.X, nat.Y, 4.0f);
-                    PaintOreVein(nat.X - 1, nat.Y - 1, 2);
-                    ExpansionOreTiles.Add(nat);
+                    Int2 natNW = new(Math.Max(24, (int)(Width * 0.26f)), 7);
+                    Int2 natSE = new(Width - 1 - natNW.X, Height - 1 - natNW.Y);
+                    foreach (var nat in new[] { natP, natE, natNW, natSE })
+                    {
+                        CarveClearingKeepCliffs(nat.X, nat.Y, 4.2f);
+                        PaintOreVein(nat.X - 1, nat.Y - 1, 2);
+                        ExpansionOreTiles.Add(nat);
+                    }
+                }
+                else
+                {
+                    foreach (var nat in new[] { natP, natE })
+                    {
+                        CarveClearingKeepCliffs(nat.X, nat.Y, 4.0f);
+                        PaintOreVein(nat.X - 1, nat.Y - 1, 2);
+                        ExpansionOreTiles.Add(nat);
+                    }
                 }
             }
 
@@ -598,6 +957,8 @@ namespace ForsakenLords.Core
             CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 4.5f);
             CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 4.5f);
             BuildElevationMap();
+            _regionsDirty = true;
+            RebuildWalkableRegions();
 
             FullTerrainRebuildNeeded = true;
             TerrainDirty = true;
@@ -638,11 +999,20 @@ namespace ForsakenLords.Core
                             Elevation[Index(x, y)] = 2;
                     }
             }
-            if (Preset == MapPreset.ShatteredHighland || Preset == MapPreset.ObsidianCaldera || Preset == MapPreset.SunkenCitadel)
+            if (Preset == MapPreset.ShatteredHighland || Preset == MapPreset.ObsidianCaldera || Preset == MapPreset.SunkenCitadel || Preset == MapPreset.CalderaRing)
             {
                 PaintHigh((int)(Width * 0.28f), (int)(Height * 0.28f), 8.5f, 6.0f);
                 PaintHigh((int)(Width * 0.72f), (int)(Height * 0.72f), 8.5f, 6.0f);
                 PaintHigh(midX, midY, 7.5f, 5.5f);
+            }
+            else if (Preset == MapPreset.BastionHighlands)
+            {
+                // Protected corner plateaus stand proudly elevated above the valley!
+                PaintHigh(11, Height - 13, 14.0f, 12.0f);
+                PaintHigh(Width - 12, 11, 14.0f, 12.0f);
+                PaintHigh(12, 12, 11.0f, 9.5f);
+                PaintHigh(Width - 13, Height - 13, 11.0f, 9.5f);
+                PaintHigh(midX, midY, 9.5f, 7.5f);
             }
             else
             {
@@ -709,6 +1079,81 @@ namespace ForsakenLords.Core
                     float d = MathF.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
                     if (d <= radius) SetTile(x, y, d < radius * 0.48f ? TileKind.Dirt : TileKind.Grass, 0);
                 }
+        }
+
+        private void CarveClearingKeepCliffs(int cx, int cy, float radius)
+        {
+            int r = (int)MathF.Ceiling(radius);
+            for (int y = Math.Max(1, cy - r); y <= Math.Min(Height - 2, cy + r); y++)
+                for (int x = Math.Max(1, cx - r); x <= Math.Min(Width - 2, cx + r); x++)
+                {
+                    float d = MathF.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+                    if (d <= radius)
+                    {
+                        var cur = GetTile(x, y);
+                        // Keep impassable flanking Cliffs & open Water/Lava/Bridge on large/camp clearings!
+                        if (cur is TileKind.Cliff or TileKind.Water or TileKind.Lava or TileKind.Bridge) continue;
+                        SetTile(x, y, d < radius * 0.48f ? TileKind.Dirt : TileKind.Grass, 0);
+                    }
+                }
+        }
+
+        /// <summary>
+        /// Iterative O(W*H) flood-fill computing ground connected-component IDs for instant reachability checks.
+        /// Pure C# (no recursion, no allocations).
+        /// </summary>
+        public void RebuildWalkableRegions()
+        {
+            Array.Clear(_walkableRegionId);
+            int regionId = 0;
+            int total = Width * Height;
+            for (int i = 0; i < total; i++)
+            {
+                if (_walkableRegionId[i] != 0) continue;
+                int sx = i % Width, sy = i / Width;
+                if (!IsTerrainPassable(Tiles[i])) continue;
+                regionId++;
+                int qh = 0, qt = 0;
+                _regionQueue[qt++] = i;
+                _walkableRegionId[i] = regionId;
+                while (qh < qt)
+                {
+                    int cur = _regionQueue[qh++];
+                    int cx = cur % Width, cy = cur / Width;
+                    if (cx > 0)
+                    {
+                        int ni = cur - 1;
+                        if (_walkableRegionId[ni] == 0 && IsTerrainPassable(Tiles[ni])) { _walkableRegionId[ni] = regionId; _regionQueue[qt++] = ni; }
+                    }
+                    if (cx + 1 < Width)
+                    {
+                        int ni = cur + 1;
+                        if (_walkableRegionId[ni] == 0 && IsTerrainPassable(Tiles[ni])) { _walkableRegionId[ni] = regionId; _regionQueue[qt++] = ni; }
+                    }
+                    if (cy > 0)
+                    {
+                        int ni = cur - Width;
+                        if (_walkableRegionId[ni] == 0 && IsTerrainPassable(Tiles[ni])) { _walkableRegionId[ni] = regionId; _regionQueue[qt++] = ni; }
+                    }
+                    if (cy + 1 < Height)
+                    {
+                        int ni = cur + Width;
+                        if (_walkableRegionId[ni] == 0 && IsTerrainPassable(Tiles[ni])) { _walkableRegionId[ni] = regionId; _regionQueue[qt++] = ni; }
+                    }
+                }
+            }
+            _regionsDirty = false;
+        }
+
+        private static bool IsTerrainPassable(TileKind k) => k is TileKind.Grass or TileKind.Dirt or TileKind.Bridge;
+
+        public bool AreTilesConnected(Int2 a, Int2 b)
+        {
+            if (_regionsDirty) RebuildWalkableRegions();
+            if (!InBounds(a.X, a.Y) || !InBounds(b.X, b.Y)) return false;
+            int ra = _walkableRegionId[Index(a.X, a.Y)];
+            int rb = _walkableRegionId[Index(b.X, b.Y)];
+            return ra != 0 && ra == rb;
         }
 
         private void CarveFord(int cx, int cy, int radius)
@@ -824,9 +1269,12 @@ namespace ForsakenLords.Core
             return result;
         }
 
-        public void FindPathInto(Vec2 from, Vec2 to, List<Vec2> result, int maxExpansions = 3200, int ignoreBuildingId = -1)
+        public void FindPathInto(Vec2 from, Vec2 to, List<Vec2> result, int maxExpansions = DefaultPathExpansions, int ignoreBuildingId = -1)
         {
             result.Clear();
+            // Scale default A* budget proportionally with map area so 112x76 & 128x88 maps path end-to-end!
+            if (maxExpansions == DefaultPathExpansions)
+                maxExpansions = Math.Max(DefaultPathExpansions, (Width * Height) / 2);
             Int2 start = WorldToTile(from);
             Int2 rawGoal = WorldToTile(to);
             bool exactGoalWalkable = IsWalkableIgnoringBuilding(rawGoal.X, rawGoal.Y, ignoreBuildingId);
@@ -939,7 +1387,7 @@ namespace ForsakenLords.Core
             if (!trimmed.StartsWith("FLMAP2:", StringComparison.Ordinal) && !trimmed.StartsWith("FLMAP1:", StringComparison.Ordinal))
                 return false;
             var parts = trimmed.Split(':', 4);
-            if (parts.Length < 4 || !int.TryParse(parts[1], out int pInt) || pInt < 0 || pInt > 4) return false;
+            if (parts.Length < 4 || !int.TryParse(parts[1], out int pInt) || pInt < 0 || pInt >= PresetCount) return false;
             preset = (MapPreset)pInt;
             return true;
         }
@@ -1093,7 +1541,7 @@ namespace ForsakenLords.Core
             if (!isV1 && !isV2) return false;
             var parts = trimmed.Split(':', 4);
             if (parts.Length < 4) return false;
-            if (!int.TryParse(parts[1], out int pInt) || pInt < 0 || pInt > 4) return false;
+            if (!int.TryParse(parts[1], out int pInt) || pInt < 0 || pInt >= PresetCount) return false;
             if (!int.TryParse(parts[2], out int sInt)) return false;
             parsedPreset = (MapPreset)pInt;
             parsedSeed = Math.Clamp(sInt, 1, 9999999);

@@ -11443,7 +11443,9 @@ namespace ForsakenLords.Core
                 _ => 90f
             };
             if (Difficulty == SkirmishDifficulty.Lord) expTime = MathF.Max(expTime, EnemyStrategy == AiStrategyStyle.EcoExpand ? 70f : 115f);
-            int maxKeeps = (Difficulty == SkirmishDifficulty.Forsaken && Map.Width >= 88 && ElapsedTime >= 160f) ? 3 : 2;
+            int maxKeeps = Map.Width >= 112
+                ? (Difficulty == SkirmishDifficulty.Forsaken ? 4 : (Difficulty == SkirmishDifficulty.Lord ? 3 : 2))
+                : ((Difficulty == SkirmishDifficulty.Forsaken && Map.Width >= 88 && ElapsedTime >= 160f) ? 3 : 2);
             if (ElapsedTime < expTime || Map.ExpansionOreTiles.Count == 0 || CountEnemyKeeps() >= maxKeeps) return false;
             var hallType = Enemy.Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.Keep;
             var spec = GameCatalog.GetBuilding(hallType);
