@@ -593,6 +593,7 @@ namespace ForsakenLords.Tests
             Run("v1.79.0 Wave-90: 100% multi-stage campaign radio banter & lore map-name parity", TestV179Wave90CompleteMultiStageBanterAndLoreParity);
             Run("v1.79.0 Wave-91: AAA projectile VFX (tumbling magma boulder, crescent BioGlaive, cannon smoke)", TestV179Wave91ProjectileVfxPolish);
             Run("v1.79.0 Wave-92: Trebuchet sling release, ore pickaxe sparks & 3-way diplomacy hover tints", TestV179Wave92TrebuchetOreSparksAndDiplomacyHover);
+            Run("v1.79.0 Wave-93: Xeno north-walk zero-morph guards & Ravager/Templar melee VFX", TestV179Wave93XenoZeroMorphAndMeleeVfx);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16393,6 +16394,37 @@ namespace ForsakenLords.Tests
                 && wr.Contains("hovU.Faction == FactionId.Ally", StringComparison.Ordinal)
                 && wr.Contains("hovU.Faction == FactionId.Rogue", StringComparison.Ordinal),
                 "WorldRenderer must render Trebuchet sling release, 3-streak ore pickaxe sparks, and Ally/Rogue hover tints.");
+        }
+
+        private static void TestV179Wave93XenoZeroMorphAndMeleeVfx()
+        {
+            string root = FindRepoRoot()!;
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            int idx = sv.IndexOf("public static Texture2D? ForUnitDirectional(", StringComparison.Ordinal);
+            Assert(idx > 0, "Could not locate ForUnitDirectional in SpriteVault.cs");
+            int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
+            string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
+            string[] banned =
+            {
+                "UnitXenoDroneBack",
+                "UnitXenoScythelingBack",
+                "UnitXenoScythelingAttackBack",
+                "UnitXenoSporeLurkerBack",
+                "UnitXenoBroodQueenBack",
+                "UnitXenoLeviathanBack"
+            };
+            for (int i = 0; i < banned.Length; i++)
+            {
+                Assert(!body.Contains(banned[i], StringComparison.Ordinal),
+                    $"SpriteVault ForUnitDirectional must not route through off-model Xeno sprite '{banned[i]}'.");
+            }
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_cerebrate_back.png")),
+                "unit_xeno_cerebrate_back.png must exist.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float diag = 9.5f * t + 2f;", StringComparison.Ordinal)
+                && wr.Contains("u.Type == UnitType.Ravager", StringComparison.Ordinal)
+                && wr.Contains("Vector2 slam =", StringComparison.Ordinal),
+                "WorldRenderer must render upgraded Templar 4-point sunburst and dedicated Ravager fiery ground-slam VFX.");
         }
     }
 }

@@ -130,7 +130,13 @@
 - [x] Regenerated, visually verified (10/10 exact base match), chroma-keyed & Godot-imported `unit_arbalest_attack_back.png` (completing our **4th full 4-pose suite**; **11/25** priority poses complete!).
 - [x] CoreTests Wave-91 VFX test + live windowed Judge v6 `100/100 S-Tier`.
 
-### Wave-92 — Xeno Green-Screen Batch Kickoff, Trebuchet/Ore FX & 3-Way Hover Tints (✅)
+### Wave-92 — Xeno Green-Screen Batch Kickoff, Trebuchet/Ore FX & 3-Way Hover Tints (`41d6edd` ✅)
 - [x] Upgraded Trebuchet sling-release chord & shock ring, Peasant 3-streak diagonal ore pickaxe sparks, and 3-way diplomacy hover tints (`Ally` emerald-mint, `Rogue` amber-orange).
 - [x] Regenerated, visually verified (10/10 exact species/vent/tusk match), green-screen keyed (`--bg green`), re-wired & Godot-imported `unit_xeno_ravager_attack_back.png` (**12/25** priority poses complete!).
-- [x] CoreTests Wave-92 test + live windowed Judge v6 `98–100/100 S-Tier`.
+- [x] CoreTests Wave-92 test + live windowed Judge v6 `100/100 S-Tier`.
+
+### Wave-93 — Complete Xeno North-Walk Zero-Morph Audit, Ravager/Templar Melee VFX & Cerebrate Back (✅)
+- [x] Audited every Xeno `_back` sprite vs its base sprite; guarded off-model `UnitXenoDroneBack`, `UnitXenoScythelingBack`, `UnitXenoScythelingAttackBack`, `UnitXenoSporeLurkerBack`, `UnitXenoBroodQueenBack`, and `UnitXenoLeviathanBack` in `SpriteVault.cs` (`AcidSpitterBack`, `RavagerBack`, `BileBomberBack`, and `VoidStingerBack` visually verified clean).
+- [x] Regenerated, visually verified (10/10 exact brain/carapace/tendril match), green-screen keyed (`--bg green`) & Godot-imported `unit_xeno_cerebrate_back.png` (**13/25** priority poses complete!).
+- [x] Upgraded `Templar` melee strike from static `+` cross to a radiating golden 4-point sunburst with soft halo glow; added dedicated `Ravager` fiery orange-amber tusk cleave + ground-slam shockwave VFX matching its bio-vents.
+- [x] CoreTests Wave-93 test + live windowed Judge v6 verification.

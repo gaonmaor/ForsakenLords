@@ -6926,8 +6926,29 @@ namespace ForsakenLords.Rendering
                     {
                         DrawTaperedSlashRibbon(ci, p, r + 20f, angMin, angMax, 13f * t + 2f, new Color(1f, 0.90f, 0.36f, t * 0.66f), new Color(1f, 0.99f, 0.88f, t * 0.96f));
                         Vector2 hit = p + new Vector2(MathF.Cos(visFacing), MathF.Sin(visFacing)) * (r + 18f);
-                        ci.DrawLine(hit - new Vector2(14, 0), hit + new Vector2(14, 0), new Color(1f, 0.96f, 0.52f, t * 0.95f), 3.8f * t);
-                        ci.DrawLine(hit - new Vector2(0, 14), hit + new Vector2(0, 14), new Color(1f, 0.96f, 0.52f, t * 0.95f), 3.8f * t);
+                        float ray = 15f * t + 3f;
+                        float diag = 9.5f * t + 2f;
+                        ci.DrawCircle(hit, 12f * t + 3f, new Color(1f, 0.92f, 0.42f, t * 0.28f));
+                        ci.DrawLine(hit - new Vector2(ray, 0), hit + new Vector2(ray, 0), new Color(1f, 0.96f, 0.52f, t * 0.95f), 3.4f * t + 0.8f);
+                        ci.DrawLine(hit - new Vector2(0, ray), hit + new Vector2(0, ray), new Color(1f, 0.96f, 0.52f, t * 0.95f), 3.4f * t + 0.8f);
+                        ci.DrawLine(hit - new Vector2(diag, diag), hit + new Vector2(diag, diag), new Color(1f, 0.98f, 0.72f, t * 0.78f), 2.1f * t + 0.6f);
+                        ci.DrawLine(hit - new Vector2(diag, -diag), hit + new Vector2(diag, -diag), new Color(1f, 0.98f, 0.72f, t * 0.78f), 2.1f * t + 0.6f);
+                        ci.DrawCircle(hit, 4.2f * t + 1f, new Color(1f, 0.99f, 0.90f, t * 0.96f));
+                    }
+                    else if (u.Type == UnitType.Ravager)
+                    {
+                        // Fiery orange-amber tusk cleave + ground-slam shockwave matching Ravager bio-vents
+                        DrawTaperedSlashRibbon(ci, p, r + 21f, angMin - 0.12f, angMax + 0.12f, 15f * t + 2.5f, new Color(0.95f, 0.34f, 0.08f, t * 0.68f), new Color(1f, 0.86f, 0.48f, t * 0.96f));
+                        Vector2 slam = p + new Vector2(MathF.Cos(visFacing), MathF.Sin(visFacing)) * (r + 16f);
+                        float slamR = 18f * (1.25f - t * 0.55f);
+                        ci.DrawArc(slam, slamR, 0f, Mathf.Tau, 18, new Color(1f, 0.46f, 0.12f, t * 0.80f), 3.0f * t + 0.8f);
+                        ci.DrawArc(slam, slamR * 0.58f, 0f, Mathf.Tau, 14, new Color(1f, 0.84f, 0.36f, t * 0.72f), 2.0f * t + 0.6f);
+                        for (int emb = 0; emb < 3; emb++)
+                        {
+                            float ea = visFacing + (emb - 1) * 0.75f + (1f - t) * 0.4f;
+                            Vector2 ep = slam + new Vector2(MathF.Cos(ea), MathF.Sin(ea)) * (slamR + 4f * (1f - t));
+                            ci.DrawCircle(ep, 2.2f * t + 0.8f, new Color(1f, 0.62f, 0.18f, t * 0.90f));
+                        }
                     }
                     else if (u.Spec.IsXeno)
                     {

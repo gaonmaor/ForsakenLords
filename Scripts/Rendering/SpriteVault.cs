@@ -1387,7 +1387,7 @@ namespace ForsakenLords.Rendering
                 if (u.Type == UnitType.Drone && (inActionPose || inWindupPose))
                     return UnitXenoDroneGather ?? UnitXenoDrone;
                 if (u.Type == UnitType.Scytheling && inActionPose)
-                    return (facingNorth && UnitXenoScythelingAttackBack != null) ? UnitXenoScythelingAttackBack : (UnitXenoScythelingAttack ?? UnitXenoScytheling);
+                    return UnitXenoScythelingAttack ?? UnitXenoScytheling;
                 if (u.Type == UnitType.AcidSpitter && (inActionPose || u.CastAnimTimer > 0.04f))
                     return UnitXenoSpitterAttack ?? UnitXenoSpitter;
                 if (u.Type == UnitType.Ravager && inActionPose)
@@ -1402,16 +1402,16 @@ namespace ForsakenLords.Rendering
                 {
                     Texture2D? xb = u.Type switch
                     {
-                        UnitType.Drone => UnitXenoDroneBack,
-                        UnitType.Scytheling => UnitXenoScythelingBack,
+                        UnitType.Drone => UnitXenoDrone,
+                        UnitType.Scytheling => UnitXenoScytheling,
                         UnitType.AcidSpitter => UnitXenoSpitterBack,
                         UnitType.Ravager => UnitXenoRavagerBack,
                         UnitType.BileBomber => UnitXenoBileBomberBack,
                         UnitType.Mutalisk => UnitXenoMutalisk,
-                        UnitType.SporeLurker => UnitXenoSporeLurkerBack,
+                        UnitType.SporeLurker => UnitXenoSporeLurker,
                         UnitType.Cerebrate => UnitXenoCerebrateBack,
-                        UnitType.BroodQueen => UnitXenoBroodQueenBack,
-                        UnitType.HiveLeviathan => UnitXenoLeviathanBack,
+                        UnitType.BroodQueen => UnitXenoBroodQueen,
+                        UnitType.HiveLeviathan => UnitXenoHiveLeviathan,
                         _ => null
                     };
                     if (xb != null) return xb;
