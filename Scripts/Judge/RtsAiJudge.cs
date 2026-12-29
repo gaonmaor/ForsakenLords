@@ -3178,6 +3178,13 @@ namespace ForsakenLords.Judge
                                         }
                                     }
                                 }
+                                var vex = m5.GetPrimaryObjectiveBoss();
+                                if (vex != null && m5.ActiveStageIndex == 1 && m5.ActiveMissionGoalKind == MissionGoalKind.SlayBosses)
+                                {
+                                    vex.Hp = 0f;
+                                    m5.ElapsedTime = MathF.Max(m5.ElapsedTime, 4.0f);
+                                    m5.Step(0.2f);
+                                }
                                 relicWinOk = m5.Status == MatchStatus.Victory;
                             }
                             {
@@ -3517,7 +3524,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.73.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.76.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)

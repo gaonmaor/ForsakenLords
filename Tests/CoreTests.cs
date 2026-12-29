@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.73.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.76.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.73.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.76.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -581,6 +581,7 @@ namespace ForsakenLords.Tests
             Run("v1.74.0 Wave-76: Battlefield circle de-clutter, smoothstep shader (zero center tear), C1 attack curves & IsBossSlam, foot-anchored shadows/overlays, Hero/Officer silhouette preservation & 256x256 normalized sprites", TestV174Wave76CirclesAnimationAndNormalization);
             Run("v1.74.0 Wave-78/79: 11 handcrafted maps (112x76 & 128x88, 4-corner starts), O(1) connected components, prop chunk culling, CalderaRing volcanic ambience & animated landmarks", TestV174Wave78And79MapsAndEnvironment);
             Run("v1.75.0 Wave-80: Multi-stage campaign engine (Ally/Rogue 3-way diplomacy, Ward Pylons, Rescue flip, PrimaryObjectiveTarget & SaveCodec round-trip)", TestV175Wave80MultiStageCampaignEngine);
+            Run("v1.76.0 Wave-81: All 16 campaigns across 11 presets (zero consecutive repeats, multi-stage specs & 48/48 voices present)", TestV176Wave81SixteenMissionOverhaul);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1781,10 +1782,10 @@ namespace ForsakenLords.Tests
             }
             Assert(CampaignCatalog.GetMission(1)!.GentleStarterMission, "M1 must be GentleStarterMission.");
             Assert(CampaignCatalog.GetMission(9)!.GentleStarterMission, "X1 must be GentleStarterMission.");
-            Assert(CampaignCatalog.GetMission(8)!.Preset == MapPreset.ObsidianCaldera, "M8 must use ObsidianCaldera.");
+            Assert(CampaignCatalog.GetMission(8)!.Preset == MapPreset.CalderaRing, "M8 must use CalderaRing.");
             Assert(CampaignCatalog.GetMission(14)!.Preset == MapPreset.ObsidianCaldera, "X6 must use ObsidianCaldera.");
             Assert(CampaignCatalog.GetMission(15)!.GoalKind == MissionGoalKind.CaptureRelays, "X7 must use CaptureRelays.");
-            Assert(CampaignCatalog.GetMission(16)!.Preset == MapPreset.ObsidianCaldera, "X8 must use ObsidianCaldera.");
+            Assert(CampaignCatalog.GetMission(16)!.Preset == MapPreset.CalderaRing, "X8 must use CalderaRing.");
         }
 
         private static void TestCampaignMission3FirstContact()
@@ -1805,7 +1806,7 @@ namespace ForsakenLords.Tests
 
             var m8 = SimulationWorld.CreateCampaignWorld(8);
             Assert(m8.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1 && m8.CountAliveUnitsOfType(FactionId.Player, UnitType.Catapult) >= 1, "M8 must start with Dragon & Trebuchet.");
-            Assert(m8.Map.Preset == MapPreset.ObsidianCaldera, "M8 map must be ObsidianCaldera.");
+            Assert(m8.Map.Preset == MapPreset.CalderaRing, "M8 map must be CalderaRing.");
 
             var x2 = SimulationWorld.CreateCampaignWorld(10);
             Assert(x2.Player.Race == RaceId.XenoHive && x2.Enemy.Race == RaceId.IronCrown, "X2 must be playable Xeno Hive vs Iron Crown.");
@@ -1839,7 +1840,13 @@ namespace ForsakenLords.Tests
                 champ.Position = objRelicsM5[r].Position;
                 StepSeconds(m5r, 0.2f);
             }
-            Assert(m5r.Status == MatchStatus.Victory, "Collecting 3 Relics must win M5.");
+            Assert(m5r.ActiveStageIndex == 1 && m5r.ActiveMissionGoalKind == MissionGoalKind.SlayBosses, "Collecting 3 Relics must advance M5 to Stage 2 (SlayBosses).");
+            var vex = m5r.GetPrimaryObjectiveBoss();
+            Assert(vex != null, "M5 Stage 2 must spawn Vex'ara as objective boss.");
+            vex!.Hp = 0f;
+            m5r.ElapsedTime = MathF.Max(m5r.ElapsedTime, 4.0f);
+            StepSeconds(m5r, 0.25f);
+            Assert(m5r.Status == MatchStatus.Victory, "Defeating Vex'ara in Stage 2 must win M5.");
 
             // DestroyStructures victory test (M6: 3 SporeNests)
             var m6 = SimulationWorld.CreateCampaignWorld(6);
@@ -1847,7 +1854,11 @@ namespace ForsakenLords.Tests
             foreach (var b in m6.Buildings.Where(b => b.Faction == FactionId.Enemy && b.Type == BuildingType.SporeNest).ToList())
                 b.Hp = 0f;
             StepSeconds(m6, 0.2f);
-            Assert(m6.Status == MatchStatus.Victory, "Destroying all Spore Nests must win M6.");
+            Assert(m6.ActiveStageIndex == 1 && m6.ActiveMissionGoalKind == MissionGoalKind.DestroyStronghold, "Destroying all Spore Nests must advance M6 to Stage 2 (DestroyStronghold).");
+            var m6Ek = m6.GetKeep(FactionId.Enemy)!;
+            m6Ek.Hp = 0f;
+            StepSeconds(m6, 0.2f);
+            Assert(m6.Status == MatchStatus.Victory, "Destroying Enemy Keep in Stage 2 must win M6.");
 
             // Scripted event trigger (M7 +2 Griffins, X5 +2 Bile Bombers, X6 +1 Dragon)
             var m7 = SimulationWorld.CreateCampaignWorld(7);
@@ -3953,7 +3964,7 @@ namespace ForsakenLords.Tests
 
             var x8 = SimulationWorld.CreateCampaignWorld(16, SkirmishDifficulty.Forsaken, 0);
             x8.DisableEnemyAi = true;
-            Assert(x8.ActiveMissionGoalKind == MissionGoalKind.DestroyStronghold, "X8 must be DestroyStronghold.");
+            Assert(x8.ActiveMissionGoalKind == MissionGoalKind.BreakWards && x8.ActiveStageCount == 3, "X8 must start in Stage 1/3 BreakWards.");
             var eKeep = x8.GetKeep(FactionId.Enemy)!;
             eKeep.Hp = eKeep.MaxHp * 0.45f;
             x8.Events.Clear();
@@ -5011,7 +5022,7 @@ namespace ForsakenLords.Tests
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
                 && bqm.Contains("int maxBCols = Math.Clamp(")
-                && trailer.Contains("v1.73.0") && !trailer.Contains("v1.14.0")
+                && trailer.Contains("v1.76.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
@@ -16154,6 +16165,31 @@ namespace ForsakenLords.Tests
             Assert(restored!.RescuedGarrisonsCount == w.RescuedGarrisonsCount, "RescuedGarrisonsCount must round-trip.");
             Assert(restored.GetKeep(FactionId.Enemy)!.ShieldNodeGroupId == 1, "ShieldNodeGroupId must round-trip.");
             Assert(restored.HasAliveWardPylon(1), "IsWardPylon & WardGroupId must round-trip.");
+        }
+
+        private static void TestV176Wave81SixteenMissionOverhaul()
+        {
+            var seenPresets = new System.Collections.Generic.HashSet<MapPreset>();
+            int multiStageCount = 0;
+            string root = FindRepoRoot()!;
+            string voicesDir = System.IO.Path.Combine(root, "Assets", "Audio", "Voices");
+            for (int i = 0; i < CampaignCatalog.Missions.Length; i++)
+            {
+                var m = CampaignCatalog.Missions[i];
+                seenPresets.Add(m.Preset);
+                if (m.Stages.Length >= 2) multiStageCount++;
+                // Zero consecutive preset repeats within either arc!
+                if (i > 0 && CampaignCatalog.Missions[i - 1].CampaignArc == m.CampaignArc)
+                    Assert(m.Preset != CampaignCatalog.Missions[i - 1].Preset, $"Consecutive preset repeat between {CampaignCatalog.Missions[i - 1].Code} and {m.Code} ({m.Preset}).");
+                for (int bi = 0; bi < m.CutsceneBeats.Length; bi++)
+                {
+                    var b = m.CutsceneBeats[bi];
+                    if (!string.IsNullOrWhiteSpace(b.VoiceId) && !b.IsSubtitleOnly)
+                        Assert(System.IO.File.Exists(System.IO.Path.Combine(voicesDir, b.VoiceId + ".ogg")), $"Missing cutscene voice {b.VoiceId}.ogg in {m.Code}.");
+                }
+            }
+            Assert(seenPresets.Count == WorldMap.PresetCount, $"Expected all {WorldMap.PresetCount} presets showcased across 16 missions, got {seenPresets.Count}.");
+            Assert(multiStageCount >= 12, $"Expected >=12 multi-stage missions, got {multiStageCount}.");
         }
     }
 }

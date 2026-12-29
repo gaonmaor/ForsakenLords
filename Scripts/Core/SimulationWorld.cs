@@ -1744,14 +1744,12 @@ namespace ForsakenLords.Core
                         {
                             var sn = Buildings[bi];
                             if (!sn.IsAlive || sn.Faction != FactionId.Enemy || sn.Type != BuildingType.SporeNest) continue;
-                            sn.MaxHp = MathF.Round(sn.MaxHp * 2.05f);
+                            sn.MaxHp = MathF.Round(sn.MaxHp * 1.55f);
                             sn.Hp = sn.MaxHp;
                         }
                         var sc6 = SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(eKeep.TileOrigin.X - 4, eKeep.TileOrigin.Y + 3), true);
-                        if (sc6 != null) { sc6.TowerMode = TowerUpgradeMode.VenomAcid; sc6.MaxHp = MathF.Round(sc6.MaxHp * 1.35f); sc6.Hp = sc6.MaxHp; }
-                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Ravager, eKeep.Center + new Vec2(-102f, 36f));
+                        if (sc6 != null) { sc6.TowerMode = TowerUpgradeMode.VenomAcid; sc6.MaxHp = MathF.Round(sc6.MaxHp * 1.15f); sc6.Hp = sc6.MaxHp; }
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.AcidSpitter, eKeep.Center + new Vec2(-84f, -34f));
-                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.AcidSpitter, eKeep.Center + new Vec2(-118f, 64f));
                     }
                 }
             }
@@ -1915,6 +1913,8 @@ namespace ForsakenLords.Core
                 }
             }
             // Ensure mid/late campaign missions never launch already pop-capped (PopFree < 5) on second 1
+            if (MissionStages.Length > 0 && !string.IsNullOrEmpty(MissionStages[0].OnStartSpawnAction))
+                ExecuteStageSpawnAction(MissionStages[0].OnStartSpawnAction);
             RefreshPopulation();
             if (!spec.GentleStarterMission && pKeep != null)
             {
@@ -14528,16 +14528,98 @@ namespace ForsakenLords.Core
                     SpawnCampaignUnitSafe(FactionId.Ally, i == 0 ? UnitType.Templar : UnitType.Archer, pKeep.Center + new Vec2(100f + i * 28f, -65f));
                 Events.Add(new SimEvent(SimEventKind.ObjectiveUpdated, pKeep.Center, FactionId.Ally, 3f, "ALLIED REINFORCEMENTS ARRIVED!"));
             }
-            else if (action == "SPAWN_ROGUE_RAID" && eKeep != null)
+            else if (action is "SPAWN_ROGUE_RAID" or "SPAWN_ROGUE_VANGUARD" && eKeep != null)
             {
                 Vec2 mid = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
-                for (int i = 0; i < 3; i++)
+                int cnt = action == "SPAWN_ROGUE_VANGUARD" ? 4 : 3;
+                for (int i = 0; i < cnt; i++)
                 {
-                    var r = SpawnCampaignUnitSafe(FactionId.Rogue, i == 0 ? UnitType.Berserker : UnitType.Footman, mid + new Vec2(-40f + i * 36f, -90f));
-                    r.AttackMoveTarget = eKeep.Center;
+                    var r = SpawnCampaignUnitSafe(FactionId.Rogue, i == 0 ? UnitType.Berserker : UnitType.Footman, mid + new Vec2(-45f + i * 32f, -85f));
+                    r.AttackMoveTarget = (i % 2 == 0) ? eKeep.Center : pKeep.Center;
                     r.State = UnitState.Moving;
                 }
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Rogue, 3f, "ROGUE RAIDERS ENTERED THE FRAY!"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Rogue, cnt, "ROGUE RAIDERS ENTERED THE FRAY!"));
+            }
+            else if (action is "SPAWN_WARD_PYLONS_2" or "SPAWN_WARD_PYLONS_3" && eKeep != null)
+            {
+                eKeep.ShieldNodeGroupId = 1;
+                int want = action == "SPAWN_WARD_PYLONS_3" ? 3 : 2;
+                BuildingType pType = Enemy.Race == RaceId.XenoHive ? BuildingType.SpineCrawler : BuildingType.Watchtower;
+                int[][] offs = { new[] { -6, 3 }, new[] { -3, 6 }, new[] { -6, -3 }, new[] { -9, 2 }, new[] { 2, 7 } };
+                int placed = 0;
+                for (int i = 0; i < offs.Length && placed < want; i++)
+                {
+                    Int2 cand = new(Math.Clamp(eKeep.TileOrigin.X + offs[i][0], 3, Map.Width - 5), Math.Clamp(eKeep.TileOrigin.Y + offs[i][1], 3, Map.Height - 5));
+                    var b = SpawnCampaignBuildingSafe(FactionId.Enemy, pType, cand, true);
+                    if (b == null) continue;
+                    b.IsWardPylon = true;
+                    b.WardGroupId = 1;
+                    b.IsObjectiveNode = true;
+                    b.MaxHp = MathF.Round(b.MaxHp * (Difficulty == SkirmishDifficulty.Squire ? 0.72f : (Difficulty == SkirmishDifficulty.Forsaken ? 1.45f : 0.95f)));
+                    b.Hp = b.MaxHp;
+                    placed++;
+                }
+                if (placed == 0) eKeep.ShieldNodeGroupId = 0;
+                else Events.Add(new SimEvent(SimEventKind.ObjectiveUpdated, eKeep.Center, FactionId.Enemy, placed, $"WARD SHIELD ACTIVE — SHATTER {placed} PYLONS!"));
+            }
+            else if (action == "SPAWN_RESCUE_GARRISON_1" && eKeep != null)
+            {
+                Vec2 rPos = SnapWalkableWorldPos(new Vec2(
+                    pKeep.Center.X + (eKeep.Center.X - pKeep.Center.X) * 0.34f,
+                    pKeep.Center.Y + (eKeep.Center.Y - pKeep.Center.Y) * 0.34f), 8);
+                int alliedCount = Difficulty == SkirmishDifficulty.Squire ? 3 : 2;
+                for (int i = 0; i < alliedCount; i++)
+                {
+                    var cu = SpawnCampaignUnitSafe(FactionId.Ally, i == 0 ? UnitType.Footman : UnitType.Archer, rPos + new Vec2(-22f + i * 24f, 0f));
+                    cu.IsRescuable = true;
+                    cu.RescueGroupId = 1;
+                    cu.ManualGuardPos = cu.Position;
+                    cu.HoldManualPosition = true;
+                }
+                UnitType gt = Enemy.Race == RaceId.XenoHive ? UnitType.Scytheling : UnitType.Footman;
+                for (int g = 0; g < 2; g++)
+                {
+                    var gu = SpawnCampaignUnitSafe(FactionId.Enemy, gt, rPos + new Vec2(75f + g * 24f, -35f + g * 24f));
+                    gu.ManualGuardPos = gu.Position;
+                    gu.HoldManualPosition = true;
+                }
+                Events.Add(new SimEvent(SimEventKind.ObjectiveUpdated, rPos, FactionId.Ally, 1f, "RESCUE ALLIED GARRISON!"));
+            }
+            else if (action is "SPAWN_BOSS_VEXARA" or "SPAWN_BOSS_KRAXTHUL" or "SPAWN_BOSS_BRAM" or "SPAWN_BOSS_ALDRIC" && eKeep != null)
+            {
+                // Flag existing matching enemy hero or spawn fresh objective boss!
+                UnitEntity? boss = null;
+                for (int i = 0; i < Units.Count; i++)
+                    if (Units[i].IsAlive && Units[i].Faction == FactionId.Enemy && Units[i].IsHero) { boss = Units[i]; break; }
+                if (boss == null)
+                {
+                    UnitType bt = action switch
+                    {
+                        "SPAWN_BOSS_VEXARA" => UnitType.Ravager,
+                        "SPAWN_BOSS_KRAXTHUL" => UnitType.Cerebrate,
+                        "SPAWN_BOSS_BRAM" => UnitType.KnightRider,
+                        _ => UnitType.Templar
+                    };
+                    string bName = action switch
+                    {
+                        "SPAWN_BOSS_VEXARA" => "Vex'ara",
+                        "SPAWN_BOSS_KRAXTHUL" => "Elder Krax'thul",
+                        "SPAWN_BOSS_BRAM" => "Marshal Bram",
+                        _ => "Lord Aldric"
+                    };
+                    CampaignHeroId hid = action switch
+                    {
+                        "SPAWN_BOSS_VEXARA" => CampaignHeroId.Vexara,
+                        "SPAWN_BOSS_KRAXTHUL" => CampaignHeroId.Kraxthul,
+                        "SPAWN_BOSS_BRAM" => CampaignHeroId.Bram,
+                        _ => CampaignHeroId.Aldric
+                    };
+                    boss = SpawnCampaignUnitSafe(FactionId.Enemy, bt, eKeep.Center + new Vec2(-95f, 80f));
+                    float hpMult = Difficulty == SkirmishDifficulty.Squire ? 1.15f : 1.45f;
+                    PromoteScriptedBoss(boss, hid, bName, 4, hpMult, 1.15f, 1.5f);
+                }
+                boss.IsBossObjective = true;
+                Events.Add(new SimEvent(SimEventKind.ObjectiveUpdated, boss.Position, FactionId.Enemy, 1f, $"ELIMINATE {boss.Name.ToUpperInvariant()}!"));
             }
             else if (action == "M6_GRIFFINS")
             {

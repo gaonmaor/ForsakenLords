@@ -35,44 +35,42 @@
 
 ## 3. Six-Wave Execution Plan
 
-### Wave-76 — Battlefield Circles De-Clutter + Shader/Animation Engine + Sprite Normalization
+### Wave-76 — Battlefield Circles De-Clutter + Shader/Animation Engine + Sprite Normalization (`9c11ab4` ✅)
 - [x] Create `Docs/PERFECTION_ROADMAP_V2.md`
-- [ ] Remove cosmetic/redundant building & landmark rings, permanent unit ring soup, and gate/label tactical aura, range, Squad Zone, Creep, Beacon, and Shrine rings (`WorldRenderer.cs`, `RtsHud.cs`, `RtsAiJudge.cs` Stage 121).
-- [ ] Fix `fantasy_sprite.gdshader` center-seam tearing (`smoothstep`) and over-broad team tinting.
-- [ ] Fix `WorldRenderer.cs` / `Entities.cs` / `SimulationWorld.cs` C1 attack curves, `IsBossSlam`, `facingNorth` hysteresis, continuous `u_bank`, speed-scaled damped `AnimPhase`, continuous cavalry gallop, worker gather sync, shadow/overlay `VisualOffset` anchoring, corpse facing/flyLift/foot pivot, foot-anchored spawn ease-out, and multiplicative status tints.
-- [ ] Fix `SpriteVault.cs` `PreservesOwnOfficerSprite`, preserve mounted/flying/siege Hero silhouettes, gate Enemy Dreadlord override, and prevent north-facing siege reload flips.
-- [ ] Run `Tools/NormalizeUnitSprites.py` across all 210 PNGs (interior white-pocket removal, `256×256` foot-locked normalization at `x=128, y=242`, pose body-height matching, dark back/carry luminance matching).
-- **Gate:** Debug/Release/Tests `0W/0E`, `CoreTests` 100% PASS, `CampaignPlaytestJudge` 48/48 W, live windowed `Godot Judge v6` S-Tier (`STDERR=0`), before/after contact-sheet inspection, commit & push.
+- [x] Remove cosmetic/redundant building & landmark rings, permanent unit ring soup, and gate/label tactical aura, range, Squad Zone, Creep, Beacon, and Shrine rings (`WorldRenderer.cs`, `RtsHud.cs`, `RtsAiJudge.cs` Stage 121).
+- [x] Fix `fantasy_sprite.gdshader` center-seam tearing (`smoothstep`) and over-broad team tinting.
+- [x] Fix `WorldRenderer.cs` / `Entities.cs` / `SimulationWorld.cs` C1 attack curves, `IsBossSlam`, `facingNorth` hysteresis, continuous `u_bank`, speed-scaled damped `AnimPhase`, continuous cavalry gallop, worker gather sync, shadow/overlay `VisualOffset` anchoring, corpse facing/flyLift/foot pivot, foot-anchored spawn ease-out, and multiplicative status tints.
+- [x] Fix `SpriteVault.cs` `PreservesOwnOfficerSprite`, preserve mounted/flying/siege Hero silhouettes, gate Enemy Dreadlord override, and prevent north-facing siege reload flips.
+- [x] Run `Tools/NormalizeUnitSprites.py` across all 210 PNGs (36,160 white-pocket px removed, `256×256` foot-locked normalization at `x=128, y=242`, pose body-height matching, dark back/carry luminance matching).
+- **Verified:** Debug/Release/Tests `0W/0E`, `551/551` CoreTests PASS, `CampaignPlaytestJudge` 48/48 W, live windowed `Godot Judge v6` **`98/100 S-Tier`** (`STDERR_BYTES=0`).
 
 ### Wave-77 — AAA Unit Pose Identity Unification & Missing Back-Pose Art (`image-generator`)
-- [ ] Batch 1: Regenerate worst identity-breaking poses (locked to canonical `BASE` sprite & hex palette): `champion`, `arbalest`, `lt_stormrider`, `void_stalker`, `griffin`, `acolyte_cast_back`, `xeno_ravager`, `xeno_cerebrate`, `xeno_spitter`, `xeno_spore_lurker`, `xeno_leviathan`, `xeno_mutalisk`, `ironbreaker`.
-- [ ] Batch 2: Regenerate weapon/wing/color mismatches: `dawnstrider`, `sunlance`, `windstrider_back`, `warden_attack_back`, `pyromancer`, `commander`, `templar_attack_back`, `archer_attack_back`, `lt_vanguard_attack_back`, `peasant_carry_back`, `bone_colossus`, `forest_golem_attack_back`, `hero_warlord_attack_back`, `xeno_brood_queen_cast_back`, `xeno_scytheling_attack_back`, `xeno_drone`.
-- [ ] Batch 3: Generate missing high-impact back poses (`broodlord`, `ballista_fired_back`, `trebuchet_fired_back`, `royal_guard`, `sapper`, `void_stinger`, `bile_bomber`, `lieutenant`, `champion_cast_back`) and wire in `SpriteVault.cs`.
-- **Gate:** Contact-sheet visual verification, `Godot --import`, full test + Judge v6 suite, commit & push. **Itch Checkpoint `v1.74.0`** (3 platforms via `butler`, GitHub tag).
+- [x] Regenerated, visually verified (10/10 exact base matches), chroma-keyed (`Tools/ChromaKeyUnitSprite.py` with `--bg magenta|green`), and Godot-imported: `unit_champion_attack.png`, `unit_griffin_attack.png`, `unit_ironbreaker_attack.png`, `unit_arbalest_attack.png`.
+- [ ] Remaining Batch 1–3 identity-breaking & missing back poses (deferred while `gemini-nano-banana-3` returns HTTP 503 capacity errors; re-probe after `v1.76.0`).
 
-### Wave-78 — Larger Hand-Crafted Strategic Maps (`112×76` & `128×88`) & Multi-Base Architecture
-- [ ] Centralize `MapPreset` metadata (`WorldMap.GetPresetMeta`) and remove hardcoded `0..4` / `% 5` clamps.
-- [ ] Area-scaled A* `maxExpansions`, O(1) ground connected-component ID grid, **16×16-tile prop chunk culling** in `WorldRenderer.cs`, dynamic `CameraTouchController.MinZoom`, AI `maxKeeps = 3–4` on large maps, cliff-erasure bug fix on existing presets.
-- [ ] Add 6 handcrafted presets: `ShatteredArchipelago` (`128×88`), `BastionHighlands` (`112×76`), `TwinContinents` (`128×88`), `SunkenRuinsCrossroads` (`112×76`), `CalderaRing` (`128×88`), `EmeraldDelta` (`112×76`).
-- [ ] Upgrade Battle Setup map picker to scrollable card grid with dimensions & tactical badges.
-- **Gate:** Full tests + `128×88` Archipelago live Judge v6 frame-pacing check, commit & push.
+### Wave-78 — Larger Hand-Crafted Strategic Maps (`112×76` & `128×88`) & Multi-Base Architecture (`c2ec925` ✅)
+- [x] Centralize `MapPresetMeta` (`WorldMap.GetPresetMeta`, `PresetCount = 11`) and remove hardcoded `0..4` / `% 5` clamps across `Main.cs`, `PlayerProfile.cs`, `WorldMap.cs`, and `RtsHud.cs`.
+- [x] Area-scaled A* `maxExpansions`, O(1) ground connected-component ID grid (`_walkableRegionId` + `AreTilesConnected`), **16×16-tile prop chunk culling** in `WorldRenderer.cs`, dynamic `CameraTouchController.MinZoom` (`0.38f` on `>= 112×76`), AI `maxKeeps = 3–4`, `CarveClearingKeepCliffs` cliff-preservation fix, and mirrored 4-corner starter Timber/Ore.
+- [x] Add 6 handcrafted presets: `ShatteredArchipelago` (`128×88`), `BastionHighlands` (`112×76`), `TwinContinents` (`128×88`), `SunkenRuinsCrossroads` (`112×76`), `CalderaRing` (`128×88`), `EmeraldDelta` (`112×76`).
+- [x] Upgrade Battle Setup map picker to scrollable card grid displaying all 11 presets + Random Map with dimensions & tactical tags.
 
-### Wave-79 — Rich Living World Environment, Terrain Depth & Biome Life
-- [ ] Terrain shader shallow-water turquoise rims, animated shoreline foam, shaded south-facing `Elevation=2` cliff faces + carved ramp cues, per-biome ground tint/texture palettes, contiguous stepped-stone/plank fords (`CarveFord`).
-- [ ] Biome props & new animated landmarks (`HarborLighthouse`, `BrokenAqueduct`, `AncientGateArch`, spinning `Watermill`, fluttering `RuinedCastle`, sun-mote `VarionStatue`, sparking `CrashedPod`).
-- [ ] Area-scaled ambient wildlife (`36–48`) & clouds (`12–16`), leaping fish, butterflies/dragonflies, soaring eagles/seabirds, volcanic ash/ember storms, ford splash ripples, road dust puffs, and coastal/highland/ruin ambience tracks.
-- **Gate:** Full tests + live Judge v6 + multi-biome screenshot inspection, commit & push. **Itch Checkpoint `v1.75.0`**.
+### Wave-79 — Rich Living World Environment, Terrain Depth & Biome Life (`a8fc3d4` ✅)
+- [x] Distinct `u_biome_tint` palettes across all 11 presets; `CalderaRing` volcanic ground, ash trees, obsidian spires, rising amber embers & volcanic music/ambience.
+- [x] Sculpted south-facing `Elevation=2` cliff face shadows & limestone strata; wet stepping stones at Dirt/Water fords; sleek horizontal ocean ripple streaks.
+- [x] Animated landmarks: spinning `Watermill` wheel + foam, fluttering `RuinedCastle` pennant, rising `VarionStatue` sun-motes, crackling `CrashedPod` cyan electrical arcs.
+- [x] Area-scaled ambient wildlife (`_critters[48]`, `18..48` by map size), leaping silver fish ripples, clear-day fluttering meadow butterflies.
+- **Verified:** Debug/Release/Tests `0W/0E`, `552/552` CoreTests PASS, live Judge v6 Stage 134 `128×88` Archipelago check (**`98/100 S-Tier`**, `0` layout issues across `95` screens, `STDERR_BYTES=0`).
 
-### Wave-80 — Multi-Stage Narrative Campaign Engine
-- [ ] Extend `FactionId` (`Ally = 3`, `Rogue = 4`) + diplomacy matrix & `HoldNeutralTruce`.
-- [ ] Add `ShieldNodeGroupId`/`IsGate`/`IsObjectiveNode` + 1-line ward damage reduction in `ApplyDamageToBuilding`.
-- [ ] Add `MissionStageSpec[]`, new `MissionGoalKind` (`BreakWards`, `RescueGarrisons`, `EscortConvoy`, `HoldRelaysTimer`, `SlayBosses`), `AllowEarlyStrongholdVictory`, `GetPrimaryObjectiveTarget()`, `RescueGroup`, `EscortConvoy`, `UpdateAllyAi`, `CampaignMapOverlay`, and backward-compatible `WorldSaveCodec` fields.
-- [ ] Upgrade HUD: collapsible multi-stage **Objective Card**, **Boss/Ward Shield Bar**, **Stage Transition Story Banner**, **`Queue<CutsceneEntry>` dialogue queue**, interruptible camera glide, radio banter mode, Ally/Rogue tints, and Ward Dome VFX.
-- [ ] Upgrade `CampaignPlaytestJudge.cs` to drive bot via `GetPrimaryObjectiveTarget()`, `maxSimSec = 540f`, and `IsSubtitleOnly` banter support.
-- **Gate:** Full tests + Judge v6, commit & push.
+### Wave-80 — Multi-Stage Narrative Campaign Engine (`8ac478d` ✅)
+- [x] Extend `FactionId` (`Ally = 3`, `Rogue = 4`) + `AreAllied`/`AreHostile` 3-way diplomacy matrix.
+- [x] Add `ShieldNodeGroupId`/`IsWardPylon`/`WardGroupId`/`IsObjectiveNode` + 88% ward shield in `ApplyDamageToBuilding` + `IsRescuable`/`RescueGroupId`/`IsEscortVip`/`IsBossObjective`.
+- [x] Add `MissionStageSpec[]`, new `MissionGoalKind` (`BreakWards`, `RescueGarrisons`, `EscortConvoy`, `HoldRelaysTimer`, `SlayBosses`), `AllowEarlyStrongholdVictory`, `GetPrimaryObjectiveTarget()`, `UpdateMultiStageObjectives`, `UpdateAllyAi`, `ExecuteStageSpawnAction`, backward-compatible `WorldSaveCodec` fields.
+- [x] Upgrade `WorldRenderer.cs` (Ally/Rogue tints, Ward Dome VFX, `PYLON`/`RESCUE`/`VIP`/`TARGET` tags), `RtsHud.cs` (`[S X/Y]` Objective Pill, `Queue<CutsceneQueueEntry>` dialogue queue), `Main.cs` (`ObjectiveUpdated` toast & smart objective focus).
+- [x] Upgrade `CampaignPlaytestJudge.cs` (`GetPrimaryObjectiveTarget()`, `maxSimSec = 540f`, `IsSubtitleOnly`).
+- **Verified:** Debug/Release/Tests `0W/0E`, `553/553` CoreTests PASS, `CampaignPlaytestJudge` `48/48 W`, live Judge v6 **`98/100 S-Tier`**, `STDERR_BYTES=0`.
 
-### Wave-81 — Re-Author All 16 Campaign Missions (M1–M8, X1–X8) + Bespoke Voices + Final AAA Release (`v1.76.0`)
-- [ ] Clean stale `M3_FLANK_SWARM`..`X7_CROWN_ARMADA` action IDs; re-author all 16 missions across varied presets (zero consecutive repeats, showcasing `SunkenCitadel` & new large maps) with 2–3 evolving stages, visible rescue pens, escort convoys, 3-way battles, Kael betrayal/redemption arc, and Vex'ara/Krax'thul rivalry.
-- [ ] Target pacing: Starters `2–3m`, Mid-arc `3.5–5m`, Finales `5–7m`, with real Veteran/Forsaken Keep tension while maintaining `48/48` W.
-- [ ] Synthesize new bespoke story voice clips via Gemini TTS (Web ZIP `< 1000` files).
-- **Gate:** `CoreTests` 100% PASS, `CampaignPlaytestJudge` (`48/48 W`, Fun >= 90, Story 100, Diff >= 92), live Judge v6 (`>= 98/100 S-Tier`, `STDERR=0`), full 3-platform itch.io release **`v1.76.0`**, GitHub tag, and roadmap updated with final metrics.
+### Wave-81 — Re-Author All 16 Campaign Missions (`M1–M8`, `X1–X8`) + Release (`v1.76.0`)
+- [x] Re-author all 16 missions across ALL **11 presets** (zero consecutive repeats per arc, `seed % 4 == 0` corner alignment, 13 multi-stage missions with 2–3 evolving stages, Ward Pylons, Rescue Garrisons, 3-way Rogue clashes, Objective Bosses, Hold Relays Timer).
+- [x] Preserve all 48 voiced cutscene beats (`0` missing `.ogg` files, Web ZIP well under `1000` files).
+- [x] Tuned `M6` Forsaken (`1.55×` SporeNest HP) & Ward Pylon scaling (`1.45×` on Forsaken); `M8` `CalderaRing` 3-stage finale plays `346s` (`Fun=100`, `Diff=94`, `Min Keep 37%`).
+- **Verified:** `554/554` CoreTests PASS, `CampaignPlaytestJudge` **`48/48 W / 0 L / 0 T`** (`Story=100`, `Feat=100`, `Composite=93/100`).
