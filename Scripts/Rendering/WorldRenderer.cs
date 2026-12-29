@@ -7596,13 +7596,29 @@ namespace ForsakenLords.Rendering
                         float arcSlope = MathF.Cos(frac * MathF.PI) * MathF.PI * peak / totalDist;
                         Vector2 tang = new Vector2(d.X, d.Y - arcSlope).Normalized();
                         Vector2 airPos = pos + new Vector2(0, -arcH);
+                        float tumble = animTime * 9.5f + p.Id;
                         VisualCraft.DrawDropShadow(ci, groundPos + new Vector2(0, 6f), 14f, 6.5f, 0.42f);
-                        ci.DrawCircle(airPos - tang * 26f, 5.5f, new Color(0.26f, 0.20f, 0.16f, 0.26f));
-                        ci.DrawCircle(airPos - tang * 15f, 8.2f, new Color(0.22f, 0.16f, 0.14f, 0.44f));
-                        VisualCraft.DrawSoftGlow(ci, airPos, 28f, new Color(1f, 0.46f, 0.10f, 0.72f));
-                        ci.DrawCircle(airPos, 9.2f, new Color(0.30f, 0.24f, 0.20f));
-                        ci.DrawCircle(airPos + new Vector2(-2.2f, -2.2f), 5.6f, new Color(1f, 0.62f, 0.18f, 0.92f));
-                        ci.DrawCircle(airPos + new Vector2(-2.4f, -2.4f), 2.8f, new Color(1f, 0.95f, 0.68f));
+                        // Trailing soot puffs & drifting magma embers
+                        for (int em = 1; em <= 3; em++)
+                        {
+                            float ef = em * 0.33f;
+                            Vector2 ep = airPos - tang * (em * 12f + 4f) + new Vector2(MathF.Sin(tumble + em * 2.1f) * 3.5f, -em * 1.4f);
+                            ci.DrawCircle(ep, 7.6f - em * 1.1f, new Color(0.22f, 0.16f, 0.14f, 0.38f * (1f - ef * 0.35f)));
+                            ci.DrawCircle(ep + new Vector2(1.5f, -1f), 2.1f, new Color(1f, 0.72f, 0.22f, 0.78f * (1f - ef * 0.4f)));
+                        }
+                        VisualCraft.DrawSoftGlow(ci, airPos, 30f, new Color(1f, 0.44f, 0.08f, 0.74f));
+                        ci.DrawCircle(airPos, 9.2f, new Color(0.28f, 0.22f, 0.18f));
+                        // Orbiting dark-basalt crag nubs to convey heavy tumbling rock mass
+                        for (int kn = 0; kn < 3; kn++)
+                        {
+                            float ka = tumble + kn * (MathF.Tau / 3f);
+                            ci.DrawCircle(airPos + new Vector2(MathF.Cos(ka), MathF.Sin(ka)) * 5.8f, 4.2f, new Color(0.24f, 0.19f, 0.16f));
+                        }
+                        // Glowing molten lava fissure cross-crack
+                        Vector2 crack = new Vector2(MathF.Cos(tumble * 0.8f), MathF.Sin(tumble * 0.8f)) * 6.4f;
+                        ci.DrawLine(airPos - crack, airPos + crack, new Color(1f, 0.64f, 0.18f, 0.94f), 2.8f);
+                        ci.DrawLine(airPos + new Vector2(-crack.Y, crack.X) * 0.75f, airPos - new Vector2(-crack.Y, crack.X) * 0.75f, new Color(1f, 0.88f, 0.42f, 0.86f), 1.8f);
+                        ci.DrawCircle(airPos, 3.0f, new Color(1f, 0.96f, 0.72f));
                         break;
                     }
                 case ProjectileKind.ChainLightning:
@@ -7626,9 +7642,17 @@ namespace ForsakenLords.Rendering
                         float peak = totalDist > 120f ? MathF.Min(42f, totalDist * 0.14f) : 0f;
                         float arcH = MathF.Sin(frac * MathF.PI) * peak;
                         Vector2 airPos = pos + new Vector2(0, -arcH);
+                        Vector2 perp = new(-d.Y, d.X);
                         if (peak > 4f) VisualCraft.DrawDropShadow(ci, groundPos + new Vector2(0, 5f), 7f, 3.5f, 0.34f);
                         float ps = 0.88f + 0.16f * MathF.Sin(animTime * 16f + p.Id);
                         ci.DrawLine(airPos - d * 20f, airPos, new Color(0.32f, 0.90f, 0.20f, 0.48f), 6.2f);
+                        // Bubbling trailing acid droplets oscillating along the wake
+                        for (int ad = 1; ad <= 2; ad++)
+                        {
+                            float wOff = MathF.Sin(animTime * 19f + p.Id + ad * 2.4f) * (3.8f + ad);
+                            Vector2 dp = airPos - d * (ad * 10f + 5f) + perp * wOff;
+                            ci.DrawCircle(dp, 3.0f - ad * 0.7f, new Color(0.42f, 0.98f, 0.24f, 0.78f - ad * 0.18f));
+                        }
                         VisualCraft.DrawSoftGlow(ci, airPos, 22f * ps, new Color(0.38f, 0.96f, 0.24f, 0.78f));
                         ci.DrawCircle(airPos, 6.0f * ps, new Color(0.46f, 1f, 0.28f));
                         ci.DrawCircle(airPos + new Vector2(-1.6f, -1.6f), 2.8f * ps, new Color(0.86f, 1f, 0.68f));
@@ -7637,11 +7661,12 @@ namespace ForsakenLords.Rendering
                 case ProjectileKind.BioGlaive:
                     {
                         float spin = animTime * 16f + p.Id;
-                        Vector2 arm = new Vector2(MathF.Cos(spin), MathF.Sin(spin)) * 10.5f;
-                        ci.DrawLine(pos - d * 24f, pos, new Color(0.56f, 0.96f, 0.34f, 0.44f), 4.6f);
-                        VisualCraft.DrawSoftGlow(ci, pos, 20f, new Color(0.68f, 0.28f, 0.96f, 0.72f));
-                        ci.DrawLine(pos - arm, pos + arm, new Color(0.46f, 1f, 0.34f, 0.95f), 3.6f);
-                        ci.DrawLine(pos + new Vector2(-arm.Y, arm.X) * 0.7f, pos - new Vector2(-arm.Y, arm.X) * 0.7f, new Color(0.84f, 0.34f, 1f, 0.90f), 2.6f);
+                        ci.DrawLine(pos - d * 26f, pos, new Color(0.46f, 0.98f, 0.32f, 0.44f), 5.2f);
+                        VisualCraft.DrawSoftGlow(ci, pos, 22f, new Color(0.68f, 0.28f, 0.96f, 0.74f));
+                        // Twin opposing spinning curved crescent bio-blades
+                        ci.DrawArc(pos, 10.5f, spin, spin + 2.1f, 8, new Color(0.46f, 1f, 0.34f, 0.96f), 3.2f);
+                        ci.DrawArc(pos, 10.5f, spin + MathF.PI, spin + MathF.PI + 2.1f, 8, new Color(0.84f, 0.34f, 1f, 0.92f), 2.8f);
+                        ci.DrawArc(pos, 7.2f, spin + 0.4f, spin + 2.2f, 6, new Color(0.86f, 1f, 0.72f, 0.85f), 1.8f);
                         ci.DrawCircle(pos, 3.2f, Colors.White);
                         break;
                     }
@@ -7654,6 +7679,13 @@ namespace ForsakenLords.Rendering
                         float arcH = MathF.Sin(frac * MathF.PI) * peak;
                         Vector2 airPos = pos + new Vector2(0, -arcH);
                         VisualCraft.DrawDropShadow(ci, groundPos + new Vector2(0, 5f), 8f, 3.8f, 0.36f);
+                        // Expanding billowy gunpowder smoke puffs behind fiery wake
+                        for (int sm = 1; sm <= 3; sm++)
+                        {
+                            float sf = sm * 0.33f;
+                            Vector2 sp = airPos - d * (12f + sm * 10f) + new Vector2(0f, -sm * 1.6f);
+                            ci.DrawCircle(sp, 5.2f + sm * 2.2f, new Color(0.32f, 0.30f, 0.28f, 0.34f * (1f - sf * 0.45f)));
+                        }
                         ci.DrawLine(airPos - d * 20f, airPos, new Color(1f, 0.58f, 0.16f, 0.58f), 5.6f);
                         VisualCraft.DrawSoftGlow(ci, airPos, 20f, new Color(1f, 0.48f, 0.10f, 0.65f));
                         ci.DrawCircle(airPos, 6.4f, new Color(0.18f, 0.18f, 0.22f));

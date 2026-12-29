@@ -591,6 +591,7 @@ namespace ForsakenLords.Tests
             Run("v1.78.0 Wave-88: Organic sculpted highland plateaus (no wireframe stair-steps)", TestV178Wave88OrganicHighlandPlateaus);
             Run("v1.78.0 Wave-89: Biome-unique clear-day atmosphere across all 11 maps", TestV178Wave89BiomeClearDayAtmosphere);
             Run("v1.79.0 Wave-90: 100% multi-stage campaign radio banter & lore map-name parity", TestV179Wave90CompleteMultiStageBanterAndLoreParity);
+            Run("v1.79.0 Wave-91: AAA projectile VFX (tumbling magma boulder, crescent BioGlaive, cannon smoke)", TestV179Wave91ProjectileVfxPolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9564,7 +9565,8 @@ namespace ForsakenLords.Tests
                 && wr.Contains("if (_world.Map.GetFog(ltTile.X, ltTile.Y) == FogState.Visible)")
                 && wr.Contains("bool hostileCreep = cn.Faction != LocalFaction;")
                 && wr.Contains("Vector2 tang = new Vector2(d.X, d.Y - arcSlope).Normalized();")
-                && wr.Contains("ci.DrawLine(pos - d * 24f, pos, new Color(0.56f, 0.96f, 0.34f, 0.44f), 4.6f);")
+                && (wr.Contains("ci.DrawLine(pos - d * 24f, pos, new Color(0.56f, 0.96f, 0.34f, 0.44f), 4.6f);")
+                    || wr.Contains("ci.DrawLine(pos - d * 26f, pos, new Color(0.46f, 0.98f, 0.32f, 0.44f), 5.2f);"))
                 && main.Contains("Melee units cannot hit flying targets")
                 && cam.Contains("else if (!_mouseLeftDragged)"),
                 "WorldRenderer, Main & CameraTouchController must carry v1.56.0 M4 VFX, readability & ergonomics.");
@@ -16369,6 +16371,17 @@ namespace ForsakenLords.Tests
                 "M6 prologue must reference Shattered Archipelago.");
             Assert(x3.Objective.Contains("Ward", StringComparison.OrdinalIgnoreCase),
                 "X3 objective must reflect its multi-stage Sanctum Ward assault.");
+        }
+
+        private static void TestV179Wave91ProjectileVfxPolish()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float tumble = animTime * 9.5f + p.Id;", StringComparison.Ordinal)
+                && wr.Contains("spin + MathF.PI + 2.1f", StringComparison.Ordinal)
+                && wr.Contains("for (int sm = 1; sm <= 3; sm++)", StringComparison.Ordinal)
+                && wr.Contains("for (int ad = 1; ad <= 2; ad++)", StringComparison.Ordinal),
+                "WorldRenderer must render tumbling magma boulder, twin crescent BioGlaive, cannon gunpowder smoke, and acid droplets.");
         }
     }
 }
