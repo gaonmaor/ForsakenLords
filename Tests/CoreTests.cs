@@ -585,6 +585,7 @@ namespace ForsakenLords.Tests
             Run("v1.77.0 Wave-77/82: Stone causeways, Boss/Ward HUD bar, mid-stage radio banter & regenerated Champion back sprite", TestV177Wave77And82SpritesCausewaysBossBarAndBanter);
             Run("v1.78.0 Wave-83: Zero-morph back-pose guards, clean beaches, weathered causeways & M7 sky patrol", TestV178Wave83IdentityGuardsCausewayWeatheringAndM7SkyPatrol);
             Run("v1.78.0 Wave-84: Ward Dome tethers, beach plank fix, Griffin guard & campaign encounter density", TestV178Wave84WardTethersBeachesGriffinGuardAndEncounters);
+            Run("v1.78.0 Wave-85: Comprehensive zero-morph roster audit (13 off-model sprites guarded)", TestV178Wave85ZeroMorphRosterAudit);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16252,6 +16253,37 @@ namespace ForsakenLords.Tests
             var m1 = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Lord);
             Assert(m1.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Footman) >= 5,
                 "M1 Veteran must include the mid-path vanguard raider along the Waystone trail.");
+        }
+
+        private static void TestV178Wave85ZeroMorphRosterAudit()
+        {
+            string root = FindRepoRoot()!;
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            int idx = sv.IndexOf("public static Texture2D? ForUnit(", StringComparison.Ordinal);
+            Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
+            int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
+            string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
+            string[] banned =
+            {
+                "UnitAcolyteCastBack",
+                "UnitLtStormriderAttackBack",
+                "UnitNeutralVoidStalkerAttackBack",
+                "UnitGryphonFlyDownBack",
+                "UnitXenoRavagerAttackBack",
+                "UnitXenoSpitterAttackBack",
+                "UnitXenoMutaliskAttackBack",
+                "UnitXenoMutaliskDownBack",
+                "UnitXenoMutaliskBack",
+                "UnitXenoSporeLurkerAttackBack",
+                "UnitXenoCerebrateCastBack",
+                "UnitXenoBroodQueenCastBack",
+                "UnitXenoLeviathanAttackBack"
+            };
+            for (int i = 0; i < banned.Length; i++)
+            {
+                Assert(!body.Contains(banned[i], StringComparison.Ordinal),
+                    $"SpriteVault ForUnit/GetUnitTexture must not route through off-model sprite '{banned[i]}'.");
+            }
         }
     }
 }

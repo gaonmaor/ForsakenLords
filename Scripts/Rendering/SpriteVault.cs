@@ -1229,7 +1229,7 @@ namespace ForsakenLords.Rendering
                     UnitType.Dragon => (u.CastAnimTimer > 0.04f || inActionPose) ? ((facingNorth && UnitDragonBreathBack != null) ? UnitDragonBreathBack : (UnitDragonBreath ?? UnitDragon))
                         : (facingNorth ? ((inWindupPose && UnitDragonFlyDownBack != null) ? UnitDragonFlyDownBack : (UnitDragonBack ?? UnitDragon)) : (inWindupPose ? (UnitDragonFlyDown ?? UnitDragon) : UnitDragon)),
                     UnitType.GryphonRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? (UnitGryphonAttack ?? UnitGryphonRider)
-                        : (facingNorth ? ((inWindupPose && UnitGryphonFlyDownBack != null) ? UnitGryphonFlyDownBack : (UnitGryphonBack ?? UnitGryphonRider)) : (inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider)),
+                        : (facingNorth ? (UnitGryphonBack ?? UnitGryphonRider) : (inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider)),
                     UnitType.KnightRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitSunlanceAttackBack != null) ? UnitSunlanceAttackBack : (UnitSunlanceAttack ?? UnitKnightRider)) : (facingNorth ? (UnitSunlanceBack ?? UnitKnightRider) : UnitKnightRider),
                     UnitType.PaladinRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitDawnstriderAttackBack != null) ? UnitDawnstriderAttackBack : (UnitDawnstriderAttack ?? UnitPaladinRider)) : (facingNorth ? (UnitDawnstriderBack ?? UnitPaladinRider) : UnitPaladinRider),
                     UnitType.HorseArcher => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitWindstriderAttackBack != null) ? UnitWindstriderAttackBack : (UnitWindstriderAttack ?? UnitHorseArcher)) : (facingNorth ? (UnitWindstriderBack ?? UnitHorseArcher) : UnitHorseArcher),
@@ -1260,7 +1260,7 @@ namespace ForsakenLords.Rendering
             {
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralVoidStalkerPhase ?? UnitNeutralVoidStalker;
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
-                    return (facingNorth && UnitNeutralVoidStalkerAttackBack != null) ? UnitNeutralVoidStalkerAttackBack : (UnitNeutralVoidStalkerAttack ?? UnitNeutralVoidStalker);
+                    return UnitNeutralVoidStalkerAttack ?? UnitNeutralVoidStalker;
                 if (facingNorth && UnitNeutralVoidStalkerBack != null) return UnitNeutralVoidStalkerBack;
                 return UnitNeutralVoidStalker;
             }
@@ -1352,15 +1352,15 @@ namespace ForsakenLords.Rendering
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
                     return UnitGryphonAttack ?? UnitGryphonRider;
                 if (facingNorth)
-                    return (inWindupPose && UnitGryphonFlyDownBack != null) ? UnitGryphonFlyDownBack : (UnitGryphonBack ?? UnitGryphonRider);
+                    return UnitGryphonBack ?? UnitGryphonRider;
                 return inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider;
             }
             if (u.Type == UnitType.Mutalisk)
             {
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
-                    return (facingNorth && UnitXenoMutaliskAttackBack != null) ? UnitXenoMutaliskAttackBack : (UnitXenoMutaliskAttack ?? UnitXenoMutalisk);
+                    return UnitXenoMutaliskAttack ?? UnitXenoMutalisk;
                 if (facingNorth)
-                    return (inWindupPose && UnitXenoMutaliskDownBack != null) ? UnitXenoMutaliskDownBack : (UnitXenoMutaliskBack ?? UnitXenoMutalisk);
+                    return inWindupPose ? (UnitXenoMutaliskDown ?? UnitXenoMutalisk) : UnitXenoMutalisk;
                 return inWindupPose ? (UnitXenoMutaliskDown ?? UnitXenoMutalisk) : UnitXenoMutalisk;
             }
             // Xeno Hive action/gather/cast keyframes (prioritized over back-3/4 idle)
@@ -1369,7 +1369,7 @@ namespace ForsakenLords.Rendering
                 if (u.Type == UnitType.SporeLurker && u.IsBurrowed)
                     return UnitXenoSporeLurkerBurrowed ?? UnitXenoSporeLurker;
                 if (u.Type == UnitType.SporeLurker && (inActionPose || u.AttackAnimTimer > 0.04f))
-                    return (facingNorth && UnitXenoSporeLurkerAttackBack != null) ? UnitXenoSporeLurkerAttackBack : (UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker);
+                    return UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker;
                 if (u.Type == UnitType.BileBomber && (inActionPose || u.AttackAnimTimer > 0.04f))
                     return UnitXenoBileBomberAttack ?? UnitXenoBileBomber;
                 if (u.Type == UnitType.Drone && isCarrying)
@@ -1389,15 +1389,15 @@ namespace ForsakenLords.Rendering
                 if (u.Type == UnitType.Scytheling && inActionPose)
                     return (facingNorth && UnitXenoScythelingAttackBack != null) ? UnitXenoScythelingAttackBack : (UnitXenoScythelingAttack ?? UnitXenoScytheling);
                 if (u.Type == UnitType.AcidSpitter && (inActionPose || u.CastAnimTimer > 0.04f))
-                    return (facingNorth && UnitXenoSpitterAttackBack != null) ? UnitXenoSpitterAttackBack : (UnitXenoSpitterAttack ?? UnitXenoSpitter);
+                    return UnitXenoSpitterAttack ?? UnitXenoSpitter;
                 if (u.Type == UnitType.Ravager && inActionPose)
-                    return (facingNorth && UnitXenoRavagerAttackBack != null) ? UnitXenoRavagerAttackBack : (UnitXenoRavagerAttack ?? UnitXenoRavager);
+                    return UnitXenoRavagerAttack ?? UnitXenoRavager;
                 if (u.Type == UnitType.Cerebrate && (inActionPose || u.CastAnimTimer > 0.04f))
-                    return (facingNorth && UnitXenoCerebrateCastBack != null) ? UnitXenoCerebrateCastBack : (UnitXenoCerebrateCast ?? UnitXenoCerebrate);
+                    return UnitXenoCerebrateCast ?? UnitXenoCerebrate;
                 if (u.Type == UnitType.BroodQueen && (inActionPose || u.CastAnimTimer > 0.04f))
-                    return (facingNorth && UnitXenoBroodQueenCastBack != null) ? UnitXenoBroodQueenCastBack : (UnitXenoBroodQueenCast ?? UnitXenoBroodQueen);
+                    return UnitXenoBroodQueenCast ?? UnitXenoBroodQueen;
                 if (u.Type == UnitType.HiveLeviathan && (inActionPose || u.AttackAnimTimer > 0.04f))
-                    return (facingNorth && UnitXenoLeviathanAttackBack != null) ? UnitXenoLeviathanAttackBack : (UnitXenoLeviathanAttack ?? UnitXenoHiveLeviathan);
+                    return UnitXenoLeviathanAttack ?? UnitXenoHiveLeviathan;
                 if (facingNorth)
                 {
                     Texture2D? xb = u.Type switch
@@ -1407,7 +1407,7 @@ namespace ForsakenLords.Rendering
                         UnitType.AcidSpitter => UnitXenoSpitterBack,
                         UnitType.Ravager => UnitXenoRavagerBack,
                         UnitType.BileBomber => UnitXenoBileBomberBack,
-                        UnitType.Mutalisk => UnitXenoMutaliskBack,
+                        UnitType.Mutalisk => UnitXenoMutalisk,
                         UnitType.SporeLurker => UnitXenoSporeLurkerBack,
                         UnitType.Cerebrate => UnitXenoCerebrateBack,
                         UnitType.BroodQueen => UnitXenoBroodQueenBack,
@@ -1558,7 +1558,7 @@ namespace ForsakenLords.Rendering
                             LieutenantArchetype.VanguardCaptain => UnitLtVanguardAttackBack,
                             LieutenantArchetype.RunebladeMarshal => UnitLtRunebladeAttackBack,
                             LieutenantArchetype.AstralRanger => UnitLtAstralAttackBack,
-                            LieutenantArchetype.StormriderCaptain => UnitLtStormriderAttackBack,
+                            LieutenantArchetype.StormriderCaptain => UnitLtStormriderAttack ?? UnitLtStormrider,
                             _ => null
                         };
                         if (ltab != null) return ltab;
@@ -1580,7 +1580,7 @@ namespace ForsakenLords.Rendering
                         UnitType.Berserker when !u.IsHero => UnitIronbreakerAttackBack ?? UnitIronbreakerBack ?? UnitIronbreakerAttack,
                         UnitType.Crossbowman when !u.IsHero => UnitArbalestAttackBack ?? UnitArbalestBack ?? UnitArbalestAttack,
                         UnitType.Warlock when !u.IsHero => UnitWarlockCastBack,
-                        UnitType.Acolyte when !u.IsHero => UnitAcolyteCastBack,
+                        UnitType.Acolyte when !u.IsHero => UnitAcolyteCast ?? UnitAcolyteBack ?? UnitAcolyte,
                         UnitType.Champion when !u.IsHero => UnitChampionAttackBack ?? UnitChampionBack ?? UnitChampionAttack,
                         _ => null
                     };

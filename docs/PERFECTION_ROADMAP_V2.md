@@ -69,8 +69,31 @@
 - [x] Upgrade `CampaignPlaytestJudge.cs` (`GetPrimaryObjectiveTarget()`, `maxSimSec = 540f`, `IsSubtitleOnly`).
 - **Verified:** Debug/Release/Tests `0W/0E`, `553/553` CoreTests PASS, `CampaignPlaytestJudge` `48/48 W`, live Judge v6 **`98/100 S-Tier`**, `STDERR_BYTES=0`.
 
-### Wave-81 — Re-Author All 16 Campaign Missions (`M1–M8`, `X1–X8`) + Release (`v1.76.0`)
+### Wave-81 — Re-Author All 16 Campaign Missions (`M1–M8`, `X1–X8`) + Release (`v1.76.0` ✅)
 - [x] Re-author all 16 missions across ALL **11 presets** (zero consecutive repeats per arc, `seed % 4 == 0` corner alignment, 13 multi-stage missions with 2–3 evolving stages, Ward Pylons, Rescue Garrisons, 3-way Rogue clashes, Objective Bosses, Hold Relays Timer).
 - [x] Preserve all 48 voiced cutscene beats (`0` missing `.ogg` files, Web ZIP well under `1000` files).
 - [x] Tuned `M6` Forsaken (`1.55×` SporeNest HP) & Ward Pylon scaling (`1.45×` on Forsaken); `M8` `CalderaRing` 3-stage finale plays `346s` (`Fun=100`, `Diff=94`, `Min Keep 37%`).
 - **Verified:** `554/554` CoreTests PASS, `CampaignPlaytestJudge` **`48/48 W / 0 L / 0 T`** (`Story=100`, `Feat=100`, `Composite=93/100`).
+
+### Wave-82 & `v1.77.0` LIVE Release (`dd6ece5` ✅)
+- [x] Regenerated, visually verified, keyed & imported `unit_champion_back.png` (exact base match, zero magenta halo).
+- [x] Monumental carved stone causeways on `ShatteredArchipelago`, `TwinContinents`, `CalderaRing`, and `SunkenCitadel`.
+- [x] Slim responsive `_bossWardBar` Boss / Ward Shield HUD bar below `_missionPill` + 9 mid-stage radio banter lines.
+- [x] Forsaken-only balance tuning + 4-map Skirmish Matrix (`8/8` Squire, Lord, Forsaken); published **all 3 platforms** live on itch.io (`v1.77.0`).
+
+### Wave-83 — Identity Guards, Weathered Masonry & M7 Sky Patrols (`55dc611` ✅)
+- [x] Regenerated, visually verified, keyed & imported `unit_champion_attack_back.png`.
+- [x] Guarded off-model legacy `UnitBerserkerAttackBack` / `UnitCrossbowmanAttackBack` swaps; added coastal beach log exclusion & weathered stone cracks/moss.
+- [x] Added `M7` Vesperwing (`Mutalisk`) strait relay interceptors & Judge Stage 135 Warded Citadel showcase.
+
+### Wave-84 — Ward Dome Energy Tethers, Pristine Beaches & Champion Cast (`e6e8414` ✅)
+- [x] Fixed `WardGroupId` tether lookup & `IsBuildingFootprintExplored` gating so dual-ring Arcane Ward Domes, golden `PYLON` beacons & cyan Pylon->Citadel energy tether beams with animated motes render cleanly.
+- [x] Eliminated stray beach wooden ford planks (`PropBridgeFord` restricted to true narrow river crossings away from bridges) & upgraded stone causeways to 4-tone ashlar masonry with balustrade posts.
+- [x] Regenerated, visually verified, keyed & imported `unit_champion_cast.png` (**7/25** priority poses complete with Wave-85 `unit_griffin_back.png`).
+- [x] Guarded off-model `UnitGryphonAttackBack` in both Hero and unit switches; added `M1` trail raider & `M7` coastal guard squad.
+- **Verified:** `557/557` CoreTests PASS, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`)**, live windowed `Godot Judge v6` **`100/100 S-Tier`** (`116.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-85 — Comprehensive Zero-Morph Roster Guard & Snowy-White Griffin Back (✅)
+- [x] Audited & guarded **13 verified off-model legacy back/attack/cast sprites** in `SpriteVault.cs` (`AcolyteCastBack`, `LtStormriderAttackBack`, `NeutralVoidStalkerAttackBack`, `GryphonFlyDownBack`, `XenoRavagerAttackBack`, `XenoSpitterAttackBack`, `XenoMutaliskAttackBack`, `XenoMutaliskDownBack`, `XenoMutaliskBack`, `XenoSporeLurkerAttackBack`, `XenoCerebrateCastBack`, `XenoBroodQueenCastBack`, `XenoLeviathanAttackBack`).
+- [x] Regenerated, visually verified (10/10 exact base match), chroma-keyed & Godot-imported `unit_griffin_back.png` (snowy-white wings & blue helmet plume; **7/25** priority poses complete!).
+- [x] CoreTests Wave-85 zero-morph audit + live windowed Judge v6 `100/100 S-Tier`.
