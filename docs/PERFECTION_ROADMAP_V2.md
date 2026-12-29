@@ -147,8 +147,16 @@
 - [x] Added directional 4-ray ranged muzzle starburst for heavy/arcane/psionic/crossbow shots and pulsing Xeno cast vortex (psionic violet for `Cerebrate`, bio-emerald for other Xeno) with 3 orbiting motes in `WorldRenderer.cs`.
 - [x] CoreTests Wave-94 (`567/567`) + live windowed Judge v6 `100/100 S-Tier` (`115.5 FPS`, `STDERR_BYTES=0`).
 
-### Wave-95 — 100% Complete Roster Zero-Morph Guarantee (Heroes & Officers) & Dreadlord Kael Back (✅)
+### Wave-95 — 100% Complete Roster Zero-Morph Guarantee (Heroes & Officers) & Dreadlord Kael Back (`d3bf53f` ✅)
 - [x] Completed visual audit of all Heroes & Officers — **100% of playable units, Neutral bosses, Heroes, and Officers are now audited for zero-morph consistency!**
 - [x] Guarded off-model `HeroArchmageBack` (witch hat vs hood) and `UnitLtStormriderBack` (Pegasus wings vs warhorse) in `SpriteVault.cs`.
 - [x] Regenerated, visually verified (10/10 exact wingless/tailless horned dark-iron knight, torn crimson cape & molten rune greatsword match), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`) & Godot-imported `hero_dreadlord_back.png` (**15/25** priority poses complete!).
-- [x] CoreTests Wave-95 (`568/568`) + live windowed Judge v6 verification.
+- [x] CoreTests Wave-95 (`568/568`) + live windowed Judge v6 `100/100 S-Tier` (`116.5 FPS`, `STDERR_BYTES=0`).
+
+### `v1.79.0` LIVE Release — Batched Waves 90–95 (✅)
+- [x] Bumped version `1.78.0` -> `1.79.0` (`version/code=1790`) across all 6 version files.
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`568/568 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`)**, live windowed `Godot Judge v6` **`100/100 S-Tier`** (`Avg 8.71 ms / 114.8 FPS`, `P99 21.37 ms`, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.79.0_Win64.zip`, `117.83 MiB`): build `#2967610`
+  - **Android ARM64** (`dist/ForsakenLords_v1.79.0.apk`, `113.85 MiB`): build `#2967613`
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.79.0_Web_HTML5.zip`, `135.31 MB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2967622`
