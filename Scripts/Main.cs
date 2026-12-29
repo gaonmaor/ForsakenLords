@@ -3899,8 +3899,8 @@ namespace ForsakenLords
                 _audio.PlayUiClick();
                 return;
             }
-            Vec2? target = null;
-            if (_world.ActiveMissionGoalKind == MissionGoalKind.CollectRelics)
+            Vec2? target = _world.GetPrimaryObjectiveTarget();
+            if (target == null && _world.ActiveMissionGoalKind == MissionGoalKind.CollectRelics)
             {
                 for (int i = 0; i < _world.RelicDrops.Count; i++)
                     if (!_world.RelicDrops[i].Collected && _world.RelicDrops[i].IsObjectiveRelic) { target = _world.RelicDrops[i].Position; break; }
@@ -4354,6 +4354,11 @@ namespace ForsakenLords
                     for (int i = 0; i < events.Count; i++)
                     {
                         var ev = events[i];
+                        if (ev.Kind == SimEventKind.ObjectiveUpdated)
+                        {
+                            _hud.ShowToast(ev.Text, ev.Faction == FactionId.Rogue ? new Color(1.0f, 0.62f, 0.24f) : new Color(0.46f, 1.0f, 0.78f));
+                            _audio.PlayUiClick();
+                        }
                         if (ev.Kind == SimEventKind.CinematicLine)
                         {
                             var parts = ev.Text.Split('|');

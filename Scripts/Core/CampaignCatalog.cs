@@ -8,7 +8,26 @@ namespace ForsakenLords.Core
         SurviveTimer = 1,
         CollectRelics = 2,
         DestroyStructures = 3,
-        CaptureRelays = 4
+        CaptureRelays = 4,
+        BreakWards = 5,
+        RescueGarrisons = 6,
+        EscortConvoy = 7,
+        HoldRelaysTimer = 8,
+        SlayBosses = 9
+    }
+
+    public sealed class MissionStageSpec
+    {
+        public string Title { get; init; } = "";
+        public string Objective { get; init; } = "";
+        public MissionGoalKind GoalKind { get; init; } = MissionGoalKind.DestroyStronghold;
+        public int GoalTargetCount { get; init; } = 1;
+        public float GoalTimerSeconds { get; init; }
+        public BuildingType GoalTargetBuilding { get; init; } = BuildingType.SporeNest;
+        public string StageBannerText { get; init; } = "";
+        public string StageVoiceId { get; init; } = "";
+        public string OnStartSpawnAction { get; init; } = "";
+        public bool AllowEarlyStrongholdVictory { get; init; } = true;
     }
 
     public enum SideQuestKind : byte
@@ -56,6 +75,7 @@ namespace ForsakenLords.Core
         public bool FocusEnemyBase { get; init; }
         public bool FocusMidMap { get; init; }
         public string SpawnAction { get; init; } = "";
+        public bool IsSubtitleOnly { get; init; }
     }
 
     public sealed class MissionSpec
@@ -105,6 +125,8 @@ namespace ForsakenLords.Core
         public string UnlockCallout { get; init; } = "";
         public CampaignHeroSpawn[] HeroSpawns { get; init; } = Array.Empty<CampaignHeroSpawn>();
         public CampaignCutsceneBeat[] CutsceneBeats { get; init; } = Array.Empty<CampaignCutsceneBeat>();
+        public MissionStageSpec[] Stages { get; init; } = Array.Empty<MissionStageSpec>();
+        public bool AllowEarlyStrongholdVictory { get; init; } = true;
     }
 
     /// <summary>

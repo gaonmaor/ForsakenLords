@@ -62,7 +62,7 @@ namespace ForsakenLords.Core
         public override int GetHashCode() => HashCode.Combine(X, Y);
     }
 
-    public enum FactionId { Player = 0, Enemy = 1, Neutral = 2 }
+    public enum FactionId { Player = 0, Enemy = 1, Neutral = 2, Ally = 3, Rogue = 4 }
     public enum RaceId : byte { IronCrown = 0, XenoHive = 1 }
     public enum TileKind : byte { Grass = 0, Dirt = 1, Forest = 2, OreVein = 3, Water = 4, Stone = 5, Bridge = 6, Cliff = 7, Lava = 8 }
     public enum LandmarkKind : byte { Watermill = 0, RuinedCastle = 1, VarionStatue = 2, CrashedPod = 3, StarwardenObelisk = 4 }
@@ -310,7 +310,8 @@ namespace ForsakenLords.Core
         AttackMelee = 17, AttackRanged = 18, AttackMagic = 19,
         GatherChop = 20, GatherMine = 21, BuildHammer = 22,
         BuildingDestroyed = 23, TowerFired = 24, OrderIssued = 25,
-        CinematicLine = 26
+        CinematicLine = 26,
+        ObjectiveUpdated = 27
     }
 
     public readonly struct SimEvent

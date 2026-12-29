@@ -156,7 +156,9 @@ namespace ForsakenLords.Core
                     bool wantReplay = saveReplays && (diff != SkirmishDifficulty.Squire || spec.Id == 1 || spec.Id == 9);
                     float maxSimSec = spec.GoalKind == MissionGoalKind.SurviveTimer
                         ? Math.Max(spec.GoalTimerSeconds + 45f, 240f)
-                        : (spec.Id is 1 or 9 ? 280f : 420f);
+                        : (spec.Stages.Length > 0 || spec.GoalKind is MissionGoalKind.BreakWards or MissionGoalKind.RescueGarrisons or MissionGoalKind.EscortConvoy or MissionGoalKind.HoldRelaysTimer or MissionGoalKind.SlayBosses
+                            ? 540f
+                            : (spec.Id is 1 or 9 ? 280f : 420f));
                     var run = PlayCampaignMission(spec, diff, voicesDir, maxSimSec, version, wantReplay);
                     report.Runs.Add(run);
                     report.TotalRuns++;
@@ -233,7 +235,7 @@ namespace ForsakenLords.Core
             {
                 var beat = spec.CutsceneBeats[bi];
                 if (!string.IsNullOrWhiteSpace(beat.SpeakerName)) speakers.Add(beat.SpeakerName);
-                if (!string.IsNullOrWhiteSpace(beat.VoiceId))
+                if (!string.IsNullOrWhiteSpace(beat.VoiceId) && !beat.IsSubtitleOnly)
                 {
                     tel.VoicedBeats++;
                     if (Directory.Exists(voicesDir) && !File.Exists(Path.Combine(voicesDir, beat.VoiceId + ".ogg")))
@@ -732,6 +734,15 @@ namespace ForsakenLords.Core
                         }
                         return;
                     }
+                }
+            }
+            else if (w.ActiveMissionGoalKind is MissionGoalKind.BreakWards or MissionGoalKind.RescueGarrisons or MissionGoalKind.EscortConvoy or MissionGoalKind.HoldRelaysTimer or MissionGoalKind.SlayBosses)
+            {
+                var pt = w.GetPrimaryObjectiveTarget();
+                if (pt.HasValue)
+                {
+                    w.IssueGroupAttackMove(armyIds, pt.Value, FormationKind.Line);
+                    return;
                 }
             }
             else if (w.ActiveMissionGoalKind == MissionGoalKind.CaptureRelays)

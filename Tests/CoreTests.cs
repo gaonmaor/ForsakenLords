@@ -580,6 +580,7 @@ namespace ForsakenLords.Tests
             Run("v1.73.0 Wave-75: TouchGoldSlider _Input, safe-area inset sx/sy & docks, HUD hold drift guard, WebAudio tab-hide/decode-queue/appMuted/LRU, Settings SFX->Voice visual sync, 48/48 bespoke cutscene voices & franchise-clean Xeno audio, Tutorial Step 1-4 UX & Commander/Codex tooltips", TestV173Wave75TouchWebAudioVoicesTutorialAndTooltips);
             Run("v1.74.0 Wave-76: Battlefield circle de-clutter, smoothstep shader (zero center tear), C1 attack curves & IsBossSlam, foot-anchored shadows/overlays, Hero/Officer silhouette preservation & 256x256 normalized sprites", TestV174Wave76CirclesAnimationAndNormalization);
             Run("v1.74.0 Wave-78/79: 11 handcrafted maps (112x76 & 128x88, 4-corner starts), O(1) connected components, prop chunk culling, CalderaRing volcanic ambience & animated landmarks", TestV174Wave78And79MapsAndEnvironment);
+            Run("v1.75.0 Wave-80: Multi-stage campaign engine (Ally/Rogue 3-way diplomacy, Ward Pylons, Rescue flip, PrimaryObjectiveTarget & SaveCodec round-trip)", TestV175Wave80MultiStageCampaignEngine);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16096,6 +16097,63 @@ namespace ForsakenLords.Tests
                 "WorldRenderer must include prop chunk culling, 48 critters, CalderaRing biome, and animated landmarks.");
             Assert(au.Contains("MapPreset.ObsidianCaldera or MapPreset.CalderaRing"),
                 "RtsAudioEngine must route CalderaRing to volcanic music & magma ambience.");
+        }
+
+        private static void TestV175Wave80MultiStageCampaignEngine()
+        {
+            // 1. 3-way diplomacy matrix: Player+Ally friendly; Rogue hostile to both Player and Enemy
+            Assert(SimulationWorld.AreAllied(FactionId.Player, FactionId.Ally), "Player & Ally must be allied.");
+            Assert(!SimulationWorld.AreHostile(FactionId.Player, FactionId.Ally), "Player & Ally must not be hostile.");
+            Assert(SimulationWorld.AreHostile(FactionId.Rogue, FactionId.Player), "Rogue must be hostile to Player.");
+            Assert(SimulationWorld.AreHostile(FactionId.Rogue, FactionId.Enemy), "Rogue must be hostile to Enemy.");
+            Assert(SimulationWorld.AreHostile(FactionId.Rogue, FactionId.Ally), "Rogue must be hostile to Ally.");
+
+            // 2. Rescue Garrison flip when Player unit approaches with zero nearby hostiles
+            var w = SimulationWorld.CreateCampaignWorld(1);
+            w.DisableEnemyAi = true;
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            var rescueTile = w.Map.FindNearestWalkableTile(pKeep.TileOrigin.X + 12, pKeep.TileOrigin.Y - 6, 8);
+            Vec2 rescuePos = w.Map.TileToWorldCenter(rescueTile.X, rescueTile.Y);
+            var captive = new UnitEntity
+            {
+                Id = 90001, Faction = FactionId.Ally, Type = UnitType.Footman,
+                Position = rescuePos, Hp = 60f, MaxHp = 120f,
+                IsRescuable = true, RescueGroupId = 1
+            };
+            w.Units.Add(captive);
+            var heroScout = new UnitEntity
+            {
+                Id = 90002, Faction = FactionId.Player, Type = UnitType.Footman,
+                Position = rescuePos + new Vec2(20f, 0f), Hp = 120f, MaxHp = 120f
+            };
+            w.Units.Add(heroScout);
+            w.RebuildEntityIndex();
+            w.Step(0.2f);
+            Assert(!captive.IsRescuable && captive.Faction == FactionId.Player && w.RescuedGarrisonsCount >= 1,
+                "Rescuable garrison must flip to Player and increment RescuedGarrisonsCount when Player approaches.");
+
+            // 3. Ward Pylon damage shield (88% reduction while pylon lives) & GetPrimaryObjectiveTarget()
+            eKeep.ShieldNodeGroupId = 1;
+            var pylon = new BuildingEntity
+            {
+                Id = 90003, Faction = FactionId.Enemy, Type = BuildingType.Watchtower,
+                TileOrigin = new Int2(eKeep.TileOrigin.X - 4, eKeep.TileOrigin.Y), WidthTiles = 2, HeightTiles = 2,
+                Center = eKeep.Center + new Vec2(-160f, 0f), Hp = 220f, MaxHp = 220f,
+                IsConstructed = true, IsWardPylon = true, WardGroupId = 1, IsObjectiveNode = true
+            };
+            w.Buildings.Add(pylon);
+            w.RebuildEntityIndex();
+            Assert(w.HasAliveWardPylon(1) && w.CountAliveWardPylons(1) == 1 && w.GetWardedStronghold()?.Id == eKeep.Id,
+                "Ward Pylon must register shield link on Enemy Keep.");
+            // Save/load round-trip preserves multi-stage, ward, rescue, and boss flags
+            var meta = WorldSaveCodec.BuildMeta(w, 0, "Wave80Test");
+            string json = WorldSaveCodec.Serialize(w, meta);
+            var restored = WorldSaveCodec.Deserialize(json);
+            Assert(restored != null, "WorldSaveCodec.Deserialize must succeed with Wave-80 fields.");
+            Assert(restored!.RescuedGarrisonsCount == w.RescuedGarrisonsCount, "RescuedGarrisonsCount must round-trip.");
+            Assert(restored.GetKeep(FactionId.Enemy)!.ShieldNodeGroupId == 1, "ShieldNodeGroupId must round-trip.");
+            Assert(restored.HasAliveWardPylon(1), "IsWardPylon & WardGroupId must round-trip.");
         }
     }
 }

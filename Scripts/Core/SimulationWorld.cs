@@ -91,8 +91,10 @@ namespace ForsakenLords.Core
             return (_alertTimerByFaction[fi], _lastAlertPos[fi], _lastAlertCat[fi]);
         }
 
-        // Camp tracking for Relic drops
+        // Camp tracking for Relic drops + Ally/Rogue multi-stage campaign factions
         private readonly FactionState _neutralFaction = new() { Id = FactionId.Neutral };
+        private readonly FactionState _allyFaction = new() { Id = FactionId.Ally };
+        private readonly FactionState _rogueFaction = new() { Id = FactionId.Rogue };
         private readonly List<(Vec2 Center, bool Rewarded)> _campStates = new();
         private readonly Dictionary<int, List<int>> _campGuardIds = new();
         // Reusable spatial-hash buckets for smooth O(N) soft separation & O(1) melee saturation checks
@@ -210,6 +212,19 @@ namespace ForsakenLords.Core
         public BuildingType MissionGoalTargetBuilding { get; private set; } = BuildingType.SporeNest;
         public int MissionRelicsCollectedCount { get; private set; }
         public int MissionTargetsDestroyedCount { get; private set; }
+        // Multi-stage campaign narrative state
+        public int ActiveStageIndex { get; private set; }
+        public MissionStageSpec[] MissionStages { get; private set; } = Array.Empty<MissionStageSpec>();
+        public int ActiveStageCount => MissionStages.Length;
+        public float StageHoldElapsed { get; private set; }
+        public int RescuedGarrisonsCount { get; private set; }
+        public int EscortArrivedCount { get; private set; }
+        public int StageBossesSlainCount { get; private set; }
+        public bool AllowEarlyStrongholdVictory { get; private set; } = true;
+        public bool AllowCurrentEarlyStrongholdVictory =>
+            MissionStages.Length > 0 && ActiveStageIndex < MissionStages.Length
+                ? MissionStages[ActiveStageIndex].AllowEarlyStrongholdVictory
+                : AllowEarlyStrongholdVictory;
         public int UnitsTrainedCount { get; private set; }
         public int EnemiesSlainCount { get; private set; }
         public int BossesSlainCount { get; private set; }
@@ -749,6 +764,11 @@ namespace ForsakenLords.Core
             public bool HoldoutReliefSent;
             public bool EnemyTurtleTauntSent;
             public bool EnemyExpandTauntSent;
+            public int ActiveStageIndex;
+            public float StageHoldElapsed;
+            public int RescuedGarrisonsCount;
+            public int EscortArrivedCount;
+            public int StageBossesSlainCount;
             public AiStrategyStyle EnemyStrategy;
             public WeatherKind TargetWeather;
             public float WeatherTimer;
@@ -879,6 +899,11 @@ namespace ForsakenLords.Core
                 HoldoutReliefSent = _holdoutReliefSent,
                 EnemyTurtleTauntSent = _enemyTurtleTauntSent,
                 EnemyExpandTauntSent = _enemyExpandTauntSent,
+                ActiveStageIndex = ActiveStageIndex,
+                StageHoldElapsed = StageHoldElapsed,
+                RescuedGarrisonsCount = RescuedGarrisonsCount,
+                EscortArrivedCount = EscortArrivedCount,
+                StageBossesSlainCount = StageBossesSlainCount,
                 EnemyStrategy = EnemyStrategy,
                 TargetWeather = _targetWeather,
                 WeatherTimer = _weatherTimer,
@@ -969,6 +994,7 @@ namespace ForsakenLords.Core
             _holdoutReliefSent = st.HoldoutReliefSent;
             _enemyTurtleTauntSent = st.EnemyTurtleTauntSent;
             _enemyExpandTauntSent = st.EnemyExpandTauntSent;
+            SyncMultiStageState(st.ActiveStageIndex, st.StageHoldElapsed, st.RescuedGarrisonsCount, st.EscortArrivedCount, st.StageBossesSlainCount);
             EnemyStrategy = st.EnemyStrategy;
             _targetWeather = st.TargetWeather;
             _weatherTimer = st.WeatherTimer;
@@ -1106,10 +1132,29 @@ namespace ForsakenLords.Core
             }
             _campaignEventStage = 0;
             _campaignPhase2Triggered = false;
-            ActiveMissionGoalKind = spec.GoalKind;
-            MissionGoalTimer = spec.GoalTimerSeconds;
-            MissionGoalTargetCount = spec.GoalTargetCount;
-            MissionGoalTargetBuilding = spec.GoalTargetBuilding;
+            ActiveStageIndex = 0;
+            MissionStages = spec.Stages ?? Array.Empty<MissionStageSpec>();
+            StageHoldElapsed = 0f;
+            RescuedGarrisonsCount = 0;
+            EscortArrivedCount = 0;
+            StageBossesSlainCount = 0;
+            AllowEarlyStrongholdVictory = spec.AllowEarlyStrongholdVictory;
+            if (MissionStages.Length > 0)
+            {
+                var st0 = MissionStages[0];
+                ActiveMissionGoalKind = st0.GoalKind;
+                MissionGoalTimer = st0.GoalTimerSeconds;
+                MissionGoalTargetCount = st0.GoalTargetCount;
+                MissionGoalTargetBuilding = st0.GoalTargetBuilding;
+                if (!string.IsNullOrEmpty(st0.Objective)) ActiveMissionObjective = st0.Objective;
+            }
+            else
+            {
+                ActiveMissionGoalKind = spec.GoalKind;
+                MissionGoalTimer = spec.GoalTimerSeconds;
+                MissionGoalTargetCount = spec.GoalTargetCount;
+                MissionGoalTargetBuilding = spec.GoalTargetBuilding;
+            }
             MissionRelicsCollectedCount = 0;
             MissionTargetsDestroyedCount = 0;
             if (!string.IsNullOrEmpty(spec.StartTransmission))
@@ -1934,6 +1979,11 @@ namespace ForsakenLords.Core
                 MissionGoalKind.CollectRelics => $"RELICS {MissionRelicsCollectedCount}/{MissionGoalTargetCount} (Hero)",
                 MissionGoalKind.DestroyStructures => $"{GameCatalog.GetBuilding(MissionGoalTargetBuilding).ShortName.ToUpperInvariant()} {MissionTargetsDestroyedCount}/{MissionGoalTargetCount}",
                 MissionGoalKind.CaptureRelays => $"RELAYS {CountOwnedRelays(FactionId.Player)}/{MissionGoalTargetCount}",
+                MissionGoalKind.BreakWards => $"WARD PYLONS {Math.Max(0, MissionGoalTargetCount - CountAliveWardPylons(1))}/{Math.Max(1, MissionGoalTargetCount)}",
+                MissionGoalKind.RescueGarrisons => $"RESCUED {RescuedGarrisonsCount}/{Math.Max(1, MissionGoalTargetCount)}",
+                MissionGoalKind.EscortConvoy => $"ESCORT {EscortArrivedCount}/{Math.Max(1, MissionGoalTargetCount)}",
+                MissionGoalKind.HoldRelaysTimer => $"HOLD {Math.Max(0, (int)(MissionGoalTimer - StageHoldElapsed)) / 60:00}:{Math.Max(0, (int)(MissionGoalTimer - StageHoldElapsed)) % 60:00}  •  RELAYS {CountOwnedRelays(FactionId.Player)}/{Math.Max(1, MissionGoalTargetCount)}",
+                MissionGoalKind.SlayBosses => $"BOSSES {StageBossesSlainCount}/{Math.Max(1, MissionGoalTargetCount)}",
                 _ => ActiveMissionObjective
             };
         }
@@ -2717,6 +2767,8 @@ namespace ForsakenLords.Core
         {
             FactionId.Player => Player,
             FactionId.Enemy => Enemy,
+            FactionId.Ally => _allyFaction,
+            FactionId.Rogue => _rogueFaction,
             _ => _neutralFaction
         };
 
@@ -6603,6 +6655,8 @@ namespace ForsakenLords.Core
             if (IsSurvivalMode) UpdateSurvivalWaves(dt);
             if (IsTutorialMode) UpdateTutorialProgress();
             UpdateCampaignEvents(dt);
+            UpdateMultiStageObjectives(dt);
+            UpdateAllyAi(dt);
             UpdateSideQuest();
             _timelineTimer += dt;
             if (_timelineTimer >= 15f)
@@ -7484,6 +7538,7 @@ namespace ForsakenLords.Core
                 if (b.HitFlashTimer > 0f) b.HitFlashTimer = Math.Max(0f, b.HitFlashTimer - dt);
                 if (b.FireAnimTimer > 0f) b.FireAnimTimer = Math.Max(0f, b.FireAnimTimer - dt);
                 if (b.WorkPulseTimer > 0f) b.WorkPulseTimer = Math.Max(0f, b.WorkPulseTimer - dt);
+                if (b.WardFeedbackCooldown > 0f) b.WardFeedbackCooldown = Math.Max(0f, b.WardFeedbackCooldown - dt);
                 if (!b.IsConstructed)
                 {
                     if (b.Spec.IsOrganic && b.IsMorphing)
@@ -10027,6 +10082,7 @@ namespace ForsakenLords.Core
                     }
                     if (target.Faction == FactionId.Enemy && attackerFaction == FactionId.Player) EnemiesSlainCount++;
                     else if (target.Faction == FactionId.Player && attackerFaction == FactionId.Enemy) EnemyEnemiesSlainCount++;
+                    if (target.IsBossObjective) StageBossesSlainCount++;
                     if (IsNeutralBoss(target.Type))
                     {
                         if (attackerFaction == FactionId.Player) BossesSlainCount++;
@@ -10114,6 +10170,16 @@ namespace ForsakenLords.Core
         private void ApplyDamageToBuilding(BuildingEntity target, float rawDamage, FactionId attackerFaction)
         {
             if (!target.IsAlive) return;
+            // Ward Pylon shield: reduces damage to warded citadels/gates by 88% until linked pylons fall!
+            if (target.ShieldNodeGroupId > 0 && HasAliveWardPylon(target.ShieldNodeGroupId))
+            {
+                rawDamage *= 0.12f;
+                if (target.WardFeedbackCooldown <= 0f)
+                {
+                    target.WardFeedbackCooldown = 2.0f;
+                    Events.Add(new SimEvent(SimEventKind.Damage, target.Center, target.Faction, 0f, "WARDED"));
+                }
+            }
             if ((Mutators & BattleMutator.BloodMoon) != 0) rawDamage *= 1.20f;
             rawDamage *= GetAiCombatDamageMultiplier(attackerFaction, target.Faction);
             if (attackerFaction == FactionId.Player && PlayerDamageMult > 1.01f) rawDamage *= PlayerDamageMult;
@@ -13722,43 +13788,41 @@ namespace ForsakenLords.Core
 
             if (ActiveMissionId > 0)
             {
+                bool stageDone = false;
+                Vec2 donePos = GetKeep(FactionId.Player)?.Center ?? Vec2.Zero;
                 if (ActiveMissionGoalKind == MissionGoalKind.SurviveTimer && ElapsedTime >= MissionGoalTimer)
-                {
-                    Status = MatchStatus.Victory;
-                    SampleTimelinePoint();
-                    Events.Add(new SimEvent(SimEventKind.MatchEnded, GetKeep(FactionId.Player)!.Center, FactionId.Player, 1f, "VICTORY"));
-                    return;
-                }
-                if (ActiveMissionGoalKind == MissionGoalKind.CollectRelics && MissionRelicsCollectedCount >= MissionGoalTargetCount)
-                {
-                    Status = MatchStatus.Victory;
-                    SampleTimelinePoint();
-                    Events.Add(new SimEvent(SimEventKind.MatchEnded, GetKeep(FactionId.Player)!.Center, FactionId.Player, 1f, "VICTORY"));
-                    return;
-                }
-                if (ActiveMissionGoalKind == MissionGoalKind.CaptureRelays && CountOwnedRelays(FactionId.Player) >= Math.Max(1, MissionGoalTargetCount))
-                {
-                    Status = MatchStatus.Victory;
-                    SampleTimelinePoint();
-                    Events.Add(new SimEvent(SimEventKind.MatchEnded, GetKeep(FactionId.Player)!.Center, FactionId.Player, 1f, "VICTORY"));
-                    return;
-                }
-                if (ActiveMissionGoalKind == MissionGoalKind.DestroyStructures)
+                    stageDone = true;
+                else if (ActiveMissionGoalKind == MissionGoalKind.CollectRelics && MissionRelicsCollectedCount >= Math.Max(1, MissionGoalTargetCount))
+                    stageDone = true;
+                else if (ActiveMissionGoalKind == MissionGoalKind.CaptureRelays && CountOwnedRelays(FactionId.Player) >= Math.Max(1, MissionGoalTargetCount))
+                    stageDone = true;
+                else if (ActiveMissionGoalKind == MissionGoalKind.DestroyStructures)
                 {
                     int remaining = 0;
                     for (int i = 0; i < Buildings.Count; i++)
                         if (Buildings[i].IsAlive && Buildings[i].Faction == FactionId.Enemy && Buildings[i].Type == MissionGoalTargetBuilding) remaining++;
-                    if (MissionTargetsDestroyedCount >= MissionGoalTargetCount || remaining == 0)
-                    {
-                        Status = MatchStatus.Victory;
-                        SampleTimelinePoint();
-                        Events.Add(new SimEvent(SimEventKind.MatchEnded, Map.TileToWorldCenter(Map.EnemyKeepTile.X, Map.EnemyKeepTile.Y), FactionId.Player, 1f, "VICTORY"));
-                        return;
-                    }
+                    if (MissionTargetsDestroyedCount >= Math.Max(1, MissionGoalTargetCount) || remaining == 0)
+                    { stageDone = true; donePos = Map.TileToWorldCenter(Map.EnemyKeepTile.X, Map.EnemyKeepTile.Y); }
+                }
+                else if (ActiveMissionGoalKind == MissionGoalKind.BreakWards && CountAliveWardPylons(1) == 0)
+                { stageDone = true; donePos = GetKeep(FactionId.Enemy)?.Center ?? donePos; }
+                else if (ActiveMissionGoalKind == MissionGoalKind.RescueGarrisons && RescuedGarrisonsCount >= Math.Max(1, MissionGoalTargetCount))
+                    stageDone = true;
+                else if (ActiveMissionGoalKind == MissionGoalKind.EscortConvoy && EscortArrivedCount >= Math.Max(1, MissionGoalTargetCount))
+                    stageDone = true;
+                else if (ActiveMissionGoalKind == MissionGoalKind.HoldRelaysTimer && StageHoldElapsed >= Math.Max(1f, MissionGoalTimer))
+                    stageDone = true;
+                else if (ActiveMissionGoalKind == MissionGoalKind.SlayBosses && (StageBossesSlainCount >= Math.Max(1, MissionGoalTargetCount) || CountAliveObjectiveBosses() == 0 && ElapsedTime > 3f))
+                    stageDone = true;
+
+                if (stageDone)
+                {
+                    AdvanceMissionStageOrWin(donePos);
+                    return;
                 }
             }
 
-            if (GetKeep(FactionId.Enemy) == null && !IsSurvivalMode)
+            if (GetKeep(FactionId.Enemy) == null && !IsSurvivalMode && AllowCurrentEarlyStrongholdVictory)
             {
                 Status = MatchStatus.Victory;
                 SampleTimelinePoint();
@@ -14254,7 +14318,251 @@ namespace ForsakenLords.Core
             return best;
         }
 
-        public static bool AreHostile(FactionId a, FactionId b) => a != b;
+        public static bool AreAllied(FactionId a, FactionId b) =>
+            a == b || (a is FactionId.Player or FactionId.Ally && b is FactionId.Player or FactionId.Ally);
+
+        public static bool AreHostile(FactionId a, FactionId b) => !AreAllied(a, b);
+
+        public bool HasAliveWardPylon(int groupId) => CountAliveWardPylons(groupId) > 0;
+
+        public int CountAliveWardPylons(int groupId)
+        {
+            int c = 0;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.IsAlive && b.IsWardPylon && (groupId <= 0 || b.WardGroupId == groupId)) c++;
+            }
+            return c;
+        }
+
+        public int CountAliveObjectiveBosses()
+        {
+            int c = 0;
+            for (int i = 0; i < Units.Count; i++)
+                if (Units[i].IsAlive && Units[i].IsBossObjective) c++;
+            return c;
+        }
+
+        public BuildingEntity? GetWardedStronghold()
+        {
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.IsAlive && b.ShieldNodeGroupId > 0 && HasAliveWardPylon(b.ShieldNodeGroupId)) return b;
+            }
+            return null;
+        }
+
+        public UnitEntity? GetPrimaryObjectiveBoss()
+        {
+            for (int i = 0; i < Units.Count; i++)
+                if (Units[i].IsAlive && Units[i].IsBossObjective) return Units[i];
+            return null;
+        }
+
+        public Vec2? GetPrimaryObjectiveTarget()
+        {
+            if (ActiveMissionId <= 0) return GetKeep(FactionId.Enemy)?.Center;
+            if (ActiveMissionGoalKind == MissionGoalKind.BreakWards)
+            {
+                for (int i = 0; i < Buildings.Count; i++)
+                    if (Buildings[i].IsAlive && Buildings[i].IsWardPylon) return Buildings[i].Center;
+            }
+            if (ActiveMissionGoalKind == MissionGoalKind.RescueGarrisons)
+            {
+                for (int i = 0; i < Units.Count; i++)
+                    if (Units[i].IsAlive && Units[i].IsRescuable) return Units[i].Position;
+            }
+            if (ActiveMissionGoalKind == MissionGoalKind.EscortConvoy)
+            {
+                if (ControlBeacons.Count > 0) return ControlBeacons[0].Position;
+                var ek = GetKeep(FactionId.Enemy);
+                if (ek != null) return ek.Center;
+            }
+            if (ActiveMissionGoalKind is MissionGoalKind.CaptureRelays or MissionGoalKind.HoldRelaysTimer)
+            {
+                for (int i = 0; i < ControlBeacons.Count; i++)
+                    if (ControlBeacons[i].Owner != FactionId.Player) return ControlBeacons[i].Position;
+                if (ControlBeacons.Count > 0) return ControlBeacons[0].Position;
+            }
+            if (ActiveMissionGoalKind == MissionGoalKind.SlayBosses)
+            {
+                var boss = GetPrimaryObjectiveBoss();
+                if (boss != null) return boss.Position;
+            }
+            if (ActiveMissionGoalKind == MissionGoalKind.DestroyStructures)
+            {
+                for (int i = 0; i < Buildings.Count; i++)
+                    if (Buildings[i].IsAlive && Buildings[i].Faction == FactionId.Enemy && Buildings[i].Type == MissionGoalTargetBuilding)
+                        return Buildings[i].Center;
+            }
+            if (ActiveMissionGoalKind == MissionGoalKind.CollectRelics && RelicDrops.Count > 0)
+                return RelicDrops[0].Position;
+            return GetKeep(FactionId.Enemy)?.Center;
+        }
+
+        private void AdvanceMissionStageOrWin(Vec2 fxPos)
+        {
+            if (MissionStages.Length > 0 && ActiveStageIndex + 1 < MissionStages.Length)
+            {
+                ActiveStageIndex++;
+                var st = MissionStages[ActiveStageIndex];
+                ActiveMissionGoalKind = st.GoalKind;
+                MissionGoalTargetCount = st.GoalTargetCount;
+                MissionGoalTimer = st.GoalKind == MissionGoalKind.SurviveTimer ? ElapsedTime + st.GoalTimerSeconds : st.GoalTimerSeconds;
+                MissionGoalTargetBuilding = st.GoalTargetBuilding;
+                StageHoldElapsed = 0f;
+                if (!string.IsNullOrEmpty(st.Objective)) ActiveMissionObjective = st.Objective;
+                string banner = !string.IsNullOrEmpty(st.StageBannerText) ? st.StageBannerText : $"STAGE {ActiveStageIndex + 1}/{MissionStages.Length}: {st.Title}";
+                Events.Add(new SimEvent(SimEventKind.ObjectiveUpdated, fxPos, FactionId.Player, ActiveStageIndex + 1, banner));
+                if (!string.IsNullOrEmpty(st.OnStartSpawnAction)) ExecuteStageSpawnAction(st.OnStartSpawnAction);
+                return;
+            }
+            Status = MatchStatus.Victory;
+            SampleTimelinePoint();
+            Events.Add(new SimEvent(SimEventKind.MatchEnded, fxPos, FactionId.Player, 1f, "VICTORY"));
+        }
+
+        private float _allyAiTimer;
+        private void UpdateMultiStageObjectives(float dt)
+        {
+            if (ActiveMissionId <= 0 || Status != MatchStatus.Playing) return;
+
+            // 1. Rescue Garrisons auto-flip when Player/Ally approaches and nearby hostiles are cleared
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || !u.IsRescuable) continue;
+                bool friendNear = false;
+                bool foeNear = false;
+                for (int j = 0; j < Units.Count; j++)
+                {
+                    var o = Units[j];
+                    if (!o.IsAlive || o.Id == u.Id || o.IsRescuable) continue;
+                    float d = Vec2.Distance(u.Position, o.Position);
+                    if (d <= 175f && AreAllied(FactionId.Player, o.Faction)) friendNear = true;
+                    else if (d <= 195f && (o.Faction == FactionId.Enemy || o.Faction == FactionId.Rogue)) foeNear = true;
+                }
+                if (friendNear && !foeNear)
+                {
+                    int gid = u.RescueGroupId;
+                    int flipped = 0;
+                    Vec2 anchor = u.Position;
+                    for (int k = 0; k < Units.Count; k++)
+                    {
+                        var r = Units[k];
+                        if (!r.IsAlive || !r.IsRescuable || r.RescueGroupId != gid) continue;
+                        r.IsRescuable = false;
+                        r.Faction = FactionId.Player;
+                        r.Hp = MathF.Min(r.MaxHp, r.Hp + r.MaxHp * 0.30f);
+                        r.HealFlashTimer = 0.6f;
+                        flipped++;
+                    }
+                    if (flipped > 0)
+                    {
+                        RescuedGarrisonsCount++;
+                        Events.Add(new SimEvent(SimEventKind.ObjectiveUpdated, anchor, FactionId.Player, RescuedGarrisonsCount, $"GARRISON RESCUED! (+{flipped} units)"));
+                    }
+                }
+            }
+
+            // 2. Escort Convoy VIP arrival check
+            Vec2 escortDest = ControlBeacons.Count > 0
+                ? ControlBeacons[0].Position
+                : (GetKeep(FactionId.Enemy)?.Center ?? new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f));
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || !u.IsEscortVip) continue;
+                if (Vec2.Distance(u.Position, escortDest) <= 185f)
+                {
+                    u.IsEscortVip = false;
+                    EscortArrivedCount++;
+                    Events.Add(new SimEvent(SimEventKind.ObjectiveUpdated, u.Position, FactionId.Player, EscortArrivedCount, "CONVOY ARRIVED!"));
+                }
+            }
+
+            // 3. Hold Relays Timer progression
+            if (ActiveMissionGoalKind == MissionGoalKind.HoldRelaysTimer)
+            {
+                if (CountOwnedRelays(FactionId.Player) >= Math.Max(1, MissionGoalTargetCount))
+                    StageHoldElapsed += dt;
+                else if (StageHoldElapsed > 0f)
+                    StageHoldElapsed = MathF.Max(0f, StageHoldElapsed - dt * 0.25f);
+            }
+        }
+
+        private void UpdateAllyAi(float dt)
+        {
+            _allyAiTimer -= dt;
+            if (_allyAiTimer > 0f) return;
+            _allyAiTimer = 1.4f;
+            var eKeep = GetKeep(FactionId.Enemy);
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.Faction != FactionId.Ally || u.IsRescuable || u.TargetUnitId >= 0) continue;
+                var foe = FindNearestHostileUnit(FactionId.Ally, u.Position, 620f);
+                if (foe != null)
+                {
+                    u.AttackMoveTarget = foe.Position;
+                    u.State = UnitState.Moving;
+                }
+                else if (eKeep != null && Vec2.Distance(u.Position, eKeep.Center) > 280f && u.State == UnitState.Idle)
+                {
+                    u.AttackMoveTarget = eKeep.Center;
+                    u.State = UnitState.Moving;
+                }
+            }
+        }
+
+        public void ExecuteStageSpawnAction(string action)
+        {
+            var pKeep = GetKeep(FactionId.Player);
+            var eKeep = GetKeep(FactionId.Enemy);
+            if (pKeep == null || string.IsNullOrEmpty(action)) return;
+            if (action == "SPAWN_ALLY_REINFORCE")
+            {
+                for (int i = 0; i < 3; i++)
+                    SpawnCampaignUnitSafe(FactionId.Ally, i == 0 ? UnitType.Templar : UnitType.Archer, pKeep.Center + new Vec2(100f + i * 28f, -65f));
+                Events.Add(new SimEvent(SimEventKind.ObjectiveUpdated, pKeep.Center, FactionId.Ally, 3f, "ALLIED REINFORCEMENTS ARRIVED!"));
+            }
+            else if (action == "SPAWN_ROGUE_RAID" && eKeep != null)
+            {
+                Vec2 mid = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                for (int i = 0; i < 3; i++)
+                {
+                    var r = SpawnCampaignUnitSafe(FactionId.Rogue, i == 0 ? UnitType.Berserker : UnitType.Footman, mid + new Vec2(-40f + i * 36f, -90f));
+                    r.AttackMoveTarget = eKeep.Center;
+                    r.State = UnitState.Moving;
+                }
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Rogue, 3f, "ROGUE RAIDERS ENTERED THE FRAY!"));
+            }
+            else if (action == "M6_GRIFFINS")
+            {
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(120f, -70f));
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(155f, -50f));
+            }
+        }
+
+        public void SyncMultiStageState(int stageIdx, float holdElapsed, int rescued, int escortArrived, int bossesSlain)
+        {
+            ActiveStageIndex = Math.Max(0, stageIdx);
+            StageHoldElapsed = Math.Max(0f, holdElapsed);
+            RescuedGarrisonsCount = Math.Max(0, rescued);
+            EscortArrivedCount = Math.Max(0, escortArrived);
+            StageBossesSlainCount = Math.Max(0, bossesSlain);
+            if (ActiveMissionId > 0)
+            {
+                var spec = CampaignCatalog.GetMission(ActiveMissionId);
+                if (spec != null)
+                {
+                    MissionStages = spec.Stages ?? Array.Empty<MissionStageSpec>();
+                    AllowEarlyStrongholdVictory = spec.AllowEarlyStrongholdVictory;
+                }
+            }
+        }
 
         private static readonly float[] MeleeSurroundAngles = { 0f, 0.72f, -0.72f, 1.45f, -1.45f, 2.20f, -2.20f, 3.14f };
 

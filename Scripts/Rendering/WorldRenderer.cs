@@ -3364,6 +3364,20 @@ namespace ForsakenLords.Rendering
                 mat.SetShaderParameter(SnRimCol, colorblind ? new Color(0.42f, 0.94f, 1.0f) : new Color(0.55f, 0.84f, 1.0f));
                 mat.SetShaderParameter(SnRimStrength, colorblind ? 0.32f : 0.24f);
             }
+            else if (faction == FactionId.Ally)
+            {
+                mat.SetShaderParameter(SnTeamCol, new Color(0.20f, 0.86f, 0.64f));
+                mat.SetShaderParameter(SnTeamTint, 0.45f);
+                mat.SetShaderParameter(SnRimCol, new Color(0.48f, 0.98f, 0.78f));
+                mat.SetShaderParameter(SnRimStrength, 0.28f);
+            }
+            else if (faction == FactionId.Rogue)
+            {
+                mat.SetShaderParameter(SnTeamCol, new Color(0.95f, 0.50f, 0.12f));
+                mat.SetShaderParameter(SnTeamTint, 0.72f);
+                mat.SetShaderParameter(SnRimCol, new Color(1.0f, 0.68f, 0.28f));
+                mat.SetShaderParameter(SnRimStrength, 0.30f);
+            }
             else if (faction != FactionId.Neutral)
             {
                 mat.SetShaderParameter(SnTeamCol, colorblind ? new Color(0.98f, 0.62f, 0.12f) : new Color(0.88f, 0.20f, 0.18f));
@@ -5857,10 +5871,32 @@ namespace ForsakenLords.Rendering
                 Rect2 bar = new(tl.X, rect.End.Y + 4, barW, barH);
                 ci.DrawRect(bar, new Color(0.05f, 0.06f, 0.10f, 0.90f));
                 ci.DrawRect(new Rect2(bar.Position.X + 1f, bar.Position.Y + 1f, MathF.Max(0f, (barW - 2f) * ratio), barH - 2f), fill);
-                Color borderCol = b.Faction != LocalFaction && b.Faction != FactionId.Neutral
-                    ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.92f) : new Color(0.92f, 0.32f, 0.28f, 0.85f))
-                    : (isSel ? new Color(1f, 0.88f, 0.36f, 0.95f) : new Color(0.55f, 0.52f, 0.44f, 0.65f));
+                Color borderCol = b.Faction == FactionId.Ally
+                    ? new Color(0.24f, 0.92f, 0.68f, 0.92f)
+                    : (b.Faction == FactionId.Rogue
+                        ? new Color(0.98f, 0.58f, 0.16f, 0.92f)
+                        : (b.Faction != LocalFaction && b.Faction != FactionId.Neutral
+                            ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.92f) : new Color(0.92f, 0.32f, 0.28f, 0.85f))
+                            : (isSel ? new Color(1f, 0.88f, 0.36f, 0.95f) : new Color(0.55f, 0.52f, 0.44f, 0.65f))));
                 ci.DrawRect(bar, borderCol, false, 1f);
+                // Arcane Ward Dome over shielded strongholds/gates while linked Ward Pylons live
+                if (b.IsConstructed && b.ShieldNodeGroupId > 0 && _world != null && _world.HasAliveWardPylon(b.ShieldNodeGroupId))
+                {
+                    float wp = 0.5f + 0.5f * MathF.Sin(_animTime * 4.2f + b.Id);
+                    float wRad = MathF.Max(rect.Size.X, rect.Size.Y) * 0.62f;
+                    Vector2 bc = new(b.Center.X, b.Center.Y);
+                    VisualCraft.DrawSoftGlow(ci, bc, wRad * 1.15f, new Color(0.42f, 0.72f, 1.0f, 0.16f + wp * 0.10f));
+                    ci.DrawArc(bc, wRad, 0, Mathf.Tau, 32, new Color(0.52f, 0.82f, 1.0f, 0.55f + wp * 0.30f), 2.8f);
+                    if (_fontBold != null)
+                        ci.DrawString(_fontBold, new Vector2(b.Center.X - 28f, rect.Position.Y - 12f), "WARDED", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.92f, 1.0f, 0.95f));
+                }
+                else if (b.IsConstructed && b.IsWardPylon)
+                {
+                    float pp = 0.5f + 0.5f * MathF.Sin(_animTime * 5.2f + b.Id);
+                    ci.DrawArc(new Vector2(b.Center.X, b.Center.Y), rect.Size.X * 0.60f + pp * 4f, 0, Mathf.Tau, 24, new Color(1.0f, 0.86f, 0.28f, 0.65f + pp * 0.25f), 2.4f);
+                    if (_fontBold != null)
+                        ci.DrawString(_fontBold, new Vector2(b.Center.X - 22f, rect.Position.Y - 12f), "PYLON", HorizontalAlignment.Left, -1, 11, new Color(1.0f, 0.90f, 0.42f, 0.95f));
+                }
                 if ((isSel || isDamaged) && _fontBold != null)
                 {
                     int hpKey = b.IsConstructed ? ((((int)b.Hp) << 16) ^ ((int)b.MaxHp) ^ 0x40000000) : (((int)(b.BuildRatio * 100)) | (b.Spec.IsOrganic ? 0x1000 : 0));
@@ -6181,11 +6217,24 @@ namespace ForsakenLords.Rendering
             bool isSelected = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
             bool sameCoSelected = coNum > 0 && (u.SquadId == SelectedSquadId || u.SquadId == selUnitSquadId);
             if (u.Type == UnitType.Acolyte) VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -6), 20f, new Color(0.42f, 0.92f, 1f, u.Faction != LocalFaction ? 0.12f : 0.18f));
-            if (u.Faction != LocalFaction && u.Faction != FactionId.Neutral)
+            if (u.Faction == FactionId.Ally)
+            {
+                float ar = u.IsHero ? r + 13.5f : r + 10.5f;
+                Vector2 ac = p + new Vector2(0, 3);
+                Color allyCol = u.IsRescuable ? new Color(0.32f, 1.0f, 0.72f, 0.88f) : new Color(0.24f, 0.88f, 0.66f, 0.72f);
+                DrawArc(ac, ar, 0, Mathf.Tau, 22, allyCol, u.IsRescuable ? 2.4f : 1.7f);
+                if (u.IsRescuable && _fontBold != null)
+                    DrawString(_fontBold, p + new Vector2(-24f, -r - 22f), "RESCUE", HorizontalAlignment.Left, -1, 10, new Color(0.46f, 1.0f, 0.78f, 0.96f));
+                if (isSelected)
+                    VisualCraft.DrawSoftRing(this, ac, ar + 4.0f, new Color(1f, 0.90f, 0.30f, 0.92f));
+            }
+            else if (u.Faction != LocalFaction && u.Faction != FactionId.Neutral)
             {
                 float er = u.IsHero ? r + 14.5f : r + 12.0f;
                 Vector2 ec = p + new Vector2(0, 3);
-                Color enemyArc = ColorblindMode ? new Color(1.0f, 0.72f, 0.18f, 0.80f) : new Color(1.0f, 0.22f, 0.20f, 0.72f);
+                Color enemyArc = u.Faction == FactionId.Rogue
+                    ? new Color(1.0f, 0.56f, 0.14f, 0.82f)
+                    : (ColorblindMode ? new Color(1.0f, 0.72f, 0.18f, 0.80f) : new Color(1.0f, 0.22f, 0.20f, 0.72f));
                 if (u.IsHero || isSelected)
                     VisualCraft.DrawSoftRing(this, ec, er, ColorblindMode ? new Color(1.0f, 0.66f, 0.12f, 0.85f) : new Color(1.0f, 0.16f, 0.16f, 0.80f));
                 DrawArc(ec, er, 0, Mathf.Tau, 24, enemyArc, u.IsHero ? 2.4f : 1.7f);
@@ -6245,6 +6294,11 @@ namespace ForsakenLords.Rendering
                 if (_fontBold != null)
                     DrawString(_fontBold, p + new Vector2(-42f, tacR + 13f), "AURA +DMG/+ARM", HorizontalAlignment.Left, -1, 10, new Color(tacCol.R, tacCol.G, tacCol.B, 0.86f));
             }
+
+            if (u.IsEscortVip && _fontBold != null && !IsTitleDiorama)
+                DrawString(_fontBold, p + new Vector2(-12f, -r - 24f), "VIP", HorizontalAlignment.Left, -1, 10, new Color(1.0f, 0.92f, 0.38f, 0.98f));
+            else if (u.IsBossObjective && _fontBold != null && !IsTitleDiorama)
+                DrawString(_fontBold, p + new Vector2(-18f, -r - 26f), "TARGET", HorizontalAlignment.Left, -1, 10, new Color(1.0f, 0.42f, 0.38f, 0.98f));
 
             // Critical low-HP Hero distress brackets (<35% HP)
             if (u.Faction == LocalFaction && u.IsHero && u.HpRatio < 0.35f && !IsTitleDiorama)

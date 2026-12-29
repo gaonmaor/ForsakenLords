@@ -153,6 +153,11 @@ namespace ForsakenLords.Core
                 w.WriteBoolean("hrs", st.HoldoutReliefSent);
                 w.WriteBoolean("etts", st.EnemyTurtleTauntSent);
                 w.WriteBoolean("eets", st.EnemyExpandTauntSent);
+                w.WriteNumber("mstg", st.ActiveStageIndex);
+                w.WriteNumber("mshld", st.StageHoldElapsed);
+                w.WriteNumber("mrsc", st.RescuedGarrisonsCount);
+                w.WriteNumber("mesc", st.EscortArrivedCount);
+                w.WriteNumber("mbsl", st.StageBossesSlainCount);
                 w.WriteNumber("aiStr", (int)st.EnemyStrategy);
                 w.WriteNumber("mut", (int)world.Mutators);
                 w.WriteNumber("pdm", world.PlayerDamageMult);
@@ -376,6 +381,10 @@ namespace ForsakenLords.Core
                     w.WriteNumber("ptm", (int)b.PendingTowerUpgrade);
                     w.WriteNumber("tut", b.TowerUpgradeTimer);
                     w.WriteNumber("tutot", b.TowerUpgradeTotalTime);
+                    if (b.ShieldNodeGroupId > 0) w.WriteNumber("sng", b.ShieldNodeGroupId);
+                    if (b.IsWardPylon) w.WriteBoolean("iwp", true);
+                    if (b.WardGroupId > 0) w.WriteNumber("wg", b.WardGroupId);
+                    if (b.IsObjectiveNode) w.WriteBoolean("ion", true);
                     w.WriteStartArray("q");
                     for (int q = 0; q < b.TrainQueue.Count; q++) w.WriteNumberValue((int)b.TrainQueue[q]);
                     w.WriteEndArray();
@@ -528,6 +537,10 @@ namespace ForsakenLords.Core
                         w.WriteNumber("bty", u.BossTelegraphPos.Y);
                         w.WriteNumber("btr", u.BossTelegraphRadius);
                     }
+                    if (u.IsRescuable) w.WriteBoolean("irs", true);
+                    if (u.RescueGroupId > 0) w.WriteNumber("rgd", u.RescueGroupId);
+                    if (u.IsEscortVip) w.WriteBoolean("iev", true);
+                    if (u.IsBossObjective) w.WriteBoolean("ibo", true);
                     if (u.BossSpecialCooldown > 0f || SimulationWorld.IsNeutralBoss(u.Type)) w.WriteNumber("bsc", float.IsFinite(u.BossSpecialCooldown) ? u.BossSpecialCooldown : 0f);
                     w.WriteEndObject();
                 }
@@ -893,6 +906,11 @@ namespace ForsakenLords.Core
                     HoldoutReliefSent = we.TryGetProperty("hrs", out var hrsEl) && hrsEl.GetBoolean(),
                     EnemyTurtleTauntSent = we.TryGetProperty("etts", out var ettsEl) && ettsEl.GetBoolean(),
                     EnemyExpandTauntSent = we.TryGetProperty("eets", out var eetsEl) && eetsEl.GetBoolean(),
+                    ActiveStageIndex = we.TryGetProperty("mstg", out var mstgEl) ? mstgEl.GetInt32() : 0,
+                    StageHoldElapsed = we.TryGetProperty("mshld", out var mshldEl) ? (float)mshldEl.GetDouble() : 0f,
+                    RescuedGarrisonsCount = we.TryGetProperty("mrsc", out var mrscEl) ? mrscEl.GetInt32() : 0,
+                    EscortArrivedCount = we.TryGetProperty("mesc", out var mescEl) ? mescEl.GetInt32() : 0,
+                    StageBossesSlainCount = we.TryGetProperty("mbsl", out var mbslEl) ? mbslEl.GetInt32() : 0,
                     EnemyStrategy = we.TryGetProperty("aiStr", out var aiStrEl) ? (AiStrategyStyle)aiStrEl.GetInt32() : AiStrategyStyle.Balanced,
                     TargetWeather = (WeatherKind)we.GetProperty("tw").GetInt32(),
                     WeatherTimer = (float)we.GetProperty("wt").GetDouble(),
@@ -1040,7 +1058,11 @@ namespace ForsakenLords.Core
                         TowerMode = (TowerUpgradeMode)be.GetProperty("tm").GetInt32(),
                         PendingTowerUpgrade = (TowerUpgradeMode)be.GetProperty("ptm").GetInt32(),
                         TowerUpgradeTimer = (float)be.GetProperty("tut").GetDouble(),
-                        TowerUpgradeTotalTime = (float)be.GetProperty("tutot").GetDouble()
+                        TowerUpgradeTotalTime = (float)be.GetProperty("tutot").GetDouble(),
+                        ShieldNodeGroupId = be.TryGetProperty("sng", out var sngEl) ? sngEl.GetInt32() : 0,
+                        IsWardPylon = be.TryGetProperty("iwp", out var iwpEl) && iwpEl.GetBoolean(),
+                        WardGroupId = be.TryGetProperty("wg", out var wgEl) ? wgEl.GetInt32() : 0,
+                        IsObjectiveNode = be.TryGetProperty("ion", out var ionEl) && ionEl.GetBoolean()
                     };
                     foreach (var qe in be.GetProperty("q").EnumerateArray()) b.TrainQueue.Add((UnitType)qe.GetInt32());
                     foreach (var te in be.GetProperty("tr").EnumerateArray()) b.ActiveTraineeIds.Add(te.GetInt32());
@@ -1158,6 +1180,10 @@ namespace ForsakenLords.Core
                     if (ue.TryGetProperty("btx", out var btx) && ue.TryGetProperty("bty", out var bty))
                         u.BossTelegraphPos = new Vec2((float)btx.GetDouble(), (float)bty.GetDouble());
                     if (ue.TryGetProperty("btr", out var btrEl)) u.BossTelegraphRadius = (float)btrEl.GetDouble();
+                    if (ue.TryGetProperty("irs", out var irsEl)) u.IsRescuable = irsEl.GetBoolean();
+                    if (ue.TryGetProperty("rgd", out var rgdEl)) u.RescueGroupId = rgdEl.GetInt32();
+                    if (ue.TryGetProperty("iev", out var ievEl)) u.IsEscortVip = ievEl.GetBoolean();
+                    if (ue.TryGetProperty("ibo", out var iboEl)) u.IsBossObjective = iboEl.GetBoolean();
                     if (ue.TryGetProperty("bsc", out var bsCdEl)) u.BossSpecialCooldown = (float)bsCdEl.GetDouble();
                     if (ue.TryGetProperty("wpq", out var wpqEl) && wpqEl.ValueKind == JsonValueKind.Array)
                     {

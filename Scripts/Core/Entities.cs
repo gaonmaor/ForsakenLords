@@ -6,7 +6,7 @@ namespace ForsakenLords.Core
     public sealed class UnitEntity
     {
         public int Id { get; init; }
-        public FactionId Faction { get; init; }
+        public FactionId Faction { get; set; }
         public UnitType Type { get; set; }
         public OfficerRank Rank { get; set; } = OfficerRank.Soldier;
         public string Name { get; set; } = "";
@@ -137,6 +137,12 @@ namespace ForsakenLords.Core
         public bool CanAttackGround => IsAlive && !IsHiddenInside && (Type is UnitType.Catapult or UnitType.Ballista or UnitType.Sapper or UnitType.SporeLurker or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BileBomber);
 
         public bool IsAlive => State != UnitState.Dead && Hp > 0f;
+        // Multi-stage campaign narrative unit flags (optional, backward compatible)
+        public bool IsRescuable { get; set; }
+        public int RescueGroupId { get; set; }
+        public bool IsEscortVip { get; set; }
+        public bool IsBossObjective { get; set; }
+
         public bool IsWorker => ((Type == UnitType.Peasant && MilitiaTimer <= 0f) || Type == UnitType.Drone) && !IsHero;
         public bool IsCombatUnit => !IsWorker;
         public bool IsLieutenant => Rank == OfficerRank.Lieutenant || Rank == OfficerRank.Commander;
@@ -240,7 +246,7 @@ namespace ForsakenLords.Core
     public sealed class BuildingEntity
     {
         public int Id { get; init; }
-        public FactionId Faction { get; init; }
+        public FactionId Faction { get; set; }
         public BuildingType Type { get; init; }
         public Int2 TileOrigin { get; init; }
         public int WidthTiles { get; init; }
@@ -287,6 +293,13 @@ namespace ForsakenLords.Core
         // Dojo active trainee IDs currently entering/inside
         public List<int> ActiveTraineeIds { get; } = new();
 
+        // Multi-stage campaign warded citadel / pylon / objective flags (optional, backward compatible)
+        public int ShieldNodeGroupId { get; set; }
+        public bool IsWardPylon { get; set; }
+        public int WardGroupId { get; set; }
+        public bool IsObjectiveNode { get; set; }
+        public float WardFeedbackCooldown { get; set; }
+
         public bool IsAlive => Hp > 0f;
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;
         public float BuildRatio => IsConstructed ? 1f : Math.Clamp(BuildProgress / Math.Max(0.1f, Spec.BuildTime), 0f, 1f);
@@ -300,7 +313,7 @@ namespace ForsakenLords.Core
     public sealed class SquadEntity
     {
         public int Id { get; init; }
-        public FactionId Faction { get; init; }
+        public FactionId Faction { get; set; }
         public string Name { get; set; } = "Squad";
         public int LieutenantUnitId { get; set; }
         public List<int> MemberIds { get; } = new();
@@ -319,7 +332,7 @@ namespace ForsakenLords.Core
     public sealed class CommanderEntity
     {
         public int Id { get; init; }
-        public FactionId Faction { get; init; }
+        public FactionId Faction { get; set; }
         public int CommanderUnitId { get; set; }
         public CommanderDirective Directive { get; set; } = CommanderDirective.DefendRealm;
         public List<int> AttachedSquadIds { get; } = new();
@@ -404,7 +417,7 @@ namespace ForsakenLords.Core
     {
         public int Id { get; init; }
         public ProjectileKind Kind { get; init; }
-        public FactionId Faction { get; init; }
+        public FactionId Faction { get; set; }
         public Vec2 StartPos { get; init; }
         public Vec2 Position { get; set; }
         public Vec2 Velocity { get; set; }

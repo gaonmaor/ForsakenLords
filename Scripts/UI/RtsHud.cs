@@ -881,6 +881,9 @@ namespace ForsakenLords.UI
         private float _cineTimer;
         private float _cineTypeProgress;
         private int _cineFullLen;
+        private readonly record struct CutsceneQueueEntry(string Speaker, string Title, UnitType Portrait, FactionId Faction, string Dialogue, float DurationSec, bool HideHud);
+        private readonly Queue<CutsceneQueueEntry> _cutsceneQueue = new();
+        private string _cineActiveDialogue = "";
         private int _pendingMissionId = 1;
         private PanelContainer _lanModal = null!;
         private Label _lanStatusLbl = null!;
@@ -4241,12 +4244,27 @@ namespace ForsakenLords.UI
         public void ShowCutsceneLine(string speaker, string title, UnitType portrait, FactionId faction, string dialogue, float durationSec = 7.8f, bool hideHud = true)
         {
             if (_cutsceneOverlay == null) return;
+            // Queue rapid back-to-back dialogue instead of overwriting the active line!
+            if (_cutsceneOverlay.Visible && _cineTimer > 0.25f && !string.Equals(_cineActiveDialogue, dialogue, StringComparison.Ordinal))
+            {
+                if (_cutsceneQueue.Count < 4)
+                    _cutsceneQueue.Enqueue(new CutsceneQueueEntry(speaker, title, portrait, faction, dialogue, durationSec, hideHud));
+                return;
+            }
+            DisplayCutsceneLineImmediate(speaker, title, portrait, faction, dialogue, durationSec, hideHud);
+        }
+
+        private void DisplayCutsceneLineImmediate(string speaker, string title, UnitType portrait, FactionId faction, string dialogue, float durationSec, bool hideHud)
+        {
             ResetHudTooltipState();
             ClearSubtitle();
+            _cineActiveDialogue = dialogue;
             _cineSpeakerLbl.Text = string.IsNullOrWhiteSpace(title) ? speaker : $"{speaker}  •  {title}";
             bool isXeno = GameCatalog.GetUnit(portrait).IsXeno;
             Color accent = isXeno ? new Color(0.76f, 0.48f, 0.98f)
-                : (faction == FactionId.Enemy ? new Color(0.98f, 0.38f, 0.34f) : new Color(0.98f, 0.86f, 0.40f));
+                : (faction == FactionId.Ally ? new Color(0.28f, 0.92f, 0.68f)
+                    : (faction == FactionId.Rogue ? new Color(0.98f, 0.62f, 0.20f)
+                        : (faction == FactionId.Enemy ? new Color(0.98f, 0.38f, 0.34f) : new Color(0.98f, 0.86f, 0.40f))));
             _cineSpeakerLbl.AddThemeColorOverride("font_color", accent);
             _cinePortFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.98f), accent, 2, 6, 6));
             _cinePortrait.Texture = SpriteVault.ForSpeakerPortrait(speaker, portrait);
@@ -4320,13 +4338,22 @@ namespace ForsakenLords.UI
 
         public void HideCutscene()
         {
+            if (_cutsceneQueue.Count > 0)
+            {
+                var next = _cutsceneQueue.Dequeue();
+                DisplayCutsceneLineImmediate(next.Speaker, next.Title, next.Portrait, next.Faction, next.Dialogue, next.DurationSec, next.HideHud);
+                return;
+            }
             if (_cutsceneOverlay != null) _cutsceneOverlay.Visible = false;
             _cineTimer = 0f;
+            _cineActiveDialogue = "";
             if (_hudLayer != null && (_titleOverlay == null || !_titleOverlay.Visible)) _hudLayer.Visible = true;
         }
 
         public void HideAll()
         {
+            _cutsceneQueue.Clear();
+            _cineActiveDialogue = "";
             HideCutscene();
             TryCloseInMatchChat();
             ResetPinHold();
@@ -5570,11 +5597,15 @@ namespace ForsakenLords.UI
                         _world.ActiveMissionId, _world.IsSurvivalMode, _world.IsTutorialMode,
                         _world.SideQuestActive, _world.SideQuestCompleted,
                         _world.SurvivalWave, (int)_world.SurvivalWaveTimer,
-                        HashCode.Combine(_world.TutorialStep, _world.ActiveBlessings.Count, _world.MissionRelicsCollectedCount, _world.MissionTargetsDestroyedCount, _world.BeaconsCapturedCount, (int)_world.ElapsedTime));
+                        HashCode.Combine(
+                            _world.TutorialStep, _world.ActiveBlessings.Count, _world.MissionRelicsCollectedCount,
+                            _world.MissionTargetsDestroyedCount, _world.BeaconsCapturedCount, (int)_world.ElapsedTime,
+                            HashCode.Combine(_world.ActiveStageIndex, _world.RescuedGarrisonsCount, _world.EscortArrivedCount, _world.StageBossesSlainCount, (int)_world.StageHoldElapsed)));
                     if (mpHash != _lastMissionPillHash || pillChanged)
                     {
                         _lastMissionPillHash = mpHash;
-                        string pText = $"{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
+                        string stagePrefix = _world.ActiveStageCount > 1 ? $"[S{_world.ActiveStageIndex + 1}/{_world.ActiveStageCount}] " : "";
+                        string pText = $"{stagePrefix}{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
                         if (_world.SideQuestActive)
                             pText += _world.SideQuestCompleted ? "  |  * BONUS CLEARED!" : $"  |  * {_world.SideQuestTitle}";
                         _missionPillLbl.Text = pText;
