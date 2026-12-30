@@ -69,7 +69,7 @@ namespace ForsakenLords.Judge
         private int _sleepingCreepsObserved;
         private bool _controlGroupsVerified;
         private bool _formationsVerified;
-        private int _savedActionPoseFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles, _savedIdleMarkers;
+        private int _savedActionPoseFrames, _savedWalkSheetFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles, _savedIdleMarkers;
         // Judge v2 preserved Strategic AI & Caldera 96x64 stress metrics
         private string _skirmishEnemyStrategy = "Balanced";
         private string _skirmishEnemyCounterFocus = "None";
@@ -773,6 +773,7 @@ namespace ForsakenLords.Judge
                         && hud.IsIdleWorkerBadgeVisible
                         && renderer.IdleMarkersRendered > 0;
                     _savedActionPoseFrames = renderer.ActionPoseFramesRendered;
+                    _savedWalkSheetFrames = Math.Max(_savedWalkSheetFrames, renderer.WalkSheetFramesRendered);
                     _savedSlashArcs = renderer.SlashArcsRendered;
                     _savedCastBeams = renderer.CastBeamsRendered;
                     _savedTreeChops = renderer.TreeChopsShaken;
@@ -3561,7 +3562,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.83.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.84.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)
@@ -4307,6 +4308,7 @@ namespace ForsakenLords.Judge
             string appVersion = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
 
             int totAction = Math.Max(renderer.ActionPoseFramesRendered, _savedActionPoseFrames);
+            int totWalkSheet = Math.Max(renderer.WalkSheetFramesRendered, _savedWalkSheetFrames);
             int totSlash = Math.Max(renderer.SlashArcsRendered, _savedSlashArcs);
             int totCast = Math.Max(renderer.CastBeamsRendered, _savedCastBeams);
             int totChop = Math.Max(renderer.TreeChopsShaken, _savedTreeChops);
@@ -4444,6 +4446,7 @@ namespace ForsakenLords.Judge
                 FriendlyLosses = _losses,
                 TotalSimEvents = _totalEvents,
                 ActionPoseFramesRendered = totAction,
+                WalkSheetFramesRendered = totWalkSheet,
                 SlashArcsRendered = totSlash,
                 CastBeamsRendered = totCast,
                 CorpsesSpawned = renderer.CorpsesSpawned,
@@ -4482,7 +4485,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Economy & Base | Peak `{telemetry.PeakTimber} T / {telemetry.PeakOre} O`, `{telemetry.BuildingsPlaced}` placed, Max Pop `{telemetry.MaxPopUsed}`, Enemy Bldgs `{telemetry.EnemyBuildingsCount}`, Enemy Hero `{telemetry.EnemyHeroActive}` |");
             sb.AppendLine($"| Living World & Weather | Decor Props `{telemetry.DecorPropsPlaced}`, Stumps `{telemetry.StumpsCreated}`, Weather Particles `{telemetry.WeatherParticlesRendered}` |");
             sb.AppendLine($"| Combat & Heroes | Kills `{telemetry.EnemyKills}`, Losses `{telemetry.FriendlyLosses}`, Max Hero `Lv.{telemetry.MaxHeroLevel}`, Skills `{telemetry.HeroSkillsCast}`, Ults `{telemetry.HeroUltimatesCast}` |");
-            sb.AppendLine($"| Action Animations | Action Pose Frames `{telemetry.ActionPoseFramesRendered}`, Slash Arcs `{telemetry.SlashArcsRendered}`, Heal Beams `{telemetry.CastBeamsRendered}`, Tree Shakes `{telemetry.TreeChopsShaken}`, Corpses `{telemetry.CorpsesSpawned}` |");
+            sb.AppendLine($"| Action Animations | Action Pose Frames `{telemetry.ActionPoseFramesRendered}`, Walk Sheet Frames `{telemetry.WalkSheetFramesRendered}`, Slash Arcs `{telemetry.SlashArcsRendered}`, Heal Beams `{telemetry.CastBeamsRendered}`, Tree Shakes `{telemetry.TreeChopsShaken}`, Corpses `{telemetry.CorpsesSpawned}` |");
             sb.AppendLine($"| Orchestral Audio | Loaded `{telemetry.LoadedMusicTracks}` Music / `{telemetry.LoadedSfxClips}` SFX / `{telemetry.LoadedVoiceClips}` Voices; Played `{telemetry.DistinctMusicPlayed}` Themes / `{telemetry.DistinctSfxPlayed}` SFX |");
             sb.AppendLine($"| Compact Phone HUD | Overlap Detected: `{telemetry.HudCompactOverlap}` |");
             sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 6+6 TRAIN/HIVE) |");

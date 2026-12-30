@@ -194,6 +194,8 @@ namespace ForsakenLords.Rendering
         public float WalkBlend;
         public float WalkCycleDist;
         public int WalkDirRow;
+        public int WalkFrameCol;
+        public bool UsingWalkSheet;
     }
 
     /// <summary>
@@ -386,6 +388,7 @@ namespace ForsakenLords.Rendering
 
         // Action animation & living-world telemetry counters (read by RtsAiJudge)
         public int ActionPoseFramesRendered { get; private set; }
+        public int WalkSheetFramesRendered { get; private set; }
         public int IdleMarkersRendered { get; private set; }
         public int SlashArcsRendered { get; private set; }
         public int CastBeamsRendered { get; private set; }
@@ -592,6 +595,7 @@ namespace ForsakenLords.Rendering
             _dragonBreaths.Clear();
             _scorchPatches.Clear();
             ActionPoseFramesRendered = 0;
+            WalkSheetFramesRendered = 0;
             IdleMarkersRendered = 0;
             SlashArcsRendered = 0;
             CastBeamsRendered = 0;
@@ -1973,10 +1977,20 @@ namespace ForsakenLords.Rendering
                 }
                 else if (moving && !u.Spec.IsFlying)
                 {
-                    // Synchronized footstep dust puffs at stride contact peaks (ground units only!)
-                    int strideSign = MathF.Sin(u.AnimPhase) >= 0f ? 1 : -1;
-                    bool stepHit = !_lastStrideSign.TryGetValue(u.Id, out int prevSign) || prevSign != strideSign;
-                    _lastStrideSign[u.Id] = strideSign;
+                    // Synchronized footstep dust puffs at exact contact peaks (locked to walk-sheet contact frames when active!)
+                    bool useSheetStep = _unitAnimStates.TryGetValue(u.Id, out var stepSt) && stepSt.UsingWalkSheet;
+                    int strideSign;
+                    if (useSheetStep)
+                    {
+                        int prevS = _lastStrideSign.TryGetValue(u.Id, out int ps) ? ps : 0;
+                        strideSign = stepSt!.WalkFrameCol == 0 ? 1 : (stepSt.WalkFrameCol == 2 ? -1 : prevS);
+                    }
+                    else
+                    {
+                        strideSign = MathF.Sin(u.AnimPhase) >= 0f ? 1 : -1;
+                    }
+                    bool stepHit = strideSign != 0 && (!_lastStrideSign.TryGetValue(u.Id, out int prevSign) || prevSign != strideSign);
+                    if (strideSign != 0) _lastStrideSign[u.Id] = strideSign;
                     if (stepHit)
                     {
                         _unitAmbientTimers[u.Id] = retreating ? 0.14f : 0.22f;
@@ -3094,6 +3108,9 @@ namespace ForsakenLords.Rendering
                     ResolveWalkSheetDir(animSt, dirX, dirY, walkSheet.Layout, facingNorth, animSt.FacingFlipH, out int walkRow, out bool sheetFlipH);
                     walkRow = Math.Clamp(walkRow, 0, rows - 1);
                     animSt.WalkDirRow = walkRow;
+                    animSt.WalkFrameCol = walkCol;
+                    animSt.UsingWalkSheet = true;
+                    WalkSheetFramesRendered++;
                     if (sp.Texture != walkSheet.Texture) sp.Texture = walkSheet.Texture;
                     if (sp.Hframes != cols) sp.Hframes = cols;
                     if (sp.Vframes != rows) sp.Vframes = rows;
@@ -3106,6 +3123,7 @@ namespace ForsakenLords.Rendering
                 }
                 else
                 {
+                    animSt.UsingWalkSheet = false;
                     if (sp.Hframes != 1) sp.Hframes = 1;
                     if (sp.Vframes != 1) sp.Vframes = 1;
                     if (sp.Frame != 0) sp.Frame = 0;
@@ -3185,11 +3203,21 @@ namespace ForsakenLords.Rendering
                 }
                 else if (isMounted)
                 {
-                    // Continuous smooth 2-peak cavalry gallop gait (no half-cycle ground freeze!) + lance/bow action
-                    float gallopWave = 0.5f - 0.5f * MathF.Cos(u.AnimPhase * 2f);
-                    hop = gallopWave * 5.8f * animSt.WalkBlend;
-                    tilt = MathF.Cos(u.AnimPhase) * 0.075f * animSt.WalkBlend + MathF.Sin(_animTime * 2.2f + u.Id) * 0.014f * (1f - animSt.WalkBlend);
-                    squash = MathF.Sin(u.AnimPhase * 2f) * 0.038f * animSt.WalkBlend + MathF.Sin(_animTime * 2.6f + u.Id) * 0.015f * (1f - animSt.WalkBlend);
+                    // When a real mounted walk sheet drives hoof frames, suppress fake gallop bounce/tilt/squash!
+                    if (usingWalkSheet)
+                    {
+                        hop = (animSt.WalkFrameCol == 1 || animSt.WalkFrameCol == 3) ? 1.6f : 0f;
+                        tilt = dirX * 0.022f * animSt.WalkBlend;
+                        squash = 0f;
+                    }
+                    else
+                    {
+                        // Continuous smooth 2-peak cavalry gallop gait (no half-cycle ground freeze!) + lance/bow action
+                        float gallopWave = 0.5f - 0.5f * MathF.Cos(u.AnimPhase * 2f);
+                        hop = gallopWave * 5.8f * animSt.WalkBlend;
+                        tilt = MathF.Cos(u.AnimPhase) * 0.075f * animSt.WalkBlend + MathF.Sin(_animTime * 2.2f + u.Id) * 0.014f * (1f - animSt.WalkBlend);
+                        squash = MathF.Sin(u.AnimPhase * 2f) * 0.038f * animSt.WalkBlend + MathF.Sin(_animTime * 2.6f + u.Id) * 0.015f * (1f - animSt.WalkBlend);
+                    }
                     if (u.AttackAnimTimer > 0f)
                     {
                         float norm = Math.Clamp(u.AttackAnimTimer / MathF.Max(0.20f, u.AttackAnimDuration), 0f, 1f);
@@ -3215,7 +3243,7 @@ namespace ForsakenLords.Rendering
                     // When a real Warcraft-2 walk sheet drives leg frames, suppress fake pogo-hop, wobble & squash!
                     if (usingWalkSheet)
                     {
-                        hop = 0f;
+                        hop = (animSt.WalkFrameCol == 1 || animSt.WalkFrameCol == 3) ? 1.4f : 0f;
                         tilt = dirX * 0.024f * animSt.WalkBlend;
                         squash = 0f;
                     }
@@ -7654,7 +7682,10 @@ namespace ForsakenLords.Rendering
             }
             else if (!u.IsBurrowed)
             {
-                VisualCraft.DrawDropShadow(this, pSh + new Vector2(1, 8), r * 1.45f, r * 0.72f, 0.50f);
+                float walkShadowScale = (dsOff != null && dsOff.UsingWalkSheet)
+                    ? ((dsOff.WalkFrameCol == 0 || dsOff.WalkFrameCol == 2) ? 1.07f : 0.91f)
+                    : 1.0f;
+                VisualCraft.DrawDropShadow(this, pSh + new Vector2(1, 8), r * 1.45f * walkShadowScale, r * 0.72f, 0.50f);
             }
         }
 

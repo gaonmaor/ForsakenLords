@@ -645,6 +645,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-142: Molten Lava shoreline crust glow & wind-drifted rising magma embers", TestV184Wave142LavaCrustAndEmbers);
             Run("v1.84.0 Wave-143 (43rd AAA Sprite — ZERO Banned Off-Model Sprites!): Living landmarks dusk polish & Void Stalker north rend", TestV184Wave143LivingLandmarksAndZeroBannedSpritesComplete);
             Run("v1.84.0 Wave-144: Warcraft-2 multi-frame walk sprite-sheet engine, zero-bleed UV rect & leg scissor fallback", TestV184Wave144WalkSpriteSheetEngine);
+            Run("v1.84.0 Wave-145: Walk-sheet contact-frame dust sync, cavalry guard, shadow breathing & Judge telemetry", TestV184Wave145WalkSyncShadowAndTelemetry);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17178,6 +17179,36 @@ namespace ForsakenLords.Tests
                 int w = (hdr[16] << 24) | (hdr[17] << 16) | (hdr[18] << 8) | hdr[19];
                 int h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
                 Assert(w == 1024 && h == 512, $"walk_footman.png must be 1024x512 (4x2), got {w}x{h}.");
+            }
+        }
+
+        private static void TestV184Wave145WalkSyncShadowAndTelemetry()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            Assert(wr.Contains("WalkSheetFramesRendered", StringComparison.Ordinal)
+                && wr.Contains("bool useSheetStep =", StringComparison.Ordinal)
+                && wr.Contains("float walkShadowScale =", StringComparison.Ordinal)
+                && (wr.Contains("else if (isMounted)\r\n                {\r\n                    // When a real mounted walk sheet", StringComparison.Ordinal)
+                    || wr.Contains("else if (isMounted)\n                {\n                    // When a real mounted walk sheet", StringComparison.Ordinal)),
+                "WorldRenderer must track WalkSheetFramesRendered, sync footstep dust to walk-sheet contact frames, breathe shadows, and guard mounted walk sheets.");
+            Assert(judge.Contains("WalkSheetFramesRendered", StringComparison.Ordinal)
+                && judge.Contains("Walk Sheet Frames", StringComparison.Ordinal),
+                "RtsAiJudge must track and report WalkSheetFramesRendered.");
+
+            string peasantSheet = System.IO.Path.Combine(root, "Assets", "Sprites", "sheets", "walk_peasant.png");
+            if (System.IO.File.Exists(peasantSheet))
+            {
+                byte[] hdr = new byte[24];
+                using var fs = System.IO.File.OpenRead(peasantSheet);
+                int read = fs.Read(hdr, 0, hdr.Length);
+                Assert(read == 24 && hdr[0] == 137 && hdr[1] == 80 && hdr[2] == 78 && hdr[3] == 71,
+                    "walk_peasant.png must be a valid PNG file.");
+                int w = (hdr[16] << 24) | (hdr[17] << 16) | (hdr[18] << 8) | hdr[19];
+                int h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
+                Assert(w == 1024 && h == 512, $"walk_peasant.png must be 1024x512 (4x2), got {w}x{h}.");
             }
         }
     }
