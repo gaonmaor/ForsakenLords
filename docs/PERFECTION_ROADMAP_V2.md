@@ -464,3 +464,44 @@
   - **Windows Win64** (`dist/ForsakenLords_v1.85.0_Win64.zip`, `133.64 MiB`): build `#2979029`
   - **Android ARM64** (`dist/ForsakenLords_v1.85.0.apk`, `129.71 MiB`): build `#2979034`
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.85.0_Web_HTML5.zip`, `151.17 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2979040`
+
+### Wave-159 — Elemental Raid-Boss Living Ambiance (`0acf8b6` ✅)
+- [x] Added ambient elemental motes and pulsing soft under-glows in `DrawUnitBase` for all 5 elemental raid bosses (`MagmaBehemoth`, `CrystalBasilisk`, `VoidStalker`, `BoneColossus`, `ForestGolem`); `CoreTests 632/632`, uncapped Judge v6 **`100/100 S-Tier`** (`228.1 FPS`, `Avg 4.38 ms`, `STDERR_BYTES=0`).
+
+### Wave-160 (160th Wave!) — Minimap Stronghold Crests & Dual-Ripple Sonar Pings (`3e7ab45` ✅)
+- [x] Upgraded `MinimapControl` with Stronghold crests (`Keep`/`Overhive`) and zero-GC dual-ripple crosshair sonar pings; `CoreTests 633/633`, uncapped Judge v6 **`100/100 S-Tier`** (`220.5 FPS`, `STDERR_BYTES=0`).
+
+### Wave-161 — Volumetric Title Glows, Forked Storm Lightning & Xeno Hero/Promo FX (`80a68ad` ✅)
+- [x] Upgraded `TitleAtmosphereCanvas` to Gaussian `VisualCraft.DrawSoftGlow` + forked storm lightning bolts and differentiated Xeno `Promoted`/`CommanderOrder`/`HeroAscended`/`HeroLevelUp` VFX palettes; `CoreTests 634/634`, uncapped Judge v6 **`99/100 S-Tier`** (`176.5 FPS`, `STDERR_BYTES=0`).
+
+### Wave-162 (**50th AAA Sprite!**) — Crystal Basilisk North-Attack, Frost Tower Audio & Category Death Foley (`da57457` ✅)
+- [x] Generated, visually verified, magenta-keyed, imported, and wired **`unit_neutral_crystal_basilisk_attack_back.png`** (`SpriteVault.cs`).
+- [x] Emitted `"FROST"` tag on `ProjectileKind.FrostBolt` tower shots (`sfx_frost_cast`) and upgraded `UnitDied` death foley across Siege, Dragons, Titans, `BileBomber`, heavy Xeno, standard Xeno, and standard units; `CoreTests 635/635`, uncapped Judge v6 **`100/100 S-Tier`** (`182 FPS`, `STDERR_BYTES=0`).
+
+### Wave-163 (**51st AAA Sprite!**) — Magma Behemoth North-Attack & Complete Tactical World Hover Affordances (`93bac9a` ✅)
+- [x] Generated, visually verified, magenta-keyed, imported, and wired **`unit_neutral_magma_behemoth_attack_back.png`** (`SpriteVault.cs`).
+- [x] Completed `DrawWorldHoverAffordance` for sealed/open Relics, Ward Pylons/Shielded buildings, live construction %, `ControlBeacons`, `Shrines`, and `CreepNodes`, with exact font-measured `DrawHoverPill`; `CoreTests 636/636`, uncapped Judge v6 **`99/100 S-Tier`** (`176.2 FPS`, `STDERR_BYTES=0`).
+
+### Wave-164 (**52nd AAA Sprite — 100% Roster North-Attack Completion!**) — Dire Wolf North-Attack, World Pills & Toast Sizing (`f855afb` ✅)
+- [x] Generated, visually verified, magenta-keyed, imported, and wired **`unit_neutral_dire_wolf_attack_back.png`** (`SpriteVault.cs`), completing **100% north-facing back AND north-attack AAA sprite coverage across Iron Crown, Xeno Hive, AND Neutral Monsters!**
+- [x] Upgraded `DrawWorldLabelPill`, `DrawReticlePill`, map-editor objective pills, and `RtsHud.ShowToast` to exact font measurements with drop shadows and bevel highlights; `CoreTests 637/637`, uncapped Judge v6 **`100/100 S-Tier`** (`176.8 FPS`, `STDERR_BYTES=0`).
+
+### Wave-165 — Complete Battlefield Event VFX & Elemental Boss Death Shards (`3bbe741` ✅)
+- [x] Added fog-safe, colorblind-safe VFX for `UnitTrained`, `SquadOrder`, `UnderAttack`, and `ObjectiveUpdated`, plus `CrystalBasilisk` shard shatters and `MagmaBehemoth` molten death embers; `CoreTests 638/638`, uncapped Judge v6 **`99/100 S-Tier`** (`168.7 FPS`, `STDERR_BYTES=0`).
+
+### Wave-166 — AAA War Ledger, Accolade Medal Pills & Colorblind-Safe Boss/Ward Bar (`58876c9` ✅)
+- [x] Upgraded `OVERVIEW` stat cards with accent-tinted borders, `WAR LEDGER` with gilded header, zebra rows & #1 MVP highlight, `HFlowContainer` accolade medal pills, and glossy colorblind-safe `_bossWardBar`; `CoreTests 639/639`, uncapped Judge v6 **`100/100 S-Tier`** (`200.5 FPS`, `STDERR_BYTES=0`).
+
+### Wave-167 — AAA Cinematic Letterbox/Progress Bar & Multi-Stage Campaign Cards (`0c91edd` ✅)
+- [x] Added dynamic Act/Mission title in `_cineTopBar`, engraved speaker hairline, zero-GC auto-advance progress bar, and multi-stage/map-tagged campaign mission cards covering all `MissionGoalKind` variants; `CoreTests 640/640`, uncapped Judge v6 **`100/100 S-Tier`** (`192.7 FPS`, `STDERR_BYTES=0`).
+
+### Wave-168 — Ornate War Blessing Frame Fix & AAA `RadialCompassBackdrop` Medallion (`3069052` ✅)
+- [x] Restored bright gilded ornate frame modulate on `_blessingOverlay` and replaced the radial wheel circle with custom zero-GC `RadialCompassBackdrop` (vignette halo, obsidian disc, golden hub glow, 7 brass spokes with studs, double-beveled rings); `CoreTests 641/641`, uncapped Judge v6 **`100/100 S-Tier`** (`213.8 FPS`, `STDERR_BYTES=0`).
+
+### `v1.86.0` LIVE Release — Batched Waves 159–168 (✅)
+- [x] Bumped version `1.85.0` -> `1.86.0` (`version/code=1860`) across all 6 version files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`641/641 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`, `Tutorial 5/5`, `Survival W7 5800`, `Skirmish 24/24`, `Archive 539.9 KB / 10 MB`)**, uncapped live windowed `Godot Judge v6` **`100/100 S-Tier`** (**`178.6 FPS`**, `Avg 5.6 ms`, `P95 12.96 ms`, `P99 23.65 ms`, `Boot 1.2 ms`, **`Walk Sheet Frames 9166`**, `Action Pose Frames 4552`, `53` distinct SFX, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.86.0_Win64.zip`, `133.81 MiB`): build `#2980659` (`√ 1.86.0`)
+  - **Android ARM64** (`dist/ForsakenLords_v1.86.0.apk`, `129.89 MiB`): build `#2980662` (`√ 1.86.0`)
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.86.0_Web_HTML5.zip`, `151.34 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2980667` (`√ 1.86.0`)
