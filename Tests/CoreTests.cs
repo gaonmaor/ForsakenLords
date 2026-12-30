@@ -695,6 +695,7 @@ namespace ForsakenLords.Tests
             Run("v1.89.0 Wave-192 (665th CoreTest!): Purple Xeno toggles in ApplyToggleStyle & crisp action icons", TestV189Wave192XenoPurpleTogglesAndCrispActionIcons);
             Run("v1.89.0 Wave-193: True-purple Xeno toggle filter & unpinched short-modal difficulty buttons", TestV189Wave193TruePurpleFilterAndUnpinchedDiffBtns);
             Run("v1.90.0 Wave-194: Regal Roman difficulty tiers, clean Armory/Bonus/Accolade badges & 487-voice trailer sync", TestV190Wave194RegalTypographyAndVoiceCount);
+            Run("v1.90.0 Wave-195: Terrain-aware footstep/hoofbeat/wheel FX, mounted Hero hooves & Survival wave grammar", TestV190Wave195TerrainReactiveStepsAndSurvivalGrammar);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18064,6 +18065,25 @@ namespace ForsakenLords.Tests
             Assert(trailer.Contains("487 VOICES", StringComparison.Ordinal)
                 && !trailer.Contains("472 VOICES", StringComparison.Ordinal),
                 "TrailerDirector must report the current 487 VOICES count.");
+        }
+
+        private static void TestV190Wave195TerrainReactiveStepsAndSurvivalGrammar()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(wr.Contains("GetGroundStepDustColor(", StringComparison.Ordinal)
+                && wr.Contains("IsOnFriendlyCreep", StringComparison.Ordinal)
+                && wr.Contains("TileKind.Bridge", StringComparison.Ordinal)
+                && wr.Contains("MapPreset.ObsidianCaldera or MapPreset.CalderaRing", StringComparison.Ordinal)
+                && wr.Contains("TileKind.Water", StringComparison.Ordinal)
+                && wr.Contains("heroKeepsHorse", StringComparison.Ordinal)
+                && wr.Contains("SpriteVault.PreservesOwnHeroSilhouette(u.Type) && u.CampaignHeroId != CampaignHeroId.Kael", StringComparison.Ordinal),
+                "WorldRenderer must provide terrain-aware footstep/hoofbeat/wheel-track dust FX and mounted Hero hooves.");
+            Assert(hud.Contains("world.SurvivalWave <= 0", StringComparison.Ordinal)
+                && hud.Contains("Fell on Wave 1", StringComparison.Ordinal)
+                && hud.Contains("(world.SurvivalWave == 1 ? \"wave\" : \"waves\")", StringComparison.Ordinal),
+                "RtsHud Survival end summary must handle wave 0 and singular/plural wave grammar cleanly.");
         }
     }
 }

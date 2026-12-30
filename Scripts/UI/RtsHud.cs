@@ -5581,7 +5581,9 @@ namespace ForsakenLords.UI
             if (world != null && world.IsTutorialMode)
                 summary = won ? $"Tutorial complete in {timeStr}." : $"Tutorial ended after {timeStr}.";
             else if (world != null && world.IsSurvivalMode)
-                summary = $"Survived {world.SurvivalWave} waves ({timeStr}).";
+                summary = world.SurvivalWave <= 0
+                    ? $"Fell on Wave 1 ({timeStr})."
+                    : $"Survived {world.SurvivalWave} {(world.SurvivalWave == 1 ? "wave" : "waves")} ({timeStr}).";
             else if (won && world != null && world.ActiveMissionId > 0 && world.ActiveMissionGoalKind != MissionGoalKind.DestroyStronghold)
                 summary = $"Objective complete in {timeStr}.";
             else

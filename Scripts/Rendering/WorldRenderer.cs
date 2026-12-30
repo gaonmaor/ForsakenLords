@@ -2103,6 +2103,32 @@ namespace ForsakenLords.Rendering
             }
         }
 
+        private Color GetGroundStepDustColor(Vec2 worldPos, bool alreadyOnCreep, float alpha, out bool isVolcanicAsh)
+        {
+            isVolcanicAsh = false;
+            if (_world == null) return new Color(0.70f, 0.60f, 0.44f, alpha);
+            if (alreadyOnCreep
+                || _world.IsOnFriendlyCreep(FactionId.Player, worldPos)
+                || _world.IsOnFriendlyCreep(FactionId.Enemy, worldPos))
+                return new Color(0.58f, 0.34f, 0.78f, alpha);
+            var tilePos = _world.Map.WorldToTile(worldPos);
+            var tile = _world.Map.GetTile(tilePos.X, tilePos.Y);
+            if (tile == TileKind.Bridge)
+                return new Color(0.76f, 0.76f, 0.78f, alpha * 0.85f);
+            if (_world.Preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing)
+            {
+                isVolcanicAsh = true;
+                return new Color(0.42f, 0.36f, 0.34f, alpha);
+            }
+            if (tile == TileKind.Dirt && (
+                _world.Map.GetTile(tilePos.X - 1, tilePos.Y) == TileKind.Water ||
+                _world.Map.GetTile(tilePos.X + 1, tilePos.Y) == TileKind.Water ||
+                _world.Map.GetTile(tilePos.X, tilePos.Y - 1) == TileKind.Water ||
+                _world.Map.GetTile(tilePos.X, tilePos.Y + 1) == TileKind.Water))
+                return new Color(0.68f, 0.86f, 0.96f, alpha * 0.92f);
+            return new Color(0.70f, 0.60f, 0.44f, alpha);
+        }
+
         private void EmitAmbientUnitParticles(float dt)
         {
             if (_world == null) return;
@@ -2159,15 +2185,25 @@ namespace ForsakenLords.Rendering
                     _unitAmbientTimers[u.Id] = 0.16f;
                     Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
                     Vector2 side = new(-back.Y, back.X);
-                    SpawnBurst(p + back * 14f + side * 12f + new Vector2(0, 8f), new Color(0.70f, 0.60f, 0.44f, 0.62f), 1, 22f, 3.0f, 0.44f, ambient: true);
-                    SpawnBurst(p + back * 14f - side * 12f + new Vector2(0, 8f), new Color(0.70f, 0.60f, 0.44f, 0.62f), 1, 22f, 3.0f, 0.44f, ambient: true);
+                    Color trackCol = GetGroundStepDustColor(u.Position, u.OnCreep, 0.62f, out bool volcanic);
+                    SpawnBurst(p + back * 14f + side * 12f + new Vector2(0, 8f), trackCol, 1, 22f, 3.0f, 0.44f, ambient: true);
+                    SpawnBurst(p + back * 14f - side * 12f + new Vector2(0, 8f), trackCol, 1, 22f, 3.0f, 0.44f, ambient: true);
+                    if (volcanic && _fxRng.Next(3) == 0)
+                        SpawnBurst(p + back * 14f + new Vector2(0, 6f), new Color(1f, 0.56f, 0.16f, 0.78f), 1, 20f, 2.2f, 0.46f, rise: true, ambient: true);
                 }
-                else if (moving && u.Spec.IsMounted && !u.IsHero)
+                else if (moving && u.Spec.IsMounted && (!u.IsHero || (SpriteVault.PreservesOwnHeroSilhouette(u.Type) && u.CampaignHeroId != CampaignHeroId.Kael)))
                 {
-                    // Rapid twin hoofbeat dust plumes synced to cavalry gallop (non-Hero mounted sprites only)
-                    _unitAmbientTimers[u.Id] = 0.11f;
-                    Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
-                    SpawnBurst(p + back * 12f + new Vector2(0, 8f), new Color(0.72f, 0.62f, 0.46f, 0.68f), 2, 34f, 3.2f, 0.42f, ambient: true);
+                    bool heroKeepsHorse = !u.IsHero || (SpriteVault.PreservesOwnHeroSilhouette(u.Type) && u.CampaignHeroId != CampaignHeroId.Kael);
+                    if (heroKeepsHorse)
+                    {
+                        // Rapid twin hoofbeat dust plumes synced to cavalry gallop (including horse-silhouette Heroes)
+                        _unitAmbientTimers[u.Id] = 0.11f;
+                        Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
+                        Color hoofCol = GetGroundStepDustColor(u.Position, u.OnCreep, 0.68f, out bool volcanic);
+                        SpawnBurst(p + back * 12f + new Vector2(0, 8f), hoofCol, 2, 34f, 3.2f, 0.42f, ambient: true);
+                        if (volcanic && _fxRng.Next(3) == 0)
+                            SpawnBurst(p + back * 12f + new Vector2(0, 6f), new Color(1f, 0.56f, 0.16f, 0.78f), 1, 22f, 2.2f, 0.48f, rise: true, ambient: true);
+                    }
                 }
                 else if (moving && u.Spec.IsFlying)
                 {
@@ -2197,7 +2233,10 @@ namespace ForsakenLords.Rendering
                     {
                         _unitAmbientTimers[u.Id] = retreating ? 0.14f : 0.22f;
                         Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
-                        SpawnBurst(p + back * 8f + new Vector2(0, 8), new Color(0.68f, 0.58f, 0.42f, 0.62f), retreating ? 2 : 1, 24f, 2.8f, 0.38f, ambient: true);
+                        Color stepCol = GetGroundStepDustColor(u.Position, u.OnCreep, 0.62f, out bool volcanic);
+                        SpawnBurst(p + back * 8f + new Vector2(0, 8), stepCol, retreating ? 2 : 1, 24f, 2.8f, 0.38f, ambient: true);
+                        if (volcanic && _fxRng.Next(4) == 0)
+                            SpawnBurst(p + back * 8f + new Vector2(0, 6f), new Color(1f, 0.56f, 0.16f, 0.78f), 1, 18f, 2.1f, 0.44f, rise: true, ambient: true);
                     }
                     else _unitAmbientTimers[u.Id] = 0.05f;
                 }
