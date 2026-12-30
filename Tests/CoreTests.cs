@@ -660,6 +660,7 @@ namespace ForsakenLords.Tests
             Run("v1.85.0 Wave-157: Volatile Bile Bomber & Sapper high-threat battlefield glow", TestV185Wave157BileBomberAttackBackAndVolatileThreatGlow);
             Run("v1.85.0 Wave-158: Monumental Stronghold tier-up & faction-authentic build/upgrade VFX", TestV185Wave158StrongholdTierUpAndFactionBuildFx);
             Run("v1.86.0 Wave-159 (50th AAA Sprite!): Elemental raid-boss living ambiance & Magma Behemoth north-attack", TestV186Wave159MagmaBehemothAttackBackAndElemBossAmbiance);
+            Run("v1.86.0 Wave-160 (160th Wave!): Minimap Stronghold crests & dual-ripple sonar pings", TestV186Wave160MinimapStrongholdCrestsAndSonarPings);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17540,6 +17541,17 @@ namespace ForsakenLords.Tests
                 && wr.Contains("UnitType.MagmaBehemoth => (34f,", StringComparison.Ordinal)
                 && wr.Contains("UnitType.BoneColossus => (32f,", StringComparison.Ordinal),
                 "WorldRenderer must emit ambient elemental motes and pulsing soft under-glows for all 5 elemental raid bosses.");
+        }
+
+        private static void TestV186Wave160MinimapStrongholdCrestsAndSonarPings()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("if (b.Type is BuildingType.Keep or BuildingType.Overhive)", StringComparison.Ordinal)
+                && hud.Contains("float phase1 =", StringComparison.Ordinal)
+                && hud.Contains("float phase2 =", StringComparison.Ordinal)
+                && hud.Contains("const float tickIn = 4.2f, tickOut = 7.5f;", StringComparison.Ordinal),
+                "MinimapControl must render Stronghold crests and dual-ripple crosshair sonar pings.");
         }
     }
 }

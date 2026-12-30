@@ -343,7 +343,14 @@ namespace ForsakenLords.UI
                         : (b.Faction == FactionId.Rogue
                             ? new Color(0.86f, 0.34f, 0.98f)
                             : (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(0.95f, 0.30f, 0.28f))));
-                DrawRect(new Rect2(b.TileOrigin.X * sx, b.TileOrigin.Y * sy, Math.Max(3f, b.WidthTiles * sx), Math.Max(3f, b.HeightTiles * sy)), c);
+                Rect2 bRect = new(b.TileOrigin.X * sx, b.TileOrigin.Y * sy, Math.Max(3f, b.WidthTiles * sx), Math.Max(3f, b.HeightTiles * sy));
+                DrawRect(bRect, c);
+                if (b.Type is BuildingType.Keep or BuildingType.Overhive)
+                {
+                    DrawRect(bRect.Grow(1f), new Color(0.04f, 0.05f, 0.08f, 0.92f), false, 1.2f);
+                    DrawRect(bRect, new Color(1f, 0.92f, 0.56f, 0.92f), false, 1.2f);
+                    DrawCircle(bRect.GetCenter(), 1.6f, Colors.White);
+                }
             }
 
             for (int i = 0; i < _world.RelicDrops.Count; i++)
@@ -471,16 +478,27 @@ namespace ForsakenLords.UI
                 DrawColoredPolygon(_cmdrPoly, new Color(1f, 0.90f, 0.28f, 0.98f));
             }
 
-            // Pulsing color-coded battle pings on UnderAttack
+            // Pulsing color-coded dual-ripple sonar pings on UnderAttack
             for (int i = 0; i < _pings.Count; i++)
             {
                 var ping = _pings[i];
                 Vector2 pp = new(ping.WorldPos.X / map.WorldWidth * Size.X, ping.WorldPos.Y / map.WorldHeight * Size.Y);
                 float a = Math.Clamp(ping.Life / ping.MaxLife, 0f, 1f);
-                float r = 4f + ((ping.MaxLife - ping.Life) * 2.5f % 1f) * 18f;
+                float phase1 = ((ping.MaxLife - ping.Life) * 2.2f) % 1f;
+                float phase2 = (phase1 + 0.5f) % 1f;
+                float r1 = 4f + phase1 * 18f;
+                float r2 = 4f + phase2 * 18f;
                 Color rc = ping.RingColor;
-                DrawArc(pp, r, 0, Mathf.Tau, 20, new Color(rc.R, rc.G, rc.B, a * 0.95f), 2.2f);
-                DrawCircle(pp, 3f, new Color(1f, 0.90f, 0.34f, a));
+                DrawArc(pp, r1, 0, Mathf.Tau, 20, new Color(rc.R, rc.G, rc.B, a * (1f - phase1 * 0.55f)), 2.2f);
+                DrawArc(pp, r2, 0, Mathf.Tau, 20, new Color(rc.R, rc.G, rc.B, a * (1f - phase2 * 0.65f) * 0.72f), 1.4f);
+                const float tickIn = 4.2f, tickOut = 7.5f;
+                Color tickCol = new(1f, 0.92f, 0.52f, a * 0.88f);
+                DrawLine(pp + new Vector2(tickIn, 0f), pp + new Vector2(tickOut, 0f), tickCol, 1.4f);
+                DrawLine(pp - new Vector2(tickIn, 0f), pp - new Vector2(tickOut, 0f), tickCol, 1.4f);
+                DrawLine(pp + new Vector2(0f, tickIn), pp + new Vector2(0f, tickOut), tickCol, 1.4f);
+                DrawLine(pp - new Vector2(0f, tickIn), pp - new Vector2(0f, tickOut), tickCol, 1.4f);
+                DrawCircle(pp, 2.8f, new Color(1f, 0.90f, 0.34f, a));
+                DrawCircle(pp, 1.2f, new Color(1f, 1f, 1f, a));
             }
 
             if (_camera != null)
