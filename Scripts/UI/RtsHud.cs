@@ -950,6 +950,9 @@ namespace ForsakenLords.UI
         private Label _briefObjLbl = null!;
         private Control _cutsceneOverlay = null!;
         private PanelContainer? _cineTopBar;
+        private Label? _cineTopTitleLbl;
+        private ColorRect? _cineSpeakerRule;
+        private ColorRect? _cineProgressFill;
         private bool _cineHideHud;
         private PanelContainer _cineBotPanel = null!;
         private HBoxContainer _cineRow = null!;
@@ -959,6 +962,7 @@ namespace ForsakenLords.UI
         private Label _cineSpeakerLbl = null!;
         private Label _cineDialogueLbl = null!;
         private float _cineTimer;
+        private float _cineMaxDuration = 7.8f;
         private float _cineTypeProgress;
         private int _cineFullLen;
         private readonly record struct CutsceneQueueEntry(string Speaker, string Title, UnitType Portrait, FactionId Faction, string Dialogue, float DurationSec, bool HideHud);
@@ -3076,6 +3080,8 @@ namespace ForsakenLords.UI
                 if (!_cineHideHud) PositionCutsceneAboveDocks();
                 float cdt = (float)delta;
                 if (!webVoiceLoading) _cineTimer -= cdt;
+                if (_cineProgressFill != null)
+                    _cineProgressFill.AnchorRight = Math.Clamp(_cineTimer / MathF.Max(0.1f, _cineMaxDuration), 0f, 1f);
                 _cineTypeProgress += cdt * 52f;
                 int vis = Math.Min(_cineFullLen, (int)_cineTypeProgress);
                 _cineDialogueLbl.VisibleCharacters = vis;
@@ -4413,17 +4419,44 @@ namespace ForsakenLords.UI
             Color accent = isXeno ? new Color(0.76f, 0.48f, 0.98f)
                 : (faction == FactionId.Ally ? new Color(0.28f, 0.92f, 0.68f)
                     : (faction == FactionId.Rogue ? new Color(0.98f, 0.62f, 0.20f)
-                        : (faction == FactionId.Enemy ? new Color(0.98f, 0.38f, 0.34f) : new Color(0.98f, 0.86f, 0.40f))));
+                        : (faction == FactionId.Enemy ? (_colorblindMode ? new Color(1f, 0.68f, 0.16f) : new Color(0.98f, 0.38f, 0.34f)) : new Color(0.98f, 0.86f, 0.40f))));
             _cineSpeakerLbl.AddThemeColorOverride("font_color", accent);
+            if (_cineSpeakerRule != null) _cineSpeakerRule.Color = new Color(accent.R, accent.G, accent.B, 0.38f);
+            if (_cineProgressFill != null)
+            {
+                _cineProgressFill.Color = new Color(accent.R, accent.G, accent.B, 0.74f);
+                _cineProgressFill.AnchorRight = 1f;
+            }
             _cinePortFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.98f), accent, 2, 6, 6));
             _cinePortrait.Texture = SpriteVault.ForSpeakerPortrait(speaker, portrait);
             _cineDialogueLbl.Text = dialogue;
             _cineFullLen = dialogue.Length;
             _cineTypeProgress = 0f;
             _cineDialogueLbl.VisibleCharacters = 0;
-            _cineTimer = Math.Max(3.5f, durationSec);
+            _cineMaxDuration = Math.Max(3.5f, durationSec);
+            _cineTimer = _cineMaxDuration;
             _cineHideHud = hideHud;
-            if (_cineTopBar != null) _cineTopBar.Visible = hideHud;
+            if (_cineTopBar != null)
+            {
+                if (_cineTopTitleLbl != null)
+                {
+                    var cm = (_world != null && _world.ActiveMissionId > 0) ? CampaignCatalog.GetMission(_world.ActiveMissionId) : null;
+                    if (cm != null)
+                    {
+                        _cineTopTitleLbl.Text = string.IsNullOrWhiteSpace(cm.ActLabel)
+                            ? $"{cm.Code}: {cm.Title.ToUpperInvariant()}"
+                            : $"{cm.ActLabel.ToUpperInvariant()}  •  {cm.Code}: {cm.Title.ToUpperInvariant()}";
+                    }
+                    else
+                    {
+                        _cineTopTitleLbl.Text = "FORSAKEN LORDS  •  CHRONICLES OF VALENREACH";
+                    }
+                }
+                Color topRim = accent.Lerp(new Color(0.84f, 0.68f, 0.30f), 0.45f);
+                topRim.A = 0.58f;
+                _cineTopBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.01f, 0.012f, 0.022f, 0.96f), topRim, 1, 12, 0));
+                _cineTopBar.Visible = hideHud;
+            }
             LayoutCutsceneBar();
             if (_hudLayer != null && hideHud) _hudLayer.Visible = false;
             _cutsceneOverlay.MoveToFront();
@@ -4456,6 +4489,8 @@ namespace ForsakenLords.UI
             if (_cineBotPanel == null || _cineRow == null || _cinePortFrame == null || _cinePortrait == null || _cineSkipBtn == null) return;
             float vpW = _root != null && _root.Size.X > 10f ? _root.Size.X : 1280f;
             bool narrowPort = vpW < 560f;
+            if (_cineTopTitleLbl != null)
+                _cineTopTitleLbl.AddThemeFontSizeOverride("font_size", narrowPort ? 11 : 13);
             if (narrowPort)
             {
                 _cineBotPanel.OffsetLeft = 8; _cineBotPanel.OffsetRight = -8;
@@ -4811,16 +4846,24 @@ namespace ForsakenLords.UI
                 bool bonusDone = (profile.SideQuestsCompletedMask & (1 << m.Id)) != 0;
                 string badge = isDone ? $" [CLEARED{stars}]" : (isUnlocked ? " [PLAY]" : " [LOCKED]");
                 if (bonusDone) badge += " • BONUS OK";
-                string goalTag = m.GoalKind switch
+                MissionGoalKind primaryGoal = (m.Stages != null && m.Stages.Length > 0) ? m.Stages[0].GoalKind : m.GoalKind;
+                string baseGoal = primaryGoal switch
                 {
-                    MissionGoalKind.SurviveTimer => $"DEFEND {(int)(m.GoalTimerSeconds / 60f)}:00",
+                    MissionGoalKind.SurviveTimer => $"DEFEND {(int)(MathF.Max(60f, m.GoalTimerSeconds) / 60f)}:00",
                     MissionGoalKind.CollectRelics => $"RELICS ×{m.GoalTargetCount}",
                     MissionGoalKind.DestroyStructures => $"RAZE ×{m.GoalTargetCount}",
                     MissionGoalKind.CaptureRelays => $"RELAYS ×{m.GoalTargetCount}",
+                    MissionGoalKind.BreakWards => "BREAK WARDS",
+                    MissionGoalKind.RescueGarrisons => "RESCUE",
+                    MissionGoalKind.EscortConvoy => "ESCORT",
+                    MissionGoalKind.HoldRelaysTimer => "HOLD RELAYS",
+                    MissionGoalKind.SlayBosses => "SLAY BOSS",
                     _ => "SIEGE"
                 };
+                string goalTag = (m.Stages != null && m.Stages.Length > 1) ? $"{m.Stages.Length} STAGES • {baseGoal}" : baseGoal;
+                string mapTag = WorldMap.GetPresetMeta(m.Preset).ShortName;
                 Color btnCol = isDone ? new Color(0.16f, 0.34f, 0.22f) : (isUnlocked ? (m.PlayerRace == RaceId.XenoHive ? new Color(0.32f, 0.16f, 0.40f) : new Color(0.16f, 0.26f, 0.40f)) : new Color(0.13f, 0.14f, 0.18f));
-                var b = MakeAppleButton($"{m.Code}: {m.Title}{badge}\n[{goalTag}] • {m.Objective}", btnCol, 62, 13);
+                var b = MakeAppleButton($"{m.Code}: {m.Title}{badge}\n[{goalTag}] • {mapTag} • {m.Objective}", btnCol, 62, 13);
                 b.Disabled = !isUnlocked;
                 b.Alignment = HorizontalAlignment.Left;
                 b.ClipText = false;
@@ -11417,7 +11460,22 @@ namespace ForsakenLords.UI
             var topBar = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             topBar.AnchorLeft = 0f; topBar.AnchorRight = 1f; topBar.AnchorTop = 0f; topBar.AnchorBottom = 0f;
             topBar.OffsetTop = 0; topBar.OffsetBottom = 46;
-            topBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.01f, 0.012f, 0.022f, 0.96f), new Color(0.84f, 0.68f, 0.30f, 0.52f), 1, 0, 0));
+            topBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.01f, 0.012f, 0.022f, 0.96f), new Color(0.84f, 0.68f, 0.30f, 0.52f), 1, 12, 0));
+            _cineTopTitleLbl = new Label
+            {
+                Text = "FORSAKEN LORDS  •  CHRONICLES OF VALENREACH",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            _cineTopTitleLbl.AddThemeFontOverride("font", _fontTitle);
+            _cineTopTitleLbl.AddThemeFontSizeOverride("font_size", 13);
+            _cineTopTitleLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.80f, 0.46f, 0.94f));
+            topBar.AddChild(_cineTopTitleLbl);
             _cineTopBar = topBar;
             _cutsceneOverlay.AddChild(topBar);
 
@@ -11450,7 +11508,28 @@ namespace ForsakenLords.UI
             _cineDialogueLbl.AddThemeFontSizeOverride("font_size", 16);
             _cineDialogueLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.94f, 0.90f));
             textCol.AddChild(_cineSpeakerLbl);
+            _cineSpeakerRule = new ColorRect
+            {
+                Color = new Color(0.98f, 0.86f, 0.40f, 0.36f),
+                CustomMinimumSize = new Vector2(0, 1),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            textCol.AddChild(_cineSpeakerRule);
             textCol.AddChild(_cineDialogueLbl);
+            var cineProgTrack = new Control
+            {
+                CustomMinimumSize = new Vector2(0, 2),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            var cineProgBg = new ColorRect { Color = new Color(1f, 1f, 1f, 0.09f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            cineProgBg.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            cineProgTrack.AddChild(cineProgBg);
+            _cineProgressFill = new ColorRect { Color = new Color(0.98f, 0.86f, 0.40f, 0.74f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            _cineProgressFill.AnchorLeft = 0f; _cineProgressFill.AnchorRight = 1f; _cineProgressFill.AnchorTop = 0f; _cineProgressFill.AnchorBottom = 1f;
+            cineProgTrack.AddChild(_cineProgressFill);
+            textCol.AddChild(cineProgTrack);
             _cineRow.AddChild(textCol);
 
             _cineSkipBtn = MakeButton("SKIP\n[SPACE]", new Color(0.32f, 0.34f, 0.42f), 50, 11);

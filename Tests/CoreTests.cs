@@ -667,6 +667,7 @@ namespace ForsakenLords.Tests
             Run("v1.86.0 Wave-164 (52nd AAA Sprite — 100% Roster!): Dire Wolf north-attack, world label/reticle pills & font-measured toasts", TestV186Wave164WorldLabelPillsAndToastSizing);
             Run("v1.86.0 Wave-165: Battlefield event VFX (UnitTrained/SquadOrder/UnderAttack/Objective) & elemental boss death shards", TestV186Wave165BattlefieldEventVfxAndElementalShards);
             Run("v1.86.0 Wave-166: AAA War Ledger zebra/MVP rows, accolade medal pills & colorblind-safe Boss/Ward bar", TestV186Wave166WarLedgerPolishAndRaidBossBar);
+            Run("v1.86.0 Wave-167: AAA cinematic letterbox/progress bar & multi-stage campaign mission cards", TestV186Wave167CinematicLetterboxAndMultiStageCampaignCards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17661,6 +17662,20 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_colorblindMode ? new Color(0.95f, 0.56f, 0.12f, 0.66f)", StringComparison.Ordinal)
                 && hud.Contains("bwShine", StringComparison.Ordinal),
                 "RtsHud must render accent-tinted stat cards, War Ledger zebra/MVP row panels, accolade medal pills, and a glossy colorblind-safe Boss/Ward bar.");
+        }
+
+        private static void TestV186Wave167CinematicLetterboxAndMultiStageCampaignCards()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_cineTopTitleLbl", StringComparison.Ordinal)
+                && hud.Contains("_cineSpeakerRule", StringComparison.Ordinal)
+                && hud.Contains("_cineProgressFill", StringComparison.Ordinal)
+                && hud.Contains("_cineMaxDuration", StringComparison.Ordinal)
+                && hud.Contains("MissionGoalKind.BreakWards => \"BREAK WARDS\"", StringComparison.Ordinal)
+                && hud.Contains("WorldMap.GetPresetMeta(m.Preset).ShortName", StringComparison.Ordinal)
+                && hud.Contains("STAGES • {baseGoal}", StringComparison.Ordinal),
+                "RtsHud must render cinematic letterbox act title, speaker hairline, auto-advance progress bar, and multi-stage map-tagged campaign cards.");
         }
     }
 }
