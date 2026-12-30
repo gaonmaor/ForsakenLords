@@ -215,7 +215,11 @@
 - [x] Regenerated, visually verified (10/10 exact coiled dark slate-indigo armored snake tail, pale-bone dorsal spikes, two pairs of scythe-arms, swept-back xenomorph skull crest, glowing acid-green throat sac & pressurized venom blast), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1391` & Godot-imported `unit_xeno_spitter_attack_back.png` (**24/25** priority poses complete!).
 - [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave104TowerMicroFxAndXenoSpitterAttackBack` (`CoreTests 577/577`) + live windowed Judge v6 `100/100 S-Tier` (`116.2 FPS`, `STDERR_BYTES=0`).
 
-### Wave-105 (100% Priority Sprite Milestone!) — Living Landmark Micro-FX & Xeno Brood Queen North Bio-Plasma Cast (✅)
+### Wave-105 (100% Priority Sprite Milestone!) — Living Landmark Micro-FX & Xeno Brood Queen North Bio-Plasma Cast (`9a42c79` ✅)
 - [x] Added zero-alloc living micro-FX in `WorldRenderer.cs` for `StarwardenObelisk` (2 orbiting celestial cyan rune motes), `Watermill` (3 foaming white-aqua wheel splash droplets), and `CrashedPod` (2 rising wind-drifted hull smoke wisps + 2-segment jagged cyan plasma arc).
 - [x] Regenerated, visually verified (10/10 exact massive translucent glowing emerald-lime egg sac, emerald-spined slate-indigo dorsal carapace, 6 armored spider legs, and surging bio-plasma plume), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1397` & Godot-imported `unit_xeno_brood_queen_cast_back.png` — **25/25 (100%!) priority AAA poses complete!**
 - [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave105LandmarkMicroFxAndBroodQueenCastBack` (`CoreTests 578/578`) + live windowed Judge v6 `100/100 S-Tier` (`115.6 FPS`, `STDERR_BYTES=0`).
+
+### Wave-106 — 4-Biome Living World Polish (✅)
+- [x] Added zero-alloc animated **shoreline lapping wave foam** along North/South Water–land edges, swelling/popping **volcanic magma bubbles** on `TileKind.Lava`, colorblind-safe breathing **Bio-Creep rising spores** on visible `CreepNodes`, and sparse deterministic **forest fireflies** (dusk/night) / **sunlit pollen motes** (day) in `WorldRenderer.cs` (`hero_archmage_back.png` queued for Wave-107 due to Nano Banana HTTP 503).
+- [x] Added `TestV181Wave106FourBiomeLivingWorldPolish` (`CoreTests 579/579`) + live windowed Judge v6 `100/100 S-Tier` (`116.2 FPS`, `STDERR_BYTES=0`).

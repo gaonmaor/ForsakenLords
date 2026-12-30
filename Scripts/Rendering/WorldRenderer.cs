@@ -4130,6 +4130,14 @@ namespace ForsakenLords.Rendering
                     ? (hostileCreep ? new Color(1.0f, 0.64f, 0.16f, 0.48f) : new Color(0.24f, 0.86f, 1.0f, 0.42f))
                     : (hostileCreep ? new Color(0.96f, 0.28f, 0.42f, 0.42f) : new Color(0.66f, 0.22f, 0.78f, 0.36f));
                 VisualCraft.DrawSoftGlow(this, cp, cn.CreepRadius * 0.82f * pulse, new Color(creepGlow.R, creepGlow.G, creepGlow.B, 0.20f));
+                // Breathing bioluminescent Bio-Creep spores (colorblind-safe via creepLine, zero mystery ground rings!)
+                for (int cs = 0; cs < 3; cs++)
+                {
+                    float creepSporeT = (_animTime * 0.44f + cs * 0.33f + cn.PulsePhase * 0.17f) % 1.0f;
+                    float ang = cn.PulsePhase + cs * (MathF.Tau / 3f) + _animTime * 0.6f;
+                    Vector2 sp = cp + new Vector2(MathF.Cos(ang) * (12f + creepSporeT * 18f), -4f - creepSporeT * 28f);
+                    DrawCircle(sp, 2.0f * (1f - creepSporeT * 0.35f), new Color(creepLine.R, creepLine.G, creepLine.B, MathF.Sin(creepSporeT * MathF.PI) * 0.68f));
+                }
                 // Keep crisp Bio-Creep perimeter hidden during calm play (shown on building placement ghost only)
             }
             for (int i = 0; i < _world.ControlBeacons.Count; i++)
@@ -5088,7 +5096,26 @@ namespace ForsakenLords.Rendering
                     if (kind == TileKind.Grass || kind == TileKind.Dirt || kind == TileKind.Stone) continue;
                     Vector2 c = new((tx + 0.5f) * ts, (ty + 0.5f) * ts);
                     if (kind == TileKind.Forest && hasPineTex)
+                    {
                         VisualCraft.DrawDropShadow(this, c + new Vector2(4, 10), 34f, 16f, 0.48f);
+                        // Sparse deterministic canopy life: dusk/night fireflies & sunlit daytime pollen motes
+                        if (((tx * 23 + ty * 41) & 31) == 5)
+                        {
+                            float forestMoteT = (_animTime * 0.35f + tx * 0.37f + ty * 0.29f) % 1.0f;
+                            if ((_world?.NightFactor ?? 0f) > 0.35f)
+                            {
+                                float ffPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.2f + tx * 1.7f + ty * 2.3f);
+                                Vector2 fp = c + new Vector2(MathF.Sin(_animTime * 1.5f + tx) * 14f, -12f + MathF.Cos(_animTime * 1.9f + ty) * 9f);
+                                VisualCraft.DrawSoftGlow(this, fp, 9f, new Color(0.86f, 1f, 0.34f, 0.34f * ffPulse));
+                                DrawCircle(fp, 1.8f, new Color(0.96f, 1f, 0.68f, 0.82f * ffPulse));
+                            }
+                            else
+                            {
+                                Vector2 pp = c + new Vector2(-12f + forestMoteT * (22f + _currentWindGust * 12f), -10f - MathF.Sin(forestMoteT * MathF.PI) * 14f);
+                                DrawCircle(pp, 1.6f, new Color(1f, 0.96f, 0.72f, MathF.Sin(forestMoteT * MathF.PI) * 0.56f));
+                            }
+                        }
+                    }
                     else if (kind == TileKind.OreVein && hasOreTex)
                     {
                         VisualCraft.DrawDropShadow(this, c + new Vector2(3, 10), 30f, 14f, 0.52f);
@@ -5140,6 +5167,25 @@ namespace ForsakenLords.Rendering
                         {
                             DrawCircle(c + new Vector2(-8f, -4f), 3.6f, new Color(0.54f, 0.52f, 0.46f, 0.55f));
                             DrawCircle(c + new Vector2(7f, 5f), 3.0f, new Color(0.50f, 0.48f, 0.42f, 0.52f));
+                        }
+                        // Animated shoreline lapping wave foam along North/South land edges
+                        bool landN = map.GetTile(tx, ty - 1) is TileKind.Grass or TileKind.Dirt or TileKind.Forest;
+                        bool landS = map.GetTile(tx, ty + 1) is TileKind.Grass or TileKind.Dirt or TileKind.Forest;
+                        if (landN || landS)
+                        {
+                            float shoreWave = MathF.Sin(_animTime * 2.2f + tx * 0.9f + ty * 0.7f);
+                            float foamAlpha = 0.24f + 0.16f * (0.5f + 0.5f * shoreWave);
+                            var foamCol = new Color(0.84f, 0.96f, 1.0f, foamAlpha);
+                            if (landN)
+                            {
+                                float fy = c.Y - ts * 0.36f + shoreWave * 2.2f;
+                                DrawLine(new Vector2(c.X - ts * 0.36f, fy), new Vector2(c.X + ts * 0.36f, fy), foamCol, 2.0f);
+                            }
+                            if (landS)
+                            {
+                                float fy = c.Y + ts * 0.36f - shoreWave * 2.2f;
+                                DrawLine(new Vector2(c.X - ts * 0.36f, fy), new Vector2(c.X + ts * 0.36f, fy), foamCol, 2.0f);
+                            }
                         }
                     }
                     else if (kind == TileKind.Bridge)
@@ -5319,6 +5365,28 @@ namespace ForsakenLords.Rendering
                         {
                             float lpulse = 0.22f + 0.14f * MathF.Sin(_animTime * 2.8f + tx * 1.3f + ty * 0.9f);
                             VisualCraft.DrawSoftGlow(this, c, 54f, new Color(1f, 0.46f, 0.10f, lpulse));
+                        }
+                        // Swelling & popping molten magma bubbles on deterministic open Lava tiles
+                        if (((tx * 19 + ty * 29) & 15) == 3)
+                        {
+                            float lavaBubT = (_animTime * 0.65f + (tx * 0.43f + ty * 0.31f)) % 2.4f;
+                            if (lavaBubT < 1.1f)
+                            {
+                                float bt = lavaBubT / 1.1f;
+                                if (bt < 0.72f)
+                                {
+                                    float st = bt / 0.72f;
+                                    float br = 2.0f + st * 4.5f;
+                                    DrawCircle(c + new Vector2(2f, 1f), br, new Color(1f, 0.54f + st * 0.32f, 0.14f, 0.85f));
+                                    DrawCircle(c + new Vector2(0.8f, -0.4f), br * 0.42f, new Color(1f, 0.94f, 0.52f, 0.90f));
+                                }
+                                else
+                                {
+                                    float pt = (bt - 0.72f) / 0.28f;
+                                    DrawArc(c + new Vector2(2f, 1f), 4.5f + pt * 8.5f, 0, Mathf.Tau, 12, new Color(1f, 0.72f, 0.22f, (1f - pt) * 0.78f), 1.6f);
+                                    DrawCircle(c + new Vector2(2f + (pt - 0.3f) * 6f, -2f - pt * 12f), 2.0f * (1f - pt * 0.4f), new Color(1f, 0.88f, 0.34f, 1f - pt));
+                                }
+                            }
                         }
                     }
                 }

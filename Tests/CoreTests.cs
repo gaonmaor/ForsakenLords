@@ -606,6 +606,7 @@ namespace ForsakenLords.Tests
             Run("v1.81.0 Wave-103: Altar/EvoChamber/AbyssalDen micro-FX & Stormrider north lightning-lance attack", TestV181Wave103SanctuaryMutationMicroFxAndStormriderAttackBack);
             Run("v1.81.0 Wave-104: Upgraded tower micro-FX & Xeno Acid Spitter north venom-blast", TestV181Wave104TowerMicroFxAndXenoSpitterAttackBack);
             Run("v1.81.0 Wave-105: Living landmark micro-FX & Xeno Brood Queen north cast (25/25 milestone)", TestV181Wave105LandmarkMicroFxAndBroodQueenCastBack);
+            Run("v1.81.0 Wave-106: 4-biome living world polish (shore foam, magma bubbles, forest fireflies, bio-creep spores)", TestV181Wave106FourBiomeLivingWorldPolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16628,6 +16629,17 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("(facingNorth && UnitXenoBroodQueenCastBack != null) ? UnitXenoBroodQueenCastBack : (UnitXenoBroodQueenCast ?? UnitXenoBroodQueen)", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoBroodQueenCastBack for Brood Queen north bio-plasma casts.");
+        }
+
+        private static void TestV181Wave106FourBiomeLivingWorldPolish()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float shoreWave = MathF.Sin(_animTime * 2.2f + tx * 0.9f + ty * 0.7f);", StringComparison.Ordinal)
+                && wr.Contains("float lavaBubT = (_animTime * 0.65f + (tx * 0.43f + ty * 0.31f)) % 2.4f;", StringComparison.Ordinal)
+                && wr.Contains("float creepSporeT = (_animTime * 0.44f + cs * 0.33f + cn.PulsePhase * 0.17f) % 1.0f;", StringComparison.Ordinal)
+                && wr.Contains("float forestMoteT = (_animTime * 0.35f + tx * 0.37f + ty * 0.29f) % 1.0f;", StringComparison.Ordinal),
+                "WorldRenderer must render shoreline wave foam, volcanic magma bubbles, Bio-Creep rising spores, and forest fireflies/pollen.");
         }
     }
 }
