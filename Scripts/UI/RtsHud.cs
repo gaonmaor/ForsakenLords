@@ -976,6 +976,7 @@ namespace ForsakenLords.UI
         private ColorRect? _bossWardFill;
         private Label? _bossWardLbl;
         private int _lastBossWardHash;
+        private int _lastBossWardMode;
         private Button? _callWaveBtn;
         public event Action? OnClickMissionPill;
         public event Action? OnCallSurvivalWaveEarly;
@@ -5369,7 +5370,9 @@ namespace ForsakenLords.UI
                 void AddCell(string k, string v, Color vc)
                 {
                     var pc = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                    pc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.055f, 0.068f, 0.115f, 0.94f), new Color(0.76f, 0.62f, 0.30f, 0.45f), 1, narrowEnd ? 6 : 10, narrowEnd ? 6 : 8));
+                    Color cardBorder = vc.Lerp(new Color(0.76f, 0.62f, 0.30f), 0.45f);
+                    cardBorder.A = 0.56f;
+                    pc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.055f, 0.068f, 0.115f, 0.94f), cardBorder, 1, narrowEnd ? 6 : 10, narrowEnd ? 6 : 8));
                     var vb = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
                     var kl = new Label { Text = k, HorizontalAlignment = HorizontalAlignment.Center, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
                     kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", narrowEnd ? 10 : 11); kl.AddThemeColorOverride("font_color", new Color(0.68f, 0.78f, 0.92f));
@@ -5410,14 +5413,18 @@ namespace ForsakenLords.UI
                 if (world != null)
                 {
                     float ledgerNameW = narrowEnd ? 88f : 150f;
-                    float ledgerRowNameW = narrowEnd ? 68f : 126f;
-                    float ledgerNumW = narrowEnd ? 42f : 68f;
+                    float ledgerRowNameW = narrowEnd ? 62f : 122f;
+                    float ledgerNumW = narrowEnd ? 38f : 68f;
                     int ledgerFont = narrowEnd ? 11 : 12;
+                    int rowPadX = narrowEnd ? 4 : 8;
                     var rows = world.GetTopWarLedgerEntries(LocalFaction, 6);
+                    var hdrPanel = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    hdrPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.09f, 0.15f, 0.96f), new Color(0.86f, 0.70f, 0.30f, 0.55f), 1, rowPadX, 3));
                     var hdrRow = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                     void AddH(string t, float expand) { var l = new Label { Text = t, SizeFlagsHorizontal = expand > 0 ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill, CustomMinimumSize = new Vector2(expand > 0 ? ledgerNameW : ledgerNumW, 18), HorizontalAlignment = expand > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis }; l.AddThemeFontOverride("font", _fontBold); l.AddThemeFontSizeOverride("font_size", narrowEnd ? 10 : 11); l.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.44f)); hdrRow.AddChild(l); }
                     AddH(narrowEnd ? "UNIT" : "UNIT CLASS", 1); AddH(narrowEnd ? "BLT" : "TRAINED", 0); AddH(narrowEnd ? "K" : "KILLS", 0); AddH(narrowEnd ? "L" : "LOST", 0); AddH("K/D", 0);
-                    _endWarLedgerBox.AddChild(hdrRow);
+                    hdrPanel.AddChild(hdrRow);
+                    _endWarLedgerBox.AddChild(hdrPanel);
                     if (rows.Count == 0)
                     {
                         var empty = new Label { Text = "No unit combat telemetry recorded yet.", HorizontalAlignment = HorizontalAlignment.Center };
@@ -5431,6 +5438,12 @@ namespace ForsakenLords.UI
                         {
                             var r = rows[ri];
                             float kd = r.Lost > 0 ? (float)r.Kills / r.Lost : r.Kills;
+                            var rowPanel = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                            Color rowBg = ri == 0 ? new Color(0.11f, 0.095f, 0.065f, 0.94f)
+                                : (ri % 2 == 0 ? new Color(0.055f, 0.065f, 0.105f, 0.88f) : new Color(0.042f, 0.050f, 0.082f, 0.82f));
+                            Color rowBorder = ri == 0 ? new Color(0.92f, 0.76f, 0.30f, 0.58f)
+                                : (ri % 2 == 0 ? new Color(0.36f, 0.42f, 0.58f, 0.24f) : new Color(0.30f, 0.36f, 0.50f, 0.18f));
+                            rowPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(rowBg, rowBorder, 1, rowPadX, 2));
                             var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                             var tex = SpriteVault.ForUnitType(r.Type);
                             if (tex != null) row.AddChild(new TextureRect { Texture = tex, CustomMinimumSize = new Vector2(narrowEnd ? 18 : 22, narrowEnd ? 18 : 22), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
@@ -5440,10 +5453,11 @@ namespace ForsakenLords.UI
                             AddC(r.Kills.ToString(), 0, CbPositiveCol);
                             AddC(r.Lost.ToString(), 0, CbNegativeCol);
                             AddC(kd.ToString("F1"), 0, new Color(1f, 0.88f, 0.42f));
-                            _endWarLedgerBox.AddChild(row);
+                            rowPanel.AddChild(row);
+                            _endWarLedgerBox.AddChild(rowPanel);
                         }
                     }
-                    // Tactical Accolades row
+                    // Tactical Accolades gilded medal pills
                     var acc = new List<string>();
                     var accSt = world.GetFactionStats(LocalFaction);
                     var accExt = world.GetFactionAccoladeStats(LocalFaction);
@@ -5455,10 +5469,21 @@ namespace ForsakenLords.UI
                     if (accExt.Damage >= 1500f) acc.Add($"* Warforged ({(int)accExt.Damage} DMG)");
                     if (acc.Count > 0)
                     {
-                        var al = new Label { Text = string.Join("   •   ", acc), HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                        al.AddThemeFontOverride("font", _fontBold); al.AddThemeFontSizeOverride("font_size", 11);
-                        al.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.36f));
-                        _endWarLedgerBox.AddChild(al);
+                        var medalFlow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                        medalFlow.AddThemeConstantOverride("h_separation", 6);
+                        medalFlow.AddThemeConstantOverride("v_separation", 4);
+                        for (int ai = 0; ai < acc.Count; ai++)
+                        {
+                            var mp = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                            mp.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.12f, 0.095f, 0.045f, 0.94f), new Color(0.96f, 0.80f, 0.30f, 0.68f), 1, 8, 2));
+                            var al = new Label { Text = acc[ai], HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+                            al.AddThemeFontOverride("font", _fontBold);
+                            al.AddThemeFontSizeOverride("font_size", narrowEnd ? 10 : 11);
+                            al.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.36f));
+                            mp.AddChild(al);
+                            medalFlow.AddChild(mp);
+                        }
+                        _endWarLedgerBox.AddChild(medalFlow);
                     }
                 }
             }
@@ -5821,21 +5846,33 @@ namespace ForsakenLords.UI
                     {
                         int pyl = _world.CountAliveWardPylons(warded.ShieldNodeGroupId);
                         int bwHash = HashCode.Combine(1, warded.Id, pyl);
+                        if (_lastBossWardMode != 1)
+                        {
+                            _lastBossWardMode = 1;
+                            _bossWardBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.12f, 0.90f), new Color(0.42f, 0.78f, 1.0f, 0.80f), 1, 8, 1));
+                        }
                         if (bwHash != _lastBossWardHash || bwChanged)
                         {
                             _lastBossWardHash = bwHash;
-                            _bossWardFill.Color = new Color(0.24f, 0.72f, 0.98f, 0.52f);
+                            _bossWardFill.Color = new Color(0.24f, 0.72f, 0.98f, 0.56f);
                             _bossWardFill.AnchorRight = Math.Clamp(pyl / 3f, 0.2f, 1.0f);
                             _bossWardLbl.Text = $"WARD SHIELD  •  {pyl} PYLON{(pyl == 1 ? "" : "S")} REMAINING";
                         }
                     }
                     else if (objBoss != null)
                     {
-                        int bwHash = HashCode.Combine(2, objBoss.Id, (int)objBoss.Hp, (int)objBoss.MaxHp);
+                        int modeKey = _colorblindMode ? 3 : 2;
+                        if (_lastBossWardMode != modeKey)
+                        {
+                            _lastBossWardMode = modeKey;
+                            Color bCol = _colorblindMode ? new Color(1f, 0.68f, 0.16f, 0.85f) : new Color(0.96f, 0.34f, 0.28f, 0.82f);
+                            _bossWardBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.05f, 0.06f, 0.92f), bCol, 1, 8, 1));
+                        }
+                        int bwHash = HashCode.Combine(2, objBoss.Id, (int)objBoss.Hp, (int)objBoss.MaxHp, _colorblindMode);
                         if (bwHash != _lastBossWardHash || bwChanged)
                         {
                             _lastBossWardHash = bwHash;
-                            _bossWardFill.Color = new Color(0.86f, 0.22f, 0.20f, 0.60f);
+                            _bossWardFill.Color = _colorblindMode ? new Color(0.95f, 0.56f, 0.12f, 0.66f) : new Color(0.86f, 0.22f, 0.20f, 0.62f);
                             _bossWardFill.AnchorRight = Math.Clamp(objBoss.HpRatio, 0.02f, 1.0f);
                             _bossWardLbl.Text = $"BOSS: {(string.IsNullOrEmpty(objBoss.Name) ? objBoss.Spec.Name : objBoss.Name).ToUpperInvariant()}  •  {(int)MathF.Ceiling(objBoss.Hp)}/{(int)MathF.Ceiling(objBoss.MaxHp)}";
                         }
@@ -9031,6 +9068,10 @@ namespace ForsakenLords.UI
             var bwOverlay = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             _bossWardFill = new ColorRect { Color = new Color(0.24f, 0.72f, 0.98f, 0.55f), MouseFilter = Control.MouseFilterEnum.Ignore };
             _bossWardFill.AnchorLeft = 0f; _bossWardFill.AnchorTop = 0f; _bossWardFill.AnchorBottom = 1f; _bossWardFill.AnchorRight = 1f;
+            var bwShine = new ColorRect { Color = new Color(1f, 1f, 1f, 0.28f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            bwShine.AnchorLeft = 0f; bwShine.AnchorRight = 1f; bwShine.AnchorTop = 0f; bwShine.AnchorBottom = 0f;
+            bwShine.OffsetTop = 0f; bwShine.OffsetBottom = 2f;
+            _bossWardFill.AddChild(bwShine);
             bwOverlay.AddChild(_bossWardFill);
             _bossWardLbl = new Label
             {
