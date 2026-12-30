@@ -665,6 +665,7 @@ namespace ForsakenLords.Tests
             Run("v1.86.0 Wave-162 (50th AAA Sprite!): Crystal Basilisk north-attack, frost tower audio & category death foley", TestV186Wave162FrostTowerAudioAndCategoryDeathFoley);
             Run("v1.86.0 Wave-163 (51st AAA Sprite!): Magma Behemoth north-attack, complete hover affordances & font-measured pills", TestV186Wave163WorldHoverAffordances);
             Run("v1.86.0 Wave-164 (52nd AAA Sprite — 100% Roster!): Dire Wolf north-attack, world label/reticle pills & font-measured toasts", TestV186Wave164WorldLabelPillsAndToastSizing);
+            Run("v1.86.0 Wave-165: Battlefield event VFX (UnitTrained/SquadOrder/UnderAttack/Objective) & elemental boss death shards", TestV186Wave165BattlefieldEventVfxAndElementalShards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17634,6 +17635,19 @@ namespace ForsakenLords.Tests
             Assert(sv.Contains("UnitNeutralDireWolfAttackBack", StringComparison.Ordinal)
                 && sv.Contains("unit_neutral_dire_wolf_attack_back.png", StringComparison.Ordinal),
                 "SpriteVault must load and wire UnitNeutralDireWolfAttackBack for DireWolf north attacks.");
+        }
+
+        private static void TestV186Wave165BattlefieldEventVfxAndElementalShards()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("case SimEventKind.UnitTrained:", StringComparison.Ordinal)
+                && wr.Contains("case SimEventKind.SquadOrder:", StringComparison.Ordinal)
+                && wr.Contains("case SimEventKind.UnderAttack:", StringComparison.Ordinal)
+                && wr.Contains("case SimEventKind.ObjectiveUpdated:", StringComparison.Ordinal)
+                && wr.Contains("bool isCrystalDeath = dut == UnitType.CrystalBasilisk;", StringComparison.Ordinal)
+                && wr.Contains("if (dut == UnitType.MagmaBehemoth)", StringComparison.Ordinal),
+                "WorldRenderer must render VFX for UnitTrained, SquadOrder, UnderAttack, ObjectiveUpdated, Crystal Basilisk shards, and Magma Behemoth embers.");
         }
     }
 }

@@ -1449,6 +1449,7 @@ namespace ForsakenLords.Rendering
                                 or UnitType.BileBomber or UnitType.SporeLurker or UnitType.BroodQueen
                                 or UnitType.HiveLeviathan or UnitType.Broodlord;
                             bool isSiegeDeath = dut is UnitType.Ballista or UnitType.Catapult;
+                            bool isCrystalDeath = dut == UnitType.CrystalBasilisk;
                             bool isStoneBone = dut is UnitType.ForestGolem or UnitType.BoneColossus or UnitType.MagmaBehemoth;
                             bool isDragonDeath = dut is UnitType.Dragon or UnitType.EmberDrake;
                             if (isVoidDeath)
@@ -1471,8 +1472,17 @@ namespace ForsakenLords.Rendering
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.56f, 0.38f, 0.20f), 10, 96f, 3.8f, 0.56f);
                                 SpawnBurst(p + new Vector2(0, -6), new Color(1f, 0.78f, 0.32f), 6, 112f, 2.6f, 0.36f);
                             }
+                            else if (isCrystalDeath)
+                            {
+                                SpawnBurst(p + new Vector2(0, -6), new Color(0.54f, 0.94f, 1f), 14, 108f, 4.0f, 0.58f);
+                                SpawnBurst(p + new Vector2(0, -8), new Color(0.90f, 0.98f, 1f), 8, 86f, 3.0f, 0.50f, rise: true);
+                            }
                             else if (isStoneBone)
+                            {
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.76f, 0.74f, 0.68f), 12, 86f, 4.2f, 0.58f);
+                                if (dut == UnitType.MagmaBehemoth)
+                                    SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.54f, 0.14f), 12, 112f, 4.0f, 0.68f, rise: true);
+                            }
                             else if (isDragonDeath)
                                 SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.52f, 0.16f), 14, 98f, 4.4f, 0.60f, rise: true);
                             else
@@ -1494,6 +1504,51 @@ namespace ForsakenLords.Rendering
                                 SpawnBurst(p + new Vector2(0, -10), new Color(0.32f, 0.28f, 0.26f, 0.86f), 14, 72f, 6.2f, 1.05f, rise: true);
                             }
                             SpawnCorpseFromEvent(p, ev.Faction, ev.Text);
+                            break;
+                        }
+                    case SimEventKind.UnitTrained:
+                        {
+                            bool isXenoSpawn = (!string.IsNullOrEmpty(ev.Text) && ev.Text.StartsWith("XENO_", StringComparison.Ordinal))
+                                || (_world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive);
+                            Color trRingCol = isXenoSpawn ? new Color(0.50f, 0.98f, 0.30f, 0.80f) : new Color(1f, 0.88f, 0.38f, 0.78f);
+                            Color trSparkCol = isXenoSpawn ? new Color(0.76f, 0.34f, 1f, 0.86f) : new Color(0.52f, 0.90f, 1f, 0.84f);
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = isXenoSpawn ? 42f : 38f, Color = trRingCol, Life = 0.42f, MaxLife = 0.42f });
+                            SpawnBurst(p + new Vector2(0, -6), trRingCol, 6, 56f, 2.8f, 0.44f, rise: true);
+                            SpawnBurst(p + new Vector2(0, -8), trSparkCol, 4, 48f, 2.4f, 0.40f, rise: true);
+                            break;
+                        }
+                    case SimEventKind.SquadOrder:
+                        {
+                            if (ev.Faction != LocalFaction) break;
+                            string sqTxt = ev.Text ?? "";
+                            Color sqCol = sqTxt.Contains("Attack", StringComparison.OrdinalIgnoreCase)
+                                ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.90f) : new Color(1f, 0.32f, 0.26f, 0.90f))
+                                : (sqTxt.Contains("Hunt", StringComparison.OrdinalIgnoreCase)
+                                    ? new Color(1f, 0.72f, 0.25f, 0.88f)
+                                    : (sqTxt.Contains("Hold", StringComparison.OrdinalIgnoreCase) || sqTxt.Contains("Gather", StringComparison.OrdinalIgnoreCase)
+                                        ? new Color(0.34f, 0.88f, 1f, 0.88f)
+                                        : new Color(1f, 0.86f, 0.36f, 0.88f)));
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 52f, Color = sqCol, Life = 0.48f, MaxLife = 0.48f });
+                            SpawnBurst(p + new Vector2(0, -6), sqCol, 6, 62f, 2.8f, 0.42f);
+                            break;
+                        }
+                    case SimEventKind.UnderAttack:
+                        {
+                            if (ev.Faction != LocalFaction) break;
+                            bool isHighAlert = ev.Text is "KEEP" or "HERO" or "WORKERS";
+                            Color uaCol = ColorblindMode ? new Color(1f, 0.66f, 0.14f, 0.92f) : new Color(1f, 0.26f, 0.20f, 0.90f);
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = isHighAlert ? 92f : 64f, Color = uaCol, Life = 0.64f, MaxLife = 0.64f });
+                            if (isHighAlert)
+                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 50f, Color = uaCol, Life = 0.44f, MaxLife = 0.44f });
+                            break;
+                        }
+                    case SimEventKind.ObjectiveUpdated:
+                        {
+                            if (ev.Position.X <= 16f && ev.Position.Y <= 16f) break;
+                            bool isXenoObj = _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
+                            Color objCol = isXenoObj ? new Color(0.52f, 0.98f, 0.34f) : new Color(1f, 0.88f, 0.34f);
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 115f, Color = objCol, Life = 0.78f, MaxLife = 0.78f });
+                            SpawnBurst(p + new Vector2(0, -10), objCol, 14, 108f, 3.8f, 0.72f, rise: true);
                             break;
                         }
                 }
