@@ -418,3 +418,49 @@
   - **Windows Win64** (`dist/ForsakenLords_v1.84.0_Win64.zip`, `131.23 MiB`): build `#2977568`
   - **Android ARM64** (`dist/ForsakenLords_v1.84.0.apk`, `127.29 MiB`): build `#2977572`
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.84.0_Web_HTML5.zip`, `148.75 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2977576`
+
+### Wave-149 — **ALL 45/45 (100%) Walk Sprite Sheets!** & Cinematic Objective Audio (`a75c6da` ✅)
+- [x] Baked, visually verified, Godot-imported, and wired the final 6 specialty-officer & Xeno Drone carry walk sheets (`WalkLtVanguard`, `WalkLtRuneblade`, `WalkLtAstral`, `WalkLtStormrider`, `WalkXenoDroneCarry`, `WalkXenoDroneCarryTimber`) -> **`45/45` (100.0%)** ground, mounted, carrying & officer sheets live!
+- [x] Wired event-specific cinematic `SimEventKind.ObjectiveUpdated` SFX cues in `Scripts/Audio/RtsAudioEngine.cs`; `CoreTests 622/622`, live Judge v6 **`100/100 S-Tier`** (`114.3 FPS`, `Walk Sheet Frames 10635`, `STDERR_BYTES=0`).
+
+### Wave-150 (150th Wave Milestone! — **44th AAA Sprite!**) — Corpse Collapse Physics, Death Stains & Ward Pylon Shatter (`1a5da14` ✅)
+- [x] Upgraded `CorpseAnim` (`Duration = 1.35f`) to 3-stage hit-stagger → accelerating gravity topple → impact aftermath stain (`DeathStainFx` crimson-earth / bio-ichor / golden-ember ash) & micro-bounce settle with explicit `SnUvRect` init.
+- [x] Tagged `|WARD_PYLON` on `BuildingDestroyed` with cyan-gold shatter ring/pillar/`WARD SHATTERED!` banner + layered `sfx_lightning_bolt`/`sfx_relay_capture` audio.
+- [x] Generated, visually verified, magenta-keyed, imported, and wired **`unit_royal_guard_attack_back.png`** (`SpriteVault.cs`); `CoreTests 623/623`, live Judge v6 **`100/100 S-Tier`** (`113.2 FPS`, `STDERR_BYTES=0`).
+
+### Wave-151 (**45th AAA Sprite — 100% Iron Crown North-Attack!**) — Multi-Stage Campaign Briefing Sync (`18bc710` ✅)
+- [x] Synced briefings/objectives/transmissions across **M2, M7, M8, X2, X3, X6, X8** (fixing stale X3 `"three minutes"` text) and added `OBJECTIVE ({m.Stages.Length} STAGES):` prefix in `RtsHud.cs`.
+- [x] Generated, visually verified, magenta-keyed, imported, and wired **`unit_sapper_attack_back.png`** (`SpriteVault.cs`); `CoreTests 624/624`, live Judge v6 **`100/100 S-Tier`** (`113.5 FPS`, `STDERR_BYTES=0`).
+
+### Wave-152 — AAA War Timeline Chart Overhaul (`3174e7a` ✅)
+- [x] Added zero-GC `_areaQuad` translucent area fills, vertical time gridlines, glowing endpoint dots, `MM:SS` axis labels (`FormatAxisTime`), and pure ASCII ellipsis in `MatchTimelineGraph`; `CoreTests 625/625`, live Judge v6 **`100/100 S-Tier`** (`113.8 FPS`, `Walk Sheet Frames 10089`, `STDERR_BYTES=0`).
+
+### Wave-153 (**46th AAA Sprite — 100% Roster North-Facing Back!**) — Tech Tree Polish & Zero-Tofu ASCII Audit (`54ca0a8` ✅)
+- [x] Replaced all remaining `U+2026`/`U+203A` glyphs in `RtsHud.cs` with pure ASCII and upgraded `TechTreeCanvas._Draw()` with gold tier hairlines, `IsConnectedToSelected` two-pass edge highlights, golden selection halo, and framed icon backplates.
+- [x] Generated, visually verified, magenta-keyed, imported, and wired **`unit_xeno_broodlord_back.png`** (`SpriteVault.cs`); `CoreTests 626/626`, live Judge v6 **`100/100 S-Tier`** (`114.5 FPS`, `Walk Sheet Frames 11769`, `STDERR_BYTES=0`).
+
+### Wave-154 (**47th AAA Sprite!**) — Zero-GC Broadcast Replay Scrubber & Colorblind Power Bar (`b20ea89` ✅)
+- [x] Upgraded `ReplayBookmarkTrack` to zero-GC (`_dia`, `_playRatio` golden progress fill, glowing playhead pip, bookmark halos) and synced Replay power bar colors to `_colorblindMode`.
+- [x] Generated, visually verified, magenta-keyed, imported, and wired **`unit_xeno_broodlord_attack_back.png`** (`SpriteVault.cs`); `CoreTests 627/627`, live Judge v6 **`100/100 S-Tier`** (`113.6 FPS`, `STDERR_BYTES=0`).
+
+### Wave-155 — AAA Touch Long-Press Charge Reticle (`d638a57` ✅)
+- [x] Upgraded `LongPressChargeOverlay` with `HintFont`, volumetric `VisualCraft.DrawSoftGlow`, compass ticks, leading spark pip, and edge-safe fading `ACTIONS`/`BOX SELECT` pill; `CoreTests 628/628`, live Judge v6 **`98/100 S-Tier`** @ 1440p 60Hz vsync (`STDERR_BYTES=0`).
+
+### Wave-156 (**48th AAA Sprite!**) — Faction-Accurate Build/Morph FX & Smooth Scaffold Fade-Out (`55efb25` ✅)
+- [x] Gated idle unstarted site dust, split Xeno bio-morph spores vs Crown timber/hammer sparks, and added smooth `scaffoldFade` on `BldScaffoldCrown`.
+- [x] Generated, visually verified, magenta-keyed, imported, and wired **`unit_xeno_void_stinger_attack_back.png`** (`SpriteVault.cs`); `CoreTests 629/629`, live Judge v6 **`97/100 S-Tier`** @ 1440p 60Hz vsync (`15/15` all 6 content pillars, `STDERR_BYTES=0`).
+
+### Wave-157 — Volatile Bile Bomber & Sapper Battlefield Threat Glow (`1dcc89e` ✅)
+- [x] Added pulsing volatile threat under-glows in `DrawUnitBase` for `BileBomber` (neon-lime) & `Sapper` (orange-gold), accelerating when `HpRatio < 0.55f`; `CoreTests 630/630`, uncapped Judge v6 (`--disable-vsync`) **`100/100 S-Tier`** (`224.1 FPS` / `4.46 ms` avg, `STDERR_BYTES=0`).
+
+### Wave-158 (**49th AAA Sprite — 100% Xeno Hive North-Attack!**) — Monumental Tier-Up & Faction Build FX (`419fefa` ✅)
+- [x] Differentiated Crown gold/amber vs Xeno lime/violet build/upgrade palettes and added monumental tier-up celebration (`LightPillarFx` `64f`, `SpellRingFx` `155f`, layered bursts, `GetCachedUpperLabel` banner).
+- [x] Generated, visually verified, magenta-keyed, imported, and wired **`unit_xeno_bile_bomber_attack_back.png`** (`SpriteVault.cs`), completing **100% north-attack coverage for BOTH Iron Crown & Xeno Hive** (only 3 Neutral monsters remain); `CoreTests 631/631`, uncapped Judge v6 **`100/100 S-Tier`** (`201.9 FPS` / `4.95 ms` avg, `P99 19.18 ms`, `STDERR_BYTES=0`).
+
+### `v1.85.0` LIVE Release — Batched Waves 149–158 (✅)
+- [x] Bumped version `1.84.0` -> `1.85.0` (`version/code=1850`) across all 6 version files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`631/631 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`, `Tutorial 5/5`, `Survival W7 5800`, `Skirmish 24/24`)**, uncapped live windowed `Godot Judge v6` **`100/100 S-Tier`** (**`221.6 FPS`**, `Avg 4.51 ms`, `P95 8.96 ms`, **`P99 18.09 ms`**, `Boot 0.7 ms`, **`Walk Sheet Frames 15862`**, **`Action Pose Frames 8766`**, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.85.0_Win64.zip`, `133.64 MiB`): build `#2979029`
+  - **Android ARM64** (`dist/ForsakenLords_v1.85.0.apk`, `129.71 MiB`): build `#2979034`
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.85.0_Web_HTML5.zip`, `151.17 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2979040`
