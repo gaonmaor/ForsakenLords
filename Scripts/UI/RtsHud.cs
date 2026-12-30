@@ -1247,6 +1247,9 @@ namespace ForsakenLords.UI
         private float _subtitleTimer;
         private PanelContainer? _hudInfoPopover;
         private TextureRect? _hudInfoIcon;
+        private PanelContainer? _hudInfoIconFrame;
+        private ColorRect? _hudInfoRule;
+        private bool? _hudInfoLastXeno;
         private Label? _hudInfoTitle;
         private Label? _hudInfoBody;
         private Label? _hudInfoHint;
@@ -9954,15 +9957,30 @@ namespace ForsakenLords.UI
                 CustomMinimumSize = new Vector2(36, 36),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            _hudInfoIconFrame = new PanelContainer
+            {
+                CustomMinimumSize = new Vector2(44, 44),
                 SizeFlagsVertical = Control.SizeFlags.ShrinkBegin,
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
+            _hudInfoIconFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.07f, 0.12f, 0.96f), new Color(0.95f, 0.78f, 0.30f, 0.85f), 1, 3, 3));
+            _hudInfoIconFrame.AddChild(_hudInfoIcon);
             var hiCol = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             hiCol.AddThemeConstantOverride("separation", 3);
             _hudInfoTitle = new Label { Text = "", MouseFilter = Control.MouseFilterEnum.Ignore, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(210, 0) };
-            _hudInfoTitle.AddThemeFontOverride("font", _fontBold);
-            _hudInfoTitle.AddThemeFontSizeOverride("font_size", 12);
+            _hudInfoTitle.AddThemeFontOverride("font", _fontTitle);
+            _hudInfoTitle.AddThemeFontSizeOverride("font_size", 13);
             _hudInfoTitle.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.44f));
+            _hudInfoRule = new ColorRect
+            {
+                Color = new Color(0.95f, 0.78f, 0.30f, 0.38f),
+                CustomMinimumSize = new Vector2(0, 1),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
             _hudInfoBody = new Label { Text = "", MouseFilter = Control.MouseFilterEnum.Ignore, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(210, 0) };
             _hudInfoBody.AddThemeFontOverride("font", _fontSemi);
             _hudInfoBody.AddThemeFontSizeOverride("font_size", 11);
@@ -9972,9 +9990,10 @@ namespace ForsakenLords.UI
             _hudInfoHint.AddThemeFontSizeOverride("font_size", 9);
             _hudInfoHint.AddThemeColorOverride("font_color", new Color(0.72f, 0.76f, 0.86f));
             hiCol.AddChild(_hudInfoTitle);
+            hiCol.AddChild(_hudInfoRule);
             hiCol.AddChild(_hudInfoBody);
             hiCol.AddChild(_hudInfoHint);
-            hiRow.AddChild(_hudInfoIcon);
+            hiRow.AddChild(_hudInfoIconFrame);
             hiRow.AddChild(hiCol);
             _hudInfoPopover.AddChild(hiRow);
             _root.AddChild(_hudInfoPopover);
@@ -10083,11 +10102,24 @@ namespace ForsakenLords.UI
             _hudInfoBody.Text = body;
             _hudInfoIcon.Texture = icon;
             _hudInfoIcon.Visible = icon != null;
+            if (_hudInfoIconFrame != null) _hudInfoIconFrame.Visible = icon != null;
             _hudInfoHint.Visible = fromTouch;
+
+            bool isXenoPop = _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
+            if (_hudInfoLastXeno != isXenoPop)
+            {
+                _hudInfoLastXeno = isXenoPop;
+                Color popRim = isXenoPop ? new Color(0.72f, 0.40f, 0.98f, 0.94f) : new Color(0.95f, 0.78f, 0.30f, 0.94f);
+                Color popBg = isXenoPop ? new Color(0.055f, 0.042f, 0.095f, 0.96f) : new Color(0.04f, 0.05f, 0.09f, 0.96f);
+                _hudInfoPopover.AddThemeStyleboxOverride("panel", MakePanelStyle(popBg, popRim, 2, 10, 8));
+                _hudInfoIconFrame?.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.07f, 0.12f, 0.96f), new Color(popRim.R, popRim.G, popRim.B, 0.85f), 1, 3, 3));
+                if (_hudInfoRule != null) _hudInfoRule.Color = new Color(popRim.R, popRim.G, popRim.B, 0.38f);
+                _hudInfoTitle.AddThemeColorOverride("font_color", isXenoPop ? new Color(0.84f, 0.98f, 0.56f) : new Color(1f, 0.88f, 0.44f));
+            }
 
             Vector2 vp = GetViewport() != null ? GetViewport().GetVisibleRect().Size : new Vector2(1280f, 720f);
             float maxW = MathF.Min(310f, MathF.Max(220f, vp.X - 24f));
-            float txtW = MathF.Max(150f, maxW - (icon != null ? 64f : 24f));
+            float txtW = MathF.Max(150f, maxW - (icon != null ? 72f : 24f));
             _hudInfoTitle.CustomMinimumSize = new Vector2(txtW, 0);
             _hudInfoBody.CustomMinimumSize = new Vector2(txtW, 0);
             _hudInfoPopover.Visible = true;
@@ -10324,8 +10356,8 @@ namespace ForsakenLords.UI
                 };
                 bool isNarrowTech = (GetViewport()?.GetVisibleRect().Size.X ?? 1280f) < 520f;
                 _techDetailTitle.Text = isNarrowTech
-                    ? $"{upgName} {curLv}/{maxLv} • {ut} Timb/{uo} Ore"
-                    : $"{upgName} (Lv.{curLv}/{maxLv})  •  {ut} Timb / {uo} Ore  •  Needs {GameCatalog.GetBuilding(reqBt).Name}";
+                    ? $"{upgName} {curLv}/{maxLv} • {ut}T {uo}O"
+                    : $"{upgName} {curLv}/{maxLv} • {ut}T {uo}O • Needs {bName}";
                 _techDetailActionBtn.Text = $"NEED {needTag}";
                 _techDetailActionBtn.Disabled = true;
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.88f, 0.78f));
@@ -10336,8 +10368,8 @@ namespace ForsakenLords.UI
                 bool afford = p.Timber >= ut && p.Ore >= uo;
                 bool isNarrowTech = (GetViewport()?.GetVisibleRect().Size.X ?? 1280f) < 520f;
                 _techDetailTitle.Text = isNarrowTech
-                    ? $"{upgName} {curLv}->{curLv + 1}/{maxLv} • {ut} Timb/{uo} Ore"
-                    : $"{upgName} (Lv.{curLv}->{curLv + 1}/{maxLv})  •  {ut} Timb / {uo} Ore ({GameCatalog.GetUpgradeTime(k, curLv):F0}s)";
+                    ? $"{upgName} {curLv}->{curLv + 1}/{maxLv} • {ut}T {uo}O"
+                    : $"{upgName} {curLv}->{curLv + 1}/{maxLv} • {ut}T {uo}O • {GameCatalog.GetUpgradeTime(k, curLv):F0}s";
                 _techDetailActionBtn.Text = "RESEARCH";
                 _techDetailActionBtn.Disabled = !afford;
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.76f, 0.72f));

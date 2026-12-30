@@ -671,6 +671,7 @@ namespace ForsakenLords.Tests
             Run("v1.86.0 Wave-168: Ornate War Blessing frame fix & AAA RadialCompassBackdrop medallion", TestV186Wave168RadialCompassAndBlessingFrame);
             Run("v1.87.0 Wave-169: Desktop Hero-Strip / Toast-Lane safe-zone fix & Xeno Hero Strip theming", TestV187Wave169ToastHeroSafeZoneAndXenoHeroStrip);
             Run("v1.87.0 Wave-170 (170th Wave!): Unified AAA world progress/status pills & Xeno bio-queue badges", TestV187Wave170UnifiedWorldProgressAndStatusPills);
+            Run("v1.87.0 Wave-171: Zero-truncation tech detail bar & AAA faction-themed codex HUD popover", TestV187Wave171TechDetailClarityAndCodexPopover);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17714,6 +17715,18 @@ namespace ForsakenLords.Tests
                 && wr.Contains("_fontBold.GetStringSize(hpEnt.Text", StringComparison.Ordinal)
                 && wr.Contains("_fontBold.GetStringSize(bTxt", StringComparison.Ordinal),
                 "WorldRenderer must font-measure and bevel world progress/status pills and theme Xeno queue badges.");
+        }
+
+        private static void TestV187Wave171TechDetailClarityAndCodexPopover()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("$\"{upgName} {curLv}/{maxLv} • {ut}T {uo}O • Needs {bName}\"", StringComparison.Ordinal)
+                && hud.Contains("_hudInfoIconFrame", StringComparison.Ordinal)
+                && hud.Contains("_hudInfoRule", StringComparison.Ordinal)
+                && hud.Contains("_hudInfoLastXeno", StringComparison.Ordinal)
+                && hud.Contains("_hudInfoTitle.AddThemeFontOverride(\"font\", _fontTitle);", StringComparison.Ordinal),
+                "RtsHud must format tech detail titles without ellipsis truncation and theme _hudInfoPopover with icon frame & hairline.");
         }
     }
 }
