@@ -220,6 +220,11 @@
 - [x] Regenerated, visually verified (10/10 exact massive translucent glowing emerald-lime egg sac, emerald-spined slate-indigo dorsal carapace, 6 armored spider legs, and surging bio-plasma plume), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1397` & Godot-imported `unit_xeno_brood_queen_cast_back.png` — **25/25 (100%!) priority AAA poses complete!**
 - [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave105LandmarkMicroFxAndBroodQueenCastBack` (`CoreTests 578/578`) + live windowed Judge v6 `100/100 S-Tier` (`115.6 FPS`, `STDERR_BYTES=0`).
 
-### Wave-106 — 4-Biome Living World Polish (✅)
+### Wave-106 — 4-Biome Living World Polish (`1676e2b` ✅)
 - [x] Added zero-alloc animated **shoreline lapping wave foam** along North/South Water–land edges, swelling/popping **volcanic magma bubbles** on `TileKind.Lava`, colorblind-safe breathing **Bio-Creep rising spores** on visible `CreepNodes`, and sparse deterministic **forest fireflies** (dusk/night) / **sunlit pollen motes** (day) in `WorldRenderer.cs` (`hero_archmage_back.png` queued for Wave-107 due to Nano Banana HTTP 503).
 - [x] Added `TestV181Wave106FourBiomeLivingWorldPolish` (`CoreTests 579/579`) + live windowed Judge v6 `100/100 S-Tier` (`116.2 FPS`, `STDERR_BYTES=0`).
+
+### Wave-107 — Hero Ultimate VFX Overhaul & Archmage Hero North-Walk (Bonus **26th** AAA Sprite! ✅)
+- [x] Upgraded Hero ultimate/ability VFX in `WorldRenderer.cs`: tapered bright inner core + 4 rising helical light motes on `_pillars`, soft cyclone glow + inner white-gold steel slash ribbons + 4 orbiting spark flecks on `_hurricanes`, and metallic triangular arrowheads + feathered tail glints on `_arrowFans`.
+- [x] Regenerated, visually verified (10/10 exact match to `hero_archmage.png`: royal-blue gold-trimmed cloth hood, billowing royal-purple gold-filigree cloak, brown boots, spiked purple-and-gold pauldrons beneath twin floating cyan rune-stones, winged golden cyan-crystal staff), green-screen keyed (`--bg green`), cyan-safe despilled (`green_dom_px=0`), re-wired in `SpriteVault.cs:1594` & Godot-imported `hero_archmage_back.png`!
+- [x] Updated `TestV179Wave95HeroAndOfficerZeroMorphGuarantee` and added `TestV181Wave107HeroUltVfxOverhaul` (`CoreTests 580/580`) + live windowed Judge v6 `100/100 S-Tier` (`116.8 FPS`, `STDERR_BYTES=0`).

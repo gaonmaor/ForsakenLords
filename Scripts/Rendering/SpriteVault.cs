@@ -1591,7 +1591,7 @@ namespace ForsakenLords.Rendering
                     {
                         HeroLineage.Warlord => HeroWarlordBack,
                         HeroLineage.Shadowstalker => HeroShadowstalkerBack,
-                        HeroLineage.Archmage => HeroArchmage,
+                        HeroLineage.Archmage => HeroArchmageBack ?? HeroArchmage,
                         HeroLineage.FolkSovereign => HeroDreadlordBack ?? HeroDreadlord,
                         _ => UnitCommanderBack ?? UnitLieutenantBack
                     };

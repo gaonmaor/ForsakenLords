@@ -4572,6 +4572,7 @@ namespace ForsakenLords.Rendering
             {
                 var lp = _pillars[i];
                 float a = Math.Clamp(lp.Life / lp.MaxLife, 0f, 1f);
+                float tProg = 1f - a;
                 VisualCraft.DrawSoftGlow(ci, lp.Pos + new Vector2(0, -4f), lp.Width * 1.9f, new Color(lp.Color.R, lp.Color.G, lp.Color.B, a * 0.52f));
                 for (int s = 0; s < 5; s++)
                 {
@@ -4584,6 +4585,22 @@ namespace ForsakenLords.Rendering
                         new Vector2(lp.Pos.X + w * 0.65f, lp.Pos.Y + 6f),
                         new Vector2(lp.Pos.X - w * 0.65f, lp.Pos.Y + 6f),
                         new Color(lp.Color.R, lp.Color.G, lp.Color.B, a * 0.14f));
+                }
+                // Crisp tapered bright inner beam core
+                float cw = lp.Width * 0.18f;
+                DrawQuad(ci,
+                    new Vector2(lp.Pos.X - cw * 0.45f, lp.Pos.Y - 210f),
+                    new Vector2(lp.Pos.X + cw * 0.45f, lp.Pos.Y - 210f),
+                    new Vector2(lp.Pos.X + cw, lp.Pos.Y + 4f),
+                    new Vector2(lp.Pos.X - cw, lp.Pos.Y + 4f),
+                    new Color(1f, 0.99f, 0.94f, a * 0.42f));
+                // 4 rising helical light motes spiraling upward along the column
+                for (int m = 0; m < 4; m++)
+                {
+                    float mt = (tProg * 1.35f + m * 0.25f) % 1.0f;
+                    float ang = _animTime * 6.5f + m * (MathF.Tau / 4f) + i * 0.9f;
+                    Vector2 pillarMote = new(lp.Pos.X + MathF.Cos(ang) * lp.Width * (0.48f - mt * 0.18f), lp.Pos.Y - mt * 175f);
+                    ci.DrawCircle(pillarMote, 2.8f * (1f - mt * 0.35f), new Color(1f, 0.98f, 0.88f, a * MathF.Sin(mt * MathF.PI) * 0.92f));
                 }
             }
 
@@ -4620,24 +4637,41 @@ namespace ForsakenLords.Rendering
             {
                 var h = _hurricanes[i];
                 float a = Math.Clamp(h.Life / h.MaxLife, 0f, 1f);
+                float rSpin = h.Radius * (0.7f + 0.3f * (1f - a));
                 float spin = _animTime * 14f;
+                VisualCraft.DrawSoftGlow(ci, h.Pos, rSpin * 1.05f, new Color(h.Color.R, h.Color.G, h.Color.B, a * 0.22f));
                 for (int b = 0; b < 3; b++)
                 {
                     float sa = spin + b * Mathf.Tau / 3f;
-                    ci.DrawArc(h.Pos, h.Radius * (0.7f + 0.3f * (1f - a)), sa, sa + 1.45f, 14, new Color(h.Color.R, h.Color.G, h.Color.B, a * 0.9f), 7f * a + 2f);
+                    ci.DrawArc(h.Pos, rSpin, sa, sa + 1.45f, 14, new Color(h.Color.R, h.Color.G, h.Color.B, a * 0.9f), 7f * a + 2f);
+                    // Inner bright white-gold steel blade-edge slash ribbon
+                    ci.DrawArc(h.Pos, rSpin * 0.86f, sa + 0.22f, sa + 1.32f, 12, new Color(1f, 0.97f, 0.84f, a * 0.82f), 2.4f * a + 0.9f);
+                }
+                for (int sk = 0; sk < 4; sk++)
+                {
+                    float sa = spin * 1.25f + sk * (MathF.Tau / 4f) + i;
+                    Vector2 hurrSpark = h.Pos + new Vector2(MathF.Cos(sa) * rSpin * 0.94f, MathF.Sin(sa) * rSpin * 0.94f);
+                    ci.DrawCircle(hurrSpark, 2.5f * a + 0.8f, new Color(1f, 0.96f, 0.78f, a * 0.92f));
                 }
             }
             for (int i = 0; i < _arrowFans.Count; i++)
             {
                 var af = _arrowFans[i];
                 float t = 1f - Math.Clamp(af.Life / af.MaxLife, 0f, 1f);
+                float aF = (1f - t) * 0.94f;
                 for (int k = -3; k <= 3; k++)
                 {
                     float ang = af.BaseAngle + k * 0.16f;
                     Vector2 d = new(MathF.Cos(ang), MathF.Sin(ang));
+                    Vector2 perp = new(-d.Y, d.X);
                     Vector2 start = af.Pos + d * (t * 60f);
                     Vector2 end = af.Pos + d * (40f + t * 185f);
-                    ci.DrawLine(start, end, new Color(af.Color.R, af.Color.G, af.Color.B, (1f - t) * 0.92f), 3.2f);
+                    ci.DrawLine(start, end, new Color(af.Color.R, af.Color.G, af.Color.B, aF), 3.0f);
+                    // Bright feathered tail glint
+                    ci.DrawLine(start, start + d * 10f, new Color(1f, 0.98f, 0.88f, aF * 0.72f), 1.6f);
+                    // Metallic triangular arrowhead
+                    Vector2 arrowHeadTip = end + d * 8.5f;
+                    DrawTri(ci, arrowHeadTip, end - d * 2.5f + perp * 4.2f, end - d * 2.5f - perp * 4.2f, new Color(0.96f, 0.98f, 1f, aF));
                 }
             }
 

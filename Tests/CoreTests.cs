@@ -607,6 +607,7 @@ namespace ForsakenLords.Tests
             Run("v1.81.0 Wave-104: Upgraded tower micro-FX & Xeno Acid Spitter north venom-blast", TestV181Wave104TowerMicroFxAndXenoSpitterAttackBack);
             Run("v1.81.0 Wave-105: Living landmark micro-FX & Xeno Brood Queen north cast (25/25 milestone)", TestV181Wave105LandmarkMicroFxAndBroodQueenCastBack);
             Run("v1.81.0 Wave-106: 4-biome living world polish (shore foam, magma bubbles, forest fireflies, bio-creep spores)", TestV181Wave106FourBiomeLivingWorldPolish);
+            Run("v1.81.0 Wave-107: Hero ultimate VFX overhaul & Archmage Hero north-walk (26th AAA sprite)", TestV181Wave107HeroUltVfxOverhaul);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16471,8 +16472,10 @@ namespace ForsakenLords.Tests
             Assert(idx > 0, "Could not locate ForUnitDirectional in SpriteVault.cs");
             int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            Assert(!body.Contains("HeroArchmageBack", StringComparison.Ordinal),
-                "SpriteVault ForUnitDirectional must not route through off-model HeroArchmageBack.");
+            Assert(body.Contains("HeroArchmageBack ?? HeroArchmage", StringComparison.Ordinal),
+                "SpriteVault ForUnitDirectional must wire regenerated HeroArchmageBack for Archmage north-walk.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "hero_archmage_back.png")),
+                "hero_archmage_back.png must exist.");
             Assert(!body.Contains("UnitLtStormriderBack", StringComparison.Ordinal),
                 "SpriteVault ForUnitDirectional must not route through off-model UnitLtStormriderBack.");
             Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "hero_dreadlord_back.png")),
@@ -16640,6 +16643,21 @@ namespace ForsakenLords.Tests
                 && wr.Contains("float creepSporeT = (_animTime * 0.44f + cs * 0.33f + cn.PulsePhase * 0.17f) % 1.0f;", StringComparison.Ordinal)
                 && wr.Contains("float forestMoteT = (_animTime * 0.35f + tx * 0.37f + ty * 0.29f) % 1.0f;", StringComparison.Ordinal),
                 "WorldRenderer must render shoreline wave foam, volcanic magma bubbles, Bio-Creep rising spores, and forest fireflies/pollen.");
+        }
+
+        private static void TestV181Wave107HeroUltVfxOverhaul()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 pillarMote =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 hurrSpark =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 arrowHeadTip = end + d * 8.5f;", StringComparison.Ordinal),
+                "WorldRenderer must render helical light-pillar motes, Bladestorm hurricane spark flecks, and metallic arrow-fan arrowheads.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "hero_archmage_back.png")),
+                "hero_archmage_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("HeroLineage.Archmage => HeroArchmageBack ?? HeroArchmage,", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated HeroArchmageBack for Archmage Hero north-walk.");
         }
     }
 }
