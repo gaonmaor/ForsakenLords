@@ -752,6 +752,7 @@ namespace ForsakenLords.UI
         private TitleAtmosphereCanvas? _titleAtmos;
         private PanelContainer _battleSetupModal = null!;
         private PanelContainer _workshopModal = null!;
+        private GridContainer? _workshopGrid;
         private PanelContainer _loreCodexModal = null!;
         private VBoxContainer _loreContentBox = null!;
         private ScrollContainer _loreScroll = null!;
@@ -1953,6 +1954,7 @@ namespace ForsakenLords.UI
             float vpH = MathF.Max(280f, vp.Y);
             bool phone = _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 820f || vpH < 500f;
             bool compact = phone || _compactHudMode || vpW < 1040f;
+            if (_workshopGrid != null) _workshopGrid.Columns = vpW < 560f ? 1 : 2;
             float marginX = phone ? 14f : 36f;
             float marginY = phone ? 12f : 32f;
 
@@ -9594,6 +9596,7 @@ namespace ForsakenLords.UI
             _drawerToggleBtn.AnchorLeft = 0; _drawerToggleBtn.AnchorRight = 0; _drawerToggleBtn.AnchorTop = 1; _drawerToggleBtn.AnchorBottom = 1;
             _drawerToggleBtn.OffsetLeft = 10; _drawerToggleBtn.OffsetRight = 116; _drawerToggleBtn.OffsetTop = -64; _drawerToggleBtn.OffsetBottom = -10;
             _drawerToggleBtn.TooltipText = "Show / Hide Build, Train, Elite, Tech & Duty HUD menu";
+            AttachHudTooltipInspector(_drawerToggleBtn, () => ("HUD Menu", "Show or hide Build, Train, Elite, Tech & Duty tabs.", SpriteVault.IconDutyBuild));
             _drawerToggleBtn.Pressed += () =>
             {
                 ResetHudTooltipState();
@@ -9619,6 +9622,7 @@ namespace ForsakenLords.UI
             _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0; _toolsToggleBtn.AnchorTop = 1; _toolsToggleBtn.AnchorBottom = 1;
             _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 106; _toolsToggleBtn.OffsetTop = -104; _toolsToggleBtn.OffsetBottom = -62;
             _toolsToggleBtn.TooltipText = "Show / Hide Unit & Selection Commands menu (auto-selects units if none selected)";
+            AttachHudTooltipInspector(_toolsToggleBtn, () => ("Command Dock", "Show or hide Unit & Selection Commands. Auto-selects your army if nothing is selected.", SpriteVault.IconCmdAttack));
             _toolsToggleBtn.Pressed += TriggerCmdToggle;
             _hudLayer.AddChild(_toolsToggleBtn);
 
@@ -12420,10 +12424,10 @@ namespace ForsakenLords.UI
             _root.AddChild(_workshopModal);
 
             var center = new CenterContainer(); _workshopModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(480, 500) };
-            card.AddThemeStyleboxOverride("panel", MakeAppleSheetStyle(24, 20));
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(680, 390) };
+            card.AddThemeStyleboxOverride("panel", MakeAppleSheetStyle(24, 18));
             center.AddChild(card);
-            RegisterResponsiveModal(card, new Vector2(480, 500), 24, 20);
+            RegisterResponsiveModal(card, new Vector2(680, 390), 24, 18);
 
             var rootBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
             rootBox.AddThemeConstantOverride("separation", 10);
@@ -12434,18 +12438,27 @@ namespace ForsakenLords.UI
             bodyBox.AddThemeConstantOverride("separation", 10);
             var grp = new PanelContainer();
             grp.AddThemeStyleboxOverride("panel", MakeAppleGroupCardStyle(14, 12));
-            var gBox = new VBoxContainer(); gBox.AddThemeConstantOverride("separation", 9);
-            var tutBtn = MakeAppleButton("TUTORIAL: MISSION 0", new Color(0.20f, 0.48f, 0.28f), 46, 15, primary: true, SpriteVault.IconMenuMedals, 20);
+            _workshopGrid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _workshopGrid.AddThemeConstantOverride("h_separation", 10);
+            _workshopGrid.AddThemeConstantOverride("v_separation", 9);
+            var gBox = _workshopGrid;
+            var tutBtn = MakeAppleButton("TUTORIAL: MISSION 0", new Color(0.20f, 0.48f, 0.28f), 46, 14, primary: true, SpriteVault.IconMenuMedals, 20);
+            tutBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             tutBtn.Pressed += () => { CloseTopModal(_workshopModal); OnStartTutorial?.Invoke(); }; gBox.AddChild(tutBtn);
-            var loadBtn = MakeAppleButton("LOAD SAVED GAME", new Color(0.20f, 0.36f, 0.56f), 46, 15, false, SpriteVault.IconMenuSave, 20);
+            var loadBtn = MakeAppleButton("LOAD SAVED GAME", new Color(0.20f, 0.36f, 0.56f), 46, 14, false, SpriteVault.IconMenuSave, 20);
+            loadBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             loadBtn.Pressed += () => { OnOpenSaveLoad?.Invoke(false); }; gBox.AddChild(loadBtn);
-            var edBtn = MakeAppleButton("CUSTOM MAP EDITOR", new Color(0.18f, 0.44f, 0.40f), 46, 15, false, SpriteVault.IconDutyBuild, 20);
+            var edBtn = MakeAppleButton("CUSTOM MAP EDITOR", new Color(0.18f, 0.44f, 0.40f), 46, 14, false, SpriteVault.IconDutyBuild, 20);
+            edBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             edBtn.Pressed += () => { CloseTopModal(_workshopModal); OnOpenMapEditor?.Invoke(); }; gBox.AddChild(edBtn);
-            var rpBtn = MakeAppleButton("REPLAY THEATER", new Color(0.42f, 0.26f, 0.58f), 46, 15, false, SpriteVault.IconMenuTrophy, 20);
+            var rpBtn = MakeAppleButton("REPLAY THEATER", new Color(0.42f, 0.26f, 0.58f), 46, 14, false, SpriteVault.IconMenuTrophy, 20);
+            rpBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             rpBtn.Pressed += () => { CloseTopModal(_workshopModal); OnOpenReplay?.Invoke(); }; gBox.AddChild(rpBtn);
-            var howBtn = MakeAppleButton("HOW TO PLAY", new Color(0.20f, 0.46f, 0.36f), 46, 15, false, SpriteVault.IconMenuDisplay, 20);
+            var howBtn = MakeAppleButton("HOW TO PLAY", new Color(0.20f, 0.46f, 0.36f), 46, 14, false, SpriteVault.IconMenuDisplay, 20);
+            howBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             howBtn.Pressed += () => { ShowLoreCodex(0); }; gBox.AddChild(howBtn);
-            var introBtn = MakeAppleButton("REPLAY STUDIO INTRO", new Color(0.24f, 0.34f, 0.50f), 46, 15, false, SpriteVault.IconMenuAudio, 20);
+            var introBtn = MakeAppleButton("REPLAY STUDIO INTRO", new Color(0.24f, 0.34f, 0.50f), 46, 14, false, SpriteVault.IconMenuAudio, 20);
+            introBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             introBtn.Pressed += () => { CloseTopModal(_workshopModal); OnReplayIntro?.Invoke(); }; gBox.AddChild(introBtn);
             grp.AddChild(gBox);
             bodyBox.AddChild(grp);

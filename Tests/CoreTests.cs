@@ -691,6 +691,7 @@ namespace ForsakenLords.Tests
             Run("v1.89.0 Wave-188: Zero-ellipsis Keep Tier text, clean Hero relic tag, Title Best guard & How-To-Play fit", TestV189Wave188ZeroEllipsisKeepTierCleanHeroRelicTagAndTitleBest);
             Run("v1.89.0 Wave-189: Immediate faction chrome sync in BindWorld & single-row desktop Emberwyrm Co. tiles", TestV189Wave189BindWorldFactionChromeSyncAndSingleRowCoTiles);
             Run("v1.89.0 Wave-190 (190th Wave!): Portrait-matched male/female Iron Crown officer & Hero name pools", TestV189Wave190PortraitMatchedOfficerAndHeroNamePools);
+            Run("v1.89.0 Wave-191: Responsive 2-column Workshop grid & custom popovers on HUD/CMD toggles", TestV189Wave191ResponsiveWorkshopGridAndTogglePopovers);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18005,6 +18006,17 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("t is UnitType.Warden or UnitType.Acolyte or UnitType.Spellbow;", StringComparison.Ordinal),
                 "UsesFemaleCrownPortrait must include Warden, Acolyte, and Spellbow.");
+        }
+
+        private static void TestV189Wave191ResponsiveWorkshopGridAndTogglePopovers()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_workshopGrid = new GridContainer { Columns = 2", StringComparison.Ordinal)
+                && hud.Contains("if (_workshopGrid != null) _workshopGrid.Columns = vpW < 560f ? 1 : 2;", StringComparison.Ordinal)
+                && hud.Contains("AttachHudTooltipInspector(_drawerToggleBtn,", StringComparison.Ordinal)
+                && hud.Contains("AttachHudTooltipInspector(_toolsToggleBtn,", StringComparison.Ordinal),
+                "RtsHud must use responsive 2-column Workshop grid on landscape and attach bespoke popovers to HUD/CMD toggle buttons.");
         }
     }
 }
