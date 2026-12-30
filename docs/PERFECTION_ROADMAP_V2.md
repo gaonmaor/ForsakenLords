@@ -234,7 +234,11 @@
 - [x] Regenerated, visually verified (10/10 exact animation-pair match to `unit_lt_stormrider.png` & `unit_lt_stormrider_attack_back.png`), magenta-keyed (`--bg magenta`), cyan-safe despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1607` & Godot-imported `unit_lt_stormrider_back.png`!
 - [x] Updated `TestV179Wave95HeroAndOfficerZeroMorphGuarantee` and added `TestV181Wave108CraterRuinsAftermathAndStormriderBack` (`CoreTests 581/581`) + live windowed Judge v6 `100/100 S-Tier` (`113.9 FPS`, `STDERR_BYTES=0`).
 
-### Wave-109 — Combat Status VFX Polish & Xeno Cerebrate North Psionic Cast (Bonus **28th** AAA Sprite! ✅)
+### Wave-109 — Combat Status VFX Polish & Xeno Cerebrate North Psionic Cast (`87f059e` ✅)
 - [x] Added zero-alloc combat status VFX in `WorldRenderer.cs`: neon-lime corrosive acid drips (`acidDripT`) and twinkling icy cyan-white frost crystal diamonds (`frostShardT`) on slowed units, plus rising faction-tinted battle-fury embers (`furyEmberT`) on buffed units.
 - [x] Regenerated, visually verified (10/10 exact animation-pair match to `unit_xeno_cerebrate_back.png`: hovering lavender-pink brain-shell, dark obsidian carapace, pale-bone horns, tentacles & clawed legs, blazing cyan/violet psionic lightning), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired in `SpriteVault.cs:1395` & Godot-imported `unit_xeno_cerebrate_cast_back.png`!
 - [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave109CombatStatusVfxAndCerebrateCastBack` (`CoreTests 582/582`) + live windowed Judge v6 `100/100 S-Tier` (`116.5 FPS`, `STDERR_BYTES=0`).
+
+### Wave-110 — Burrowed Lurker Subterranean Spore VFX & Ring De-Clutter (✅)
+- [x] De-cluttered the burrowed Spore Lurker `DrawArc` stealth ring to selected-only (`if (isSelLurk)`) and added 3 zero-alloc pulsing subterranean violet spore wisps (`burrowSporeT`) plus attack earth-rumble flecks in `WorldRenderer.cs` (`unit_xeno_spore_lurker_attack_back.png` deferred due to Nano Banana HTTP 503).
+- [x] Added `TestV181Wave110BurrowSporeVfxAndLurkerAttackBack` (`CoreTests 583/583`) + live windowed Judge v6 `100/100 S-Tier` (`116.3 FPS`, `STDERR_BYTES=0`).

@@ -7129,11 +7129,27 @@ namespace ForsakenLords.Rendering
                 DrawCrown(ci, cpTop, 8f, 6f, -2f, -5f, crestCol, outlineCol: new Color(0.12f, 0.08f, 0.04f, 0.90f));
             }
 
-            // Burrowed Spore Lurker ambush mound: stealth ring + BURROW / EXPOSED / DETECTED badge
+            // Burrowed Spore Lurker ambush mound: subterranean spore wisps + selected-only ring + BURROW / EXPOSED / DETECTED badge
             if (u.IsBurrowed)
             {
+                bool isSelLurk = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
                 float bp = 0.5f + 0.5f * MathF.Sin(_animTime * 3.8f + u.Id);
-                ci.DrawArc(p + new Vector2(0, 2), r + 14f, 0, Mathf.Tau, 24, new Color(0.76f, 0.32f, 0.98f, 0.32f + 0.16f * bp), 1.8f);
+                if (isSelLurk)
+                    ci.DrawArc(p + new Vector2(0, 2), r + 14f, 0, Mathf.Tau, 24, new Color(0.76f, 0.32f, 0.98f, 0.38f + 0.16f * bp), 1.8f);
+                // Pulsing subterranean violet spore wisps (zero mystery unselected ground ring!)
+                for (int bs = 0; bs < 3; bs++)
+                {
+                    float burrowSporeT = (_animTime * 0.62f + bs * 0.33f + u.Id * 0.21f) % 1.0f;
+                    float ang = _animTime * 1.4f + bs * (MathF.Tau / 3f) + u.Id;
+                    Vector2 sp = p + new Vector2(MathF.Cos(ang) * (r * 0.45f + burrowSporeT * 8f), 2f - burrowSporeT * 20f);
+                    ci.DrawCircle(sp, 2.0f * (1f - burrowSporeT * 0.35f), new Color(0.84f, 0.42f, 1f, MathF.Sin(burrowSporeT * MathF.PI) * 0.72f));
+                }
+                if (u.AttackAnimTimer > 0f)
+                {
+                    float tr = Math.Clamp(u.AttackAnimTimer / 0.25f, 0f, 1f);
+                    ci.DrawCircle(p + new Vector2(-r * 0.35f, 4f - tr * 6f), 2.4f, new Color(0.58f, 0.46f, 0.36f, tr * 0.85f));
+                    ci.DrawCircle(p + new Vector2(r * 0.38f, 3f - tr * 5f), 2.0f, new Color(0.54f, 0.42f, 0.32f, tr * 0.82f));
+                }
                 if (SpriteVault.UnitXenoSporeLurkerBurrowed == null)
                 {
                     ci.DrawCircle(p + new Vector2(0, 2), r + 4f, new Color(0.14f, 0.09f, 0.13f, 0.85f));
@@ -7145,7 +7161,6 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(st, 1.8f, new Color(0.56f, 1f, 0.34f, 0.90f));
                     }
                 }
-                bool isSelLurk = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
                 if (_fontBold != null && (isSelLurk || u.Faction == LocalFaction))
                 {
                     FactionId foeFac = LocalFaction == FactionId.Player ? FactionId.Enemy : FactionId.Player;

@@ -610,6 +610,7 @@ namespace ForsakenLords.Tests
             Run("v1.81.0 Wave-107: Hero ultimate VFX overhaul & Archmage Hero north-walk (26th AAA sprite)", TestV181Wave107HeroUltVfxOverhaul);
             Run("v1.81.0 Wave-108: Crater/ruins aftermath VFX & Stormrider north-walk (27th AAA sprite)", TestV181Wave108CraterRuinsAftermathAndStormriderBack);
             Run("v1.81.0 Wave-109: Combat status VFX & Xeno Cerebrate north psionic cast (28th AAA sprite)", TestV181Wave109CombatStatusVfxAndCerebrateCastBack);
+            Run("v1.81.0 Wave-110: Burrowed Lurker subterranean spore VFX & ring de-clutter", TestV181Wave110BurrowSporeVfxAndLurkerAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16690,6 +16691,16 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("(facingNorth && UnitXenoCerebrateCastBack != null) ? UnitXenoCerebrateCastBack : (UnitXenoCerebrateCast ?? UnitXenoCerebrate)", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoCerebrateCastBack for Cerebrate north psionic casts.");
+        }
+
+        private static void TestV181Wave110BurrowSporeVfxAndLurkerAttackBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float burrowSporeT =", StringComparison.Ordinal)
+                && (wr.Contains("if (isSelLurk)\r\n                    ci.DrawArc(p + new Vector2(0, 2), r + 14f", StringComparison.Ordinal)
+                    || wr.Contains("if (isSelLurk)\n                    ci.DrawArc(p + new Vector2(0, 2), r + 14f", StringComparison.Ordinal)),
+                "WorldRenderer must render burrowed Lurker subterranean spore wisps and gate the burrow DrawArc on isSelLurk.");
         }
     }
 }
