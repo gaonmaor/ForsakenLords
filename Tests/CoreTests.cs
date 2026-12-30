@@ -641,6 +641,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-138 (40th AAA Sprite!): Company header accents, punch-in combat text, Rally pill & Scytheling back sprite", TestV184Wave138CompanyHeaderPunchTextRallyPillAndScythelingBack);
             Run("v1.84.0 Wave-139 (41st AAA Sprite — 100% Xeno Zero-Morph!): Militia kite-shield crest, Hero regalia glow, sleep shadow & Scytheling north slash", TestV184Wave139MilitiaCrestHeroRegaliaSleepAndScythelingAttackBack);
             Run("v1.84.0 Wave-140: 360-degree shoreline surf, rich Ore crystal sparkle & zero-GC stone causeway palettes", TestV184Wave140ShorelineSurfOreSparkAndZeroGcCauseway);
+            Run("v1.84.0 Wave-141 (42nd AAA Sprite — 100% Neutral North-Walk!): Polygon guards, zero-GC HUD buffers & Void Stalker back sprite", TestV184Wave141PolygonGuardsZeroGcHudAndVoidStalkerBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16462,10 +16463,7 @@ namespace ForsakenLords.Tests
             Assert(idx > 0, "Could not locate ForUnitDirectional in SpriteVault.cs");
             int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            string[] banned =
-            {
-                "UnitNeutralVoidStalkerBack"
-            };
+            string[] banned = Array.Empty<string>();
             for (int i = 0; i < banned.Length; i++)
             {
                 Assert(!body.Contains(banned[i], StringComparison.Ordinal),
@@ -17098,6 +17096,24 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 oreCrystalSpark =", StringComparison.Ordinal)
                 && wr.Contains("float shoreWaveWE =", StringComparison.Ordinal),
                 "WorldRenderer must cache static causeway stone palettes and render rich Ore crystal sparkles plus 360-degree shoreline surf.");
+        }
+
+        private static void TestV184Wave141PolygonGuardsZeroGcHudAndVoidStalkerBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(wr.Contains("float triArea2 =", StringComparison.Ordinal)
+                && wr.Contains("float quadArea2 =", StringComparison.Ordinal),
+                "WorldRenderer DrawTri/DrawQuad must guard against degenerate zero-area polygons.");
+            Assert(hud.Contains("_techArrowTri", StringComparison.Ordinal)
+                && !hud.Contains("new[] { sideQuestMmDiamond", StringComparison.Ordinal),
+                "RtsHud must reuse static/field polygon buffers for minimap quest diamonds and tech-tree arrows.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_neutral_void_stalker_back.png")),
+                "unit_neutral_void_stalker_back.png must exist.");
+            Assert(sv.Contains("if (facingNorth && UnitNeutralVoidStalkerBack != null) return UnitNeutralVoidStalkerBack;", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitNeutralVoidStalkerBack for Void Stalker north-walk.");
         }
     }
 }

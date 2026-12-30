@@ -8336,12 +8336,17 @@ namespace ForsakenLords.Rendering
 
         private static void DrawTri(CanvasItem ci, Vector2 a, Vector2 b, Vector2 c, Color col)
         {
+            float triArea2 = MathF.Abs((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X));
+            if (triArea2 < 0.02f) return;
             _tri3[0] = a; _tri3[1] = b; _tri3[2] = c;
             ci.DrawColoredPolygon(_tri3, col);
         }
 
         private static void DrawQuad(CanvasItem ci, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color col)
         {
+            float quadArea2 = MathF.Abs((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X))
+                + MathF.Abs((c.X - a.X) * (d.Y - a.Y) - (c.Y - a.Y) * (d.X - a.X));
+            if (quadArea2 < 0.04f) return;
             _quad4[0] = a; _quad4[1] = b; _quad4[2] = c; _quad4[3] = d;
             ci.DrawColoredPolygon(_quad4, col);
         }

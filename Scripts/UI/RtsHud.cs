@@ -459,8 +459,16 @@ namespace ForsakenLords.UI
                 float qa = 0.65f + 0.35f * MathF.Sin(idlePulse * Mathf.Tau);
                 Vector2 sideQuestMmDiamond = qp;
                 DrawArc(sideQuestMmDiamond, 5.0f + idlePulse * 6.0f, 0, Mathf.Tau, 16, new Color(1f, 0.88f, 0.24f, qa * 0.85f), 1.6f);
-                DrawColoredPolygon(new[] { sideQuestMmDiamond + new Vector2(0, -4.8f), sideQuestMmDiamond + new Vector2(4.8f, 0), sideQuestMmDiamond + new Vector2(0, 4.8f), sideQuestMmDiamond + new Vector2(-4.8f, 0) }, new Color(0.05f, 0.06f, 0.09f, 0.94f));
-                DrawColoredPolygon(new[] { sideQuestMmDiamond + new Vector2(0, -3.4f), sideQuestMmDiamond + new Vector2(3.4f, 0), sideQuestMmDiamond + new Vector2(0, 3.4f), sideQuestMmDiamond + new Vector2(-3.4f, 0) }, new Color(1f, 0.90f, 0.28f, 0.98f));
+                _cmdrPoly[0] = sideQuestMmDiamond + new Vector2(0, -4.8f);
+                _cmdrPoly[1] = sideQuestMmDiamond + new Vector2(4.8f, 0);
+                _cmdrPoly[2] = sideQuestMmDiamond + new Vector2(0, 4.8f);
+                _cmdrPoly[3] = sideQuestMmDiamond + new Vector2(-4.8f, 0);
+                DrawColoredPolygon(_cmdrPoly, new Color(0.05f, 0.06f, 0.09f, 0.94f));
+                _cmdrPoly[0] = sideQuestMmDiamond + new Vector2(0, -3.4f);
+                _cmdrPoly[1] = sideQuestMmDiamond + new Vector2(3.4f, 0);
+                _cmdrPoly[2] = sideQuestMmDiamond + new Vector2(0, 3.4f);
+                _cmdrPoly[3] = sideQuestMmDiamond + new Vector2(-3.4f, 0);
+                DrawColoredPolygon(_cmdrPoly, new Color(1f, 0.90f, 0.28f, 0.98f));
             }
 
             // Pulsing color-coded battle pings on UnderAttack
@@ -11924,6 +11932,7 @@ namespace ForsakenLords.UI
 
             private const float NodeW = 148f;
             private const float NodeH = 60f;
+            private readonly Vector2[] _techArrowTri = new Vector2[3];
 
             public override void _Ready()
             {
@@ -11998,7 +12007,10 @@ namespace ForsakenLords.UI
                         DrawLine(new Vector2(midX, a.Y), new Vector2(midX, b.Y), lc, lw);
                         DrawLine(new Vector2(midX, b.Y), b, lc, lw);
                     }
-                    DrawColoredPolygon(new[] { b, b + new Vector2(-7f, -4.5f), b + new Vector2(-7f, 4.5f) }, lc);
+                    _techArrowTri[0] = b;
+                    _techArrowTri[1] = b + new Vector2(-7f, -4.5f);
+                    _techArrowTri[2] = b + new Vector2(-7f, 4.5f);
+                    DrawColoredPolygon(_techArrowTri, lc);
                 }
 
                 // Interactive beveled tech cards with real sprites
