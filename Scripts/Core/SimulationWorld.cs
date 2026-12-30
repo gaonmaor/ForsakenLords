@@ -7941,7 +7941,8 @@ namespace ForsakenLords.Core
                             SpawnProjectile(pk, b.Faction, b.Center + new Vec2(0f, -24f), target.Id, -1, target.Position, pk == ProjectileKind.BioPlasma ? 480f : (pk == ProjectileKind.CannonBall ? 360f : 420f), finalDmg, tSlow, -1, tSplash);
                             string tTag = pk == ProjectileKind.CannonBall ? "CANNON"
                                 : (pk == ProjectileKind.BioPlasma ? "PLASMA"
-                                : (pk == ProjectileKind.AcidGlob ? "ACID" : ""));
+                                : (pk == ProjectileKind.AcidGlob ? "ACID"
+                                : (pk == ProjectileKind.FrostBolt ? "FROST" : "")));
                             Events.Add(new SimEvent(SimEventKind.TowerFired, b.Center + new Vec2(0f, -24f), b.Faction, 0f, tTag));
                         }
                         else
@@ -7954,7 +7955,8 @@ namespace ForsakenLords.Core
                                 creepTgt.Hp -= MathF.Max(4f, tDmg);
                                 string cTag = pk == ProjectileKind.CannonBall ? "CANNON"
                                     : (pk == ProjectileKind.BioPlasma ? "PLASMA"
-                                    : (pk == ProjectileKind.AcidGlob ? "ACID" : ""));
+                                    : (pk == ProjectileKind.AcidGlob ? "ACID"
+                                    : (pk == ProjectileKind.FrostBolt ? "FROST" : "")));
                                 Events.Add(new SimEvent(SimEventKind.TowerFired, b.Center + new Vec2(0f, -24f), b.Faction, 0f, cTag));
                                 Events.Add(new SimEvent(SimEventKind.Damage, creepTgt.Position, creepTgt.Faction, tDmg, "CREEP_HIT"));
                                 if (creepTgt.Hp <= 0f)

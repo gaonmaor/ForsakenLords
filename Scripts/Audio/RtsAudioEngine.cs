@@ -995,6 +995,7 @@ namespace ForsakenLords.Audio
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (culled) break;
                             if (ev.Text == "CANNON") PlayThrottled("sfx_ballista_fire", -8.5f + spDb, 0.25f, 0.06f);
+                            else if (ev.Text == "FROST") PlayThrottled("sfx_frost_cast", -9.0f + spDb, 0.22f, 0.08f);
                             else if (ev.Text == "ACID") PlayThrottled("sfx_xeno_acid_spit", -8.0f + spDb, 0.20f, 0.08f);
                             else if (ev.Text == "PLASMA")
                             {
@@ -1581,8 +1582,33 @@ namespace ForsakenLords.Audio
                             }
                             if (!culled && IsHeard(ev))
                             {
-                                bool isXenoDeath = parsedMeta && GameCatalog.GetUnit(diedType).IsXeno;
-                                PlayThrottled(isXenoDeath ? "sfx_xeno_screech" : "sfx_unit_die", (isXenoDeath ? -11.5f : -10f) + spDb, 0.16f, 0.12f);
+                                string deathSfx;
+                                float deathDb;
+                                float deathCd = 0.16f;
+                                if (parsedMeta)
+                                {
+                                    bool isXenoDeath = parsedMeta && GameCatalog.GetUnit(diedType).IsXeno;
+                                    if (diedType is UnitType.Ballista or UnitType.Catapult)
+                                    { deathSfx = "sfx_building_destroy"; deathDb = -8.5f; deathCd = 0.28f; }
+                                    else if (diedType is UnitType.Dragon or UnitType.EmberDrake)
+                                    { deathSfx = "sfx_dragon_roar"; deathDb = -6.0f; deathCd = 0.35f; }
+                                    else if (diedType is UnitType.ForestGolem or UnitType.MagmaBehemoth or UnitType.BoneColossus)
+                                    { deathSfx = "sfx_champion_slam"; deathDb = -6.5f; deathCd = 0.30f; }
+                                    else if (diedType == UnitType.BileBomber)
+                                    { deathSfx = "sfx_bile_explode"; deathDb = -8.0f; deathCd = 0.20f; }
+                                    else if (diedType is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.BroodQueen or UnitType.Broodlord)
+                                    { deathSfx = "sfx_xeno_ravager_roar"; deathDb = -7.5f; deathCd = 0.28f; }
+                                    else if (isXenoDeath)
+                                    { deathSfx = "sfx_xeno_screech"; deathDb = -11.5f; }
+                                    else
+                                    { deathSfx = "sfx_unit_die"; deathDb = -10.0f; }
+                                }
+                                else
+                                {
+                                    deathSfx = "sfx_unit_die";
+                                    deathDb = -10.0f;
+                                }
+                                PlayThrottled(deathSfx, deathDb + spDb, deathCd, 0.12f);
                             }
                             if (parsedMeta)
                             {

@@ -504,6 +504,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitNeutralEmberDrakeBreathBack { get; private set; }
         public static Texture2D? UnitNeutralVoidStalkerAttackBack { get; private set; }
         public static Texture2D? UnitNeutralBoneColossusAttackBack { get; private set; }
+        public static Texture2D? UnitNeutralCrystalBasiliskAttackBack { get; private set; }
         public static Texture2D? UnitDragonBreathBack { get; private set; }
         public static Texture2D? IconRelicFrost { get; private set; }
         public static Texture2D? IconRelicChalice { get; private set; }
@@ -959,6 +960,7 @@ namespace ForsakenLords.Rendering
             UnitNeutralEmberDrakeBreathBack = LoadTex("res://Assets/Sprites/units/unit_neutral_ember_drake_breath_back.png");
             UnitNeutralVoidStalkerAttackBack = LoadTex("res://Assets/Sprites/units/unit_neutral_void_stalker_attack_back.png");
             UnitNeutralBoneColossusAttackBack = LoadTex("res://Assets/Sprites/units/unit_neutral_bone_colossus_attack_back.png");
+            UnitNeutralCrystalBasiliskAttackBack = LoadTex("res://Assets/Sprites/units/unit_neutral_crystal_basilisk_attack_back.png");
             UnitDragonBreathBack = LoadTex("res://Assets/Sprites/units/unit_dragon_breath_back.png");
             IconRelicFrost = LoadTex("res://Assets/Sprites/ui/icon_relic_frost.png");
             IconRelicChalice = LoadTex("res://Assets/Sprites/ui/icon_relic_chalice.png");
@@ -1413,7 +1415,8 @@ namespace ForsakenLords.Rendering
             }
             if (u.Type == UnitType.CrystalBasilisk)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f) return UnitNeutralCrystalBasiliskAttack ?? UnitNeutralCrystalBasilisk;
+                if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f)
+                    return (facingNorth && UnitNeutralCrystalBasiliskAttackBack != null) ? UnitNeutralCrystalBasiliskAttackBack : (UnitNeutralCrystalBasiliskAttack ?? UnitNeutralCrystalBasilisk);
                 if (facingNorth && UnitNeutralCrystalBasiliskBack != null) return UnitNeutralCrystalBasiliskBack;
                 return UnitNeutralCrystalBasilisk;
             }

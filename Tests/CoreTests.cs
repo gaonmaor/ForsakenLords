@@ -662,6 +662,7 @@ namespace ForsakenLords.Tests
             Run("v1.86.0 Wave-159 (50th AAA Sprite!): Elemental raid-boss living ambiance & Magma Behemoth north-attack", TestV186Wave159MagmaBehemothAttackBackAndElemBossAmbiance);
             Run("v1.86.0 Wave-160 (160th Wave!): Minimap Stronghold crests & dual-ripple sonar pings", TestV186Wave160MinimapStrongholdCrestsAndSonarPings);
             Run("v1.86.0 Wave-161: Silky volumetric title glows, forked storm lightning & Xeno Hero/Promo FX", TestV186Wave161TitleVolumetricGlowAndXenoHeroPromoFx);
+            Run("v1.86.0 Wave-162 (50th AAA Sprite!): Crystal Basilisk north-attack, frost tower audio & category death foley", TestV186Wave162FrostTowerAudioAndCategoryDeathFoley);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17566,6 +17567,28 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("bool isXenoEv =", StringComparison.Ordinal)
                 && wr.Contains("Color hPillarCol =", StringComparison.Ordinal),
                 "WorldRenderer must differentiate Xeno Hero ascension and promotion VFX palettes.");
+        }
+
+        private static void TestV186Wave162FrostTowerAudioAndCategoryDeathFoley()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("ProjectileKind.FrostBolt ? \"FROST\"", StringComparison.Ordinal),
+                "SimulationWorld must emit FROST tag on FrostBolt tower shots.");
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(aud.Contains("else if (ev.Text == \"FROST\") PlayThrottled(\"sfx_frost_cast\"", StringComparison.Ordinal)
+                && aud.Contains("diedType is UnitType.Ballista or UnitType.Catapult", StringComparison.Ordinal)
+                && aud.Contains("diedType is UnitType.Dragon or UnitType.EmberDrake", StringComparison.Ordinal)
+                && aud.Contains("diedType is UnitType.ForestGolem or UnitType.MagmaBehemoth or UnitType.BoneColossus", StringComparison.Ordinal)
+                && aud.Contains("diedType == UnitType.BileBomber", StringComparison.Ordinal)
+                && aud.Contains("diedType is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.BroodQueen or UnitType.Broodlord", StringComparison.Ordinal),
+                "RtsAudioEngine must play frost tower cast SFX and category-authentic death foley.");
+            string cbAtkBack = System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_neutral_crystal_basilisk_attack_back.png");
+            Assert(System.IO.File.Exists(cbAtkBack), "unit_neutral_crystal_basilisk_attack_back.png (50th AAA sprite) must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitNeutralCrystalBasiliskAttackBack", StringComparison.Ordinal)
+                && sv.Contains("unit_neutral_crystal_basilisk_attack_back.png", StringComparison.Ordinal),
+                "SpriteVault must load and wire UnitNeutralCrystalBasiliskAttackBack for CrystalBasilisk north attacks.");
         }
     }
 }
