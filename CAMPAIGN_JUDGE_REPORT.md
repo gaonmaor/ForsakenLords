@@ -1,6 +1,6 @@
-﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.88.0`)
+﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.89.0`)
 
-> **Generated:** `2026-12-30 20:30:56` | **Wall Runtime:** `70.1s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
+> **Generated:** `2026-12-30 22:22:56` | **Wall Runtime:** `72.4s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
 
 ## Composite Playtest Score: **`94 / 100`**
 
@@ -104,13 +104,13 @@
 
 ## Compressed Retrospective Highlights (`judge_output/retrospectives/`)
 
-> **Total SSD Footprint:** **`539.9 KB`** / `10 MB` cap (raw `9854.7 KB` -> **`94.5%` gzip reduction**)
+> **Total SSD Footprint:** **`539.9 KB`** / `10 MB` cap (raw `9854.4 KB` -> **`94.5%` gzip reduction**)
 
 | Highlight | File | Mission | Diff | Outcome | Time | Raw | GZip | Saved |
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: |
 | Closest Victory | `highlight_closest_win.flrep.gz` | `M8` | Forsaken | `Victory` | 348s | 2550.7 KB | 146.3 KB | 94.3% |
-| Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2665.9 KB | 133.8 KB | 95.0% |
+| Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2665.6 KB | 133.8 KB | 95.0% |
 | Fastest Clear | `highlight_fastest.flrep.gz` | `X6` | Veteran | `Victory` | 49s | 1199.5 KB | 68.5 KB | 94.3% |
 | Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Forsaken | `Victory` | 144s | 2044.8 KB | 125.7 KB | 93.9% |
-| Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1393.8 KB | 65.6 KB | 95.3% |
+| Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1393.7 KB | 65.6 KB | 95.3% |
 

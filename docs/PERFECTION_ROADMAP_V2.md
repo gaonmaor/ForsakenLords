@@ -578,3 +578,29 @@
   - **Windows Win64** (`dist/ForsakenLords_v1.88.0_Win64.zip`, `133.82 MiB`): build `#2984980` (`√ 1.88.0`)
   - **Android ARM64** (`dist/ForsakenLords_v1.88.0.apk`, `129.9 MiB`): build `#2984982` (`√ 1.88.0`)
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.88.0_Web_HTML5.zip`, `151.36 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2984985` (`√ 1.88.0`)
+
+### Wave-188 — Zero-Ellipsis Keep Tier Text, Clean Hero Relic Tag & How-To-Play Fit (`2656f1a` ✅)
+- [x] Tightened `KeepTierUpgrade` effect strings (`CoreTypes.cs`) so desktop `_techDetailEffect` wraps cleanly in 2 lines with zero ellipsis; guarded sub-1s `Best: 00:00` on Title Screen; switched desktop Hero Strip to `• {h.Relics.Count}R`; tightened `HOW TO COMMAND` spacing inside `720×560` eliminating redundant desktop scrollbar; `CoreTests 661/661`, uncapped Judge v6 **`100/100 S-Tier`** (`211.4 FPS`, `Boot 1.6 ms`, `STDERR_BYTES=0`).
+
+### Wave-189 — Immediate Faction Chrome Sync & Single-Row Desktop `Emberwyrm ->Co.` Tiles (`27d3ef8` ✅)
+- [x] Synced `_hudIsXeno`, reset `_lastSubtitleStyleKey = -1`, and invoked `ApplyFactionHudChrome(bindRace)` immediately in `BindWorld` (eliminating Xeno purple leaking onto Iron Crown Survival opening subtitles); sized desktop `->Co.` tiles to `56px` so all 10 `EMBERWYRM` buttons fit on 1 row; `CoreTests 662/662`, uncapped Judge v6 **`100/100 S-Tier`** (`212.1 FPS`, `Boot 0.8 ms`, `STDERR_BYTES=0`).
+
+### Wave-190 (190th Wave!) — Portrait-Matched Male/Female Iron Crown Officer & Hero Names (`320ce7a` ✅)
+- [x] Split Iron Crown officer/Hero name pools into male `OfficerNames` and female `FemaleOfficerNames` with `UsesFemaleCrownPortrait(UnitType)` (`Warden`, `Acolyte`, `Spellbow`) across `NextOfficerName`, lieutenant/successor promotions, and direct Hero ascensions; `CoreTests 663/663`, uncapped Judge v6 **`100/100 S-Tier`** (`198.4 FPS`, `Boot 0.8 ms`, `Walk Sheet Frames 16504`, `STDERR_BYTES=0`).
+
+### Wave-191 — Responsive 2-Column Workshop Grid & Custom Toggle Popovers (`ced3184` ✅)
+- [x] Converted `WORKSHOP & EXTRAS` to responsive 2-column `_workshopGrid` (`2` columns `>= 560px`, `1` column `< 560px`) and attached `AttachHudTooltipInspector` to `_drawerToggleBtn` and `_toolsToggleBtn` eliminating native grey tooltip overlays on bottom drawer rows; `CoreTests 664/664`, uncapped Judge v6 **`100/100 S-Tier`** (`191.4 FPS`, `Boot 0.8 ms`, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+
+### Wave-192 (665th CoreTest!) — Purple Xeno Toggles & Bold `MULTIPLAYER`/`RESTART` Icons (`f8b0023` ✅)
+- [x] Classified purple/Xeno toggles before crimson in `ApplyToggleStyle` and replaced thin `IconCmdRally` specks with bold `18px` `IconCmdCrown` (`MULTIPLAYER`) and `IconCmdAttack` (`RESTART`); `CoreTests 665/665`, uncapped Judge v6 **`100/100 S-Tier`** (`182.8 FPS`, `Boot 0.8 ms`, `STDERR_BYTES=0`).
+
+### Wave-193 (666th CoreTest!) — True-Purple Xeno Toggle Filter & Unpinched Difficulty Buttons (`cc05368` ✅)
+- [x] Tightened `isPurple` in `ApplyToggleStyle` (`R > G + 0.10f && B > G + 0.14f && B >= R`) so steel-blue `VETERAN **` stays regal gold while `XENO HIVE` stays royal violet; set `padV = 4` and raised short-modal `_campDiffBtns`/`_briefDiffBtns` heights to `40px`; `CoreTests 666/666`, uncapped Judge v6 **`100/100 S-Tier`** (`204.1 FPS`, `Boot 0.8 ms`, `Walk Sheet Frames 19042`, `STDERR_BYTES=0`).
+
+### `v1.89.0` LIVE Release — Batched Waves 188–193 (✅)
+- [x] Bumped version `1.88.0` -> `1.89.0` (`version/code=1890`) across all 6 version files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`666/666 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`, `Tutorial 5/5`, `Survival W7 5800`, `Skirmish C=True X=True`, `Archive 539.9 KB / 10 MB`, `94.5% saved`)**, uncapped live windowed `Godot Judge v6` **`100/100 S-Tier`** (**`171.3 FPS`**, `Avg 5.84 ms`, `P95 11.57 ms`, `P99 20.51 ms`, `Boot 0.8 ms`, `Walk Sheet Frames 12565`, `Action Pose Frames 8702`, `47` distinct SFX, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`, `~22:40 +02:00`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.89.0_Win64.zip`, `133.82 MiB`): build `#2987062` (`√ 1.89.0`)
+  - **Android ARM64** (`dist/ForsakenLords_v1.89.0.apk`, `129.9 MiB`): build `#2987066` (`√ 1.89.0`)
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.89.0_Web_HTML5.zip`, `151.36 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2987071` (`√ 1.89.0`)
