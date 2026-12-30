@@ -11285,12 +11285,8 @@ namespace ForsakenLords.UI
                 QueueRedraw();
             }
 
-            private void DrawSoftRadialGlow(Vector2 c, float r, Color col)
-            {
-                DrawCircle(c, r, new Color(col.R, col.G, col.B, col.A * 0.24f));
-                DrawCircle(c, r * 0.62f, new Color(col.R, col.G, col.B, col.A * 0.42f));
-                DrawCircle(c, r * 0.30f, new Color(col.R, col.G, col.B, col.A * 0.65f));
-            }
+            private void DrawSoftRadialGlow(Vector2 c, float r, Color col) =>
+                VisualCraft.DrawSoftGlow(this, c, r * 1.45f, col);
 
             private readonly Vector2[] _scrimL1 = new Vector2[4];
             private readonly Vector2[] _scrimL2 = new Vector2[4];
@@ -11325,9 +11321,24 @@ namespace ForsakenLords.UI
                 _scrimBot[0] = new Vector2(0, sz.Y - 72f); _scrimBot[1] = new Vector2(sz.X, sz.Y - 72f); _scrimBot[2] = new Vector2(sz.X, sz.Y); _scrimBot[3] = new Vector2(0, sz.Y);
                 DrawPolygon(_scrimBot, ScrimBotCols);
 
-                // Brief cool sky flash synced to shader storm lightning
+                // Brief cool sky flash & forked storm lightning synced to shader storm lightning
                 if (_lightning > 0.02f)
+                {
                     DrawRect(new Rect2(0, 0, sz.X, sz.Y * 0.55f), new Color(0.72f, 0.84f, 1f, _lightning * 0.07f));
+                    if (_lightning > 0.14f)
+                    {
+                        float la = Math.Clamp((_lightning - 0.14f) / 0.55f, 0f, 1f);
+                        Color glowCol = new(0.68f, 0.54f, 1f, la * 0.52f);
+                        Color coreCol = new(0.95f, 0.97f, 1f, la * 0.88f);
+                        Vector2 p0 = new(sz.X * 0.78f, 0f);
+                        Vector2 p1 = new(sz.X * 0.76f, sz.Y * 0.07f);
+                        Vector2 p2 = new(sz.X * 0.775f, sz.Y * 0.13f);
+                        Vector2 p3 = new(sz.X * 0.74f, sz.Y * 0.24f);
+                        Vector2 f1 = new(sz.X * 0.805f, sz.Y * 0.19f);
+                        DrawLine(p0, p1, glowCol, 3.4f); DrawLine(p1, p2, glowCol, 3.4f); DrawLine(p2, p3, glowCol, 3.4f); DrawLine(p2, f1, glowCol, 2.6f);
+                        DrawLine(p0, p1, coreCol, 1.3f); DrawLine(p1, p2, coreCol, 1.3f); DrawLine(p2, p3, coreCol, 1.3f); DrawLine(p2, f1, coreCol, 1.0f);
+                    }
+                }
 
                 // 4-layer living embers, sparks, Xeno spores & Starfall meteor trail
                 for (int i = 0; i < _motes.Length; i++)

@@ -1,44 +1,42 @@
 # Forsaken Lords — Autonomous RTS Judge Report (`v1.85.0`)
 
-> **Generated:** `2026-12-30 14:43:59` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `0.7 ms` | **Sim Elapsed:** `6.5s` | **Wall Runtime:** `100.8s`
+> **Generated:** `2026-12-30 14:50:47` | **Logical Viewport:** `1280x720` | **Physical:** `2560x1440` | **Boot:** `0.8 ms` | **Sim Elapsed:** `6.5s` | **Wall Runtime:** `100.6s`
 
 ## Live Telemetry Summary
 
 | Metric | Value |
 | :--- | :--- |
-| Frame Pacing | Avg `4.53 ms` (`220.5 FPS`), P95 `10.42 ms`, P99 `20.86 ms` |
+| Frame Pacing | Avg `5.67 ms` (`176.5 FPS`), P95 `12.62 ms`, P99 `22.75 ms` |
 | HUD Audit | `43` buttons, Min Height `44 px`, Overlap `False`, Text Overflows `0`, Build Icons Valid `True` |
 | Multi-Res QA (`Judge v6`) | Tested `95` screens (`844×390`, `915×412`, `430×932`, `1024×600`, `1280×720`, `1920×1080`) • Clips `0`, Overlaps `0`, Hidden Footers `0`, Bad HScrolls `0` |
 | AAA UI & v1.1.4 Content | 15/15 UI Kit `True`, 14/14 New Sprites `True`, 16-Mission Arcs `True` |
-| Economy & Base | Peak `1457 T / 1749 O`, `10` placed, Max Pop `36`, Enemy Bldgs `19`, Enemy Hero `True` |
-| Living World & Weather | Decor Props `668`, Stumps `0`, Weather Particles `99168` |
-| Combat & Heroes | Kills `30`, Losses `0`, Max Hero `Lv.9`, Skills `41`, Ults `6` |
-| Action Animations | Action Pose Frames `5217`, Walk Sheet Frames `11885`, Slash Arcs `196`, Heal Beams `35`, Tree Shakes `64`, Corpses `0` |
-| Orchestral Audio | Loaded `22` Music / `78` SFX / `487` Voices; Played `8` Themes / `53` SFX |
+| Economy & Base | Peak `1505 T / 1761 O`, `10` placed, Max Pop `36`, Enemy Bldgs `20`, Enemy Hero `True` |
+| Living World & Weather | Decor Props `668`, Stumps `0`, Weather Particles `85192` |
+| Combat & Heroes | Kills `32`, Losses `0`, Max Hero `Lv.9`, Skills `37`, Ults `5` |
+| Action Animations | Action Pose Frames `4660`, Walk Sheet Frames `10053`, Slash Arcs `175`, Heal Beams `40`, Tree Shakes `72`, Corpses `0` |
+| Orchestral Audio | Loaded `22` Music / `78` SFX / `487` Voices; Played `6` Themes / `13` SFX |
 | Compact Phone HUD | Overlap Detected: `False` |
 | Playable Xeno Hive Audit | Verified: `True` (Creep, Burrow, Bile Bomber, Hero & 6+6 TRAIN/HIVE) |
 | Memory & Orphan Nodes | Multi-Res Orphan Node Delta: `0` |
-| Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `576`) |
+| Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `572`) |
 | Map Editor & Replay | Map Editor: `True` • Replay Theater: `True` • Menu Z-Order: `True` |
 | Strategic Rival AI | Style `Turtle`, Counter `None`, Real Produced `17`, Towers Up `2`, Scouts `3` |
 
-## Comparative RTS Scorecard (`100 / 100` — S-Tier (Genre Benchmark))
+## Comparative RTS Scorecard (`99 / 100` — S-Tier (Genre Benchmark))
 _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobile/Tablet-First)._
 
 | Pillar | Score | Max | Benchmark Notes |
 | :--- | :---: | :---: | :--- |
 | Visual Craft & Lighting | `15` | 15 | Hand-painted sprites, dynamic day/night, rain/mist, Bio-Creep |
 | Animation Choreography | `15` | 15 | Directional poses, windups, Dragon flight, wheeled siege, slash/cast FX |
-| Orchestral Audio & Voices | `15` | 15 | 22 SF2/Sci-Fi themes (Crown + creepy Xeno), 78 SFX, 487 TTS voices |
+| Orchestral Audio & Voices | `14` | 15 | 22 SF2/Sci-Fi themes (Crown + creepy Xeno), 78 SFX, 487 TTS voices |
 | Economy & Tech Depth | `15` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 5 maps |
 | Combat & Faction Asymmetry | `15` | 15 | 39 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |
 | Touch & Desktop HUD | `15` | 15 | Zero overlap, 0 text overflows, bespoke AAA plaques, Xeno chitin HUD |
-| Frame Pacing & Stability | `10` | 10 | Avg 220.5 FPS, P99 20.86 ms, Boot 0.7 ms |
+| Frame Pacing & Stability | `10` | 10 | Avg 176.5 FPS, P99 22.75 ms, Boot 0.8 ms |
 
 ### Next Polish Opportunities
-- Add cloud replay library & tournament brackets.
-- Add custom hero skin cosmetics unlocked via Campaign mastery.
-- Publish dedicated Steam/Google Play store builds.
+- Raise Audio & Voices (14/15): ensure all 22 themes, 5 ambience loops, 78 SFX, and 456 TTS clips load & fire.
 
 
 ## Captured Screenshots (`judge_output/shots/`)

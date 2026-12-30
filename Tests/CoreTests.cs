@@ -661,6 +661,7 @@ namespace ForsakenLords.Tests
             Run("v1.85.0 Wave-158: Monumental Stronghold tier-up & faction-authentic build/upgrade VFX", TestV185Wave158StrongholdTierUpAndFactionBuildFx);
             Run("v1.86.0 Wave-159 (50th AAA Sprite!): Elemental raid-boss living ambiance & Magma Behemoth north-attack", TestV186Wave159MagmaBehemothAttackBackAndElemBossAmbiance);
             Run("v1.86.0 Wave-160 (160th Wave!): Minimap Stronghold crests & dual-ripple sonar pings", TestV186Wave160MinimapStrongholdCrestsAndSonarPings);
+            Run("v1.86.0 Wave-161: Silky volumetric title glows, forked storm lightning & Xeno Hero/Promo FX", TestV186Wave161TitleVolumetricGlowAndXenoHeroPromoFx);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17552,6 +17553,19 @@ namespace ForsakenLords.Tests
                 && hud.Contains("float phase2 =", StringComparison.Ordinal)
                 && hud.Contains("const float tickIn = 4.2f, tickOut = 7.5f;", StringComparison.Ordinal),
                 "MinimapControl must render Stronghold crests and dual-ripple crosshair sonar pings.");
+        }
+
+        private static void TestV186Wave161TitleVolumetricGlowAndXenoHeroPromoFx()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("VisualCraft.DrawSoftGlow(this, c, r * 1.45f, col);", StringComparison.Ordinal)
+                && hud.Contains("if (_lightning > 0.14f)", StringComparison.Ordinal),
+                "TitleAtmosphereCanvas must use Gaussian VisualCraft.DrawSoftGlow and draw forked storm lightning.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("bool isXenoEv =", StringComparison.Ordinal)
+                && wr.Contains("Color hPillarCol =", StringComparison.Ordinal),
+                "WorldRenderer must differentiate Xeno Hero ascension and promotion VFX palettes.");
         }
     }
 }

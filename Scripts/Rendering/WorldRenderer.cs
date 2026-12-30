@@ -1175,18 +1175,31 @@ namespace ForsakenLords.Rendering
                         }
                     case SimEventKind.Promoted:
                     case SimEventKind.CommanderOrder:
-                        // Shown cleanly in top-center HUD toast lane so combat HP bars stay readable
-                        SpawnBurst(p + new Vector2(0, -10), new Color(1f, 0.86f, 0.36f), 14, 88f, 3.8f, 0.68f);
-                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 78f, Color = new Color(1f, 0.86f, 0.34f), Life = 0.56f, MaxLife = 0.56f });
-                        break;
+                        {
+                            bool isXenoEv = _world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive;
+                            Color prPri = isXenoEv ? new Color(0.50f, 0.98f, 0.28f) : new Color(1f, 0.86f, 0.36f);
+                            // Shown cleanly in top-center HUD toast lane so combat HP bars stay readable
+                            SpawnBurst(p + new Vector2(0, -10), prPri, 14, 88f, 3.8f, 0.68f);
+                            if (isXenoEv)
+                                SpawnBurst(p + new Vector2(0, -8), new Color(0.78f, 0.34f, 1f), 6, 72f, 3.2f, 0.62f, rise: true);
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 78f, Color = prPri, Life = 0.56f, MaxLife = 0.56f });
+                            break;
+                        }
                     case SimEventKind.HeroAscended:
                     case SimEventKind.HeroLevelUp:
-                        bool isEnemyHero = ev.Faction != LocalFaction;
-                        SpawnFloatingText(p + new Vector2(0, -60), ev.Kind == SimEventKind.HeroLevelUp ? ev.Text : "ASCENDED!", new Color(1f, 0.94f, 0.45f), 1.45f, 17);
-                        SpawnBurst(p + new Vector2(0, -12), isEnemyHero ? new Color(1f, 0.30f, 0.24f) : new Color(1f, 0.88f, 0.30f), 22, 115f, 4.4f, 0.85f);
-                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 120f, Color = isEnemyHero ? new Color(1f, 0.26f, 0.24f) : new Color(1f, 0.88f, 0.32f), Life = 0.70f, MaxLife = 0.70f });
-                        _pillars.Add(new LightPillarFx { Pos = p, Color = isEnemyHero ? new Color(1f, 0.28f, 0.26f) : new Color(1f, 0.88f, 0.36f), Width = 48f, Life = 1.0f, MaxLife = 1.0f });
-                        break;
+                        {
+                            bool isEnemyHero = ev.Faction != LocalFaction;
+                            bool isXenoEv = _world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive;
+                            Color hTxtCol = isEnemyHero ? new Color(1f, 0.94f, 0.45f) : (isXenoEv ? new Color(0.60f, 1f, 0.42f) : new Color(1f, 0.94f, 0.45f));
+                            Color hBurstCol = isEnemyHero ? new Color(1f, 0.30f, 0.24f) : (isXenoEv ? new Color(0.52f, 0.98f, 0.30f) : new Color(1f, 0.88f, 0.30f));
+                            Color hRingCol = isEnemyHero ? new Color(1f, 0.26f, 0.24f) : (isXenoEv ? new Color(0.52f, 0.98f, 0.30f) : new Color(1f, 0.88f, 0.32f));
+                            Color hPillarCol = isEnemyHero ? new Color(1f, 0.28f, 0.26f) : (isXenoEv ? new Color(0.78f, 0.34f, 1f) : new Color(1f, 0.88f, 0.36f));
+                            SpawnFloatingText(p + new Vector2(0, -60), ev.Kind == SimEventKind.HeroLevelUp ? ev.Text : "ASCENDED!", hTxtCol, 1.45f, 17);
+                            SpawnBurst(p + new Vector2(0, -12), hBurstCol, 22, 115f, 4.4f, 0.85f);
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 120f, Color = hRingCol, Life = 0.70f, MaxLife = 0.70f });
+                            _pillars.Add(new LightPillarFx { Pos = p, Color = hPillarCol, Width = 48f, Life = 1.0f, MaxLife = 1.0f });
+                            break;
+                        }
                     case SimEventKind.HeroAbilityCast:
                         if (ev.Text == "FIREBREATH" || ev.Text == "SUNFIRE_HIT")
                         {
