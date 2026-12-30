@@ -361,3 +361,60 @@
   - **Windows Win64** (`dist/ForsakenLords_v1.83.0_Win64.zip`, `117.64 MiB`): build `#2975311`
   - **Android ARM64** (`dist/ForsakenLords_v1.83.0.apk`, `113.67 MiB`): build `#2975312`
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.83.0_Web_HTML5.zip`, `135.14 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2975315`
+
+### Wave-135 — Bombardment Compass, Focus-Fire Target-Lock & Unit HP Shine (`32d2c33` ✅)
+- [x] Added bombardment splash compass ticks (`bombardZoneTick`) + diamond core, focus-fire tether chevrons (`atkTetherChev`) + diagonal target-lock ticks (`atkLockTick`), and dark-framed unit HP bars with 1.3px specular shine (`unitHpShine`) in `WorldRenderer.cs`; `CoreTests 608/608`, live Judge v6 **`100/100 S-Tier`** (`115.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-136 — Building HP Shine/Ticks/Pill & 2-Segment Officer Banners (`6aaa0ce` ✅)
+- [x] Added building HP bar specular shine (`bldgHpShine`), 250-HP bulk ticks, dark-backed readout pills (`bldgHpPill`), and wind-coupled 2-segment fluttering Officer/Commander war banners (`officerFinialTip`) in `WorldRenderer.cs`; `CoreTests 609/609`, live Judge v6 **`100/100 S-Tier`** (`115.7 FPS`, `STDERR_BYTES=0`).
+
+### Wave-137 (**39th AAA Sprite!**) — Tower Range Compass, Ward/Keep-Critical Pills & Xeno Drone North-Walk (`c898976` ✅)
+- [x] Routed `WARDED`/`PYLON` via `DrawWorldLabelPill`, added pulsing `! KEEP CRITICAL`/`! HIVE CRITICAL` pill (`keepCritPillPos`), and added 4 cardinal ticks (`towerRangeTick`) + `RNG` pill on tower range rings.
+- [x] Regenerated, visually verified, magenta-keyed, despilled (`MAG_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_xeno_drone_back.png`** (`SpriteVault.cs`); `CoreTests 610/610`, live Judge v6 **`100/100 S-Tier`** (`113.3 FPS`, `STDERR_BYTES=0`).
+
+### Wave-138 (**40th AAA Sprite!**) — Company Header Accents, Punch-In Text, Rally Pill & Scytheling North-Walk (`8c6cf52` ✅)
+- [x] Bordered company header pills + colored accent stripes (`sqHeaderAccent`), punch-in outlined floating combat/resource text (`floatPopSize`, `floatShadowCol`), and `DrawWorldLabelPill` for `ORE`/`TIMBER`/`RALLY` flags.
+- [x] Regenerated (wide-silhouette prompt!), visually verified, green-keyed, despilled (`GREEN_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_xeno_scytheling_back.png`** (`SpriteVault.cs`); `CoreTests 611/611`, live Judge v6 **`100/100 S-Tier`** (`114.3 FPS`, `STDERR_BYTES=0`).
+
+### Wave-139 (**41st AAA Sprite — 100% Xeno Zero-Morph!**) — Militia Crest, Hero Regalia, Sleep Shadow & Scytheling North Slash (`b7ec6c6` ✅)
+- [x] Nocturnal `Zzz` contrast drop shadows (`sleepShadowPos`), golden-rimmed royal-blue Militia kite-shield crest (`militiaShieldTip`), and Campaign Hero regalia glow (`heroRegaliaGlow`).
+- [x] Regenerated, visually verified, green-keyed, despilled (`GREEN_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_xeno_scytheling_attack_back.png`** (`SpriteVault.cs`), clearing `TestV179Wave93` banned list to `Array.Empty<string>()`; `CoreTests 612/612`, live Judge v6 **`100/100 S-Tier`** (`113.4 FPS`, `STDERR_BYTES=0`).
+
+### Wave-140 — 360° Shoreline Surf, Rich Ore Sparkle & Zero-GC Causeway Palettes (`cc8fdd2` ✅)
+- [x] Cached static causeway stone palettes (`_volcanicStonePalette`, `_ashlarStonePalette`), rich Ore Vein crystal diamond sparkles (`oreCrystalSpark`), and 360° shoreline surf (`shoreWaveWE`/`shoreWaveE`); `CoreTests 613/613`, live Judge v6 **`100/100 S-Tier`** (`113.6 FPS`, `STDERR_BYTES=0`).
+
+### Wave-141 (**42nd AAA Sprite — 100% Neutral North-Walk!**) — Polygon Guards, Zero-GC HUD Buffers & Void Stalker Back (`bc52da8` ✅)
+- [x] Added degenerate-polygon area guards (`DrawTri`/`DrawQuad`) in `WorldRenderer.cs` and reused polygon buffers (`_cmdrPoly`/`_techArrowTri`) in `RtsHud.cs`.
+- [x] Regenerated, visually verified, magenta-keyed, despilled (`MAG_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_neutral_void_stalker_back.png`** (`SpriteVault.cs`), clearing `TestV179Wave94` banned list to `Array.Empty<string>()`; `CoreTests 614/614`, live Judge v6 **`100/100 S-Tier`** (`113.4 FPS`, `STDERR_BYTES=0`).
+
+### Wave-142 — Molten Lava Shoreline Crust & Rising Magma Embers (`9047cb6` ✅)
+- [x] Added pulsing molten Lava shoreline crust glow (`lavaCrustEdge`) and wind-drifted rising magma embers (`lavaEmberPos`) in `WorldRenderer.cs`; `CoreTests 615/615`, live Judge v6 **`100/100 S-Tier`** (`112.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-143 (**43rd AAA Sprite — ZERO Banned Off-Model Sprites!**) — Living Landmarks Dusk Polish & Void Stalker North Rend (`ba7c50e` ✅)
+- [x] Added Starwarden Obelisk apex spire glint (`obeliskSpireTop`), Watermill dusk/night warm lantern (`watermillLantern`), and 2-segment Ruined Castle banner (`ruinedBannerTip`) in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified, magenta-keyed, despilled (`MAG_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_neutral_void_stalker_attack_back.png`** (`SpriteVault.cs`), clearing `TestV178Wave85` FINAL banned list to `Array.Empty<string>()` (`0` banned off-model sprites left anywhere!); `CoreTests 616/616`, live Judge v6 **`100/100 S-Tier`** (`113.8 FPS`, `STDERR_BYTES=0`).
+
+### Wave-144 — Warcraft-2 Multi-Frame Walk Sprite-Sheet Engine & Flagship Shieldguard Sheet (`0534eb4` ✅)
+- [x] Added zero-bleed `u_uv_rect` atlas cell remapping + true opposite-phase counter-scissoring fallback leg stride in `Shaders/fantasy_sprite.gdshader`, `WalkSheetLayout`/`UnitWalkSheet`/`TryGetWalkSheet` (39 slots) in `SpriteVault.cs`, distance-driven `WalkCycleDist` + `ResolveWalkSheetDir` + zero-hop/zero-rubber-shear rendering in `WorldRenderer.cs`, `Tools/BuildWalkSpriteSheet.py` (CC-masked + torso-aligned assembler), and `GodotEditor` auto-detect fix in `build_web_release.ps1`.
+- [x] Generated, visually verified, imported, and wired flagship hand-painted **`Assets/Sprites/sheets/walk_footman.png`** (`1024×512`, `4×2`, `FRINGE_PX_AFTER=0`); `CoreTests 617/617`, live Judge v6 **`100/100 S-Tier`** (`114.1 FPS`, `STDERR_BYTES=0`).
+
+### Wave-145 — Walk-Sheet Contact-Frame Dust Sync, Cavalry Guard, Shadow Breathing & Telemetry (`8437b36` ✅)
+- [x] Locked footstep dust puffs to walk-sheet boot-contact frames (`WalkFrameCol` `0`/`2`), added cavalry walk-sheet guard, subtle passing-pose weight lift (`1.4`/`1.6px`), stride-coupled drop shadow breathing (`1.07×`/`0.91×`), and `WalkSheetFramesRendered` Judge telemetry (`1519` live frames); `CoreTests 618/618`, live Judge v6 **`100/100 S-Tier`** (`114.1 FPS`, `STDERR_BYTES=0`).
+
+### Wave-146 — Articulated 2-Bone Walk Baker & 6 Core 4×2 Walk Sheets (`ffd77fd` ✅)
+- [x] Built `Tools/BakeArticulatedWalkSheet.py` (cloak/tail-safe foot-anchored leg corridors, 2-bone thigh/shin knee-bend articulation, trapped white-pocket cleanup) and visually verified **`walk_peasant.png`**, **`walk_peasant_carry.png`**, **`walk_peasant_carry_ore.png`**, **`walk_archer.png`**, **`walk_hero_warlord.png`**, and **`walk_xeno_scytheling.png`** (`1024×512`, `4×2`); `CoreTests 619/619`, live Judge v6 **`100/100 S-Tier`** (`113.8 FPS`, `Walk Sheet Frames 8525`, `STDERR_BYTES=0`).
+
+### Wave-147 — Complete 15 Iron Crown Infantry/Caster/Officer/Hero 4×2 Walk Sheets (`427a980` ✅)
+- [x] Baked, visually verified across 3 contact sheets, tuned (`Templar` mace & `Spellbow` bow cleared, `--no-strip-white` added), imported, and verified all 15 remaining Iron Crown sheets (`Acolyte`, `Warden`, `Templar`, `Spellbow`, `Champion`, `Ironbreaker`, `Arbalest`, `Pyromancer`, `RoyalGuard`, `Sapper`, `Lieutenant`, `Commander`, `HeroShadowstalker`, `HeroArchmage`, `HeroDreadlord`) -> **`22/39` total**; `CoreTests 620/620`, live Judge v6 **`100/100 S-Tier`** (`114.8 FPS`, `Walk Sheet Frames 10361`, `STDERR_BYTES=0`).
+
+### Wave-148 — **COMPLETE 39/39 (100%) Warcraft-2 Walk Sprite Sheets!** (`7503f73` ✅)
+- [x] Added authentic `quadruped` gallop cycle and zero-tear `serpent` slither mode to `Tools/BakeArticulatedWalkSheet.py`.
+- [x] Baked, visually inspected across 3 contact sheets, tuned (`Xeno Acid Spitter` serpent slither, `Bone Colossus` cleaver clearance, `Sunlance` lance clearance), imported, and verified the final **17/39** sheets (8 Xeno Hive + 6 Neutral Bosses/Beasts + 3 Crown Cavalry) -> **`39/39` (100.0%)** ground & mounted walk sprite sheets live! `CoreTests 621/621`, live Judge v6 **`100/100 S-Tier`** (`114.2 FPS`, `Walk Sheet Frames 10505`, `STDERR_BYTES=0`).
+
+### `v1.84.0` LIVE Release — Batched Waves 135–148 (✅)
+- [x] Bumped version `1.83.0` -> `1.84.0` (`version/code=1840`) across all 6 version files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`621/621 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`, `Tutorial 5/5`, `Survival W7 5800`, `Skirmish C=True X=True`)**, live windowed `Godot Judge v6` **`100/100 S-Tier`** (`Avg 8.76 ms / 114.2 FPS`, `P95 13.49 ms`, `P99 23.02 ms`, `Walk Sheet Frames 10505`, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.84.0_Win64.zip`, `131.23 MiB`): build `#2977568`
+  - **Android ARM64** (`dist/ForsakenLords_v1.84.0.apk`, `127.29 MiB`): build `#2977572`
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.84.0_Web_HTML5.zip`, `148.75 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2977576`
