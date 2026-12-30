@@ -604,3 +604,21 @@
   - **Windows Win64** (`dist/ForsakenLords_v1.89.0_Win64.zip`, `133.82 MiB`): build `#2987062` (`√ 1.89.0`)
   - **Android ARM64** (`dist/ForsakenLords_v1.89.0.apk`, `129.9 MiB`): build `#2987066` (`√ 1.89.0`)
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.89.0_Web_HTML5.zip`, `151.36 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2987071` (`√ 1.89.0`)
+
+### Wave-194 — Regal Roman Difficulty Tiers, Clean Badges & 487-Voice Trailer Sync (`3ea1554` ✅)
+- [x] Replaced all remaining raw ASCII `*` placeholders across Campaign difficulty tiers (`STORY I` / `VETERAN II` / `FORSAKEN III`, Roman `I`/`II`/`III` cleared tags), Bonus/Accolade badges, Commander directive bullets, and Armory mastery labels; synced `TrailerDirector.cs` to `487 VOICES`; `CoreTests 667/667`, uncapped Judge v6 **`100/100 S-Tier`** (`197.6 FPS`, `STDERR_BYTES=0`).
+
+### Wave-195 — Terrain-Aware Footstep/Hoofbeat/Wheel FX & Survival Grammar (`a556e71` ✅)
+- [x] Added zero-GC `GetGroundStepDustColor` reactive step/hoofbeat/wheel-track plumes (Bio-Creep violet spore, limestone Bridge dust, Caldera ash + embers, wet ford mist-blue spray), enabled hoofbeats for horse-silhouette Heroes (excl. Kael), and fixed Survival wave-0/singular grammar (`"Fell on Wave 1"`); `CoreTests 668/668`, uncapped Judge v6 **`100/100 S-Tier`** (`202.5 FPS`, `STDERR_BYTES=0`).
+
+### Wave-196 — Organic Shoreline Surf Beads, Dappled Ridges & Stone Causeway Abutments (`c3828e7` ✅)
+- [x] Replaced rigid cyan shoreline `DrawLine` brackets and N/W/E plateau stripes with tucked organic surf beads (`foamSoft`) and dappled ridge tufts, plus weathered earth/moss stone causeway land abutments; `CoreTests 669/669`, uncapped Judge v6 **`100/100 S-Tier`** (`154.8 FPS`, `STDERR_BYTES=0`).
+
+### Mega-Wave 197 (670th CoreTest!) — Lava Crusts, Bridge Abutments, Craters, 11-Map Sync & Counter-Raids (`294fc93` ✅)
+- [x] Organic molten lava crust beads, wooden bridge earthen bank-abutment ramps + stakes, razed-building scorch/acid craters (`Life = 5.5f`), `11 handcrafted maps` in Judge scorecard & `LoreCatalog`, and Veteran/Forsaken flanking counter-raids (`&& !_forsakenEarlyRaidSent`); `CoreTests 670/670`, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`)**, uncapped Judge v6 **`100/100 S-Tier`** (`161.4 FPS`, `STDERR_BYTES=0`).
+
+### Mega-Wave 198 — Tactile Combat Hit FX, Heavy Death Craters & Synced README/Store Kit (`a1b3632` ✅)
+- [x] Added ambush flash rings, shield `RESIST` deflect sparks, `COUNTER`/crit clash rings, heavy Xeno ichor death splatters, Dragon/MagmaBehemoth crash craters, and refreshed `README.md` & `store_kit/ITCH_STORE_PAGE.md` from `v1.61.0`/`v1.57.0` to `v1.89.0+`; `CoreTests 671/671`, uncapped Judge v6 **`99/100 S-Tier`** (`STDERR_BYTES=0`).
+
+### Mega-Wave 199 — Zero-Spike VFX Caps, Campaign Raid Audio Stingers & 7-Mutator Sync (✅)
+- [x] Added `MaxScorchPatches = 28` / `MaxSpellRings = 36` zero-GC overwrite caps and `0.12s` `_lastCritFxTime` throttle in `WorldRenderer.cs`, hostile campaign raid/wave audio stingers (`sfx_cerebrate_call` / `sfx_commander_horn` + `sfx_alert`) in `RtsAudioEngine.cs`, and synced `7 Battle Mutators` across `RtsHud.cs`, `README.md`, and `store_kit/ITCH_STORE_PAGE.md`.

@@ -12355,7 +12355,7 @@ namespace ForsakenLords.UI
             aiGroup.AddChild(aiRow);
             tabRules.AddChild(aiGroup);
 
-            tabRules.AddChild(MakeAppleSectionLabel("Battle Mutators"));
+            tabRules.AddChild(MakeAppleSectionLabel("Battle Mutators (7)"));
             var mutGroup = new PanelContainer();
             mutGroup.AddThemeStyleboxOverride("panel", MakeAppleGroupCardStyle(14, 12));
             var mutRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };

@@ -418,6 +418,9 @@ namespace ForsakenLords.Rendering
         private float _animTime;
         private float _lastDmgTextTime;
         private float _lastCounterTextTime;
+        private float _lastCritFxTime;
+        private const int MaxScorchPatches = 28;
+        private const int MaxSpellRings = 36;
         private float _lightningAlpha;
         private float _lightningTimer = 11f;
         private float _rainRippleTimer;
@@ -740,6 +743,26 @@ namespace ForsakenLords.Rendering
             SpawnBurst(worldPos, color, 8, 56f, 2.8f, 0.42f);
         }
 
+        private void AddScorchPatch(in ScorchPatchFx fx)
+        {
+            if (_scorchPatches.Count < MaxScorchPatches) { _scorchPatches.Add(fx); return; }
+            int idx = 0;
+            float minLife = _scorchPatches[0].Life;
+            for (int i = 1; i < _scorchPatches.Count; i++)
+                if (_scorchPatches[i].Life < minLife) { minLife = _scorchPatches[i].Life; idx = i; }
+            _scorchPatches[idx] = fx;
+        }
+
+        private void AddSpellRing(in SpellRingFx fx)
+        {
+            if (_spellRings.Count < MaxSpellRings) { _spellRings.Add(fx); return; }
+            int idx = 0;
+            float minLife = _spellRings[0].Life;
+            for (int i = 1; i < _spellRings.Count; i++)
+                if (_spellRings[i].Life < minLife) { minLife = _spellRings[i].Life; idx = i; }
+            _spellRings[idx] = fx;
+        }
+
         private void SpawnBurst(Vector2 pos, Color col, int count, float speed, float size, float life, bool rise = false, bool ambient = false)
         {
             if (ambient && _particles.Count >= (MaxParticles * 3) / 4) return;
@@ -809,7 +832,7 @@ namespace ForsakenLords.Rendering
                         if (ev.Text == "AMBUSH" && _animTime - _lastCounterTextTime > 0.75f)
                         {
                             _lastCounterTextTime = _animTime;
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 32f, Color = new Color(0.84f, 0.42f, 1f), Life = 0.26f, MaxLife = 0.26f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 32f, Color = new Color(0.84f, 0.42f, 1f), Life = 0.26f, MaxLife = 0.26f });
                             SpawnBurst(p + new Vector2(0, -8f), new Color(0.88f, 0.44f, 1f), 6, 94f, 3.0f, 0.30f);
                             SpawnFloatingText(p + new Vector2(0f, -40f), "AMBUSH!", new Color(0.92f, 0.48f, 1f), 0.92f, 15);
                         }
@@ -829,9 +852,10 @@ namespace ForsakenLords.Rendering
                             SpawnBurst(p + new Vector2(0, -8f), new Color(0.76f, 0.88f, 1f), 4, 68f, 2.3f, 0.24f);
                             SpawnFloatingText(p + new Vector2(0f, -38f), "RESIST", new Color(0.72f, 0.78f, 0.88f), 0.76f, 12);
                         }
-                        if (ev.Text == "COUNTER" || ev.Value >= 38f)
+                        if ((ev.Text == "COUNTER" || ev.Value >= 38f) && _animTime - _lastCritFxTime > 0.12f)
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = ev.Value >= 38f ? 30f : 24f, Color = new Color(1f, 0.84f, 0.28f), Life = 0.22f, MaxLife = 0.22f });
+                            _lastCritFxTime = _animTime;
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = ev.Value >= 38f ? 30f : 24f, Color = new Color(1f, 0.84f, 0.28f), Life = 0.22f, MaxLife = 0.22f });
                             SpawnBurst(p + new Vector2(0, -8f), new Color(1f, 0.90f, 0.42f), 6, 104f, 2.8f, 0.26f);
                         }
                         if (ev.Value >= 18f && _animTime - _lastDmgTextTime > 0.10f)
@@ -1424,7 +1448,7 @@ namespace ForsakenLords.Rendering
                                 Life = 2.6f,
                                 MaxLife = 2.6f
                             });
-                            _scorchPatches.Add(new ScorchPatchFx
+                            AddScorchPatch(new ScorchPatchFx
                             {
                                 Pos = p,
                                 Radius = Math.Max(36f, MathF.Max(wTiles, hTiles) * 22f),
@@ -1484,7 +1508,7 @@ namespace ForsakenLords.Rendering
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.66f, 0.26f, 0.88f), 6, 62f, 3.2f, 0.48f);
                                 if (dut is UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BroodQueen or UnitType.Ravager or UnitType.SporeLurker)
                                 {
-                                    _scorchPatches.Add(new ScorchPatchFx
+                                    AddScorchPatch(new ScorchPatchFx
                                     {
                                         Pos = p,
                                         Radius = dut is UnitType.HiveLeviathan or UnitType.Broodlord ? 38f : 28f,
@@ -1510,7 +1534,7 @@ namespace ForsakenLords.Rendering
                                 if (dut == UnitType.MagmaBehemoth)
                                 {
                                     SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.54f, 0.14f), 12, 112f, 4.0f, 0.68f, rise: true);
-                                    _scorchPatches.Add(new ScorchPatchFx
+                                    AddScorchPatch(new ScorchPatchFx
                                     {
                                         Pos = p,
                                         Radius = 36f,
@@ -1523,7 +1547,7 @@ namespace ForsakenLords.Rendering
                             else if (isDragonDeath)
                             {
                                 SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.52f, 0.16f), 14, 98f, 4.4f, 0.60f, rise: true);
-                                _scorchPatches.Add(new ScorchPatchFx
+                                AddScorchPatch(new ScorchPatchFx
                                 {
                                     Pos = p,
                                     Radius = 36f,

@@ -1267,6 +1267,19 @@ namespace ForsakenLords.Audio
                         }
                         else if (ev.Text == "TUTORIAL_WELCOME" && !_xenoMode)
                             PlayVoiceId("herald_tutorial_welcome", -0.5f);
+                        else if (ev.Faction == FactionId.Enemy && !string.IsNullOrEmpty(ev.Text)
+                            && (ev.Text.StartsWith("ALERT:", StringComparison.Ordinal)
+                                || ev.Text.StartsWith("WAVE ", StringComparison.Ordinal)
+                                || ev.Text.Contains("RAID:", StringComparison.Ordinal)
+                                || ev.Text.StartsWith("FORSAKEN VANGUARD:", StringComparison.Ordinal)))
+                        {
+                            bool xenoRaidAlert = ev.Text.Contains("Xeno", StringComparison.OrdinalIgnoreCase)
+                                || ev.Text.Contains("HIVE", StringComparison.OrdinalIgnoreCase)
+                                || ev.Text.Contains("Vex'ara", StringComparison.OrdinalIgnoreCase)
+                                || ev.Text.Contains("Krax'thul", StringComparison.OrdinalIgnoreCase);
+                            PlayThrottled(xenoRaidAlert ? "sfx_cerebrate_call" : "sfx_commander_horn", -5.5f, 3.5f, 0.04f);
+                            PlayThrottled("sfx_alert", -8.0f, 3.5f, 0.03f);
+                        }
                         break;
                     case SimEventKind.UpgradeComplete:
                         if (ev.Faction != LocalFaction) break;

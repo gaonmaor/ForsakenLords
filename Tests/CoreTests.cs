@@ -699,6 +699,7 @@ namespace ForsakenLords.Tests
             Run("v1.90.0 Wave-196: Organic shoreline surf beads, dappled highland ridges & weathered causeway abutments", TestV190Wave196OrganicShorelinePlateauAndCausewayAbutments);
             Run("v1.90.0 Mega-Wave 197: Organic lava crusts, wooden bridge abutments, 11-map Judge sync & Veteran/Forsaken counter-raids", TestV190MegaWave197TerrainJudgeAndCampaignCounterRaids);
             Run("v1.90.0 Mega-Wave 198: Tactile crit/ambush/resist hit FX, heavy Xeno/Dragon death craters & synced README/Store Kit", TestV190MegaWave198CombatImpactCratersAndSyncedDocs);
+            Run("v1.90.0 Mega-Wave 199: Zero-spike VFX caps, campaign raid audio stingers & 7-Mutator docs sync", TestV190MegaWave199VfxCapsRaidAudioAndMutatorSync);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18168,6 +18169,34 @@ namespace ForsakenLords.Tests
                 && !store.Contains("5 distinct maps", StringComparison.Ordinal)
                 && !store.Contains("456", StringComparison.Ordinal),
                 "ITCH_STORE_PAGE.md must stay synced with 11 handcrafted maps, 487 voices, 4×2 walk sheets, and v1.89.0+.");
+        }
+
+        private static void TestV190MegaWave199VfxCapsRaidAudioAndMutatorSync()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string readme = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "README.md"));
+            string store = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "store_kit", "ITCH_STORE_PAGE.md"));
+            Assert(wr.Contains("private const int MaxScorchPatches = 28;", StringComparison.Ordinal)
+                && wr.Contains("private const int MaxSpellRings = 36;", StringComparison.Ordinal)
+                && wr.Contains("private void AddScorchPatch(", StringComparison.Ordinal)
+                && wr.Contains("private void AddSpellRing(", StringComparison.Ordinal)
+                && wr.Contains("_lastCritFxTime", StringComparison.Ordinal),
+                "WorldRenderer must enforce zero-GC caps on scorch patches and spell rings and throttle crit/counter FX.");
+            Assert(aud.Contains("FORSAKEN VANGUARD:", StringComparison.Ordinal)
+                && aud.Contains("sfx_cerebrate_call", StringComparison.Ordinal)
+                && aud.Contains("sfx_commander_horn", StringComparison.Ordinal),
+                "RtsAudioEngine must play faction-appropriate horn/cerebrate stingers on hostile campaign raid alerts.");
+            Assert(readme.Contains("7 Battle Mutators", StringComparison.Ordinal)
+                && readme.Contains("Relic Storm", StringComparison.Ordinal)
+                && readme.Contains("Bounty Frenzy", StringComparison.Ordinal)
+                && !readme.Contains("5 Battle Mutators", StringComparison.Ordinal)
+                && store.Contains("7 Skirmish Battle Mutators", StringComparison.Ordinal)
+                && store.Contains("Relic Storm", StringComparison.Ordinal)
+                && store.Contains("Bounty Frenzy", StringComparison.Ordinal)
+                && !store.Contains("5 Skirmish Battle Mutators", StringComparison.Ordinal),
+                "README.md and ITCH_STORE_PAGE.md must accurately list all 7 Battle Mutators.");
         }
     }
 }
