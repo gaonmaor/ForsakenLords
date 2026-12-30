@@ -1574,7 +1574,7 @@ namespace ForsakenLords.Rendering
                         UnitType.PaladinRider when !u.IsHero => UnitDawnstriderAttack ?? UnitDawnstriderBack ?? UnitPaladinRider,
                         UnitType.HorseArcher when !u.IsHero => UnitWindstriderAttackBack,
                         UnitType.Warden when !u.IsHero && !u.IsLieutenant => UnitWardenAttackBack ?? UnitWardenAttack ?? UnitWardenBack ?? UnitWarden,
-                        UnitType.Templar when !u.IsHero && !u.IsLieutenant => UnitTemplarAttack ?? UnitTemplarBack ?? UnitTemplar,
+                        UnitType.Templar when !u.IsHero && !u.IsLieutenant => UnitTemplarAttackBack ?? UnitTemplarAttack ?? UnitTemplarBack ?? UnitTemplar,
                         UnitType.Spellbow when !u.IsHero && !u.IsLieutenant => UnitSpellbowAttackBack,
                         UnitType.Berserker when !u.IsHero => UnitIronbreakerAttackBack ?? UnitIronbreakerAttack,
                         UnitType.Crossbowman when !u.IsHero => UnitArbalestAttackBack ?? UnitArbalestBack ?? UnitArbalestAttack,

@@ -4262,6 +4262,20 @@ namespace ForsakenLords.Rendering
                     ci.DrawArc(bp, cb.Radius - 6f, -MathF.PI * 0.5f, -MathF.PI * 0.5f + cb.CaptureProgress * Mathf.Tau, 40, new Color(capCol.R, capCol.G, capCol.B, 0.90f), 4.2f);
                 }
                 VisualCraft.DrawSoftGlow(ci, bp + new Vector2(0, -14f), 44f * pulse, new Color(baseCol.R, baseCol.G, baseCol.B, 0.26f));
+                bool beaconActive = cb.Owner != FactionId.Neutral || cb.CaptureProgress > 0.01f;
+                if (beaconActive)
+                {
+                    float beamH = 44f + pulse * 14f;
+                    ci.DrawLine(bp + new Vector2(0, -18f), bp + new Vector2(0, -18f - beamH), new Color(baseCol.R, baseCol.G, baseCol.B, 0.24f * pulse), 7.5f);
+                    ci.DrawLine(bp + new Vector2(0, -18f), bp + new Vector2(0, -18f - beamH * 0.85f), new Color(1f, 0.98f, 0.92f, 0.42f * pulse), 2.2f);
+                }
+                int rMotes = beaconActive ? 3 : 2;
+                for (int rm = 0; rm < rMotes; rm++)
+                {
+                    float rt = (_animTime * (beaconActive ? 0.72f : 0.42f) + rm / (float)rMotes + cb.PulsePhase * 0.17f) % 1f;
+                    Vector2 mp = bp + new Vector2(MathF.Sin(_animTime * 2.4f + rm * 2.1f + cb.PulsePhase) * 11f, -12f - rt * 44f);
+                    ci.DrawCircle(mp, 2.2f + (1f - rt) * 1.0f, new Color(baseCol.R, baseCol.G, baseCol.B, MathF.Sin(rt * MathF.PI) * 0.82f));
+                }
                 if (SpriteVault.PropStarwardenRelay == null)
                 {
                     ci.DrawCircle(bp, 18f, new Color(0.14f, 0.16f, 0.22f, 0.92f));

@@ -601,6 +601,7 @@ namespace ForsakenLords.Tests
             Run("v1.80.0 Wave-98: Living neutral shrine micro-FX & complete 4-pose Pyromancer suite", TestV180Wave98ShrineMicroFxAndPyromancerBack);
             Run("v1.80.0 Wave-99: Construction/morph micro-FX & complete 4-pose Sunpriest suite", TestV180Wave99ConstructionMorphFxAndAcolyteCastBack);
             Run("v1.80.0 Wave-100: Damaged building flame/rupture VFX & complete 4-pose Bladewarden suite", TestV180Wave100DamagedBuildingVfxAndWardenAttackBack);
+            Run("v1.80.0 Wave-101: Starwarden Relay energy spires & complete 4-pose Dawnblade Templar suite", TestV180Wave101RelaySpireVfxAndTemplarAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16326,7 +16327,7 @@ namespace ForsakenLords.Tests
             Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
             int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            string[] banned = { "UnitTemplarAttackBack", "UnitDawnstriderAttackBack" };
+            string[] banned = { "UnitDawnstriderAttackBack" };
             for (int i = 0; i < banned.Length; i++)
             {
                 Assert(!body.Contains(banned[i], StringComparison.Ordinal),
@@ -16551,6 +16552,20 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("UnitWardenAttackBack ?? UnitWardenAttack", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitWardenAttackBack for north spear-thrust attacks.");
+        }
+
+        private static void TestV180Wave101RelaySpireVfxAndTemplarAttackBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("bool beaconActive = cb.Owner != FactionId.Neutral || cb.CaptureProgress > 0.01f;", StringComparison.Ordinal)
+                && wr.Contains("float beamH = 44f + pulse * 14f;", StringComparison.Ordinal),
+                "WorldRenderer must render Starwarden Relay vertical energy spires and rising motes.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_templar_attack_back.png")),
+                "unit_templar_attack_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitTemplarAttackBack ?? UnitTemplarAttack", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitTemplarAttackBack for north warhammer smite attacks.");
         }
     }
 }

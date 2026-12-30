@@ -182,7 +182,12 @@
 - [x] Regenerated, visually verified (10/10 exact hooded royal-purple/sapphire/gold priest raising glowing ice-blue crystal staff & floating runes), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired & Godot-imported `unit_acolyte_cast_back.png` — completing the **4-pose Sunpriest suite** (**19/25** priority poses complete!).
 - [x] CoreTests Wave-99 (`572/572`) + live windowed Judge v6 `100/100 S-Tier` (`115.7 FPS`, `STDERR_BYTES=0`).
 
-### Wave-100 (Milestone!) — Burning/Rupturing Damaged Building VFX & Complete 4-Pose Bladewarden Suite (✅)
+### Wave-100 (Milestone!) — Burning/Rupturing Damaged Building VFX & Complete 4-Pose Bladewarden Suite (`5e95db8` ✅)
 - [x] Added flickering layered orange-gold flame tongues + firelight glow on critically damaged Iron Crown buildings (`HpRatio < 0.45f`) and pulsing crimson-violet arterial bio-rupture glow + spurting acid droplets on critically damaged Xeno Hive structures in `WorldRenderer.cs`.
-- [x] Regenerated, visually verified (10/10 exact silver-steel/teal-blue hoplite thrusting spear upper-right with round shield), magenta-keyed (`--bg magenta`), re-wired & Godot-imported `unit_warden_attack_back.png` — completing the **4-pose Bladewarden suite** (**20/25** priority poses complete — 80% milestone!).
-- [x] CoreTests Wave-100 (`573/573`) + live windowed Judge v6 verification.
+- [x] Regenerated, visually verified (10/10 exact silver-steel/teal-blue hoplite thrusting spear upper-right with round shield), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired & Godot-imported `unit_warden_attack_back.png` — completing the **4-pose Bladewarden suite** (**20/25** priority poses complete — 80% milestone!).
+- [x] CoreTests Wave-100 (`573/573`) + live windowed Judge v6 `100/100 S-Tier` (`114.4 FPS`, `STDERR_BYTES=0`).
+
+### Wave-101 — Starwarden Relay Energy Spires & Complete 4-Pose Dawnblade Templar Suite (✅)
+- [x] Added vertical glowing energy spire beams + 3 ascending faction-colored energy motes on active/contested Starwarden Relays (and 2 gentle mist motes on neutral Relays) in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified (10/10 exact winged-helmet lion-pauldron ivory/blue/gold paladin swinging golden holy warhammer), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired & Godot-imported `unit_templar_attack_back.png` — completing the **4-pose Dawnblade Templar suite** (**21/25** priority poses complete!).
+- [x] CoreTests Wave-101 (`574/574`) + live windowed Judge v6 verification.
