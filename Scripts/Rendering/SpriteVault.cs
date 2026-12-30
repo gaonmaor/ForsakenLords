@@ -328,6 +328,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? HeroDreadlordAttack { get; private set; }
         public static Texture2D? UnitXenoMutaliskAttack { get; private set; }
         public static Texture2D? UnitXenoBileBomberAttack { get; private set; }
+        public static Texture2D? UnitXenoBileBomberAttackBack { get; private set; }
         public static Texture2D? UnitXenoSporeLurkerAttack { get; private set; }
         public static Texture2D? UnitXenoCerebrateBack { get; private set; }
         public static Texture2D? UnitXenoBroodQueenBack { get; private set; }
@@ -781,6 +782,7 @@ namespace ForsakenLords.Rendering
             HeroDreadlordAttack = LoadTex("res://Assets/Sprites/units/hero_dreadlord_attack.png");
             UnitXenoMutaliskAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_mutalisk_attack.png");
             UnitXenoBileBomberAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_bile_bomber_attack.png");
+            UnitXenoBileBomberAttackBack = LoadTex("res://Assets/Sprites/units/unit_xeno_bile_bomber_attack_back.png");
             UnitXenoSporeLurkerAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_spore_lurker_attack.png");
             UnitXenoCerebrateBack = LoadTex("res://Assets/Sprites/units/unit_xeno_cerebrate_back.png");
             UnitXenoBroodQueenBack = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_back.png");
@@ -1505,7 +1507,7 @@ namespace ForsakenLords.Rendering
                 if (u.Type == UnitType.SporeLurker && (inActionPose || u.AttackAnimTimer > 0.04f))
                     return (facingNorth && UnitXenoSporeLurkerAttackBack != null) ? UnitXenoSporeLurkerAttackBack : (UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker);
                 if (u.Type == UnitType.BileBomber && (inActionPose || u.AttackAnimTimer > 0.04f))
-                    return UnitXenoBileBomberAttack ?? UnitXenoBileBomber;
+                    return (facingNorth && UnitXenoBileBomberAttackBack != null) ? UnitXenoBileBomberAttackBack : (UnitXenoBileBomberAttack ?? UnitXenoBileBomber);
                 if (u.Type == UnitType.Drone && isCarrying)
                 {
                     if (u.CarriedResourceKind == TileKind.Forest)

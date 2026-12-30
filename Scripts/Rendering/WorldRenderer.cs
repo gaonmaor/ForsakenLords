@@ -1142,9 +1142,37 @@ namespace ForsakenLords.Rendering
                     case SimEventKind.UnitEvolved:
                     case SimEventKind.UpgradeComplete:
                     case SimEventKind.BuildingComplete:
-                        SpawnBurst(p + new Vector2(0, -10), new Color(1f, 0.86f, 0.36f), 14, 88f, 3.8f, 0.68f);
-                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = ev.Kind == SimEventKind.BuildingComplete ? 110f : 72f, Color = new Color(1f, 0.86f, 0.34f), Life = 0.56f, MaxLife = 0.56f });
-                        break;
+                        {
+                            bool isXenoFx = (_world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive)
+                                || (!string.IsNullOrEmpty(ev.Text) && (ev.Text.Contains("XENO", StringComparison.OrdinalIgnoreCase)
+                                    || ev.Text.Contains("Lair", StringComparison.OrdinalIgnoreCase)
+                                    || ev.Text.Contains("Apex", StringComparison.OrdinalIgnoreCase)
+                                    || ev.Text.Contains("Bio-", StringComparison.OrdinalIgnoreCase)
+                                    || ev.Text.Contains("Carapace", StringComparison.OrdinalIgnoreCase)));
+                            Color priCol = isXenoFx ? new Color(0.50f, 0.98f, 0.30f) : new Color(1f, 0.86f, 0.36f);
+                            Color secCol = isXenoFx ? new Color(0.78f, 0.34f, 1.0f) : new Color(1f, 0.68f, 0.22f);
+                            bool isTierUp = ev.Kind == SimEventKind.UpgradeComplete && !string.IsNullOrEmpty(ev.Text)
+                                && (ev.Text.Contains("Stronghold", StringComparison.OrdinalIgnoreCase)
+                                    || ev.Text.Contains("Citadel", StringComparison.OrdinalIgnoreCase)
+                                    || ev.Text.Contains("Lair", StringComparison.OrdinalIgnoreCase)
+                                    || ev.Text.Contains("Apex", StringComparison.OrdinalIgnoreCase));
+                            if (isTierUp)
+                            {
+                                _pillars.Add(new LightPillarFx { Pos = p, Color = priCol, Width = 64f, Life = 1.15f, MaxLife = 1.15f });
+                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 155f, Color = priCol, Life = 0.82f, MaxLife = 0.82f });
+                                SpawnBurst(p + new Vector2(0, -14), priCol, 20, 118f, 4.2f, 0.88f, rise: true);
+                                SpawnBurst(p + new Vector2(0, -10), secCol, 12, 134f, 3.8f, 0.72f);
+                                SpawnFloatingText(p + new Vector2(0, -68f), GetCachedUpperLabel(ev.Text), priCol, 1.55f, 18);
+                            }
+                            else
+                            {
+                                SpawnBurst(p + new Vector2(0, -10), priCol, 14, 88f, 3.8f, 0.68f);
+                                if (isXenoFx || ev.Kind == SimEventKind.BuildingComplete)
+                                    SpawnBurst(p + new Vector2(0, -6), secCol, 6, 72f, 3.0f, 0.62f, rise: true);
+                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = ev.Kind == SimEventKind.BuildingComplete ? 110f : 72f, Color = priCol, Life = 0.56f, MaxLife = 0.56f });
+                            }
+                            break;
+                        }
                     case SimEventKind.Promoted:
                     case SimEventKind.CommanderOrder:
                         // Shown cleanly in top-center HUD toast lane so combat HP bars stay readable

@@ -658,6 +658,7 @@ namespace ForsakenLords.Tests
             Run("v1.85.0 Wave-155: AAA touch long-press charge reticle & Void Stinger north-attack", TestV185Wave155VoidStingerAttackBackAndTouchReticle);
             Run("v1.85.0 Wave-156: Faction-accurate build/morph FX & smooth Crown scaffold fade-out", TestV185Wave156ConstructionMorphFxAndScaffoldFade);
             Run("v1.85.0 Wave-157: Volatile Bile Bomber & Sapper high-threat battlefield glow", TestV185Wave157BileBomberAttackBackAndVolatileThreatGlow);
+            Run("v1.85.0 Wave-158: Monumental Stronghold tier-up & faction-authentic build/upgrade VFX", TestV185Wave158StrongholdTierUpAndFactionBuildFx);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17509,6 +17510,24 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("u.Type == UnitType.BileBomber && (u.State == UnitState.Combat || u.AttackAnimTimer > 0f || u.HpRatio < 0.60f)", StringComparison.Ordinal)
                 && wr.Contains("u.Type == UnitType.Sapper && (u.State == UnitState.Combat || u.AttackAnimTimer > 0f || u.HpRatio < 0.60f)", StringComparison.Ordinal),
                 "WorldRenderer must render pulsing volatile threat glow beneath Bile Bomber and Sapper in combat or low HP.");
+        }
+
+        private static void TestV185Wave158StrongholdTierUpAndFactionBuildFx()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("bool isXenoFx =", StringComparison.Ordinal)
+                && wr.Contains("bool isTierUp =", StringComparison.Ordinal)
+                && wr.Contains("Width = 64f", StringComparison.Ordinal)
+                && wr.Contains("MaxRadius = 155f", StringComparison.Ordinal)
+                && wr.Contains("GetCachedUpperLabel(ev.Text)", StringComparison.Ordinal),
+                "WorldRenderer must differentiate faction colors and trigger monumental tier-up pillar/ring/banner VFX.");
+            string bbAtkBack = System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_bile_bomber_attack_back.png");
+            Assert(System.IO.File.Exists(bbAtkBack), "unit_xeno_bile_bomber_attack_back.png (49th AAA sprite) must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitXenoBileBomberAttackBack", StringComparison.Ordinal)
+                && sv.Contains("unit_xeno_bile_bomber_attack_back.png", StringComparison.Ordinal),
+                "SpriteVault must load and wire UnitXenoBileBomberAttackBack for BileBomber north attacks.");
         }
     }
 }
