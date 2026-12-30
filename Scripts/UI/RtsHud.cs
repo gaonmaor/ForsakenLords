@@ -5996,12 +5996,14 @@ namespace ForsakenLords.UI
                         HashCode.Combine(
                             _world.TutorialStep, _world.ActiveBlessings.Count, _world.MissionRelicsCollectedCount,
                             _world.MissionTargetsDestroyedCount, _world.BeaconsCapturedCount, (int)_world.ElapsedTime,
-                            HashCode.Combine(_world.ActiveStageIndex, _world.RescuedGarrisonsCount, _world.EscortArrivedCount, _world.StageBossesSlainCount, (int)_world.StageHoldElapsed)));
+                            HashCode.Combine(_world.ActiveStageIndex, _world.RescuedGarrisonsCount, _world.EscortArrivedCount, _world.StageBossesSlainCount, (int)_world.StageHoldElapsed, IsPortraitPhoneLayout)));
                     if (mpHash != _lastMissionPillHash || pillChanged)
                     {
                         _lastMissionPillHash = mpHash;
                         string stagePrefix = _world.ActiveStageCount > 1 ? $"[S{_world.ActiveStageIndex + 1}/{_world.ActiveStageCount}] " : "";
-                        string pText = $"{stagePrefix}{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
+                        string pText = (_world.IsSurvivalMode && IsPortraitPhoneLayout)
+                            ? $"SURVIVAL  •  {_world.GetMissionProgressText()}"
+                            : $"{stagePrefix}{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
                         if (_world.SideQuestActive)
                             pText += _world.SideQuestCompleted ? "  |  BONUS CLEARED" : $"  |  BONUS: {_world.SideQuestTitle}";
                         _missionPillLbl.Text = pText;
@@ -6752,7 +6754,7 @@ namespace ForsakenLords.UI
                         HorizontalAlignment = HorizontalAlignment.Center,
                         MouseFilter = Control.MouseFilterEnum.Ignore
                     };
-                    talPip.AnchorLeft = 1; talPip.AnchorRight = 1; talPip.OffsetLeft = -27; talPip.OffsetRight = -2; talPip.OffsetTop = 2; talPip.OffsetBottom = 16;
+                    talPip.AnchorLeft = 1; talPip.AnchorRight = 1; talPip.AnchorTop = 1; talPip.AnchorBottom = 1; talPip.OffsetLeft = -27; talPip.OffsetRight = -2; talPip.OffsetTop = -19; talPip.OffsetBottom = -5;
                     talPip.AddThemeFontOverride("font", _fontBold);
                     talPip.AddThemeFontSizeOverride("font_size", 8);
                     talPip.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.34f));
@@ -7113,7 +7115,7 @@ namespace ForsakenLords.UI
                 _blessingOverlay.OffsetLeft = -330; _blessingOverlay.OffsetRight = 330;
                 _blessingOverlay.OffsetTop = 86; _blessingOverlay.OffsetBottom = 194;
                 var vb = new VBoxContainer(); vb.AddThemeConstantOverride("separation", 6);
-                var hdr = new Label { Text = "* WAR BLESSING — CHOOSE 1 OF 3 *", HorizontalAlignment = HorizontalAlignment.Center };
+                var hdr = new Label { Text = "WAR BLESSING — CHOOSE 1 OF 3", HorizontalAlignment = HorizontalAlignment.Center };
                 hdr.AddThemeFontOverride("font", _fontTitle); hdr.AddThemeFontSizeOverride("font_size", 13);
                 hdr.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.34f));
                 vb.AddChild(hdr);

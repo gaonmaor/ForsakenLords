@@ -687,6 +687,7 @@ namespace ForsakenLords.Tests
             Run("v1.88.0 Wave-184: Phone landscape Hero command unclip & portrait minimap-safe toast lane", TestV188Wave184PhoneLandHeroCmdUnclipAndPortraitMinimapSafeToast);
             Run("v1.88.0 Wave-185: Phone landscape Keep single-row fit, 2-row progress clearance & rounded Lasso badge", TestV188Wave185PhoneLandKeepSingleRowAndLassoBadgePolish);
             Run("v1.88.0 Wave-186: Map Editor pinned-tool alignment, Hero portrait pills & clean Victory subtitle", TestV188Wave186MapEditorAlignmentHeroPillsAndEndSubtitleClear);
+            Run("v1.88.0 Wave-187 (660th CoreTest!): Hero TAL diagonal placement, clean War Blessing header & portrait Survival pill", TestV188Wave187HeroTalBottomRightCleanBlessingAndPortraitSurvivalPill);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17939,6 +17940,17 @@ namespace ForsakenLords.Tests
                 && hud.Contains("var edPinSep = new ColorRect", StringComparison.Ordinal)
                 && hud.Contains("edPinnedTools.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;", StringComparison.Ordinal),
                 "RtsHud must clear stale match subtitle on End modal, back compact Hero L/TAL badges with rounded pills, and align/separate Map Editor pinned tools.");
+        }
+
+        private static void TestV188Wave187HeroTalBottomRightCleanBlessingAndPortraitSurvivalPill()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("talPip.AnchorLeft = 1; talPip.AnchorRight = 1; talPip.AnchorTop = 1; talPip.AnchorBottom = 1; talPip.OffsetLeft = -27;", StringComparison.Ordinal)
+                && hud.Contains("\"WAR BLESSING — CHOOSE 1 OF 3\"", StringComparison.Ordinal)
+                && !hud.Contains("\"* WAR BLESSING — CHOOSE 1 OF 3 *\"", StringComparison.Ordinal)
+                && hud.Contains("$\"SURVIVAL  •  {_world.GetMissionProgressText()}\"", StringComparison.Ordinal),
+                "RtsHud must anchor compact Hero TAL pill bottom-right, strip asterisks from War Blessing header, and shorten portrait Survival mission pill.");
         }
     }
 }
