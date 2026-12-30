@@ -6681,7 +6681,24 @@ namespace ForsakenLords.Rendering
                 float barH = isSel || isDamaged ? 7f : 5f;
                 Rect2 bar = new(tl.X, rect.End.Y + 4, barW, barH);
                 ci.DrawRect(bar, new Color(0.05f, 0.06f, 0.10f, 0.90f));
-                ci.DrawRect(new Rect2(bar.Position.X + 1f, bar.Position.Y + 1f, MathF.Max(0f, (barW - 2f) * ratio), barH - 2f), fill);
+                float fillW = MathF.Max(0f, (barW - 2f) * ratio);
+                ci.DrawRect(new Rect2(bar.Position.X + 1f, bar.Position.Y + 1f, fillW, barH - 2f), fill);
+                if (fillW > 2f)
+                {
+                    Color bldgHpShine = new(MathF.Min(1f, fill.R + 0.30f), MathF.Min(1f, fill.G + 0.30f), MathF.Min(1f, fill.B + 0.30f), 0.60f);
+                    ci.DrawRect(new Rect2(bar.Position.X + 1f, bar.Position.Y + 1f, fillW, 1.5f), bldgHpShine);
+                }
+                if (b.IsConstructed && b.MaxHp >= 500f)
+                {
+                    int bSegs = Math.Min(6, (int)(b.MaxHp / 250f));
+                    Color bTickCol = new(0.05f, 0.05f, 0.08f, 0.68f);
+                    for (int bi = 1; bi <= bSegs; bi++)
+                    {
+                        float bx = bar.Position.X + 1f + (barW - 2f) * (bi * 250f / b.MaxHp);
+                        if (bx >= bar.End.X - 3f) break;
+                        ci.DrawLine(new Vector2(bx, bar.Position.Y + 1f), new Vector2(bx, bar.End.Y - 1f), bTickCol, 1.0f);
+                    }
+                }
                 Color borderCol = b.Faction == FactionId.Ally
                     ? new Color(0.24f, 0.92f, 0.68f, 0.92f)
                     : (b.Faction == FactionId.Rogue
@@ -6699,8 +6716,12 @@ namespace ForsakenLords.Rendering
                         hpEnt = (hpKey, hpTxt);
                         _bldgHpTextCache[b.Id] = hpEnt;
                     }
-                    ci.DrawString(_fontBold, new Vector2(bar.Position.X + 2f, bar.End.Y + 13f), hpEnt.Text, HorizontalAlignment.Left, -1, 12,
-                        new Color(0.98f, 0.96f, 0.88f, 0.95f));
+                    float hpW = MathF.Max(48f, hpEnt.Text.Length * 6.8f + 10f);
+                    Rect2 bldgHpPill = new(bar.Position.X, bar.End.Y + 2f, hpW, 15f);
+                    ci.DrawRect(bldgHpPill, new Color(0.04f, 0.05f, 0.09f, 0.84f));
+                    ci.DrawRect(bldgHpPill, new Color(borderCol.R, borderCol.G, borderCol.B, 0.72f), false, 1.0f);
+                    ci.DrawString(_fontBold, new Vector2(bldgHpPill.Position.X + 5f, bldgHpPill.Position.Y + 11.5f), hpEnt.Text, HorizontalAlignment.Left, -1, 11,
+                        new Color(0.98f, 0.96f, 0.88f, 0.96f));
                 }
             }
 
@@ -7980,9 +8001,16 @@ namespace ForsakenLords.Rendering
                 if (ltCoNum <= 0) sqCol = GetSquadPaletteColor(Math.Max(0, _world?.GetSquad(u.SquadId)?.ColorIndex ?? 0));
                 Vector2 poleBase = pAir + new Vector2(8, -8);
                 Vector2 poleTop = poleBase + new Vector2(0, -28);
+                ci.DrawLine(poleBase + new Vector2(-1f, 0f), poleTop + new Vector2(-1f, 0f), new Color(0.20f, 0.14f, 0.07f, 0.85f), 2.0f);
                 ci.DrawLine(poleBase, poleTop, new Color(0.92f, 0.80f, 0.48f), 2.4f);
-                float flutter = MathF.Sin(_animTime * (5.8f + _currentWindGust * 4.5f) + u.Id) * (2.5f + _currentWindGust * 2.5f);
-                DrawTri(ci, poleTop, poleTop + new Vector2(20 + _currentWindGust * 4f, 4 + flutter), poleTop + new Vector2(0, 14), sqCol);
+                float flutter1 = MathF.Sin(_animTime * (5.8f + _currentWindGust * 4.5f) + u.Id) * (1.8f + _currentWindGust * 1.8f);
+                float flutter2 = MathF.Sin(_animTime * (5.8f + _currentWindGust * 4.5f) + u.Id - 1.3f) * (3.2f + _currentWindGust * 2.8f);
+                float bLen = 11.5f + _currentWindGust * 2.0f;
+                DrawQuad(ci, poleTop, poleTop + new Vector2(bLen, 1.5f + flutter1),
+                    poleTop + new Vector2(bLen, 12.5f + flutter1), poleTop + new Vector2(0, 14f), sqCol);
+                DrawTri(ci, poleTop + new Vector2(bLen, 1.5f + flutter1),
+                    poleTop + new Vector2(bLen + 10.5f + _currentWindGust * 2.5f, 6.5f + flutter2),
+                    poleTop + new Vector2(bLen, 12.5f + flutter1), new Color(sqCol.R * 0.84f, sqCol.G * 0.84f, sqCol.B * 0.84f, 0.96f));
                 if (u.IsCommander)
                 {
                     // Gleaming golden Commander crown crest atop the banner pole
@@ -7990,6 +8018,11 @@ namespace ForsakenLords.Rendering
                     DrawTri(ci, cr + new Vector2(-6f, 2f), cr + new Vector2(-4f, -6f), cr + new Vector2(-1f, 2f), new Color(1f, 0.86f, 0.24f));
                     DrawTri(ci, cr + new Vector2(-2f, 2f), cr + new Vector2(0f, -8f), cr + new Vector2(2f, 2f), new Color(1f, 0.94f, 0.42f));
                     DrawTri(ci, cr + new Vector2(1f, 2f), cr + new Vector2(4f, -6f), cr + new Vector2(6f, 2f), new Color(1f, 0.86f, 0.24f));
+                }
+                else
+                {
+                    Vector2 officerFinialTip = poleTop + new Vector2(0, -5.2f);
+                    DrawTri(ci, officerFinialTip, poleTop + new Vector2(-2.6f, 0.2f), poleTop + new Vector2(2.6f, 0.2f), new Color(0.98f, 0.88f, 0.48f));
                 }
                 if (ltCoNum > 0 && ltCoNum < _coDigits.Length && _fontBold != null)
                     ci.DrawString(_fontBold, poleTop + new Vector2(3, 10.5f), _coDigits[ltCoNum], HorizontalAlignment.Left, -1, 10, new Color(0.05f, 0.05f, 0.08f, 0.95f));

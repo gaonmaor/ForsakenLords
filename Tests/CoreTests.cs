@@ -636,6 +636,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-133: Unified high-contrast world POI label pills & Forest Golem north ground-slam attack (38th AAA sprite!)", TestV183Wave133WorldPoiLabelPillsAndForestGolemAttackBack);
             Run("v1.83.0 Wave-134: Faceted train-queue diamond pips, progress pill specular shine & rotating RNG pill", TestV183Wave134RangePillQueueGemsAndProgressShine);
             Run("v1.84.0 Wave-135: Bombardment compass ticks, focus-fire target-lock chevrons & crisp unit HP bar shine", TestV184Wave135TargetLockBombardAndUnitHpPolish);
+            Run("v1.84.0 Wave-136: Building HP shine/ticks/readout pill & 2-segment fluttering Officer war banners", TestV184Wave136BuildingHpPillAndOfficerBanner);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17030,6 +17031,16 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 atkLockTick =", StringComparison.Ordinal)
                 && wr.Contains("Color unitHpShine =", StringComparison.Ordinal),
                 "WorldRenderer must render Bombardment compass ticks, focus-fire tether chevrons/lock ticks, and unit HP bar specular shine.");
+        }
+
+        private static void TestV184Wave136BuildingHpPillAndOfficerBanner()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Color bldgHpShine =", StringComparison.Ordinal)
+                && wr.Contains("Rect2 bldgHpPill =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 officerFinialTip =", StringComparison.Ordinal),
+                "WorldRenderer must render building HP specular shine, dark-backed HP readout pills, and 2-segment fluttering Officer banners with finials.");
         }
     }
 }
