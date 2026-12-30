@@ -261,6 +261,11 @@
   - **Android ARM64** (`dist/ForsakenLords_v1.81.0.apk`, `113.68 MiB`): build `#2972337`
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.81.0_Web_HTML5.zip`, `135.14 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2972343`
 
-### Wave-113 — Raid-Boss Telegraph Fissures & Converging Hazard Chevrons (✅)
+### Wave-113 — Raid-Boss Telegraph Fissures & Converging Hazard Chevrons (`7e491fe` ✅)
 - [x] Upgraded `DrawBossTelegraphRing` in `WorldRenderer.cs` with 4 colorblind-safe converging cardinal hazard chevrons (`telegraphChev`) sliding inward as `prog` climbs and 6 jagged 2-segment radial ground-fissure crack lines (`telegraphCrack`) once `prog > 0.35f` (`unit_xeno_leviathan_back.png` deferred due to Nano Banana HTTP 503).
 - [x] Added `TestV182Wave113BossTelegraphPolishAndLeviathanBack` (`CoreTests 586/586`) + live windowed Judge v6 `100/100 S-Tier` (`114.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-114 — Projectile Arrowheads/Wake-Motes & Complete 4-Pose Hive Leviathan (Bonus **31st** AAA Sprite! ✅)
+- [x] Upgraded `DrawProjectile` in `WorldRenderer.cs`: metallic triangular arrowheads (`arrowTipPt`) on `Arrow`/`TowerBolt`, oscillating magic wake motes (`arcaneWakeMote`, `frostWakeMote`) on `ArcaneBolt`/`FrostBolt`, and heavy barbed bronze-gold spearheads (`ballistaHeadTip`) on `SiegeBolt`.
+- [x] Regenerated, visually verified (10/10 pixel-exact animation-pair match to `unit_xeno_leviathan_attack_back.png`: same bbox `(10, 22, 251, 241)`, overlapping russet-mahogany & charcoal-slate carapace, neon acid-green seams, 4 crusher legs & yellow-bone tusks without slash trail), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1413` & Godot-imported `unit_xeno_leviathan_back.png`!
+- [x] Updated `TestV179Wave93XenoZeroMorphAndMeleeVfx` and added `TestV182Wave114ProjectileHeadsWakeMotesAndLeviathanBack` (`CoreTests 587/587`) + live windowed Judge v6 `100/100 S-Tier` (`116.5 FPS`, `STDERR_BYTES=0`).

@@ -1410,7 +1410,7 @@ namespace ForsakenLords.Rendering
                         UnitType.SporeLurker => UnitXenoSporeLurkerBack,
                         UnitType.Cerebrate => UnitXenoCerebrateBack,
                         UnitType.BroodQueen => UnitXenoBroodQueen,
-                        UnitType.HiveLeviathan => UnitXenoHiveLeviathan,
+                        UnitType.HiveLeviathan => UnitXenoLeviathanBack ?? UnitXenoHiveLeviathan,
                         _ => null
                     };
                     if (xb != null) return xb;

@@ -8021,15 +8021,26 @@ namespace ForsakenLords.Rendering
                         VisualCraft.DrawDropShadow(ci, groundPos + new Vector2(0, 4f), isTower ? 7.5f : 5.2f, 3f, 0.34f);
                         ci.DrawLine(airPos - tang * 18f, airPos, new Color(isTower ? 1f : 0.95f, isTower ? 0.70f : 0.90f, isTower ? 0.28f : 0.72f, 0.42f), isTower ? 4.2f : 3f);
                         ci.DrawLine(airPos - tang * 11f, airPos + tang * 7f, isTower ? new Color(1f, 0.84f, 0.36f) : new Color(0.96f, 0.92f, 0.80f), 2.5f);
-                        // Crisp fletching feathers + glowing tip
+                        // Crisp fletching feathers + metallic triangular arrowhead
                         ci.DrawLine(airPos - tang * 11f, airPos - tang * 14f + perp * 3.2f, new Color(0.86f, 0.84f, 0.78f, 0.92f), 1.4f);
                         ci.DrawLine(airPos - tang * 11f, airPos - tang * 14f - perp * 3.2f, new Color(0.86f, 0.84f, 0.78f, 0.92f), 1.4f);
-                        ci.DrawCircle(airPos + tang * 7f, isTower ? 2.8f : 1.8f, isTower ? new Color(1f, 0.92f, 0.56f) : Colors.White);
+                        Vector2 arrowTipPt = airPos + tang * (isTower ? 11.5f : 9.8f);
+                        float hHalf = isTower ? 3.8f : 2.9f;
+                        DrawTri(ci, arrowTipPt, airPos + tang * 4.2f + perp * hHalf, airPos + tang * 4.2f - perp * hHalf,
+                            isTower ? new Color(1f, 0.90f, 0.46f) : new Color(0.95f, 0.97f, 1f));
                         break;
                     }
                 case ProjectileKind.ArcaneBolt:
                     {
+                        Vector2 perpA = new(-d.Y, d.X);
                         ci.DrawLine(pos - d * 20f, pos, new Color(0.42f, 0.72f, 1f, 0.42f), 5.6f);
+                        for (int wm = 0; wm < 2; wm++)
+                        {
+                            float wOff = (wm + 1) * 10f;
+                            float wig = MathF.Sin(animTime * 22f + p.Id + wm * 2.4f) * (3.5f + wm * 1.5f);
+                            Vector2 arcaneWakeMote = pos - d * wOff + perpA * wig;
+                            ci.DrawCircle(arcaneWakeMote, 2.3f - wm * 0.5f, new Color(0.70f, 0.90f, 1f, 0.78f - wm * 0.24f));
+                        }
                         VisualCraft.DrawSoftGlow(ci, pos, 18f, new Color(0.42f, 0.78f, 1f, 0.65f));
                         float ra = animTime * 8.5f;
                         ci.DrawLine(pos + new Vector2(MathF.Cos(ra), MathF.Sin(ra)) * -7f, pos + new Vector2(MathF.Cos(ra), MathF.Sin(ra)) * 7f, new Color(0.85f, 0.96f, 1f, 0.85f), 1.8f);
@@ -8039,7 +8050,15 @@ namespace ForsakenLords.Rendering
                     }
                 case ProjectileKind.FrostBolt:
                     {
+                        Vector2 perpF = new(-d.Y, d.X);
                         ci.DrawLine(pos - d * 22f, pos, new Color(0.45f, 0.88f, 1f, 0.48f), 6f);
+                        for (int wm = 0; wm < 2; wm++)
+                        {
+                            float wOff = (wm + 1) * 11f;
+                            float wig = MathF.Cos(animTime * 20f + p.Id + wm * 2.6f) * (3.8f + wm * 1.4f);
+                            Vector2 frostWakeMote = pos - d * wOff + perpF * wig;
+                            ci.DrawCircle(frostWakeMote, 2.4f - wm * 0.5f, new Color(0.78f, 0.98f, 1f, 0.82f - wm * 0.25f));
+                        }
                         VisualCraft.DrawSoftGlow(ci, pos, 20f, new Color(0.55f, 0.94f, 1f, 0.70f));
                         float rf = animTime * 6.5f;
                         for (int k = 0; k < 3; k++)
@@ -8078,7 +8097,9 @@ namespace ForsakenLords.Rendering
                         ci.DrawLine(airPos - tang * 28f, airPos + tang * 10f, new Color(0.28f, 0.18f, 0.10f, 0.98f), 5.6f);
                         ci.DrawLine(airPos - tang * 24f, airPos + tang * 4f, new Color(1f, 0.80f, 0.32f, 0.62f), 2.8f);
                         VisualCraft.DrawSoftGlow(ci, airPos + tang * 10f, 18f, new Color(1f, 0.48f, 0.12f, 0.78f));
-                        ci.DrawCircle(airPos + tang * 10f, 4.4f, new Color(1f, 0.92f, 0.56f));
+                        Vector2 ballistaHeadTip = airPos + tang * 18f;
+                        DrawTri(ci, ballistaHeadTip, airPos + tang * 4.5f + perp * 6.4f, airPos + tang * 4.5f - perp * 6.4f, new Color(0.96f, 0.80f, 0.34f));
+                        ci.DrawCircle(airPos + tang * 10f, 3.4f, new Color(1f, 0.95f, 0.66f));
                         break;
                     }
                 case ProjectileKind.DragonFire:
