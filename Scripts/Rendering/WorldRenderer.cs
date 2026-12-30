@@ -4023,6 +4023,8 @@ namespace ForsakenLords.Rendering
                     ci.DrawLine(CursorWorldPos + new Vector2(d, 0), CursorWorldPos + new Vector2(0, d), ptCol, 2.6f);
                     ci.DrawLine(CursorWorldPos + new Vector2(0, d), CursorWorldPos + new Vector2(-d, 0), ptCol, 2.6f);
                     ci.DrawLine(CursorWorldPos + new Vector2(-d, 0), CursorWorldPos + new Vector2(0, -d), ptCol, 2.6f);
+                    Vector2 patrolCoreDot = CursorWorldPos;
+                    ci.DrawCircle(patrolCoreDot, 3.8f, new Color(0.84f, 0.98f, 1f, 0.95f));
                     DrawReticlePill(CursorWorldPos + new Vector2(-24f, -d - 10f), "PATROL", ptCol);
                 }
                 else if (curKind == PendingOrderCursorKind.Bombard)
@@ -4031,6 +4033,11 @@ namespace ForsakenLords.Rendering
                     ci.DrawCircle(CursorWorldPos, 68f, new Color(bmCol.R, bmCol.G, bmCol.B, 0.14f));
                     ci.DrawArc(CursorWorldPos, 68f * (0.96f + 0.04f * p), 0, Mathf.Tau, 36, bmCol, 2.6f);
                     ci.DrawArc(CursorWorldPos, 14f * p, 0, Mathf.Tau, 20, new Color(1f, 0.88f, 0.36f, 0.90f), 2.2f);
+                    float bombardTick = 68f * (0.96f + 0.04f * p);
+                    ci.DrawLine(CursorWorldPos + new Vector2(0, -bombardTick - 10f), CursorWorldPos + new Vector2(0, -bombardTick + 8f), bmCol, 2.6f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(0, bombardTick - 8f), CursorWorldPos + new Vector2(0, bombardTick + 10f), bmCol, 2.6f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(-bombardTick - 10f, 0), CursorWorldPos + new Vector2(-bombardTick + 8f, 0), bmCol, 2.6f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(bombardTick - 8f, 0), CursorWorldPos + new Vector2(bombardTick + 10f, 0), bmCol, 2.6f);
                     DrawReticlePill(CursorWorldPos + new Vector2(-30f, -74f), "BOMBARD", bmCol);
                 }
                 else
@@ -4038,6 +4045,13 @@ namespace ForsakenLords.Rendering
                     ci.DrawArc(CursorWorldPos, 22f * p, 0, Mathf.Tau, 28, new Color(0.28f, 0.96f, 0.78f, 0.90f), 2.6f);
                     ci.DrawArc(CursorWorldPos, 10f, 0, Mathf.Tau, 20, new Color(1f, 0.92f, 0.42f, 0.85f), 2.0f);
                     ci.DrawCircle(CursorWorldPos, 4f, new Color(0.62f, 1f, 0.90f));
+                    float moveCursorTick = 22f * p;
+                    Color mvTickCol = new(0.34f, 0.98f, 0.82f, 0.94f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(0, -moveCursorTick - 5f), CursorWorldPos + new Vector2(0, -moveCursorTick + 4f), mvTickCol, 2.0f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(0, moveCursorTick - 4f), CursorWorldPos + new Vector2(0, moveCursorTick + 5f), mvTickCol, 2.0f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(-moveCursorTick - 5f, 0), CursorWorldPos + new Vector2(-moveCursorTick + 4f, 0), mvTickCol, 2.0f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(moveCursorTick - 4f, 0), CursorWorldPos + new Vector2(moveCursorTick + 5f, 0), mvTickCol, 2.0f);
+                    DrawReticlePill(CursorWorldPos + new Vector2(-20f, -28f), "MOVE", mvTickCol);
                 }
             }
 

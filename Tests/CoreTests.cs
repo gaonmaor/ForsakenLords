@@ -627,6 +627,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-124: Minimap 3-way Ally/Rogue diplomacy & Ward Pylons + vector veterancy pips + Mutalisk north-flight (33rd AAA sprite!)", TestV183Wave124MinimapDiplomacyPylonsAndVetPips);
             Run("v1.83.0 Wave-125: Minimap dark-rimmed gold Hero crest & pulsing Objective-Boss beacon", TestV183Wave125MinimapHeroAndBossCrests);
             Run("v1.83.0 Wave-126: Over-sprite RESCUE/VIP/TARGET objective pills & Mutalisk north Bio-Glaive attack (34th AAA sprite!)", TestV183Wave126CampaignObjectiveUnitPills);
+            Run("v1.83.0 Wave-127 (600th Test!): Tactical cursor reticle polish & Mutalisk north wingbeat downstroke (35th AAA sprite!)", TestV183Wave127TacticalCursorsAndMutaliskDownBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16309,8 +16310,7 @@ namespace ForsakenLords.Tests
             string[] banned =
             {
                 "UnitNeutralVoidStalkerAttackBack",
-                "UnitGryphonFlyDownBack",
-                "UnitXenoMutaliskDownBack"
+                "UnitGryphonFlyDownBack"
             };
             for (int i = 0; i < banned.Length; i++)
             {
@@ -16906,6 +16906,21 @@ namespace ForsakenLords.Tests
                 "unit_xeno_mutalisk_attack_back.png must exist.");
             Assert(sv.Contains("(facingNorth && UnitXenoMutaliskAttackBack != null)", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoMutaliskAttackBack for Mutalisk north Bio-Glaive attacks.");
+        }
+
+        private static void TestV183Wave127TacticalCursorsAndMutaliskDownBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(wr.Contains("float bombardTick =", StringComparison.Ordinal)
+                && wr.Contains("float moveCursorTick =", StringComparison.Ordinal)
+                && wr.Contains("patrolCoreDot", StringComparison.Ordinal),
+                "WorldRenderer must render polished PATROL, BOMBARD, and MOVE tactical cursor reticles.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_mutalisk_down_back.png")),
+                "unit_xeno_mutalisk_down_back.png must exist.");
+            Assert(sv.Contains("UnitXenoMutaliskDownBack ?? UnitXenoMutaliskBack ?? UnitXenoMutalisk", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoMutaliskDownBack for Mutalisk 2-frame north wingbeat.");
         }
     }
 }
