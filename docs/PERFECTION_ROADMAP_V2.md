@@ -314,3 +314,50 @@
   - **Windows Win64** (`dist/ForsakenLords_v1.82.0_Win64.zip`, `117.66 MiB`): build `#2973979`
   - **Android ARM64** (`dist/ForsakenLords_v1.82.0.apk`, `113.69 MiB`): build `#2973981`
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.82.0_Web_HTML5.zip`, `135.15 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2973985`
+
+### Wave-124 (**33rd AAA Sprite!**) — Minimap 3-Way Diplomacy & Pylons, Vector Veterancy Pips & Mutalisk North-Flight (`494d0b9` ✅)
+- [x] Fixed 3-way `Ally`/`Rogue` diplomacy colors + Ally shared vision + pulsing Ward Pylon beacons (`pylonMmPos`) on `MinimapControl` (`RtsHud.cs`), and upgraded ASCII `*` veterancy stars to faceted golden vector gemstone pips (`vetRankPip`) in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified, magenta-keyed, despilled (`MAG_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_xeno_mutalisk_back.png`** (`SpriteVault.cs`); `CoreTests 597/597`, live Judge v6 **`100/100 S-Tier`** (`116.3 FPS`, `STDERR_BYTES=0`).
+
+### Wave-125 — Minimap Hero Crest & Objective-Boss Beacons (`00f8578` ✅)
+- [x] Added dark-rimmed radiant gold Hero crest diamonds (`heroMmCrest`) & pulsing Objective-Boss alert rings (`bossObjMmPos`) in `MinimapControl._Draw()` (`RtsHud.cs`); `CoreTests 598/598`, live Judge v6 **`100/100 S-Tier`** (`113.2 FPS`, `STDERR_BYTES=0`).
+
+### Wave-126 (**34th AAA Sprite!**) — Over-Sprite Campaign Objective Pills & Mutalisk North Bio-Glaive Attack (`97c4019` ✅)
+- [x] Moved `RESCUE`, `VIP`, and `TARGET` campaign unit tags to high-contrast over-sprite pills (`campaignObjPill`) + bobbing downward chevrons (`objChevTip`) in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified (pixel-exact bbox pair with `unit_xeno_mutalisk_back.png`), magenta-keyed, despilled (`MAG_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_xeno_mutalisk_attack_back.png`** (`SpriteVault.cs`); `CoreTests 599/599`, live Judge v6 **`100/100 S-Tier`** (`114 FPS`, `STDERR_BYTES=0`).
+
+### Wave-127 (**600th CoreTest Milestone & 35th AAA Sprite!**) — Tactical Cursors & Mutalisk North Wingbeat Downstroke (`fe414cb` ✅)
+- [x] Polished `PATROL` (`patrolCoreDot`), `BOMBARD` (`bombardTick`), and `MOVE` (`moveCursorTick` + `MOVE` pill) tactical cursor reticles in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified (completing the 3-pose Mutalisk north-flight trio!), magenta-keyed, despilled (`MAG_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_xeno_mutalisk_down_back.png`** (`SpriteVault.cs`); `CoreTests 600/600`, live Judge v6 **`100/100 S-Tier`** (`115.6 FPS`, `STDERR_BYTES=0`).
+
+### Wave-128 (**36th AAA Sprite!**) — Animated Marching Order Paths & Skyclaw Griffin North Wingbeat Downstroke (`f728144` ✅)
+- [x] Animated marching `Move` (`moveFlowPhase`, `orderFlowChev`), `Attack-Move` (`atkFlowPhase`, `atkFlowChev`), and `Patrol` (`patrolFlowPt`) order paths in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified (2-frame north wingbeat pair with `unit_griffin_back.png`), green-keyed & cyan-safe despilled (`GREEN_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_griffin_fly_down_back.png`** (`SpriteVault.cs`); `CoreTests 601/601`, live Judge v6 **`98/100 S-Tier`** (`114.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-129 — Animated Shift-Queued Waypoint Paths & Dojo Evolution Path (`f827070` ✅)
+- [x] Animated Shift-queued waypoint dashes (`wpFlowPhase`), replaced dots with dark-backed faceted diamond nodes (`wpNodePos`) + numbered `1`–`9` pills when selected, and animated the golden Dojo evolution path (`dojoFlowPhase`) in `WorldRenderer.cs`; `CoreTests 602/602`, live Judge v6 **`100/100 S-Tier`** (`114.3 FPS`, `STDERR_BYTES=0`).
+
+### Wave-130 — Tactical Zone Compass, Animated Rally Preview & Map Editor Stamps (`4638d1f` ✅)
+- [x] Added 4 cardinal inward zone compass ticks (`zoneCompassTick`) + diamond core, animated rally preview dashes/chevron/flag (`rallyPreviewFlow`, `rallyFinialTip`) + always-on pill, and diamond+bracket Map Editor objective stamps (`customObjDiamond`) in `WorldRenderer.cs`; `CoreTests 603/603`, live Judge v6 **`100/100 S-Tier`** (`114.1 FPS`, `STDERR_BYTES=0`).
+
+### Wave-131 (**37th AAA Sprite!**) — Company Zone Clarity, Minimap Corners & Bone Colossus North-Walk (`05d888a` ✅)
+- [x] Upgraded `DrawSquadZones` (`squadCompassTick`, `squadZoneAnchor` + order badge, animated `squadTetherFlow` + chevron) in `WorldRenderer.cs` and `MinimapControl` (`sideQuestMmDiamond`, dark-bordered `camRectCorner` L-ticks) in `RtsHud.cs`.
+- [x] Regenerated, visually verified, magenta-keyed, despilled (`MAG_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_neutral_bone_colossus_back.png`** (`SpriteVault.cs`); removed `"UnitNeutralBoneColossusBack"` from `TestV179Wave94` banned list; `CoreTests 604/604`, live Judge v6 **`100/100 S-Tier`** (`115.2 FPS`, `STDERR_BYTES=0`).
+
+### Wave-132 — Volumetric Watchtower Searchlights, Raid-Boss Pips & Aura Pill (`c56cbb5` ✅)
+- [x] Replaced flat dusk/night Watchtower light bar with tapered volumetric cones + ground pool (`towerBeamTip`), added 4 orbiting royal-violet Raid-Boss diamond pips (`bossRingPip`), and added rotation (`auraRot`) + dark-backed `AURA +DMG/+ARM` pill (`auraLabelPos`) in `WorldRenderer.cs`; `CoreTests 605/605`, live Judge v6 **`100/100 S-Tier`** (`114.2 FPS`, `STDERR_BYTES=0`).
+
+### Wave-133 (**38th AAA Sprite!**) — Unified World POI Label Pills & Forest Golem North Ground-Slam (`d927a55` ✅)
+- [x] Added reusable zero-GC `DrawWorldLabelPill` helper and upgraded all 9 floating world POI labels (`RELIC`/`SEALED`, `* BONUS`, `TARGET`, `RELAY`, `FOUNTAIN • HEAL`, `FURY • +DMG`, `MERCHANT • SHOP`) in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified (seamless boulder/moss/root/amber-rune slam keyframe pair with `unit_neutral_forest_golem_back.png`), magenta-keyed, despilled (`MAG_FRINGE_PX_AFTER=0`), Godot-imported, and wired **`unit_neutral_forest_golem_attack_back.png`** (`SpriteVault.cs`); removed `"UnitNeutralForestGolemAttackBack"` from `TestV179Wave94` banned list; `CoreTests 606/606`, live Judge v6 **`100/100 S-Tier`** (`113.4 FPS`, `STDERR_BYTES=0`).
+
+### Wave-134 — Faceted Train-Queue Gems, Progress Pill Shine & Rotating RNG Pill (`8a2f4e3` ✅)
+- [x] Upgraded production queue circles to dark-backed faceted diamond pips (`trainQueuePip`), added 1.6px top specular highlight (`pillFillGlow`) to `DrawHouseProgressPill`, and rotated dashed attack-range rings (`rngRot`) with `DrawWorldLabelPill` `RNG` badges in `WorldRenderer.cs`; `CoreTests 607/607`, live Judge v6 **`100/100 S-Tier`** (`112.9 FPS`, `STDERR_BYTES=0`).
+
+### `v1.83.0` LIVE Release — Batched Waves 124–134 (✅)
+- [x] Bumped version `1.82.0` -> `1.83.0` (`version/code=1830`) across all 6 version files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`607/607 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`, `Tutorial 5/5`, `Survival W7 5800`, `Skirmish C=True X=True`)**, live windowed `Godot Judge v6` **`100/100 S-Tier`** (`Avg 8.78 ms / 113.9 FPS`, `P95 14.4 ms`, `P99 22.4 ms`, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.83.0_Win64.zip`, `117.64 MiB`): build `#2975311`
+  - **Android ARM64** (`dist/ForsakenLords_v1.83.0.apk`, `113.67 MiB`): build `#2975312`
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.83.0_Web_HTML5.zip`, `135.14 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2975315`
