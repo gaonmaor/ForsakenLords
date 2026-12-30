@@ -647,6 +647,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-144: Warcraft-2 multi-frame walk sprite-sheet engine, zero-bleed UV rect & leg scissor fallback", TestV184Wave144WalkSpriteSheetEngine);
             Run("v1.84.0 Wave-145: Walk-sheet contact-frame dust sync, cavalry guard, shadow breathing & Judge telemetry", TestV184Wave145WalkSyncShadowAndTelemetry);
             Run("v1.84.0 Wave-146: Articulated 2-bone walk baker & 6 core 4x2 walk sheets (Peasant/Carry/Archer/Warlord/Scytheling)", TestV184Wave146ArticulatedWalkSheets);
+            Run("v1.84.0 Wave-147: Complete 15 Iron Crown infantry/caster/officer/hero 4x2 walk sheets (22/39 total!)", TestV184Wave147IronCrownWalkSheets);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17226,6 +17227,42 @@ namespace ForsakenLords.Tests
                 "walk_archer.png",
                 "walk_hero_warlord.png",
                 "walk_xeno_scytheling.png"
+            };
+            foreach (string name in sheets)
+            {
+                string path = System.IO.Path.Combine(root, "Assets", "Sprites", "sheets", name);
+                Assert(System.IO.File.Exists(path), $"Walk sprite sheet {name} must exist.");
+                byte[] hdr = new byte[24];
+                using var fs = System.IO.File.OpenRead(path);
+                int read = fs.Read(hdr, 0, hdr.Length);
+                Assert(read == 24 && hdr[0] == 137 && hdr[1] == 80 && hdr[2] == 78 && hdr[3] == 71,
+                    $"{name} must be a valid PNG file.");
+                int w = (hdr[16] << 24) | (hdr[17] << 16) | (hdr[18] << 8) | hdr[19];
+                int h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
+                Assert(w == 1024 && h == 512, $"{name} must be 1024x512 (4x2), got {w}x{h}.");
+            }
+        }
+
+        private static void TestV184Wave147IronCrownWalkSheets()
+        {
+            string root = FindRepoRoot()!;
+            string[] sheets =
+            {
+                "walk_acolyte.png",
+                "walk_warden.png",
+                "walk_templar.png",
+                "walk_spellbow.png",
+                "walk_champion.png",
+                "walk_ironbreaker.png",
+                "walk_arbalest.png",
+                "walk_pyromancer.png",
+                "walk_royal_guard.png",
+                "walk_sapper.png",
+                "walk_lieutenant.png",
+                "walk_commander.png",
+                "walk_hero_shadowstalker.png",
+                "walk_hero_archmage.png",
+                "walk_hero_dreadlord.png"
             };
             foreach (string name in sheets)
             {

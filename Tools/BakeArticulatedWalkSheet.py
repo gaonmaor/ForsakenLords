@@ -410,13 +410,16 @@ def main() -> None:
     ap.add_argument("--front-excl-right", type=int, default=9999)
     ap.add_argument("--back-excl-left", type=int, default=-1)
     ap.add_argument("--back-excl-right", type=int, default=9999)
+    ap.add_argument("--no-strip-white", action="store_true")
     args = ap.parse_args()
 
     fh = args.front_hip_frac if args.front_hip_frac > 0 else args.hip_frac
     bh = args.back_hip_frac if args.back_hip_frac > 0 else args.hip_frac
     front_cells = bake_row(Path(args.front), fh, args.stride_deg, args.lift_px, args.leg_halfw, args.front_mode, False,
+                           strip_white=not args.no_strip_white,
                            override_feet=parse_pair(args.front_feet), exclude_left_x=args.front_excl_left, exclude_right_x=args.front_excl_right)
     back_cells = bake_row(Path(args.back), bh, args.stride_deg, args.lift_px, args.leg_halfw, args.back_mode, True,
+                          strip_white=not args.no_strip_white,
                           override_feet=parse_pair(args.back_feet), exclude_left_x=args.back_excl_left, exclude_right_x=args.back_excl_right)
 
     sheet = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
