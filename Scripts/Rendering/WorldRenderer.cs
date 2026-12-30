@@ -6495,6 +6495,14 @@ namespace ForsakenLords.Rendering
                     VisualCraft.DrawSoftGlow(ci, bc, wRad * 1.18f, new Color(0.42f, 0.74f, 1.0f, 0.18f + wp * 0.12f));
                     ci.DrawArc(bc, wRad, 0, Mathf.Tau, 40, new Color(0.54f, 0.86f, 1.0f, 0.62f + wp * 0.30f), 3.0f);
                     ci.DrawArc(bc, wRad * 0.88f, 0, Mathf.Tau, 32, new Color(0.76f, 0.94f, 1.0f, 0.30f + wp * 0.20f), 1.6f);
+                    for (int ri = 0; ri < 6; ri++)
+                    {
+                        float rAng = _animTime * 0.55f + ri * (MathF.Tau / 6f) + b.Id * 0.3f;
+                        Vector2 wardRunePt = bc + new Vector2(MathF.Cos(rAng) * wRad, MathF.Sin(rAng) * wRad);
+                        DrawQuad(ci, wardRunePt + new Vector2(0, -4.5f), wardRunePt + new Vector2(3.5f, 0),
+                            wardRunePt + new Vector2(0, 4.5f), wardRunePt + new Vector2(-3.5f, 0),
+                            new Color(0.76f, 0.96f, 1.0f, 0.78f + wp * 0.20f));
+                    }
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, new Vector2(b.Center.X - 28f, rect.Position.Y - 12f), "WARDED", HorizontalAlignment.Left, -1, 11, new Color(0.72f, 0.94f, 1.0f, 0.98f));
                 }
@@ -6504,6 +6512,15 @@ namespace ForsakenLords.Rendering
                     Vector2 pc = new(b.Center.X, b.Center.Y);
                     VisualCraft.DrawSoftGlow(ci, pc, rect.Size.X * 0.72f, new Color(1.0f, 0.82f, 0.24f, 0.22f + pp * 0.14f));
                     ci.DrawArc(pc, rect.Size.X * 0.60f + pp * 4f, 0, Mathf.Tau, 28, new Color(1.0f, 0.86f, 0.28f, 0.72f + pp * 0.24f), 2.6f);
+                    Vector2 pylonSpireTop = pc + new Vector2(0, -64f - pp * 12f);
+                    ci.DrawLine(pc + new Vector2(0, -14f), pylonSpireTop, new Color(1.0f, 0.86f, 0.32f, 0.22f + pp * 0.14f), 9.0f);
+                    ci.DrawLine(pc + new Vector2(0, -14f), pylonSpireTop, new Color(0.84f, 0.98f, 1.0f, 0.58f + pp * 0.22f), 2.4f);
+                    for (int ps = 0; ps < 2; ps++)
+                    {
+                        float pst = (_animTime * 0.72f + ps * 0.5f + b.Id * 0.19f) % 1.0f;
+                        Vector2 psp = pc + new Vector2(MathF.Sin(_animTime * 3.1f + ps * 3.14f + b.Id) * 9f, -12f - pst * 56f);
+                        ci.DrawCircle(psp, 2.3f * (1f - pst * 0.35f), new Color(1.0f, 0.94f, 0.54f, MathF.Sin(pst * MathF.PI) * 0.86f));
+                    }
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, new Vector2(b.Center.X - 22f, rect.Position.Y - 12f), "PYLON", HorizontalAlignment.Left, -1, 11, new Color(1.0f, 0.92f, 0.44f, 0.98f));
                 }
