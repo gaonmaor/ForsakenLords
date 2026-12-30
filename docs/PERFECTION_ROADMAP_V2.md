@@ -192,7 +192,15 @@
 - [x] Regenerated, visually verified (10/10 exact winged-helmet lion-pauldron ivory/blue/gold paladin swinging golden holy warhammer), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired & Godot-imported `unit_templar_attack_back.png` — completing the **4-pose Dawnblade Templar suite** (**21/25** priority poses complete!).
 - [x] CoreTests Wave-101 (`574/574`) + live windowed Judge v6 `100/100 S-Tier` (`115 FPS`, `STDERR_BYTES=0`).
 
-### Wave-102 — Wind-Coupled Rally Pennant VFX & Dawnstrider North Warhammer Attack (✅)
+### Wave-102 — Wind-Coupled Rally Pennant VFX & Dawnstrider North Warhammer Attack (`51cdf99` ✅)
 - [x] Upgraded the rally flag in `WorldRenderer.cs` (`if (followU == null)`) into a zero-alloc wind-coupled 2-segment fluttering banner with lagging tail wave, gold spearhead finial, shaded trailing panel, gold top-edge hem & subtle ground glow/shadow.
 - [x] Regenerated, visually verified (10/10 exact white armored warhorse, royal-blue gold-filigree barding/cape, spiked golden sun-halo greathelm, and rune-carved golden holy warhammer with radiant amber arc), magenta-keyed (`--bg magenta`), warm-gold-arc despilled (`magenta_dom_px=0`), re-wired in both Hero and Unit `SpriteVault.cs` switches & Godot-imported `unit_dawnstrider_attack_back.png` (**22/25** priority poses complete!).
 - [x] Updated `TestV178Wave87CompleteZeroMorphGuarantee` (all 3 Wave-87 files exist & wired) + added `TestV180Wave102RallyPennantAndDawnstriderAttackBack` (`CoreTests 575/575`) + live windowed Judge v6 `100/100 S-Tier` (`115.6 FPS`, `STDERR_BYTES=0`).
+
+### `v1.80.0` LIVE Release — Batched Waves 96–102 (✅)
+- [x] Bumped version `1.79.0` -> `1.80.0` (`version/code=1800`) across all 6 version files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`575/575 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`, `Tutorial 5/5`, `Survival W7 5800`, `Skirmish C=True X=True`)**, live windowed `Godot Judge v6` **`100/100 S-Tier`** (`Avg 8.58 ms / 116.6 FPS`, `P95 12.46 ms`, `P99 21.85 ms`, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.80.0_Win64.zip`, `117.75 MiB`): build `#2969872`
+  - **Android ARM64** (`dist/ForsakenLords_v1.80.0.apk`, `113.78 MiB`): build `#2969877`
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.80.0_Web_HTML5.zip`, `135.23 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2969884`
