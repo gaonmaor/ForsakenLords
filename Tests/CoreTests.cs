@@ -710,6 +710,7 @@ namespace ForsakenLords.Tests
             Run("v1.91.0 Mega-Wave 207 (680th CoreTest!): Xeno chitin control-group pins, Alt hotkey tooltips, Apex Hive, clean Xeno ShortNames, shield ward brackets & 487-clip Judge sync", TestV191MegaWave207XenoPinsShieldBracketsShortNamesAndShortcuts);
             Run("v1.91.0 Mega-Wave 208: Bioluminescent Xeno idle pulse, cohesive Xeno chitin Quick/CMD tiles, Hero level-up sky beam, tower upgrade motes & numeric Shield hover pill", TestV191MegaWave208XenoIdlePulseChitinTilesShieldHoverAndLevelBeam);
             Run("v1.91.0 Mega-Wave 209: Clean steel system modal buttons, stat-rich Hero Talent tiles, exact Shrine of Fury Codex copy & tower upgrade completion burst", TestV191MegaWave209SystemModalButtonsHeroTalentsShrineCopyAndTowerBurst);
+            Run("v1.91.0 Mega-Wave 210 (210th Wave!): Unambiguous train role tags, deduped Company subtitle, crisp Hero CD labels, trailing alerts, weathered stone causeways & clean world pills", TestV191MegaWave210TrainTagsHeroCdAlertsAndStoneCauseway);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10728,10 +10729,10 @@ namespace ForsakenLords.Tests
             Assert(main.Contains("bool xenoMusic = _world != null && _world.GetFaction(_localFaction).Race == RaceId.XenoHive;"),
                 "Main.cs must drive xenoMusic strictly from local player race, not enemy race.");
             Assert(hud.Contains("myEndRace == RaceId.XenoHive ? \"hivemind_victory\" : \"lore_victory_chronicler\"")
-                && hud.Contains("AlertCategory.Keep => (xenoAlert ? \"!HIVE\" : \"!KEEP\"")
+                && hud.Contains("AlertCategory.Keep => (xenoAlert ? \"HIVE!\" : \"KEEP!\"")
                 && hud.Contains("_compactIdleBtnIcon")
                 && hud.Contains("GameCatalog.GetHeroSkillShortLabel(h.HeroLineage)"),
-                "RtsHud must fix Xeno End Modal chronicler/Overhive text, !HIVE alerts, phone Drone icon & in-place Hero Strip short labels.");
+                "RtsHud must fix Xeno End Modal chronicler/Overhive text, HIVE!/KEEP! alerts, phone Drone icon & in-place Hero Strip short labels.");
         }
 
         private static void TestV162Wave29BInputRadialMultiWorkerAndBuildRatio()
@@ -18486,6 +18487,33 @@ namespace ForsakenLords.Tests
                 "RtsHud must keep neutral steel system modal buttons, show stat-rich Hero Talent tiles, and state exact Shrine of Fury numbers.");
             Assert(wr.Contains("prevB.SeenTowerMode == TowerUpgradeMode.None && bSeenTowerMode != TowerUpgradeMode.None", StringComparison.Ordinal),
                 "WorldRenderer must trigger an elemental burst when a tower upgrade/mutation finishes.");
+        }
+
+        private static void TestV191MegaWave210TrainTagsHeroCdAlertsAndStoneCauseway()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("UnitType.Acolyte => \"SUP\"", StringComparison.Ordinal)
+                && hud.Contains("UnitType.Warden => \"M+R\"", StringComparison.Ordinal)
+                && hud.Contains("UnitType.Templar => \"M+A\"", StringComparison.Ordinal)
+                && hud.Contains("UnitType.Spellbow => \"R+A\"", StringComparison.Ordinal)
+                && hud.Contains("private static string FormatTrainBtnLabel(string baseTag, int aliveCnt)", StringComparison.Ordinal)
+                && hud.Contains("sqEffSub.Value != lt.Type", StringComparison.Ordinal)
+                && hud.Contains("private static string FormatHeroCooldownLabel(string compact, int sec)", StringComparison.Ordinal)
+                && hud.Contains("\"HIVE!\" : \"KEEP!\"", StringComparison.Ordinal)
+                && hud.Contains("\"BROOD!\" : \"ARMY!\"", StringComparison.Ordinal)
+                && !hud.Contains("\"!KEEP\"", StringComparison.Ordinal)
+                && !hud.Contains("\"!ARMY\"", StringComparison.Ordinal),
+                "RtsHud must show unambiguous SUP/M+R/M+A/R+A tags, strip role tag on live counts, deduplicate Company subtitle, format full Hero cooldown labels, and use trailing ! alert tags.");
+
+            Assert(wr.Contains("new(0.38f, 0.37f, 0.34f)", StringComparison.Ordinal)
+                && wr.Contains("string critLbl = b.Spec.IsOrganic ? \"HIVE CRITICAL\" : \"KEEP CRITICAL\";", StringComparison.Ordinal)
+                && wr.Contains("string txt = \"Zzz\";", StringComparison.Ordinal)
+                && !wr.Contains("\"! Zzz\"", StringComparison.Ordinal)
+                && !wr.Contains("\"! KEEP CRITICAL\"", StringComparison.Ordinal),
+                "WorldRenderer must use weathered ashlar stone causeways and clean HIVE/KEEP CRITICAL and Zzz world pills.");
         }
     }
 }

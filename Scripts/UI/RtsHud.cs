@@ -6140,19 +6140,19 @@ namespace ForsakenLords.UI
                 bool xenoAlert = p.Race == RaceId.XenoHive;
                 var (tag, tip, col) = alertCat switch
                 {
-                    AlertCategory.Keep => (xenoAlert ? "!HIVE" : "!KEEP", xenoAlert ? "Jump to Overhive under siege" : "Jump to Keep under siege", _colorblindMode ? new Color(1f, 0.62f, 0.10f) : new Color(1f, 0.20f, 0.22f)),
-                    AlertCategory.Workers => (xenoAlert ? "!DRN" : "!WRK", xenoAlert ? "Jump to Drones under attack" : "Jump to Peasants under attack", new Color(1f, 0.78f, 0.20f)),
-                    AlertCategory.Hero => ("!HERO", "Jump to wounded Hero in danger", new Color(1f, 0.44f, 0.90f)),
-                    AlertCategory.Expansion => (xenoAlert ? "!OUTP" : "!OUTP", xenoAlert ? "Jump to Hive Outpost under assault" : "Jump to Outpost under assault", new Color(1f, 0.54f, 0.18f)),
-                    AlertCategory.Army => (xenoAlert ? "!BROOD" : "!ARMY", xenoAlert ? "Jump to engaged Brood" : "Jump to engaged Army", new Color(1f, 0.48f, 0.42f)),
-                    _ => (xenoAlert ? "!NEST" : "!BASE", xenoAlert ? "Jump to Hive Nest under attack" : "Jump to Settlement under attack", _colorblindMode ? new Color(1f, 0.68f, 0.16f) : new Color(0.98f, 0.36f, 0.34f))
+                    AlertCategory.Keep => (xenoAlert ? "HIVE!" : "KEEP!", xenoAlert ? "Jump to Overhive under siege" : "Jump to Keep under siege", _colorblindMode ? new Color(1f, 0.62f, 0.10f) : new Color(1f, 0.20f, 0.22f)),
+                    AlertCategory.Workers => (xenoAlert ? "DRN!" : "WRK!", xenoAlert ? "Jump to Drones under attack" : "Jump to Peasants under attack", new Color(1f, 0.78f, 0.20f)),
+                    AlertCategory.Hero => ("HERO!", "Jump to wounded Hero in danger", new Color(1f, 0.44f, 0.90f)),
+                    AlertCategory.Expansion => ("OUTP!", xenoAlert ? "Jump to Hive Outpost under assault" : "Jump to Outpost under assault", new Color(1f, 0.54f, 0.18f)),
+                    AlertCategory.Army => (xenoAlert ? "BROOD!" : "ARMY!", xenoAlert ? "Jump to engaged Brood" : "Jump to engaged Army", new Color(1f, 0.48f, 0.42f)),
+                    _ => (xenoAlert ? "NEST!" : "BASE!", xenoAlert ? "Jump to Hive Nest under attack" : "Jump to Settlement under attack", _colorblindMode ? new Color(1f, 0.68f, 0.16f) : new Color(0.98f, 0.36f, 0.34f))
                 };
                 _alertBtn.Text = tag;
                 _alertBtn.TooltipText = tip;
                 _alertBaseCol = col;
                 _alertIsCritical = alertCat is AlertCategory.Keep or AlertCategory.Hero;
                 _alertBtn.Modulate = col;
-                _alertBtn.CustomMinimumSize = new Vector2(46, 44);
+                _alertBtn.CustomMinimumSize = new Vector2(52, 44);
             }
             _zonesBtn.Text = showZones ? "ZONE" : "ZONE ×";
 
@@ -6275,14 +6275,12 @@ namespace ForsakenLords.UI
                     if (tb.TitleLabel != null && !string.IsNullOrEmpty(tb.BaseTag))
                     {
                         int aliveCnt = _world.CountAliveUnitsOfType(LocalFaction, tb.UnitType);
-                        string cBadge = aliveCnt > 0 ? $" ×{aliveCnt}" : "";
-                        tb.TitleLabel.Text = tb.BaseTag.Replace("{C}", cBadge);
+                        tb.TitleLabel.Text = FormatTrainBtnLabel(tb.BaseTag, aliveCnt);
                     }
                     else if (!string.IsNullOrEmpty(tb.BaseTag))
                     {
                         int aliveCnt = _world.CountAliveUnitsOfType(LocalFaction, tb.UnitType);
-                        string cBadge = aliveCnt > 0 ? $" ×{aliveCnt}" : "";
-                        tb.Button.Text = tb.BaseTag.Replace("{C}", cBadge);
+                        tb.Button.Text = FormatTrainBtnLabel(tb.BaseTag, aliveCnt);
                     }
                     if (tb.TimberLabel != null)
                         tb.TimberLabel.AddThemeColorOverride("font_color", p.Timber >= spec.TrainCostTimber ? new Color(0.84f, 0.96f, 0.72f) : new Color(1f, 0.42f, 0.36f));
@@ -6676,8 +6674,8 @@ namespace ForsakenLords.UI
                         {
                             rf.LastSkillSec = skSec;
                             string skCompact = GameCatalog.GetHeroSkillShortLabel(h.HeroLineage);
-                            string skShort = skCompact.Length > 3 ? skCompact.Substring(0, 3) : skCompact;
-                            rf.SkillBtn.Text = skReady ? skCompact : $"{skShort} {skSec}s";
+                            rf.SkillBtn.Text = skReady ? skCompact : FormatHeroCooldownLabel(skCompact, skSec);
+                            rf.SkillBtn.AddThemeFontSizeOverride("font_size", skReady ? 12 : 11);
                         }
                         rf.SkillBar.Visible = !skReady;
                         if (!skReady) rf.SkillBar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f);
@@ -6690,8 +6688,8 @@ namespace ForsakenLords.UI
                         {
                             rf.LastUltSec = uSec;
                             string uCompact = GameCatalog.GetHeroUltShortLabel(h.HeroLineage);
-                            string uShort = uCompact.Length > 3 ? uCompact.Substring(0, 3) : uCompact;
-                            rf.UltBtn.Text = uReady ? uCompact : $"{uShort} {uSec}s";
+                            rf.UltBtn.Text = uReady ? uCompact : FormatHeroCooldownLabel(uCompact, uSec);
+                            rf.UltBtn.AddThemeFontSizeOverride("font_size", uReady ? 12 : 11);
                         }
                         rf.UltBar.Visible = !uReady;
                         if (!uReady) rf.UltBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / GameCatalog.GetHeroUltBaseCooldown(h.HeroLineage), 0.06f, 0.96f);
@@ -6933,10 +6931,10 @@ namespace ForsakenLords.UI
                     bool skReady = h.HeroSkillCooldown <= 0.05f;
                     string skName = GameCatalog.GetHeroSkillName(h.HeroLineage);
                     string skCompact = GameCatalog.GetHeroSkillShortLabel(h.HeroLineage);
-                    string skShort = skCompact.Length > 3 ? skCompact.Substring(0, 3) : skCompact;
-                    var skBtn = MakeButton(skReady ? skCompact : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
-                        skReady ? (isXenoHero ? new Color(0.26f, 0.68f, 0.34f) : new Color(0.28f, 0.56f, 0.84f)) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
-                    skBtn.CustomMinimumSize = new Vector2(74, 44);
+                    int skSecInit = skReady ? 0 : (int)MathF.Ceiling(h.HeroSkillCooldown);
+                    var skBtn = MakeButton(skReady ? skCompact : FormatHeroCooldownLabel(skCompact, skSecInit),
+                        skReady ? (isXenoHero ? new Color(0.26f, 0.68f, 0.34f) : new Color(0.28f, 0.56f, 0.84f)) : new Color(0.32f, 0.34f, 0.42f), 44, skReady ? 12 : 11);
+                    skBtn.CustomMinimumSize = new Vector2(82, 44);
                     skBtn.TooltipText = $"{skName} [Q] — {GameCatalog.GetUnitMagicSummary(h)}";
                     var bar = new ColorRect { Visible = !skReady, Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                     bar.AnchorLeft = 0; bar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f); bar.AnchorTop = 1; bar.AnchorBottom = 1;
@@ -6953,10 +6951,10 @@ namespace ForsakenLords.UI
                         bool uReady = h.HeroUltCooldown <= 0.05f;
                         string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
                         string uCompact = GameCatalog.GetHeroUltShortLabel(h.HeroLineage);
-                        string uShort = uCompact.Length > 3 ? uCompact.Substring(0, 3) : uCompact;
-                        uBtn = MakeButton(uReady ? uCompact : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
-                            uReady ? (isXenoHero ? new Color(0.64f, 0.24f, 0.84f) : new Color(0.84f, 0.52f, 0.16f)) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
-                        uBtn.CustomMinimumSize = new Vector2(78, 44);
+                        int uSecInit = uReady ? 0 : (int)MathF.Ceiling(h.HeroUltCooldown);
+                        uBtn = MakeButton(uReady ? uCompact : FormatHeroCooldownLabel(uCompact, uSecInit),
+                            uReady ? (isXenoHero ? new Color(0.64f, 0.24f, 0.84f) : new Color(0.84f, 0.52f, 0.16f)) : new Color(0.32f, 0.34f, 0.42f), 44, uReady ? 12 : 11);
+                        uBtn.CustomMinimumSize = new Vector2(86, 44);
                         uBtn.TooltipText = $"{uName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(h)}";
                         uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                         uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / GameCatalog.GetHeroUltBaseCooldown(h.HeroLineage), 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
@@ -7508,7 +7506,7 @@ namespace ForsakenLords.UI
                     string coTag = FormatCompanyNumberTag(sq.Id);
                     _contextTitle.Text = (lt?.IsCommander == true ? "CMDR " : "") + $"{coTag}{sq.Name.ToUpperInvariant()}";
                     string leadLabel = lt != null ? $"{lt.DisplayName} ({lt.Spec.Name}) • " : "";
-                    string subTag = (sqOrderedTypes.Count > 1 && sqEffSub.HasValue) ? $" • [{GameCatalog.GetUnit(sqEffSub.Value).Name}]" : "";
+                    string subTag = (sqOrderedTypes.Count > 1 && sqEffSub.HasValue && (lt == null || sqEffSub.Value != lt.Type)) ? $" • [{GameCatalog.GetUnit(sqEffSub.Value).Name}]" : "";
                     _contextSub.Text = $"{leadLabel}{sq.MemberIds.Count + 1}/{GameCatalog.MaxSquadMembers + 1} • {FormatSquadOrder(sq.Order)}{subTag}";
                     RebuildCompanyStatChips(sq, lt);
                     _heroXpBar.Visible = lt?.IsHero == true;
@@ -8772,6 +8770,30 @@ namespace ForsakenLords.UI
             };
         }
 
+        private static string FormatTrainBtnLabel(string baseTag, int aliveCnt)
+        {
+            if (aliveCnt <= 0) return baseTag.Replace("{C}", "");
+            string label = baseTag.Replace("{C}", $" ×{aliveCnt}");
+            int roleIdx = label.LastIndexOf(" [", StringComparison.Ordinal);
+            if (roleIdx > 0 && label.EndsWith(']'))
+                label = label.Substring(0, roleIdx);
+            return label;
+        }
+
+        private static string FormatHeroCooldownLabel(string compact, int sec)
+        {
+            if (compact.Length <= 6) return $"{compact} {sec}s";
+            string shortLbl = compact switch
+            {
+                "PSIONIC" => "PSI",
+                "BARRAGE" => "BARR",
+                "STARFALL" => "STAR",
+                "CALL BANNER" => "BANNER",
+                _ => compact.Substring(0, 5)
+            };
+            return $"{shortLbl} {sec}s";
+        }
+
         private static string FormatSquadOrder(SquadOrderType ord) => ord switch
         {
             SquadOrderType.GuardCamp => "GUARDING CAMP",
@@ -9346,7 +9368,7 @@ namespace ForsakenLords.UI
             _zonesBtn = MakeButton("ZONE", new Color(0.36f, 0.40f, 0.50f), 44, 11);
             _zonesBtn.CustomMinimumSize = new Vector2(44, 44);
             _zonesBtn.Pressed += () => OnToggleZones?.Invoke(); topRow.AddChild(_zonesBtn);
-            _alertBtn = MakeButton("!ALT", new Color(0.84f, 0.24f, 0.22f), 44, 11); _alertBtn.Visible = false;
+            _alertBtn = MakeButton("ALERT", new Color(0.84f, 0.24f, 0.22f), 44, 11); _alertBtn.Visible = false;
             _alertBtn.CustomMinimumSize = new Vector2(40, 44);
             _alertBtn.TooltipText = "Jump to latest Alert";
             _alertBtn.Pressed += () => OnSnapAlert?.Invoke(); topRow.AddChild(_alertBtn);
@@ -11014,7 +11036,7 @@ namespace ForsakenLords.UI
 
         private void AddEvolveBtn(HBoxContainer row, string label, UnitType ut, BuildingType bt, Color col)
         {
-            string tag = ut switch { UnitType.Footman => "M", UnitType.Archer => "R", UnitType.Acolyte => "H", _ => "" };
+            string tag = ut switch { UnitType.Footman => "M", UnitType.Archer => "R", UnitType.Acolyte => "SUP", _ => "" };
             string tpl = $"{label}{{C}} [{tag}]";
             var b = MakePortraitButton($"{label} [{tag}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -11024,7 +11046,7 @@ namespace ForsakenLords.UI
 
         private void AddCrossBtn(HBoxContainer row, string label, UnitType ut, Color col)
         {
-            string mode = ut switch { UnitType.Warden => "HYB", UnitType.Templar => "H", UnitType.Spellbow => "FRS", _ => "3A" };
+            string mode = ut switch { UnitType.Warden => "M+R", UnitType.Templar => "M+A", UnitType.Spellbow => "R+A", _ => "3A" };
             string tpl = $"{label}{{C}} [{mode}]";
             var b = MakePortraitButton($"{label} [{mode}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20, subTextOverride: ut == UnitType.Champion ? "All 3 Arts" : null);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

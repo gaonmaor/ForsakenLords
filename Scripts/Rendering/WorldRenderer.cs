@@ -228,10 +228,10 @@ namespace ForsakenLords.Rendering
         };
         private static readonly Color[] _ashlarStonePalette =
         {
-            new(0.51f, 0.49f, 0.44f),
-            new(0.45f, 0.43f, 0.39f),
-            new(0.48f, 0.47f, 0.43f),
-            new(0.42f, 0.41f, 0.38f)
+            new(0.38f, 0.37f, 0.34f),
+            new(0.33f, 0.32f, 0.30f),
+            new(0.36f, 0.35f, 0.32f),
+            new(0.30f, 0.30f, 0.28f)
         };
         private SimulationWorld? _world;
         private Image? _terrainImage;
@@ -6241,10 +6241,10 @@ namespace ForsakenLords.Rendering
                             bool volcanicStone = map.Preset == MapPreset.CalderaRing;
                             int ch = ((tx * 19 + ty * 37) & 0x7FFFFFFF);
                             Color[] stonePalette = volcanicStone ? _volcanicStonePalette : _ashlarStonePalette;
-                            Color mortarCol = new Color(0.13f, 0.12f, 0.11f, 0.72f);
+                            Color mortarCol = new Color(0.11f, 0.10f, 0.09f, 0.54f);
                             Color bevelHi = volcanicStone ? new Color(0.62f, 0.50f, 0.42f, 0.22f) : new Color(0.95f, 0.92f, 0.82f, 0.20f);
-                            Color railTop = volcanicStone ? new Color(0.56f, 0.45f, 0.38f) : new Color(0.73f, 0.70f, 0.62f);
-                            Color postTop = volcanicStone ? new Color(0.64f, 0.52f, 0.44f) : new Color(0.82f, 0.79f, 0.70f);
+                            Color railTop = volcanicStone ? new Color(0.48f, 0.39f, 0.33f) : new Color(0.54f, 0.52f, 0.47f);
+                            Color postTop = volcanicStone ? new Color(0.56f, 0.46f, 0.39f) : new Color(0.63f, 0.61f, 0.55f);
                             if (wS) VisualCraft.DrawDropShadow(this, c + new Vector2(0, ts * 0.56f), ts * 0.60f, 9f, 0.48f);
                             Rect2 br = new(tx * ts - 1f, ty * ts - 1f, ts + 2f, ts + 2f);
                             DrawRect(br, stonePalette[ch & 3]);
@@ -6294,6 +6294,7 @@ namespace ForsakenLords.Rendering
                             }
                             if (wW)
                             {
+                                DrawRect(new Rect2(tx * ts - 4f, ty * ts, 4f, ts), new Color(0.05f, 0.09f, 0.14f, 0.28f));
                                 DrawRect(new Rect2(tx * ts, ty * ts, 5f, ts), railTop);
                                 DrawLine(new Vector2(tx * ts + 5f, ty * ts), new Vector2(tx * ts + 5f, (ty + 1) * ts), mortarCol, 1.5f);
                                 if (((tx + ty) & 1) == 0)
@@ -6304,6 +6305,7 @@ namespace ForsakenLords.Rendering
                             }
                             if (wE)
                             {
+                                DrawRect(new Rect2((tx + 1) * ts, ty * ts, 4f, ts), new Color(0.05f, 0.09f, 0.14f, 0.28f));
                                 DrawRect(new Rect2((tx + 1) * ts - 5f, ty * ts, 5f, ts), railTop);
                                 DrawLine(new Vector2((tx + 1) * ts - 5f, ty * ts), new Vector2((tx + 1) * ts - 5f, (ty + 1) * ts), mortarCol, 1.5f);
                                 if (((tx + ty) & 1) == 0)
@@ -6311,6 +6313,21 @@ namespace ForsakenLords.Rendering
                                     DrawRect(new Rect2((tx + 1) * ts - 6f, midY - 4f, 8f, 8f), mortarCol);
                                     DrawRect(new Rect2((tx + 1) * ts - 5f, midY - 3f, 6f, 6f), postTop);
                                 }
+                            }
+                            // Gentle animated shoreline lap foam hugging water-facing stone causeway edges
+                            if (!volcanicStone && (wN || wS || wW || wE))
+                            {
+                                float lap = 0.5f + 0.5f * MathF.Sin(_animTime * 2.4f + tx * 0.9f + ty * 0.7f);
+                                Color lapCol = new(0.80f, 0.92f, 0.98f, 0.14f + lap * 0.16f);
+                                float lapOff = 1.5f + lap * 2.4f;
+                                if (wN && map.GetTile(tx, ty - 1) == TileKind.Water)
+                                    DrawLine(new Vector2(tx * ts + 4f, ty * ts - lapOff), new Vector2((tx + 1) * ts - 4f, ty * ts - lapOff), lapCol, 1.6f);
+                                if (wS && map.GetTile(tx, ty + 1) == TileKind.Water)
+                                    DrawLine(new Vector2(tx * ts + 4f, (ty + 1) * ts + lapOff), new Vector2((tx + 1) * ts - 4f, (ty + 1) * ts + lapOff), lapCol, 1.6f);
+                                if (wW && map.GetTile(tx - 1, ty) == TileKind.Water)
+                                    DrawLine(new Vector2(tx * ts - lapOff, ty * ts + 4f), new Vector2(tx * ts - lapOff, (ty + 1) * ts - 4f), lapCol, 1.6f);
+                                if (wE && map.GetTile(tx + 1, ty) == TileKind.Water)
+                                    DrawLine(new Vector2((tx + 1) * ts + lapOff, ty * ts + 4f), new Vector2((tx + 1) * ts + lapOff, (ty + 1) * ts - 4f), lapCol, 1.6f);
                             }
                             // Organic weathered abutment tufts where stone causeway meets dirt/grass roads
                             bool landAbutN = !wN && map.GetTile(tx, ty - 1) != TileKind.Bridge;
@@ -7680,7 +7697,7 @@ namespace ForsakenLords.Rendering
                 if (_fontBold != null)
                 {
                     Vector2 keepCritPillPos = new(b.Center.X, rect.Position.Y - 18f - dp * 4f);
-                    string critLbl = b.Spec.IsOrganic ? "! HIVE CRITICAL" : "! KEEP CRITICAL";
+                    string critLbl = b.Spec.IsOrganic ? "HIVE CRITICAL" : "KEEP CRITICAL";
                     DrawWorldLabelPill(ci, keepCritPillPos, critLbl, new Color(dCol.R, dCol.G, dCol.B, 0.98f), 11);
                 }
             }
@@ -9242,14 +9259,14 @@ namespace ForsakenLords.Rendering
                 float bob = MathF.Sin(_animTime * 3.4f + u.Id) * 2.8f;
                 Color accent = u.Spec.IsXeno ? new Color(0.74f, 0.98f, 0.28f) : new Color(1f, 0.84f, 0.22f);
 
-                // Single expanding pulsing ground halo under idle "! Zzz" worker badge (no duplicate inner ring!)
+                // Single expanding pulsing ground halo under idle "Zzz" worker badge (no duplicate inner ring!)
                 float ringR = r + 7f + pulse * 6f;
                 ci.DrawArc(p + new Vector2(0, 4), ringR, 0, Mathf.Tau, 24, new Color(accent.R, accent.G, accent.B, 0.38f + 0.36f * pulse), 2.0f);
 
                 if (_fontBold != null)
                 {
-                    // Gently bobbing floating "! Zzz" pill badge above the lazy worker
-                    string txt = "! Zzz";
+                    // Gently bobbing floating "Zzz" pill badge above the lazy worker
+                    string txt = "Zzz";
                     float tw = _fontBold.GetStringSize(txt, HorizontalAlignment.Left, -1, 12).X;
                     float pw = MathF.Max(46f, tw + 14f);
                     Rect2 pill = new(p.X - pw * 0.5f, p.Y - r - 40f + bob, pw, 18f);
