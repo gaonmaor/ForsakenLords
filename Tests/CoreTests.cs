@@ -653,6 +653,7 @@ namespace ForsakenLords.Tests
             Run("v1.85.0 Wave-150 (150th Wave!): Multi-stage corpse collapse, death stains & Ward Pylon shatter VFX/SFX", TestV185Wave150CorpseBounceStainAndWardShatterAudio);
             Run("v1.85.0 Wave-151: Multi-stage campaign briefing sync & Sapper north-attack pose", TestV185Wave151IronCrown100PctNorthAttacksAndCampaignBriefingSync);
             Run("v1.85.0 Wave-152: AAA War Timeline chart polish & Broodlord north-facing back sprite", TestV185Wave152BroodlordBackAndWarTimelineChart);
+            Run("v1.85.0 Wave-153: Tech Tree two-pass highlight, icon backplates & zero-tofu ASCII glyph audit", TestV185Wave153TechTreePolishAndAsciiGlyphAudit);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17433,6 +17434,22 @@ namespace ForsakenLords.Tests
                 && hud.Contains("Collecting battle telemetry...", StringComparison.Ordinal)
                 && !hud.Contains("Collecting battle telemetry…", StringComparison.Ordinal),
                 "MatchTimelineGraph must use zero-GC _areaQuad fills, FormatAxisTime labels, and pure ASCII ellipsis.");
+        }
+
+        private static void TestV185Wave153TechTreePolishAndAsciiGlyphAudit()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(!hud.Contains('\u2026') && !hud.Contains('\u203A'),
+                "RtsHud.cs must contain zero U+2026 (ellipsis) or U+203A (chevron) glyphs to avoid tofu across Web/Mobile.");
+            Assert(hud.Contains("IsConnectedToSelected", StringComparison.Ordinal)
+                && hud.Contains("for (int pass = 0; pass < 2; pass++)", StringComparison.Ordinal),
+                "TechTreeCanvas must highlight connected dependency nodes and render edges in two passes.");
+            string blBack = System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_broodlord_back.png");
+            Assert(System.IO.File.Exists(blBack), "unit_xeno_broodlord_back.png (46th AAA sprite) must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitXenoBroodlordBack = LoadTex(\"res://Assets/Sprites/units/unit_xeno_broodlord_back.png\");", StringComparison.Ordinal),
+                "SpriteVault must load UnitXenoBroodlordBack directly via LoadTex.");
         }
     }
 }

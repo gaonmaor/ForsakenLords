@@ -930,8 +930,7 @@ namespace ForsakenLords.Rendering
                 ? LoadTex("res://Assets/Sprites/units/unit_ironbreaker_attack_back.png") : null;
             UnitArbalestAttackBack = ResourceLoader.Exists("res://Assets/Sprites/units/unit_arbalest_attack_back.png")
                 ? LoadTex("res://Assets/Sprites/units/unit_arbalest_attack_back.png") : null;
-            UnitXenoBroodlordBack = ResourceLoader.Exists("res://Assets/Sprites/units/unit_xeno_broodlord_back.png")
-                ? LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord_back.png") : null;
+            UnitXenoBroodlordBack = LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord_back.png");
             UnitWarlockCastBack = LoadTex("res://Assets/Sprites/units/unit_warlock_cast_back.png");
             UnitAcolyteCastBack = LoadTex("res://Assets/Sprites/units/unit_acolyte_cast_back.png");
             UnitGryphonAttackBack = LoadTex("res://Assets/Sprites/units/unit_griffin_attack_back.png");

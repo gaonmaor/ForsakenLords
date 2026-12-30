@@ -4504,7 +4504,7 @@ namespace ForsakenLords.UI
                 ? $"{pTag}: {world.Player.Timber} Timb / {world.Player.Ore} Ore vs {eTag}: {world.Enemy.Timber} Timb / {world.Enemy.Ore} Ore"
                 : $"REPLAY  •  {pTag}: {world.Player.Timber} Timb / {world.Player.Ore} Ore ({world.Player.PopUsed}/{world.Player.PopCap})   vs   {eTag}: {world.Enemy.Timber} Timb / {world.Enemy.Ore} Ore ({world.Enemy.PopUsed}/{world.Enemy.PopCap})";
             _replayTimeLbl.Text = $"{(int)(cur / 60f):00}:{(int)(cur % 60f):00} / {(int)(dur / 60f):00}:{(int)(dur % 60f):00}";
-            _replayPlayBtn.Text = playing ? "||" : "›";
+            _replayPlayBtn.Text = playing ? "||" : ">";
             _replaySpeedBtn.Text = $"{speed:0.#}×";
             _replayEventBtn.Text = bookmarkCount > 0 ? $"* EVENT ({bookmarkCount})" : "* EVENT";
             _replayEventBtn.Disabled = bookmarkCount == 0;
@@ -5814,7 +5814,7 @@ namespace ForsakenLords.UI
 
             bool isPaused = simSpeed <= 0.01f;
             if (!isPaused) _lastNonPauseSpeed = simSpeed;
-            _pauseBtn.Text = isPaused ? "›" : "||";
+            _pauseBtn.Text = isPaused ? ">" : "||";
             _pauseBtn.Modulate = isPaused ? new Color(1f, 0.84f, 0.34f) : Colors.White;
             float shownSpd = isPaused ? _lastNonPauseSpeed : simSpeed;
             _cycleSpeedBtn.Text = shownSpd < 0.6f ? ".35×" : (shownSpd > 1.75f ? "2×" : (shownSpd > 1.25f ? "1.5×" : "1×"));
@@ -6973,7 +6973,7 @@ namespace ForsakenLords.UI
                     var parts = new List<string>();
                     foreach (var ut in orderedTypes)
                     {
-                        if (parts.Count >= 3) { parts.Add("…"); break; }
+                        if (parts.Count >= 3) { parts.Add("..."); break; }
                         string sn = GameCatalog.GetUnit(ut).Name;
                         if (sn.Length > 12) sn = sn[..12];
                         bool isAct = orderedTypes.Count > 1 && effSub == ut;
@@ -7992,7 +7992,7 @@ namespace ForsakenLords.UI
             {
                 var m = _world.GetUnit(sq.MemberIds[i]);
                 if (m == null || !m.IsAlive) continue;
-                string n = m.Spec.Name.Length > 13 ? string.Concat(m.Spec.Name.AsSpan(0, 12), "…") : m.Spec.Name;
+                string n = m.Spec.Name.Length > 13 ? string.Concat(m.Spec.Name.AsSpan(0, 11), "..") : m.Spec.Name;
                 counts[n] = counts.TryGetValue(n, out int c) ? c + 1 : 1;
             }
             var parts = new List<string>(4);
@@ -12040,58 +12040,90 @@ namespace ForsakenLords.UI
                     Color band = (t & 1) == 0 ? new Color(1f, 1f, 1f, 0.025f) : new Color(0f, 0f, 0f, 0.14f);
                     DrawRect(new Rect2(t * colW, 0, colW, sz.Y), band);
                     DrawRect(new Rect2(t * colW, 0, colW, 24f), new Color(0.10f, 0.12f, 0.18f, 0.85f));
+                    DrawLine(new Vector2(t * colW, 24f), new Vector2((t + 1) * colW, 24f), new Color(0.76f, 0.62f, 0.30f, 0.34f), 1f);
+                    if (t > 0)
+                        DrawLine(new Vector2(t * colW, 0f), new Vector2(t * colW, sz.Y), new Color(0.76f, 0.62f, 0.30f, 0.14f), 1f);
                     if (FontBold != null)
                         DrawString(FontBold, new Vector2(t * colW + 10f, 16f), TierLabels[t], HorizontalAlignment.Left, colW - 20f, 11, new Color(0.92f, 0.82f, 0.48f));
                 }
 
-                // Orthogonal routed dependency arrows with arrowheads
-                for (int e = 0; e < Edges.Count; e++)
+                bool IsConnectedToSelected(int idx)
                 {
-                    var (fi, ti) = Edges[e];
-                    if (fi < 0 || fi >= Nodes.Count || ti < 0 || ti >= Nodes.Count) continue;
-                    Vector2 a = Nodes[fi].Pos + new Vector2(NodeW * 0.5f, 0f);
-                    Vector2 b = Nodes[ti].Pos - new Vector2(NodeW * 0.5f, 0f);
-                    bool hi = fi == SelectedIndex || ti == SelectedIndex;
-                    Color lc = hi ? new Color(1f, 0.86f, 0.34f, 0.96f) : new Color(0.66f, 0.74f, 0.88f, 0.62f);
-                    float lw = hi ? 2.6f : 1.7f;
-                    float midX = (a.X + b.X) * 0.5f;
-                    if (MathF.Abs(b.X - a.X) > 250f)
+                    for (int e = 0; e < Edges.Count; e++)
                     {
-                        float gutterY = 30f;
-                        float stubX = a.X + 16f;
-                        float dropX = b.X - 18f;
-                        DrawLine(a, new Vector2(stubX, a.Y), lc, lw);
-                        DrawLine(new Vector2(stubX, a.Y), new Vector2(stubX, gutterY), lc, lw);
-                        DrawLine(new Vector2(stubX, gutterY), new Vector2(dropX, gutterY), lc, lw);
-                        DrawLine(new Vector2(dropX, gutterY), new Vector2(dropX, b.Y), lc, lw);
-                        DrawLine(new Vector2(dropX, b.Y), b, lc, lw);
+                        var (fi, ti) = Edges[e];
+                        if ((fi == SelectedIndex && ti == idx) || (ti == SelectedIndex && fi == idx))
+                            return true;
                     }
-                    else if (MathF.Abs(a.Y - b.Y) < 2f)
-                        DrawLine(a, b, lc, lw);
-                    else
-                    {
-                        DrawLine(a, new Vector2(midX, a.Y), lc, lw);
-                        DrawLine(new Vector2(midX, a.Y), new Vector2(midX, b.Y), lc, lw);
-                        DrawLine(new Vector2(midX, b.Y), b, lc, lw);
-                    }
-                    _techArrowTri[0] = b;
-                    _techArrowTri[1] = b + new Vector2(-7f, -4.5f);
-                    _techArrowTri[2] = b + new Vector2(-7f, 4.5f);
-                    DrawColoredPolygon(_techArrowTri, lc);
+                    return false;
                 }
 
-                // Interactive beveled tech cards with real sprites
+                // Orthogonal routed dependency arrows (two-pass so highlighted edges always sit cleanly on top!)
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    bool drawHi = pass == 1;
+                    for (int e = 0; e < Edges.Count; e++)
+                    {
+                        var (fi, ti) = Edges[e];
+                        if (fi < 0 || fi >= Nodes.Count || ti < 0 || ti >= Nodes.Count) continue;
+                        bool hi = fi == SelectedIndex || ti == SelectedIndex;
+                        if (hi != drawHi) continue;
+                        Vector2 a = Nodes[fi].Pos + new Vector2(NodeW * 0.5f, 0f);
+                        Vector2 b = Nodes[ti].Pos - new Vector2(NodeW * 0.5f, 0f);
+                        Color lc = hi ? new Color(1f, 0.86f, 0.34f, 0.96f) : new Color(0.66f, 0.74f, 0.88f, 0.58f);
+                        float lw = hi ? 2.6f : 1.7f;
+                        float midX = (a.X + b.X) * 0.5f;
+                        if (MathF.Abs(b.X - a.X) > 250f)
+                        {
+                            float gutterY = 30f;
+                            float stubX = a.X + 16f;
+                            float dropX = b.X - 18f;
+                            DrawLine(a, new Vector2(stubX, a.Y), lc, lw);
+                            DrawLine(new Vector2(stubX, a.Y), new Vector2(stubX, gutterY), lc, lw);
+                            DrawLine(new Vector2(stubX, gutterY), new Vector2(dropX, gutterY), lc, lw);
+                            DrawLine(new Vector2(dropX, gutterY), new Vector2(dropX, b.Y), lc, lw);
+                            DrawLine(new Vector2(dropX, b.Y), b, lc, lw);
+                        }
+                        else if (MathF.Abs(a.Y - b.Y) < 2f)
+                            DrawLine(a, b, lc, lw);
+                        else
+                        {
+                            DrawLine(a, new Vector2(midX, a.Y), lc, lw);
+                            DrawLine(new Vector2(midX, a.Y), new Vector2(midX, b.Y), lc, lw);
+                            DrawLine(new Vector2(midX, b.Y), b, lc, lw);
+                        }
+                        if (hi)
+                            DrawCircle(a, 2.6f, lc);
+                        _techArrowTri[0] = b;
+                        _techArrowTri[1] = b + new Vector2(-7f, -4.5f);
+                        _techArrowTri[2] = b + new Vector2(-7f, 4.5f);
+                        DrawColoredPolygon(_techArrowTri, lc);
+                    }
+                }
+
+                // Interactive beveled tech cards with framed icon backplates & chain highlights
                 for (int i = 0; i < Nodes.Count; i++)
                 {
                     var n = Nodes[i];
                     bool sel = i == SelectedIndex;
+                    bool linked = !sel && IsConnectedToSelected(i);
                     Rect2 r = new(n.Pos - new Vector2(NodeW * 0.5f, NodeH * 0.5f), new Vector2(NodeW, NodeH));
+                    if (sel)
+                        DrawRect(new Rect2(r.Position - new Vector2(3f, 3f), r.Size + new Vector2(6f, 6f)), new Color(1f, 0.86f, 0.34f, 0.22f));
                     DrawRect(new Rect2(r.Position + new Vector2(2f, 3f), r.Size), new Color(0f, 0f, 0f, 0.45f));
                     DrawRect(r, sel ? new Color(0.14f, 0.16f, 0.26f, 0.98f) : new Color(0.075f, 0.09f, 0.14f, 0.96f));
+                    DrawLine(r.Position + new Vector2(4f, 1f), r.Position + new Vector2(r.Size.X - 1f, 1f), new Color(1f, 1f, 1f, sel ? 0.18f : 0.08f), 1f);
                     DrawRect(new Rect2(r.Position, new Vector2(4f, r.Size.Y)), n.Accent);
-                    DrawRect(r, sel ? new Color(1f, 0.88f, 0.36f) : new Color(n.Accent.R, n.Accent.G, n.Accent.B, 0.58f), false, sel ? 2.4f : 1.3f);
+                    Color borderCol = sel
+                        ? new Color(1f, 0.88f, 0.36f)
+                        : (linked ? new Color(0.96f, 0.84f, 0.44f, 0.78f) : new Color(n.Accent.R, n.Accent.G, n.Accent.B, 0.58f));
+                    float borderW = sel ? 2.4f : (linked ? 1.8f : 1.3f);
+                    DrawRect(r, borderCol, false, borderW);
+                    Rect2 iconRect = new(r.Position + new Vector2(8f, 8f), new Vector2(44f, 44f));
+                    DrawRect(iconRect, new Color(0.03f, 0.04f, 0.07f, 0.78f));
+                    DrawRect(iconRect, new Color(n.Accent.R, n.Accent.G, n.Accent.B, sel ? 0.55f : 0.28f), false, 1f);
                     if (n.Icon != null)
-                        DrawTextureRect(n.Icon, new Rect2(r.Position + new Vector2(8f, 8f), new Vector2(44f, 44f)), false);
+                        DrawTextureRect(n.Icon, iconRect, false);
                     float tx = r.Position.X + 56f;
                     float tw = NodeW - 60f;
                     if (FontBold != null)
@@ -13006,7 +13038,7 @@ namespace ForsakenLords.UI
             accRow.AddChild(_colorblindBtn); accRow.AddChild(_shakeScaleBtn);
             accBox.AddChild(accRow);
 
-            var medalsBtn = MakeAppleButton("COMMANDER MEDALS  ›", new Color(0.46f, 0.34f, 0.14f), 48, 14);
+            var medalsBtn = MakeAppleButton("COMMANDER MEDALS  >", new Color(0.46f, 0.34f, 0.14f), 48, 14);
             medalsBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             medalsBtn.Pressed += () => OnOpenMedals?.Invoke();
             accBox.AddChild(medalsBtn);
