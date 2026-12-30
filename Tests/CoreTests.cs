@@ -698,6 +698,7 @@ namespace ForsakenLords.Tests
             Run("v1.90.0 Wave-195: Terrain-aware footstep/hoofbeat/wheel FX, mounted Hero hooves & Survival wave grammar", TestV190Wave195TerrainReactiveStepsAndSurvivalGrammar);
             Run("v1.90.0 Wave-196: Organic shoreline surf beads, dappled highland ridges & weathered causeway abutments", TestV190Wave196OrganicShorelinePlateauAndCausewayAbutments);
             Run("v1.90.0 Mega-Wave 197: Organic lava crusts, wooden bridge abutments, 11-map Judge sync & Veteran/Forsaken counter-raids", TestV190MegaWave197TerrainJudgeAndCampaignCounterRaids);
+            Run("v1.90.0 Mega-Wave 198: Tactile crit/ambush/resist hit FX, heavy Xeno/Dragon death craters & synced README/Store Kit", TestV190MegaWave198CombatImpactCratersAndSyncedDocs);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18138,6 +18139,35 @@ namespace ForsakenLords.Tests
             wVet.DisableEnemyAi = true;
             for (int i = 0; i < 460; i++) wVet.Step(0.1f);
             Assert(wVet.CampaignCounterRaidSent, "Veteran (Lord) mid-mission M5 (no early scout raid) must trigger the flanking counter-raid after 42s.");
+        }
+
+        private static void TestV190MegaWave198CombatImpactCratersAndSyncedDocs()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string readme = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "README.md"));
+            string store = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "store_kit", "ITCH_STORE_PAGE.md"));
+            Assert(wr.Contains("new Color(0.84f, 0.42f, 1f)", StringComparison.Ordinal)
+                && wr.Contains("new Color(0.76f, 0.88f, 1f)", StringComparison.Ordinal)
+                && wr.Contains("ev.Value >= 38f ? 30f : 24f", StringComparison.Ordinal)
+                && wr.Contains("dut is UnitType.HiveLeviathan or UnitType.Broodlord", StringComparison.Ordinal)
+                && wr.Contains("Life = 3.4f", StringComparison.Ordinal),
+                "WorldRenderer must render ambush flash rings, shield resist sparks, crit/counter rings, heavy Xeno ichor splatters, and Dragon/MagmaBehemoth crash craters.");
+            Assert(readme.Contains("11 handcrafted maps", StringComparison.Ordinal)
+                && readme.Contains("487", StringComparison.Ordinal)
+                && readme.Contains("4×2", StringComparison.Ordinal)
+                && !readme.Contains("v1.61.0", StringComparison.Ordinal)
+                && !readme.Contains("v1.57.0", StringComparison.Ordinal)
+                && !readme.Contains("5 distinct maps", StringComparison.Ordinal)
+                && !readme.Contains("456", StringComparison.Ordinal),
+                "README.md must stay synced with 11 handcrafted maps, 487 voices, 4×2 walk sheets, and v1.89.0+.");
+            Assert(store.Contains("11 handcrafted maps", StringComparison.Ordinal)
+                && store.Contains("487", StringComparison.Ordinal)
+                && store.Contains("4×2", StringComparison.Ordinal)
+                && !store.Contains("v1.61.0", StringComparison.Ordinal)
+                && !store.Contains("5 distinct maps", StringComparison.Ordinal)
+                && !store.Contains("456", StringComparison.Ordinal),
+                "ITCH_STORE_PAGE.md must stay synced with 11 handcrafted maps, 487 voices, 4×2 walk sheets, and v1.89.0+.");
         }
     }
 }

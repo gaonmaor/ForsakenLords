@@ -809,6 +809,8 @@ namespace ForsakenLords.Rendering
                         if (ev.Text == "AMBUSH" && _animTime - _lastCounterTextTime > 0.75f)
                         {
                             _lastCounterTextTime = _animTime;
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 32f, Color = new Color(0.84f, 0.42f, 1f), Life = 0.26f, MaxLife = 0.26f });
+                            SpawnBurst(p + new Vector2(0, -8f), new Color(0.88f, 0.44f, 1f), 6, 94f, 3.0f, 0.30f);
                             SpawnFloatingText(p + new Vector2(0f, -40f), "AMBUSH!", new Color(0.92f, 0.48f, 1f), 0.92f, 15);
                         }
                         else if (ev.Text == "HIGH_GROUND" && _animTime - _lastCounterTextTime > 0.75f)
@@ -824,7 +826,13 @@ namespace ForsakenLords.Rendering
                         else if (ev.Text == "RESIST" && _animTime - _lastCounterTextTime > 0.75f)
                         {
                             _lastCounterTextTime = _animTime;
+                            SpawnBurst(p + new Vector2(0, -8f), new Color(0.76f, 0.88f, 1f), 4, 68f, 2.3f, 0.24f);
                             SpawnFloatingText(p + new Vector2(0f, -38f), "RESIST", new Color(0.72f, 0.78f, 0.88f), 0.76f, 12);
+                        }
+                        if (ev.Text == "COUNTER" || ev.Value >= 38f)
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = ev.Value >= 38f ? 30f : 24f, Color = new Color(1f, 0.84f, 0.28f), Life = 0.22f, MaxLife = 0.22f });
+                            SpawnBurst(p + new Vector2(0, -8f), new Color(1f, 0.90f, 0.42f), 6, 104f, 2.8f, 0.26f);
                         }
                         if (ev.Value >= 18f && _animTime - _lastDmgTextTime > 0.10f)
                         {
@@ -1474,6 +1482,17 @@ namespace ForsakenLords.Rendering
                             {
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.46f, 0.96f, 0.24f), 9, 80f, 3.6f, 0.54f);
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.66f, 0.26f, 0.88f), 6, 62f, 3.2f, 0.48f);
+                                if (dut is UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BroodQueen or UnitType.Ravager or UnitType.SporeLurker)
+                                {
+                                    _scorchPatches.Add(new ScorchPatchFx
+                                    {
+                                        Pos = p,
+                                        Radius = dut is UnitType.HiveLeviathan or UnitType.Broodlord ? 38f : 28f,
+                                        IsAcid = true,
+                                        Life = 3.2f,
+                                        MaxLife = 3.2f
+                                    });
+                                }
                             }
                             else if (isSiegeDeath)
                             {
@@ -1489,10 +1508,30 @@ namespace ForsakenLords.Rendering
                             {
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.76f, 0.74f, 0.68f), 12, 86f, 4.2f, 0.58f);
                                 if (dut == UnitType.MagmaBehemoth)
+                                {
                                     SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.54f, 0.14f), 12, 112f, 4.0f, 0.68f, rise: true);
+                                    _scorchPatches.Add(new ScorchPatchFx
+                                    {
+                                        Pos = p,
+                                        Radius = 36f,
+                                        IsAcid = false,
+                                        Life = 3.4f,
+                                        MaxLife = 3.4f
+                                    });
+                                }
                             }
                             else if (isDragonDeath)
+                            {
                                 SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.52f, 0.16f), 14, 98f, 4.4f, 0.60f, rise: true);
+                                _scorchPatches.Add(new ScorchPatchFx
+                                {
+                                    Pos = p,
+                                    Radius = 36f,
+                                    IsAcid = false,
+                                    Life = 3.4f,
+                                    MaxLife = 3.4f
+                                });
+                            }
                             else
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.88f, 0.32f, 0.28f), 10, 74f, 3.4f, 0.52f);
                             if (deadLineage != HeroLineage.None)
