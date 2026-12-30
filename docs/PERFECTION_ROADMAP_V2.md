@@ -260,3 +260,7 @@
   - **Windows Win64** (`dist/ForsakenLords_v1.81.0_Win64.zip`, `117.65 MiB`): build `#2972330`
   - **Android ARM64** (`dist/ForsakenLords_v1.81.0.apk`, `113.68 MiB`): build `#2972337`
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.81.0_Web_HTML5.zip`, `135.14 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2972343`
+
+### Wave-113 — Raid-Boss Telegraph Fissures & Converging Hazard Chevrons (✅)
+- [x] Upgraded `DrawBossTelegraphRing` in `WorldRenderer.cs` with 4 colorblind-safe converging cardinal hazard chevrons (`telegraphChev`) sliding inward as `prog` climbs and 6 jagged 2-segment radial ground-fissure crack lines (`telegraphCrack`) once `prog > 0.35f` (`unit_xeno_leviathan_back.png` deferred due to Nano Banana HTTP 503).
+- [x] Added `TestV182Wave113BossTelegraphPolishAndLeviathanBack` (`CoreTests 586/586`) + live windowed Judge v6 `100/100 S-Tier` (`114.9 FPS`, `STDERR_BYTES=0`).

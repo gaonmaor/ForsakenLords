@@ -7932,6 +7932,35 @@ namespace ForsakenLords.Rendering
             ci.DrawArc(bp, br, 0, Mathf.Tau, 40, ringC, 3.2f);
             if (ColorblindMode)
                 ci.DrawArc(bp, br - 4.5f, 0, Mathf.Tau, 40, new Color(0.98f, 0.28f, 0.88f, 0.92f), 2.2f);
+            // 4 converging cardinal hazard chevrons sliding inward as impact approaches
+            float chDist = br + 10f - prog * (br * 0.35f + 10f);
+            for (int cv = 0; cv < 4; cv++)
+            {
+                float ca = cv * (MathF.PI * 0.5f);
+                Vector2 dir = new(MathF.Cos(ca), MathF.Sin(ca));
+                Vector2 perp = new(-dir.Y, dir.X);
+                Vector2 telegraphChev = bp + dir * chDist;
+                ci.DrawLine(telegraphChev + dir * 7f + perp * 6f, telegraphChev, ringC, 2.8f);
+                ci.DrawLine(telegraphChev + dir * 7f - perp * 6f, telegraphChev, ringC, 2.8f);
+            }
+            // Radial 2-segment ground-fissure crack lines telegraphing imminent slam impact
+            if (prog > 0.35f)
+            {
+                float crackA = Math.Clamp((prog - 0.35f) / 0.65f, 0f, 1f);
+                Color crackCol = new(ringC.R, ringC.G, ringC.B, crackA * 0.82f);
+                float cLen = br * prog * 0.92f;
+                for (int cr = 0; cr < 6; cr++)
+                {
+                    float ca = cr * (MathF.Tau / 6f) + u.Id * 0.4f;
+                    Vector2 dir = new(MathF.Cos(ca), MathF.Sin(ca));
+                    Vector2 perp = new(-dir.Y, dir.X);
+                    Vector2 p0 = bp + dir * 16f;
+                    Vector2 pMid = bp + dir * (16f + cLen * 0.52f) + perp * (cr % 2 == 0 ? 7f : -7f);
+                    Vector2 telegraphCrack = bp + dir * MathF.Max(18f, cLen);
+                    ci.DrawLine(p0, pMid, crackCol, 2.0f);
+                    ci.DrawLine(pMid, telegraphCrack, crackCol, 1.5f);
+                }
+            }
             if (_fontBold != null)
             {
                 ci.DrawCircle(bp, 14f, new Color(0.08f, 0.03f, 0.04f, 0.86f));

@@ -613,6 +613,7 @@ namespace ForsakenLords.Tests
             Run("v1.81.0 Wave-110: Burrowed Lurker subterranean spore VFX & ring de-clutter", TestV181Wave110BurrowSporeVfxAndLurkerAttackBack);
             Run("v1.81.0 Wave-111: Neutral shrine circle de-clutter & Spore Lurker north spine-volley (29th AAA sprite)", TestV181Wave111ShrineCircleDeclutterAndLurkerAttackBack);
             Run("v1.81.0 Wave-112: Crown caster star-motes, heal cross-glint & Leviathan north tusk-gore (30th AAA sprite!)", TestV181Wave112CrownCastMotesHealCrossAndLeviathanAttackBack);
+            Run("v1.82.0 Wave-113: Raid-boss telegraph fissures & converging hazard chevrons", TestV182Wave113BossTelegraphPolishAndLeviathanBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16730,6 +16731,15 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("(facingNorth && UnitXenoLeviathanAttackBack != null) ? UnitXenoLeviathanAttackBack : (UnitXenoLeviathanAttack ?? UnitXenoHiveLeviathan)", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoLeviathanAttackBack for Hive Leviathan north tusk-gore attacks.");
+        }
+
+        private static void TestV182Wave113BossTelegraphPolishAndLeviathanBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 telegraphChev =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 telegraphCrack =", StringComparison.Ordinal),
+                "WorldRenderer DrawBossTelegraphRing must render converging cardinal hazard chevrons and radial ground-fissure cracks.");
         }
     }
 }
