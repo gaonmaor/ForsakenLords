@@ -274,3 +274,43 @@
 - [x] Completed the AAA projectile suite in `WorldRenderer.cs`: sacred `+` cross glint (`healOrbCross`) inside `HealOrb`, 2-segment jagged electric tail (`chainTailMid`) behind `ChainLightning`, and 2 orbiting emerald-violet wisps (`bioPlasmaOrb`) around `BioPlasma`.
 - [x] Regenerated, visually verified (10/10 exact animation-pair match to `unit_xeno_brood_queen_cast_back.png`: closed-mouth prowling queen with glowing emerald-lime egg sac, emerald-spined carapace, and 6 armored spider legs), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1412` & Godot-imported `unit_xeno_brood_queen_back.png`!
 - [x] Updated `TestV179Wave93XenoZeroMorphAndMeleeVfx` and added `TestV182Wave115CompleteProjectilesAndBroodQueenBack` (`CoreTests 588/588`) + live windowed Judge v6 `98/100 S-Tier` (`115.4 FPS`, `Heal Beams=19` sim variance, `STDERR_BYTES=0`).
+
+### Wave-116 — Living Ambient Critter Micro-FX (`34fef66` ✅)
+- [x] Added zero-alloc fleeing hoof-dust kick-up puffs (`critterDustPos`) for Sheep & Forest Deer and drifting bioluminescent cyan-lime spore motes (`beetleSporePos`) for Bio-Beetles in `WorldRenderer.cs` (rejected off-model Drone back silhouette blend).
+- [x] Added `TestV182Wave116CritterPolish` (`CoreTests 589/589`) + live windowed Judge v6 `100/100 S-Tier` (`115.1 FPS`, `STDERR_BYTES=0`).
+
+### Wave-117 — 21/21 Living Base Roster (`fa22e2d` ✅)
+- [x] Completed living micro-FX for the final 4 buildings in `WorldRenderer.cs`: `Barracks` (war pennant `barracksFlagPos` + doorway torch glow), `Hovel` (hearth chimney smoke `hovelSmokePos`), `BroodPit` (incubation mist motes `broodPitMote`), and `SporeNest` (toxic-lime spore vent `sporeNestVent`).
+- [x] Added `TestV182Wave117CompleteLivingBase` (`CoreTests 590/590`) + live windowed Judge v6 `100/100 S-Tier` (`114.4 FPS`, `STDERR_BYTES=0`).
+
+### Wave-118 — Arcane Ward Dome Rune Nodes & Ward Pylon Spire Beams (`c92fb01` ✅)
+- [x] Added 6 rotating hexagonal diamond rune nodes (`wardRunePt`) around shielded Ward Domes and pulsing vertical golden-cyan arcane spire beams (`pylonSpireTop`) + ascending sparks on Ward Pylons in `WorldRenderer.cs`.
+- [x] Added `TestV182Wave118WardDomeAndPylonSpire` (`CoreTests 591/591`) + live windowed Judge v6 `100/100 S-Tier` (`114.8 FPS`, `STDERR_BYTES=0`).
+
+### Wave-119 — 11/11 Biome Weather & Storm Sky-Lightning Bolts (`f2b92cd` ✅)
+- [x] Completed clear-day/volcanic weather across all 11 presets (`CalderaRing` ash/embers, `CrownBasin` golden meadow pollen `crownPollenPos`) plus jagged 2-segment storm sky-lightning flash bolts (`stormBoltMid`) in `WorldRenderer.cs`.
+- [x] Added `TestV182Wave119BiomeWeatherAndStormBolts` (`CoreTests 592/592`) + live windowed Judge v6 `100/100 S-Tier` (`114.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-120 — Monumental Hero Fall, Boss Slain, Elemental Deaths & Relic Claim VFX (`665c619` ✅)
+- [x] Upgraded `SimEventKind.RelicCollected` with expanding golden `relicClaimRing` and `SimEventKind.UnitDied` with Hero soul pillars (`heroDeathPillar`), Raid Boss slain shockwaves (`bossDeathRing`), Skyclaw Griffin storm-feather bursts (`isStormFlyer`), and Void-rift bursts (`isVoidDeath`) in `WorldRenderer.cs`.
+- [x] Added `TestV182Wave120HeroBossElementalDeathAndRelicFx` (`CoreTests 593/593`) + live windowed Judge v6 `100/100 S-Tier` (`114.6 FPS`, `STDERR_BYTES=0`).
+
+### Wave-121 — Objective Beacon Circle De-Clutter (`afa9f5f` ✅)
+- [x] Replaced all 5 remaining flat pulsing `DrawArc` mystery circles across Objective Relic beacons, Bonus Side Quests, and Destroy-Structure mission targets with vertical Relic shafts (`relicBeaconTop`), double-diamond Bonus crystals + sparkles (`bonusQuestShaft`, `bonusQuestMote`), and 4-corner Target brackets (`missionTgtBracket`) in `WorldRenderer.cs`.
+- [x] Added `TestV182Wave121ObjectiveBeaconDeclutter` (`CoreTests 594/594`) + live windowed Judge v6 `100/100 S-Tier` (`115.2 FPS`, `STDERR_BYTES=0`).
+
+### Wave-122 — Tactile Worker & Cavalry Impact Polish (`936664b` ✅)
+- [x] Added Peasant construction mallet sparks (`hammerSparkDir`), timber wood-chip splinters (`woodChipDir`), and cavalry couched lance sunburst glints (`lanceTipBurst`) in `WorldRenderer.cs`.
+- [x] Added `TestV182Wave122TactileWorkerAndLancePolish` (`CoreTests 595/595`) + live windowed Judge v6 `100/100 S-Tier` (`114 FPS`, `STDERR_BYTES=0`).
+
+### Wave-123 — Faceted Building Mastery Gems & Blueprint Placement Brackets (`4e1f167` ✅)
+- [x] Upgraded building mastery pips to faceted diamond gemstones (`masteryGemPip`) with dark bezel & specular glint, and added pulsing colorblind-safe 4-corner framing brackets (`ghostCornerArm`) around building placement ghosts in `WorldRenderer.cs`.
+- [x] Added `TestV182Wave123MasteryGemsAndGhostBrackets` (`CoreTests 596/596`) + live windowed Judge v6 `100/100 S-Tier` (`113.9 FPS`, `STDERR_BYTES=0`).
+
+### `v1.82.0` LIVE Release — Batched Waves 113–123 (✅)
+- [x] Bumped version `1.81.0` -> `1.82.0` (`version/code=1820`) across all 6 version files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`596/596 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`, `Tutorial 5/5`, `Survival W7 5800`, `Skirmish C=True X=True`)**, live windowed `Godot Judge v6` **`100/100 S-Tier`** (`Avg 8.68 ms / 115.2 FPS`, `P95 13.1 ms`, `P99 21.91 ms`, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.82.0_Win64.zip`, `117.66 MiB`): build `#2973979`
+  - **Android ARM64** (`dist/ForsakenLords_v1.82.0.apk`, `113.69 MiB`): build `#2973981`
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.82.0_Web_HTML5.zip`, `135.15 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2973985`
