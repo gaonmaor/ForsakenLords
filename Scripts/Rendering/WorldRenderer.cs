@@ -7462,6 +7462,18 @@ namespace ForsakenLords.Rendering
             bool isSelected = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
             bool sameCoSelected = coNum > 0 && (u.SquadId == SelectedSquadId || u.SquadId == selUnitSquadId);
             if (u.Type == UnitType.Acolyte) VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -6), 20f, new Color(0.42f, 0.92f, 1f, u.Faction != LocalFaction ? 0.12f : 0.18f));
+            if (u.Type == UnitType.BileBomber && (u.State == UnitState.Combat || u.AttackAnimTimer > 0f || u.HpRatio < 0.60f))
+            {
+                float freq = u.HpRatio < 0.55f ? 12.0f : 6.5f;
+                float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * freq + u.Id);
+                VisualCraft.DrawSoftGlow(this, p + new Vector2(0, 4f), 26f + pulse * 8f, new Color(0.54f, 1.0f, 0.22f, 0.22f + pulse * 0.20f));
+            }
+            else if (u.Type == UnitType.Sapper && (u.State == UnitState.Combat || u.AttackAnimTimer > 0f || u.HpRatio < 0.60f))
+            {
+                float freq = u.HpRatio < 0.55f ? 12.0f : 6.5f;
+                float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * freq + u.Id);
+                VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -4f), 22f + pulse * 6f, new Color(1.0f, 0.58f, 0.16f, 0.18f + pulse * 0.16f));
+            }
             if (u.Faction == FactionId.Ally)
             {
                 float ar = u.IsHero ? r + 13.5f : r + 10.5f;

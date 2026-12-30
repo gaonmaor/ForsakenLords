@@ -657,6 +657,7 @@ namespace ForsakenLords.Tests
             Run("v1.85.0 Wave-154: Zero-GC broadcast replay scrubber, colorblind power bar & Broodlord north-attack", TestV185Wave154ZeroGcReplayScrubberAndBroodlordAttackBack);
             Run("v1.85.0 Wave-155: AAA touch long-press charge reticle & Void Stinger north-attack", TestV185Wave155VoidStingerAttackBackAndTouchReticle);
             Run("v1.85.0 Wave-156: Faction-accurate build/morph FX & smooth Crown scaffold fade-out", TestV185Wave156ConstructionMorphFxAndScaffoldFade);
+            Run("v1.85.0 Wave-157: Volatile Bile Bomber & Sapper high-threat battlefield glow", TestV185Wave157BileBomberAttackBackAndVolatileThreatGlow);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17499,6 +17500,15 @@ namespace ForsakenLords.Tests
             Assert(sv.Contains("UnitXenoVoidStingerAttackBack", StringComparison.Ordinal)
                 && sv.Contains("unit_xeno_void_stinger_attack_back.png", StringComparison.Ordinal),
                 "SpriteVault must load and wire UnitXenoVoidStingerAttackBack for VoidStinger north attacks.");
+        }
+
+        private static void TestV185Wave157BileBomberAttackBackAndVolatileThreatGlow()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("u.Type == UnitType.BileBomber && (u.State == UnitState.Combat || u.AttackAnimTimer > 0f || u.HpRatio < 0.60f)", StringComparison.Ordinal)
+                && wr.Contains("u.Type == UnitType.Sapper && (u.State == UnitState.Combat || u.AttackAnimTimer > 0f || u.HpRatio < 0.60f)", StringComparison.Ordinal),
+                "WorldRenderer must render pulsing volatile threat glow beneath Bile Bomber and Sapper in combat or low HP.");
         }
     }
 }
