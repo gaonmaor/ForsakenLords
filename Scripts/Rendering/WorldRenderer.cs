@@ -429,6 +429,9 @@ namespace ForsakenLords.Rendering
         private const int MaxSkyBeams = 24;
         private const int MaxHurricanes = 12;
         private const int MaxFallingTrees = 20;
+        private const int MaxArrowFans = 16;
+        private const int MaxDragonBreaths = 12;
+        private const int MaxDeathStains = 32;
         private float _lightningAlpha;
         private float _lightningTimer = 11f;
         private float _rainRippleTimer;
@@ -831,6 +834,36 @@ namespace ForsakenLords.Rendering
             _hurricanes[idx] = fx;
         }
 
+        private void AddArrowFan(in ArrowFanFx fx)
+        {
+            if (_arrowFans.Count < MaxArrowFans) { _arrowFans.Add(fx); return; }
+            int idx = 0;
+            float minLife = _arrowFans[0].Life;
+            for (int i = 1; i < _arrowFans.Count; i++)
+                if (_arrowFans[i].Life < minLife) { minLife = _arrowFans[i].Life; idx = i; }
+            _arrowFans[idx] = fx;
+        }
+
+        private void AddDragonBreath(in DragonBreathFx fx)
+        {
+            if (_dragonBreaths.Count < MaxDragonBreaths) { _dragonBreaths.Add(fx); return; }
+            int idx = 0;
+            float minLife = _dragonBreaths[0].Life;
+            for (int i = 1; i < _dragonBreaths.Count; i++)
+                if (_dragonBreaths[i].Life < minLife) { minLife = _dragonBreaths[i].Life; idx = i; }
+            _dragonBreaths[idx] = fx;
+        }
+
+        private void AddDeathStain(in DeathStainFx fx)
+        {
+            if (_deathStains.Count < MaxDeathStains) { _deathStains.Add(fx); return; }
+            int idx = 0;
+            float minLife = _deathStains[0].Life;
+            for (int i = 1; i < _deathStains.Count; i++)
+                if (_deathStains[i].Life < minLife) { minLife = _deathStains[i].Life; idx = i; }
+            _deathStains[idx] = fx;
+        }
+
         private void SpawnBurst(Vector2 pos, Color col, int count, float speed, float size, float life, bool rise = false, bool ambient = false)
         {
             if (ambient && _particles.Count >= (MaxParticles * 3) / 4) return;
@@ -1003,7 +1036,7 @@ namespace ForsakenLords.Rendering
                             }
                             if (shooterId >= 0)
                             {
-                                _dragonBreaths.Add(new DragonBreathFx
+                                AddDragonBreath(new DragonBreathFx
                                 {
                                     Origin = p + new Vector2(0, -34f),
                                     Target = targetPos,
@@ -1167,6 +1200,21 @@ namespace ForsakenLords.Rendering
                                 SpawnBurst(p + new Vector2(0f, 2f), new Color(0.68f, 0.32f, 0.94f, 0.86f), 6, 56f, 2.8f, 0.38f, rise: true);
                                 break;
                             }
+                            if (oTxt.StartsWith("GUARDIAN_SEAL|", StringComparison.Ordinal))
+                            {
+                                Color wardCol = ColorblindMode ? new Color(0.96f, 0.34f, 0.88f, 0.90f) : new Color(1f, 0.28f, 0.24f, 0.90f);
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 64f, Color = wardCol, Life = 0.56f, MaxLife = 0.56f });
+                                SpawnBurst(p, wardCol, 10, 74f, 3.0f, 0.44f);
+                                break;
+                            }
+                            if (oTxt.StartsWith("RELIC STORM:", StringComparison.Ordinal) || oTxt.StartsWith("SUPPLY_CACHE|", StringComparison.Ordinal))
+                            {
+                                Color dropCol = new(1f, 0.88f, 0.34f, 0.92f);
+                                AddSkyBeam(new SkyBeamFx { Pos = p, Color = dropCol, Delay = 0f, Life = 0.68f, MaxLife = 0.68f });
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 94f, Color = dropCol, Life = 0.62f, MaxLife = 0.62f });
+                                SpawnBurst(p, dropCol, 14, 92f, 3.4f, 0.58f, rise: true);
+                                break;
+                            }
                             if (ev.Faction != LocalFaction
                                 || oTxt.StartsWith("TUTORIAL_", StringComparison.Ordinal)
                                 || oTxt.StartsWith("SURVIVAL_", StringComparison.Ordinal)
@@ -1179,7 +1227,9 @@ namespace ForsakenLords.Rendering
                                 || oTxt.StartsWith("REINFORCEMENTS:", StringComparison.Ordinal)
                                 || oTxt.StartsWith("ALERT:", StringComparison.Ordinal)
                                 || oTxt.StartsWith("HIVE MIND:", StringComparison.Ordinal)
-                                || oTxt.StartsWith("IRON CROWN:", StringComparison.Ordinal))
+                                || oTxt.StartsWith("IRON CROWN:", StringComparison.Ordinal)
+                                || oTxt.StartsWith("CALL TO ARMS!", StringComparison.Ordinal)
+                                || oTxt.Contains("Captured! (+8 Ore", StringComparison.Ordinal))
                                 break;
                             CommandPingKind pKind = oTxt.Contains("Attack-Move", StringComparison.OrdinalIgnoreCase)
                                 ? CommandPingKind.AttackMove
@@ -1359,7 +1409,7 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text.Contains("BROOD SURGE"))
                         {
-                            _arrowFans.Add(new ArrowFanFx { Pos = p, BaseAngle = (float)(_fxRng.NextDouble() * Math.PI * 2.0), Color = new Color(0.46f, 1f, 0.34f), Life = 0.65f, MaxLife = 0.65f });
+                            AddArrowFan(new ArrowFanFx { Pos = p, BaseAngle = (float)(_fxRng.NextDouble() * Math.PI * 2.0), Color = new Color(0.46f, 1f, 0.34f), Life = 0.65f, MaxLife = 0.65f });
                             AddLightPillar(new LightPillarFx { Pos = p, Color = new Color(0.76f, 0.32f, 0.98f), Width = 44f, Life = 0.75f, MaxLife = 0.75f });
                         }
                         else if (ev.Text.Contains("SWARM CALL"))
@@ -1443,7 +1493,7 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text.Contains("VOLLEY") || ev.Text.Contains("BARRAGE"))
                         {
-                            _arrowFans.Add(new ArrowFanFx { Pos = p, BaseAngle = (float)(_fxRng.NextDouble() * Math.PI * 2.0), Color = new Color(0.45f, 1f, 0.68f), Life = 0.55f, MaxLife = 0.55f });
+                            AddArrowFan(new ArrowFanFx { Pos = p, BaseAngle = (float)(_fxRng.NextDouble() * Math.PI * 2.0), Color = new Color(0.45f, 1f, 0.68f), Life = 0.55f, MaxLife = 0.55f });
                         }
                         else if (ev.Text.Contains("MOLTEN_SLAM"))
                         {
@@ -1484,6 +1534,31 @@ namespace ForsakenLords.Rendering
                         {
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value * 1.15f), Color = new Color(1f, 0.44f, 0.10f), Life = 0.65f, MaxLife = 0.65f });
                             SpawnBurst(p, new Color(1f, 0.56f, 0.14f), 20, 140f, 4.2f, 0.58f, rise: true);
+                        }
+                        else if (ev.Text == "CALL_TO_ARMS!")
+                        {
+                            Color bellCol = new(1f, 0.84f, 0.28f);
+                            AddLightPillar(new LightPillarFx { Pos = p, Color = bellCol, Width = 58f, Life = 0.90f, MaxLife = 0.90f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 185f, Color = bellCol, Life = 0.78f, MaxLife = 0.78f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 112f, Color = new Color(1f, 0.94f, 0.58f), Life = 0.54f, MaxLife = 0.54f });
+                            SpawnBurst(p, bellCol, 18, 96f, 3.6f, 0.70f, rise: true);
+                        }
+                        else if (ev.Text == "RELAY_CAPTURED!")
+                        {
+                            Color capCol = ev.Faction == LocalFaction
+                                ? (isXenoCast ? new Color(0.76f, 0.38f, 1f) : new Color(0.32f, 0.88f, 1f))
+                                : new Color(1f, 0.34f, 0.24f);
+                            AddSkyBeam(new SkyBeamFx { Pos = p, Color = capCol, Delay = 0f, Life = 0.78f, MaxLife = 0.78f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(148f, ev.Value), Color = capCol, Life = 0.76f, MaxLife = 0.76f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 84f, Color = new Color(1f, 0.98f, 0.90f), Life = 0.50f, MaxLife = 0.50f });
+                            SpawnBurst(p, capCol, 22, 118f, 3.8f, 0.70f, rise: true);
+                        }
+                        else if (ev.Text.StartsWith("BLESSING:", StringComparison.Ordinal))
+                        {
+                            Color blsCol = new(0.92f, 0.72f, 1f);
+                            AddSkyBeam(new SkyBeamFx { Pos = p, Color = blsCol, Delay = 0f, Life = 0.76f, MaxLife = 0.76f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 168f, Color = blsCol, Life = 0.72f, MaxLife = 0.72f });
+                            SpawnBurst(p, new Color(1f, 0.88f, 0.44f), 20, 102f, 3.8f, 0.74f, rise: true);
                         }
                         else if (ev.Text.Contains("NOVA"))
                         {
@@ -2055,7 +2130,7 @@ namespace ForsakenLords.Rendering
                     {
                         c.HitGround = true;
                         byte kind = c.IsHeavyOrHero ? (byte)2 : (c.IsXeno ? (byte)1 : (byte)0);
-                        _deathStains.Add(new DeathStainFx
+                        AddDeathStain(new DeathStainFx
                         {
                             Pos = impactPos,
                             Radius = c.IsHeavyOrHero ? 26f : 17f,
@@ -5881,6 +5956,40 @@ namespace ForsakenLords.Rendering
                     {
                         VisualCraft.DrawSoftGlow(ci, mp, 6.5f, new Color(1f, 0.95f, 0.68f, 0.22f * pulse));
                     }
+                    WeatherParticlesRendered++;
+                }
+            }
+
+            // Ambient high-altitude V-formation sky flocks (zero-GC deterministic glides in calm/clear daylight)
+            if (_world != null && w != WeatherKind.Storm && nf < 0.72f)
+            {
+                float dayFade = Math.Clamp((0.72f - nf) / 0.45f, 0.25f, 1f);
+                Color birdCol = _world.Preset switch
+                {
+                    MapPreset.ShatteredArchipelago or MapPreset.TwinContinents or MapPreset.EmeraldDelta
+                        => new Color(0.94f, 0.96f, 0.98f, 0.62f * dayFade),
+                    MapPreset.ObsidianCaldera or MapPreset.CalderaRing
+                        => new Color(0.18f, 0.14f, 0.14f, 0.60f * dayFade),
+                    MapPreset.SunkenCitadel or MapPreset.SunkenRuinsCrossroads
+                        => new Color(0.24f, 0.28f, 0.34f, 0.56f * dayFade),
+                    _ => new Color(0.20f, 0.18f, 0.16f, 0.58f * dayFade)
+                };
+                Color shadowCol = new(0f, 0f, 0f, 0.11f * dayFade);
+                float flockX = ((_animTime * 34f + 180f) % (boxW + 260f)) - halfBoxW - 130f;
+                float flockY = MathF.Sin(_animTime * 0.22f) * (halfBoxH * 0.38f) - halfBoxH * 0.18f;
+                for (int bi = 0; bi < 4; bi++)
+                {
+                    float rowOff = bi == 0 ? 0f : (bi <= 2 ? -22f : -42f);
+                    float colOff = bi switch { 0 => 0f, 1 => -14f, 2 => 14f, _ => 28f };
+                    Vector2 bp = camPos + new Vector2(flockX + rowOff, flockY + colOff + MathF.Sin(_animTime * 1.4f + bi * 0.8f) * 3.5f);
+                    float flap = MathF.Sin(_animTime * 6.4f + bi * 1.15f) * 4.5f;
+                    Vector2 wingL = bp + new Vector2(-5.5f, flap - 1.5f);
+                    Vector2 wingR = bp + new Vector2(-5.5f, -flap + 1.5f);
+                    Vector2 sp = bp + new Vector2(46f, 78f);
+                    ci.DrawLine(sp, sp + new Vector2(-5.0f, flap * 0.7f - 1.2f), shadowCol, 2.0f);
+                    ci.DrawLine(sp, sp + new Vector2(-5.0f, -flap * 0.7f + 1.2f), shadowCol, 2.0f);
+                    ci.DrawLine(bp, wingL, birdCol, 1.8f);
+                    ci.DrawLine(bp, wingR, birdCol, 1.8f);
                     WeatherParticlesRendered++;
                 }
             }

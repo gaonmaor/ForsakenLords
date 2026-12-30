@@ -1267,6 +1267,11 @@ namespace ForsakenLords.Audio
                             PlayThrottled(_xenoMode ? "sfx_xeno_hive_thrum" : "sfx_mage_shield", -5.5f, 1.5f, 0.04f);
                         else if (ev.Text.StartsWith("SUPPLY_CACHE|", StringComparison.Ordinal))
                             PlayThrottled(_xenoMode ? "sfx_hivemind_pulse" : "sfx_relic_pickup", -5.5f, 1.5f, 0.03f);
+                        else if (ev.Text.StartsWith("RELIC STORM:", StringComparison.Ordinal))
+                        {
+                            PlayThrottled("sfx_relic_pickup", -4.5f, 1.5f, 0.03f);
+                            PlayThrottled("sfx_war_blessing", -6.5f, 1.5f, 0.04f);
+                        }
                         else if (ev.Text.StartsWith("SURVIVAL_BOSS"))
                         {
                             PlayThrottled(_xenoMode ? "sfx_xeno_ravager_roar" : "sfx_boss_telegraph_warn", -4.0f, 2.0f, 0.03f);
@@ -1378,6 +1383,7 @@ namespace ForsakenLords.Audio
                             else
                             {
                                 PlayThrottled(_xenoMode ? "sfx_hivemind_under_attack" : "sfx_alert", -5.5f, 1.0f, 0.02f);
+                                PlayThrottled(_xenoMode ? "sfx_cerebrate_call" : "sfx_commander_horn", -7.5f, 1.5f, 0.04f);
                             }
                             break;
                         }

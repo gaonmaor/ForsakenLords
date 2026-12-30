@@ -511,15 +511,13 @@ namespace ForsakenLords
             {
                 if (key.Keycode == Key.B)
                 {
-                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CallToArms });
-                    else { int n = _world.TriggerCallToArms(_localFaction); if (n > 0) { _audio.PlayOrderAttack(); _hud.ShowToast($"CALL TO ARMS! {n} Militia armed!", new Color(1f, 0.82f, 0.28f)); } }
+                    ExecuteLocalCallToArms();
                     GetViewport().SetInputAsHandled();
                     return;
                 }
                 if (key.Keycode == Key.R)
                 {
-                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.RepairAll });
-                    else { int n = _world.IssueRepairAll(_localFaction); if (n > 0) { _audio.PlayOrderMove(); _hud.ShowToast($"Repair crew dispatched ({n})!", new Color(0.48f, 0.82f, 1f)); } }
+                    ExecuteLocalRepairAll();
                     GetViewport().SetInputAsHandled();
                     return;
                 }
@@ -1350,6 +1348,58 @@ namespace ForsakenLords
                 _camera.InputEnabled = _inMatch || _inReplayMode || _inMapEditor;
             }
             _hud.SetPauseMenuVisible(open, isLanLive);
+        }
+
+        private void ExecuteLocalCallToArms()
+        {
+            if (_world == null) return;
+            if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CallToArms }); _audio.PlayUiClick(); return; }
+            var fs = _world.GetFaction(_localFaction);
+            if (fs.Race == RaceId.XenoHive)
+            {
+                _audio.PlayUiClick();
+                _hud.ShowToast("Call to Arms is Iron Crown only — Overhive Drones fight automatically!", new Color(0.84f, 0.52f, 0.96f));
+                return;
+            }
+            if (fs.CallToArmsCooldown > 0.05f)
+            {
+                _audio.PlayUiClick();
+                _hud.ShowToast($"Call to Arms ready in {(int)MathF.Ceiling(fs.CallToArmsCooldown)}s", new Color(0.92f, 0.76f, 0.44f));
+                return;
+            }
+            int n = _world.TriggerCallToArms(_localFaction);
+            if (n > 0) { _audio.PlayOrderAttack(); _hud.ShowToast($"CALL TO ARMS! {n} Militia armed!", new Color(1f, 0.82f, 0.28f)); }
+            else { _audio.PlayUiClick(); _hud.ShowToast("No nearby Peasants around Keep to arm as Militia", new Color(0.86f, 0.72f, 0.50f)); }
+        }
+
+        private void ExecuteLocalRepairAll()
+        {
+            if (_world == null) return;
+            if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.RepairAll }); _audio.PlayUiClick(); return; }
+            var fs = _world.GetFaction(_localFaction);
+            if (fs.Race == RaceId.XenoHive)
+            {
+                _audio.PlayUiClick();
+                _hud.ShowToast("Hive structures self-heal on Bio-Creep (or use Brood Queen Transfuse)", new Color(0.76f, 0.46f, 0.96f));
+                return;
+            }
+            int n = _world.IssueRepairAll(_localFaction);
+            if (n > 0) { _audio.PlayOrderMove(); _hud.ShowToast($"Repair crew dispatched ({n})!", new Color(0.48f, 0.82f, 1f)); }
+            else
+            {
+                bool anyDamaged = false;
+                for (int i = 0; i < _world.Buildings.Count; i++)
+                {
+                    var b = _world.Buildings[i];
+                    if (b.IsAlive && b.IsConstructed && b.Faction == _localFaction && b.HpRatio < 0.999f)
+                    {
+                        anyDamaged = true;
+                        break;
+                    }
+                }
+                _audio.PlayUiClick();
+                _hud.ShowToast(anyDamaged ? "No free Peasants available to repair" : "All structures are at full integrity", new Color(0.76f, 0.82f, 0.88f));
+            }
         }
 
         private void WireHudEvents()
@@ -2562,22 +2612,8 @@ namespace ForsakenLords
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleAutoTrain, EntityId = k?.Id ?? -1 }); _audio.PlayUiClick(); return; }
                 if (k != null) { _world.ToggleAutoTrain(k.Id); _audio.PlayUiClick(); }
             };
-            _hud.OnCallToArms += () =>
-            {
-                if (_world == null) return;
-                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CallToArms }); _audio.PlayUiClick(); return; }
-                int n = _world.TriggerCallToArms(_localFaction);
-                if (n > 0) { _audio.PlayOrderAttack(); _hud.ShowToast($"CALL TO ARMS! {n} Militia armed!", new Color(1f, 0.82f, 0.28f)); }
-                else _hud.ShowToast("Call to Arms on cooldown or no Peasants nearby", new Color(0.86f, 0.72f, 0.50f));
-            };
-            _hud.OnRepairAll += () =>
-            {
-                if (_world == null) return;
-                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.RepairAll }); _audio.PlayUiClick(); return; }
-                int n = _world.IssueRepairAll(_localFaction);
-                if (n > 0) { _audio.PlayOrderMove(); _hud.ShowToast($"Repair crew dispatched ({n})!", new Color(0.48f, 0.82f, 1f)); }
-                else _hud.ShowToast("No damaged buildings need repair", new Color(0.76f, 0.82f, 0.88f));
-            };
+            _hud.OnCallToArms += ExecuteLocalCallToArms;
+            _hud.OnRepairAll += ExecuteLocalRepairAll;
             _hud.OnToggleAutoRepair += () =>
             {
                 if (_world == null) return;

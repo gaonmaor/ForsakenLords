@@ -6849,7 +6849,8 @@ namespace ForsakenLords.UI
                         revLbl.AddThemeColorOverride("font_color", canAfford ? new Color(1f, 0.88f, 0.36f) : new Color(1f, 0.46f, 0.40f));
                         revLbl.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.98f));
                         fBtn.AddChild(revLbl);
-                        AttachHudTooltipInspector(fBtn, () => ($"Revive {fh.Name} (Lv.{fh.Level})", $"Fallen Hero — Tap to revive at Altar/Overhive for {fh.ReviveCostOre} Ore.\nKeeps Level, Talents & all {fh.Relics.Count} equipped Relics.", fPortrait));
+                        string revSiteCompact = pfHero.Race == RaceId.XenoHive ? "Overhive" : "Altar of Kings";
+                        AttachHudTooltipInspector(fBtn, () => ($"Revive {fh.Name} (Lv.{fh.Level})", $"Fallen Hero — Tap to revive at {revSiteCompact} for {fh.ReviveCostOre} Ore.\nKeeps Level, Talents & all {fh.Relics.Count} equipped Relics.", fPortrait));
                         fBtn.Pressed += () => { if (ConsumeSuppressedHudPress(fBtn)) return; HideHudInfoPopover(); OnReviveHero?.Invoke(capIdx); };
                         iconRow.AddChild(fBtn);
                     }
@@ -7004,8 +7005,9 @@ namespace ForsakenLords.UI
                         var revBtn = MakeButton($"REVIVE {fh.Name} L{fh.Level} ({fh.ReviveCostOre} Ore)",
                             canAfford ? new Color(0.76f, 0.30f, 0.30f) : new Color(0.36f, 0.30f, 0.34f), 44, 12, SpriteVault.IconCmdCrown, 16);
                         revBtn.CustomMinimumSize = new Vector2(MathF.Max(revBtn.CustomMinimumSize.X, 210f), 44);
-                        revBtn.TooltipText = $"Fallen Hero {fh.Name} (Lv.{fh.Level}) — Click to revive at Altar/Overhive for {fh.ReviveCostOre} Ore (keeps all {fh.Relics.Count} Relics & Talents)";
-                        AttachHudTooltipInspector(revBtn, () => ($"Revive {fh.Name} (Lv.{fh.Level})", $"Fallen Hero — Revive at Altar/Overhive for {fh.ReviveCostOre} Ore.\nKeeps Level, Talents & all {fh.Relics.Count} equipped Relics.", fPortrait));
+                        string revSite = pfHero.Race == RaceId.XenoHive ? "Overhive" : "Altar of Kings";
+                        revBtn.TooltipText = $"Fallen Hero {fh.Name} (Lv.{fh.Level}) — Click to revive at {revSite} for {fh.ReviveCostOre} Ore (keeps all {fh.Relics.Count} Relics & Talents)";
+                        AttachHudTooltipInspector(revBtn, () => ($"Revive {fh.Name} (Lv.{fh.Level})", $"Fallen Hero — Revive at {revSite} for {fh.ReviveCostOre} Ore.\nKeeps Level, Talents & all {fh.Relics.Count} equipped Relics.", fPortrait));
                         revBtn.Pressed += () => { if (ConsumeSuppressedHudPress(revBtn)) return; HideHudInfoPopover(); OnReviveHero?.Invoke(capIdx); };
                         fRow.AddChild(revBtn);
                         _heroStrip.AddChild(fRow);

@@ -3688,41 +3688,109 @@ namespace ForsakenLords.Core
         {
             var fs = GetFaction(faction);
             if (fs.Race != RaceId.IronCrown) return 0;
-            BuildingEntity? damaged = null;
-            float lowestRatio = 0.999f;
+
+            var damagedList = new List<BuildingEntity>();
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var b = Buildings[i];
-                if (!b.IsAlive || !b.IsConstructed || b.Faction != faction || b.HpRatio >= lowestRatio) continue;
-                lowestRatio = b.HpRatio;
-                damaged = b;
+                if (!b.IsAlive || !b.IsConstructed || b.Faction != faction || b.HpRatio >= 0.999f) continue;
+                damagedList.Add(b);
             }
-            if (damaged == null) return 0;
+            if (damagedList.Count == 0) return 0;
+            damagedList.Sort((a, b) => a.HpRatio.CompareTo(b.HpRatio));
 
-            int sent = 0;
-            var candidates = new List<(UnitEntity Unit, float DistSq)>();
+            for (int di = 0; di < damagedList.Count; di++)
+            {
+                var damaged = damagedList[di];
+                int alreadyAssigned = 0;
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var u = Units[i];
+                    if (u.IsAlive && !u.IsHiddenInside && !u.IsMilitia && u.Faction == faction && u.IsWorker
+                        && u.State == UnitState.Building && u.TargetBuildingId == damaged.Id)
+                        alreadyAssigned++;
+                }
+                int needed = 2 - alreadyAssigned;
+                if (needed <= 0) continue;
+
+                var freshCandidates = new List<(UnitEntity Unit, float DistSq)>();
+                var fallbackCandidates = new List<(UnitEntity Unit, float DistSq)>();
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var u = Units[i];
+                    if (!u.IsAlive || u.IsHiddenInside || u.IsMilitia || u.Faction != faction || !u.IsWorker) continue;
+                    if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
+                    if (u.State == UnitState.Building && u.TargetBuildingId == damaged.Id) continue;
+                    float d2 = Vec2.DistanceSquared(u.Position, damaged.Center);
+                    bool repairingOtherDamaged = false;
+                    if (u.State == UnitState.Building && u.TargetBuildingId >= 0)
+                    {
+                        var tb = GetBuilding(u.TargetBuildingId);
+                        if (tb != null && tb.IsAlive && tb.IsConstructed && tb.Faction == faction && tb.HpRatio < 0.999f)
+                            repairingOtherDamaged = true;
+                    }
+                    if (repairingOtherDamaged) fallbackCandidates.Add((u, d2));
+                    else freshCandidates.Add((u, d2));
+                }
+                freshCandidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+                fallbackCandidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+
+                int sent = 0;
+                for (int i = 0; i < freshCandidates.Count && sent < needed; i++)
+                {
+                    var rw = freshCandidates[i].Unit;
+                    ClearTransientOrders(rw);
+                    rw.TargetTile = null;
+                    rw.TargetUnitId = -1;
+                    rw.TargetBuildingId = damaged.Id;
+                    rw.State = UnitState.Building;
+                    AssignPath(rw, NearestPointAroundBuilding(damaged, rw.Position));
+                    sent++;
+                }
+                for (int i = 0; i < fallbackCandidates.Count && sent < needed; i++)
+                {
+                    var rw = fallbackCandidates[i].Unit;
+                    ClearTransientOrders(rw);
+                    rw.TargetTile = null;
+                    rw.TargetUnitId = -1;
+                    rw.TargetBuildingId = damaged.Id;
+                    rw.State = UnitState.Building;
+                    AssignPath(rw, NearestPointAroundBuilding(damaged, rw.Position));
+                    sent++;
+                }
+                if (sent > 0)
+                {
+                    Events.Add(new SimEvent(SimEventKind.OrderIssued, damaged.Center, faction, sent, $"Repairing {damaged.Spec.ShortName} ({sent})"));
+                    return sent;
+                }
+            }
+
+            // Fallback: every damaged building already has 2+ assigned repairers — reinforce the most critical structure on explicit re-issue
+            var critical = damagedList[0];
+            var reinforceCandidates = new List<(UnitEntity Unit, float DistSq)>();
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.IsMilitia || u.Faction != faction || !u.IsWorker) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
-                candidates.Add((u, Vec2.DistanceSquared(u.Position, damaged.Center)));
+                reinforceCandidates.Add((u, Vec2.DistanceSquared(u.Position, critical.Center)));
             }
-            candidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
-            for (int i = 0; i < candidates.Count && sent < 2; i++)
+            reinforceCandidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+            int reinforced = 0;
+            for (int i = 0; i < reinforceCandidates.Count && reinforced < 2; i++)
             {
-                var rw = candidates[i].Unit;
+                var rw = reinforceCandidates[i].Unit;
                 ClearTransientOrders(rw);
                 rw.TargetTile = null;
                 rw.TargetUnitId = -1;
-                rw.TargetBuildingId = damaged.Id;
+                rw.TargetBuildingId = critical.Id;
                 rw.State = UnitState.Building;
-                AssignPath(rw, NearestPointAroundBuilding(damaged, rw.Position));
-                sent++;
+                AssignPath(rw, NearestPointAroundBuilding(critical, rw.Position));
+                reinforced++;
             }
-            if (sent > 0)
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, damaged.Center, faction, sent, $"Repairing {damaged.Spec.ShortName} ({sent})"));
-            return sent;
+            if (reinforced > 0)
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, critical.Center, faction, reinforced, $"Repairing {critical.Spec.ShortName} ({reinforced})"));
+            return reinforced;
         }
 
         public bool OrderPlantCreepNode(int unitId)

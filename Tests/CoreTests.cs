@@ -704,6 +704,7 @@ namespace ForsakenLords.Tests
             Run("v1.90.0 Mega-Wave 201: Xeno-aware training/ascension toasts, bounded corpse/ruin/ping pools & clean _ExitTree teardown", TestV190MegaWave201XenoToastsBoundedPoolsAndExitTree);
             Run("v1.90.0 Mega-Wave 202 (675th CoreTest!): Leak-free audio _ExitTree, signature VoidStinger/Bulwark/Ironbreaker slashes & Xeno research/mutation toasts", TestV190MegaWave202AudioTeardownSignatureSlashesAndXenoToasts);
             Run("v1.90.0 Mega-Wave 203: Complete FX pool bounds, exact tower upgrade cost & Xeno revival toasts", TestV190MegaWave203CompleteBoundsAndToasts);
+            Run("v1.91.0 Mega-Wave 204: Complete VFX capping, event VFX, sky flocks, unified helpers, Relic audio & multi-repair", TestV191MegaWave204VfxHelpersAudioAndMultiRepair);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18289,6 +18290,77 @@ namespace ForsakenLords.Tests
                 && main.Contains("Apex Hero reborn at Overhive!", StringComparison.Ordinal)
                 && main.Contains("Need more Ore, Supply, or Mercenary stock", StringComparison.Ordinal),
                 "Main.cs must show exact tower upgrade costs, Xeno revival copy, and Xeno mercenary supply copy.");
+        }
+
+        private static void TestV191MegaWave204VfxHelpersAudioAndMultiRepair()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            static int CountOcc(string s, string needle)
+            {
+                int count = 0, idx = 0;
+                while ((idx = s.IndexOf(needle, idx, StringComparison.Ordinal)) >= 0) { count++; idx += needle.Length; }
+                return count;
+            }
+            Assert(wr.Contains("private const int MaxArrowFans = 16;", StringComparison.Ordinal)
+                && wr.Contains("private const int MaxDragonBreaths = 12;", StringComparison.Ordinal)
+                && wr.Contains("private const int MaxDeathStains = 32;", StringComparison.Ordinal)
+                && wr.Contains("private void AddArrowFan(", StringComparison.Ordinal)
+                && wr.Contains("private void AddDragonBreath(", StringComparison.Ordinal)
+                && wr.Contains("private void AddDeathStain(", StringComparison.Ordinal)
+                && CountOcc(wr, "_arrowFans.Add(") == 1
+                && CountOcc(wr, "_dragonBreaths.Add(") == 1
+                && CountOcc(wr, "_deathStains.Add(") == 1,
+                "WorldRenderer must cap ArrowFans, DragonBreaths, and DeathStains with exactly one raw .Add( each.");
+            Assert(wr.Contains("oTxt.StartsWith(\"GUARDIAN_SEAL|\"", StringComparison.Ordinal)
+                && wr.Contains("oTxt.StartsWith(\"RELIC STORM:\"", StringComparison.Ordinal)
+                && wr.Contains("else if (ev.Text == \"CALL_TO_ARMS!\")", StringComparison.Ordinal)
+                && wr.Contains("else if (ev.Text == \"RELAY_CAPTURED!\")", StringComparison.Ordinal)
+                && wr.Contains("Ambient high-altitude V-formation sky flocks", StringComparison.Ordinal),
+                "WorldRenderer must render bespoke event VFX and ambient high-altitude sky flocks.");
+            Assert(main.Contains("private void ExecuteLocalCallToArms()", StringComparison.Ordinal)
+                && main.Contains("private void ExecuteLocalRepairAll()", StringComparison.Ordinal)
+                && main.Contains("_hud.OnCallToArms += ExecuteLocalCallToArms;", StringComparison.Ordinal)
+                && main.Contains("_hud.OnRepairAll += ExecuteLocalRepairAll;", StringComparison.Ordinal)
+                && main.Contains("Call to Arms ready in ", StringComparison.Ordinal),
+                "Main.cs must route hotkeys and HUD buttons through unified ExecuteLocalCallToArms/ExecuteLocalRepairAll helpers.");
+            Assert(aud.Contains("ev.Text.StartsWith(\"RELIC STORM:\", StringComparison.Ordinal)", StringComparison.Ordinal),
+                "RtsAudioEngine must play bespoke audio stingers on RELIC STORM.");
+            Assert(!hud.Contains("Altar/Overhive", StringComparison.Ordinal)
+                && hud.Contains("pfHero.Race == RaceId.XenoHive ? \"Overhive\" : \"Altar of Kings\"", StringComparison.Ordinal),
+                "RtsHud must show race-aware revive site text ('Altar of Kings' vs 'Overhive').");
+
+            var sim = new SimulationWorld(204, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var keep = sim.GetKeep(FactionId.Player) ?? throw new InvalidOperationException("Player Keep missing.");
+            var tower = sim.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 4), true);
+            keep.Hp = keep.MaxHp * 0.5f;
+            tower.Hp = tower.MaxHp * 0.6f;
+            var workers = new System.Collections.Generic.List<UnitEntity>();
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u.IsAlive && u.Faction == FactionId.Player && u.IsWorker && !u.IsMilitia) workers.Add(u);
+            }
+            while (workers.Count < 4)
+            {
+                var w = sim.SpawnUnit(FactionId.Player, UnitType.Peasant, keep.Center + new Vec2(32f + workers.Count * 10f, 32f));
+                workers.Add(w);
+            }
+            int firstSent = sim.IssueRepairAll(FactionId.Player);
+            int secondSent = sim.IssueRepairAll(FactionId.Player);
+            int keepRepairers = 0, towerRepairers = 0;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (!u.IsAlive || u.Faction != FactionId.Player || !u.IsWorker || u.State != UnitState.Building) continue;
+                if (u.TargetBuildingId == keep.Id) keepRepairers++;
+                else if (u.TargetBuildingId == tower.Id) towerRepairers++;
+            }
+            Assert(firstSent == 2 && secondSent == 2 && keepRepairers == 2 && towerRepairers == 2,
+                $"Multi-building IssueRepairAll must dispatch 2 workers to Keep and next 2 to Tower (got first={firstSent}, second={secondSent}, keep={keepRepairers}, tower={towerRepairers}).");
         }
     }
 }
