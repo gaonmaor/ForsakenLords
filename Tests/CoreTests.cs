@@ -675,6 +675,7 @@ namespace ForsakenLords.Tests
             Run("v1.87.0 Wave-172: Faction-themed Quick Menu, concise Hero title & beveled ! Zzz idle badges", TestV187Wave172QuickMenuFactionPolishAndIdleBadge);
             Run("v1.87.0 Wave-173: Popover hint dedup, Xeno toggle/tab chrome & responsive portrait modal titles", TestV187Wave173PopoverDedupXenoTogglesAndPortraitModalTitles);
             Run("v1.87.0 Wave-174: Xeno top-bar wells, brood supply icon & zero-ellipsis portrait tech effects", TestV187Wave174XenoTopBarWellsAndPortraitTechEffectClarity);
+            Run("v1.87.0 Wave-175: Xeno tech borders, supply contrast, beveled prog bars & crisp disabled buttons", TestV187Wave175XenoTechBordersBeveledProgBarsAndDisabledButtons);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17770,6 +17771,19 @@ namespace ForsakenLords.Tests
                 && hud.Contains("narrowPortrait ? new Vector2(82, 34) :", StringComparison.Ordinal)
                 && hud.Contains("\"Brood Supply\"", StringComparison.Ordinal),
                 "RtsHud must theme Xeno top-bar wells, swap brood supply icon, faction-theme tech detail bar, and avoid portrait tech effect ellipsis.");
+        }
+
+        private static void TestV187Wave175XenoTechBordersBeveledProgBarsAndDisabledButtons()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_popWellIcon.Modulate = xeno ? new Color(1.85f, 2.05f, 1.65f) : Colors.White;", StringComparison.Ordinal)
+                && hud.Contains("bool isXenoTech = p.Race == RaceId.XenoHive;", StringComparison.Ordinal)
+                && hud.Contains("Color revBorder = p.Race == RaceId.XenoHive", StringComparison.Ordinal)
+                && hud.Contains("string popWord = isOrgPop ? \"Brood\" : \"Pop\";", StringComparison.Ordinal)
+                && hud.Contains("if (bpBg is StyleBoxFlat bpBgF) bpBgF.SetCornerRadiusAll(4);", StringComparison.Ordinal)
+                && hud.Contains("btn.AddThemeStyleboxOverride(\"disabled\", MakePanelStyle(new Color(0.11f, 0.13f, 0.18f, 0.84f)", StringComparison.Ordinal),
+                "RtsHud must brighten Xeno supply icon, theme Xeno tech/revive borders & Brood stat chips, bevel context progress/XP bars, and style disabled buttons cleanly.");
         }
     }
 }

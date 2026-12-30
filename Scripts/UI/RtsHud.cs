@@ -6296,7 +6296,10 @@ namespace ForsakenLords.UI
                     tc.Button.TooltipText = GameCatalog.GetUpgradeTooltip(tc.Kind, curLv, p.Race);
                     bool isSel = _techHasExplicitSelection && !_selectedTechIsRevive && _selectedTechKind == tc.Kind;
                     int styleKey = (p.Race == RaceId.XenoHive ? 16 : 0) + (isSel ? 8 : (activeB != null ? 4 : (curLv >= maxLv ? 2 : 0)));
-                    Color borderTint = isSel ? new Color(1f, 0.84f, 0.30f) : (activeB != null ? new Color(1f, 0.72f, 0.24f) : (curLv >= maxLv ? new Color(0.36f, 0.82f, 0.48f) : new Color(0.46f, 0.42f, 0.34f)));
+                    bool isXenoTech = p.Race == RaceId.XenoHive;
+                    Color borderTint = isXenoTech
+                        ? (isSel ? new Color(0.62f, 0.98f, 0.44f) : (activeB != null ? new Color(0.84f, 0.46f, 1.0f) : (curLv >= maxLv ? new Color(0.42f, 0.90f, 0.56f) : new Color(0.44f, 0.32f, 0.58f))))
+                        : (isSel ? new Color(1f, 0.84f, 0.30f) : (activeB != null ? new Color(1f, 0.72f, 0.24f) : (curLv >= maxLv ? new Color(0.36f, 0.82f, 0.48f) : new Color(0.46f, 0.42f, 0.34f))));
                     if (!_techStyleCache.TryGetValue(styleKey, out var nStyle))
                     {
                         nStyle = MakePanelStyle(isSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, borderTint, isSel ? 2 : 1, 3, 2);
@@ -6400,7 +6403,10 @@ namespace ForsakenLords.UI
             int revStyleKey = 128 + (p.Race == RaceId.XenoHive ? 16 : 0) + (revSel ? 1 : 0);
             if (!_techStyleCache.TryGetValue(revStyleKey, out var revStyle))
             {
-                revStyle = MakePanelStyle(revSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, revSel ? new Color(1f, 0.84f, 0.30f) : new Color(0.68f, 0.56f, 0.30f), revSel ? 2 : 1, 3, 2);
+                Color revBorder = p.Race == RaceId.XenoHive
+                    ? (revSel ? new Color(0.62f, 0.98f, 0.44f) : new Color(0.56f, 0.36f, 0.76f))
+                    : (revSel ? new Color(1f, 0.84f, 0.30f) : new Color(0.68f, 0.56f, 0.30f));
+                revStyle = MakePanelStyle(revSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, revBorder, revSel ? 2 : 1, 3, 2);
                 _techStyleCache[revStyleKey] = revStyle;
             }
             if (!ReferenceEquals(_reviveCardBtn.GetThemeStylebox("normal"), revStyle))
@@ -8275,8 +8281,13 @@ namespace ForsakenLords.UI
                 int bonus = b.Spec.PopBonus
                     + (b.Type is BuildingType.Keep or BuildingType.Overhive ? (pf.KeepTier - 1) * 3 : 0)
                     + (b.Type is BuildingType.Hovel or BuildingType.BroodPit && pf.MasonryUpgradeLevel >= 2 ? 2 : 0);
-                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconPop, $"+{bonus} Pop (Free: {pf.PopFree})", pf.PopFree == 0 ? new Color(1f, 0.42f, 0.36f) : new Color(0.72f, 0.96f, 0.78f),
-                    $"Alive: {pf.AliveUnits} • Queued: {pf.QueuedUnits} • Cap: {pf.PopCap}"));
+                bool isOrgPop = b.Spec.IsOrganic;
+                string popWord = isOrgPop ? "Brood" : "Pop";
+                var popChip = MakeStatChip(isOrgPop ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconPop) : SpriteVault.IconPop, $"+{bonus} {popWord} (Free: {pf.PopFree})", pf.PopFree == 0 ? new Color(1f, 0.42f, 0.36f) : new Color(0.72f, 0.96f, 0.78f),
+                    $"Alive: {pf.AliveUnits} • Queued: {pf.QueuedUnits} • Cap: {pf.PopCap}");
+                if (isOrgPop && popChip.GetChildCount() > 0 && popChip.GetChild(0) is HBoxContainer pRow && pRow.GetChildCount() > 0 && pRow.GetChild(0) is TextureRect pIco)
+                    pIco.Modulate = new Color(1.85f, 2.05f, 1.65f);
+                _unitStatsRow.AddChild(popChip);
                 if (b.Type == BuildingType.Overhive)
                     _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdEvolve, $"Larva {b.LarvaCharges}/{(b.LarvaCharges > 3 ? 4 : 3)}", new Color(0.78f, 0.98f, 0.44f), "Each Larva charge halves Xeno hatch time (+1 every 14s, up to 4 via Inject Larva)."));
             }
@@ -8305,6 +8316,8 @@ namespace ForsakenLords.UI
             btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(bg, false, false, 8, 5));
             btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(bg, true, false, 8, 5));
             btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(bg, false, true, 8, 5));
+            btn.AddThemeStyleboxOverride("disabled", MakePanelStyle(new Color(0.11f, 0.13f, 0.18f, 0.84f), new Color(0.36f, 0.40f, 0.50f, 0.62f), 1, 8, 5));
+            btn.AddThemeColorOverride("font_disabled_color", new Color(0.58f, 0.63f, 0.72f, 0.90f));
         }
 
         private void ApplyFactionHudChrome(RaceId race)
@@ -8336,7 +8349,21 @@ namespace ForsakenLords.UI
             foreach (var well in new[] { _timberWell, _oreWell, _popWell, _dayNightWell, _timerWell })
                 well?.AddThemeStyleboxOverride("panel", wellStyle);
             if (_popWellIcon != null)
+            {
                 _popWellIcon.Texture = xeno ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconPop) : SpriteVault.IconPop;
+                _popWellIcon.Modulate = xeno ? new Color(1.85f, 2.05f, 1.65f) : Colors.White;
+            }
+            if (_buildingProgBar != null)
+            {
+                var bpBg = MakePanelStyle(xeno ? new Color(0.06f, 0.04f, 0.10f, 0.96f) : new Color(0.06f, 0.07f, 0.11f, 0.96f), xeno ? new Color(0.66f, 0.38f, 0.94f, 0.90f) : new Color(0.82f, 0.66f, 0.28f, 0.88f), 1, 0, 0);
+                if (bpBg is StyleBoxFlat bpBgF) bpBgF.SetCornerRadiusAll(4);
+                var bpFill = MakePanelStyle(xeno ? new Color(0.48f, 0.94f, 0.36f) : new Color(0.34f, 0.88f, 0.54f), xeno ? new Color(0.78f, 1f, 0.66f, 0.72f) : new Color(0.74f, 0.98f, 0.82f, 0.70f), 1, 0, 0);
+                if (bpFill is StyleBoxFlat bpFillF) bpFillF.SetCornerRadiusAll(3);
+                _buildingProgBar.AddThemeStyleboxOverride("background", bpBg);
+                _buildingProgBar.AddThemeStyleboxOverride("fill", bpFill);
+            }
+            if (_buildingProgLbl != null)
+                _buildingProgLbl.AddThemeColorOverride("font_color", xeno ? new Color(0.82f, 0.98f, 0.52f) : new Color(1f, 0.90f, 0.50f));
             if (_techDetailBar != null && _techDetailBar.GetThemeStylebox("panel") is StyleBoxFlat tdSb)
             {
                 tdSb.BgColor = xeno ? new Color(0.065f, 0.045f, 0.105f, 0.96f) : new Color(0.06f, 0.07f, 0.11f, 0.96f);
@@ -9965,9 +9992,13 @@ namespace ForsakenLords.UI
             _heroXpLabel = new Label { Visible = false, VerticalAlignment = VerticalAlignment.Center };
             _heroXpLabel.AddThemeFontOverride("font", _fontSemi); _heroXpLabel.AddThemeFontSizeOverride("font_size", 11);
             _heroXpLabel.AddThemeColorOverride("font_color", new Color(0.62f, 0.88f, 1f));
-            _heroXpBar = new ProgressBar { Visible = false, ShowPercentage = false, CustomMinimumSize = new Vector2(120, 8), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-            _heroXpBar.AddThemeStyleboxOverride("background", MakePanelStyle(new Color(0.10f, 0.10f, 0.14f), new Color(0.55f, 0.44f, 0.18f), 1));
-            _heroXpBar.AddThemeStyleboxOverride("fill", MakePanelStyle(new Color(0.42f, 0.78f, 1.0f), Colors.Transparent, 0));
+            _heroXpBar = new ProgressBar { Visible = false, ShowPercentage = false, CustomMinimumSize = new Vector2(120, 10), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            var xpBg = MakePanelStyle(new Color(0.08f, 0.08f, 0.13f, 0.96f), new Color(0.68f, 0.54f, 0.22f, 0.86f), 1, 0, 0);
+            if (xpBg is StyleBoxFlat xpBgF) xpBgF.SetCornerRadiusAll(4);
+            var xpFill = MakePanelStyle(new Color(0.38f, 0.76f, 1.0f), new Color(0.74f, 0.92f, 1.0f, 0.72f), 1, 0, 0);
+            if (xpFill is StyleBoxFlat xpFillF) xpFillF.SetCornerRadiusAll(3);
+            _heroXpBar.AddThemeStyleboxOverride("background", xpBg);
+            _heroXpBar.AddThemeStyleboxOverride("fill", xpFill);
             xpRow.AddChild(_heroXpLabel); xpRow.AddChild(_heroXpBar); ctxVBox.AddChild(xpRow);
 
             _buildingProgRow = new HBoxContainer { Visible = false }; _buildingProgRow.AddThemeConstantOverride("separation", 6);
@@ -9975,9 +10006,13 @@ namespace ForsakenLords.UI
             ApplyTabularFont(_buildingProgLbl);
             _buildingProgLbl.AddThemeFontOverride("font", _fontTabular ?? _fontBold); _buildingProgLbl.AddThemeFontSizeOverride("font_size", 11);
             _buildingProgLbl.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.50f));
-            _buildingProgBar = new ProgressBar { ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(68, 10), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-            _buildingProgBar.AddThemeStyleboxOverride("background", MakePanelStyle(new Color(0.10f, 0.10f, 0.14f), new Color(0.66f, 0.52f, 0.22f), 1, 0, 0));
-            _buildingProgBar.AddThemeStyleboxOverride("fill", MakePanelStyle(new Color(0.36f, 0.88f, 0.54f), Colors.Transparent, 0, 0, 0));
+            _buildingProgBar = new ProgressBar { ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(68, 12), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            var initBpBg = MakePanelStyle(new Color(0.06f, 0.07f, 0.11f, 0.96f), new Color(0.82f, 0.66f, 0.28f, 0.88f), 1, 0, 0);
+            if (initBpBg is StyleBoxFlat initBpBgF) initBpBgF.SetCornerRadiusAll(4);
+            var initBpFill = MakePanelStyle(new Color(0.34f, 0.88f, 0.54f), new Color(0.74f, 0.98f, 0.82f, 0.70f), 1, 0, 0);
+            if (initBpFill is StyleBoxFlat initBpFillF) initBpFillF.SetCornerRadiusAll(3);
+            _buildingProgBar.AddThemeStyleboxOverride("background", initBpBg);
+            _buildingProgBar.AddThemeStyleboxOverride("fill", initBpFill);
             _bldgQueueIconRow = new HBoxContainer { Visible = false };
             _bldgQueueIconRow.AddThemeConstantOverride("separation", 3);
             _buildingProgRow.AddChild(_buildingProgLbl); _buildingProgRow.AddChild(_buildingProgBar); _buildingProgRow.AddChild(_bldgQueueIconRow); ctxVBox.AddChild(_buildingProgRow);
@@ -14005,6 +14040,8 @@ namespace ForsakenLords.UI
             btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(bg, false, false, 8, 5));
             btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(bg, true, false, 8, 5));
             btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(bg, false, true, 8, 5));
+            btn.AddThemeStyleboxOverride("disabled", MakePanelStyle(new Color(0.11f, 0.13f, 0.18f, 0.84f), new Color(0.36f, 0.40f, 0.50f, 0.62f), 1, 8, 5));
+            btn.AddThemeColorOverride("font_disabled_color", new Color(0.58f, 0.63f, 0.72f, 0.90f));
 
             if (icon != null)
             {
