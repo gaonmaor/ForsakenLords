@@ -6495,9 +6495,13 @@ namespace ForsakenLords.Rendering
                         VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -14f), 28f + bUpLv * 8f, new Color(uCol.R, uCol.G, uCol.B, 0.14f * bUpLv * p));
                         for (int pi = 0; pi < bUpLv; pi++)
                         {
-                            Vector2 pip = new(rect.End.X - 10f - pi * 11f, tl.Y + 10f);
-                            ci.DrawCircle(pip, 4.4f, new Color(0.08f, 0.08f, 0.10f, 0.90f));
-                            ci.DrawCircle(pip, 3.0f, uCol);
+                            Vector2 masteryGemPip = new(rect.End.X - 10f - pi * 12f, tl.Y + 10f);
+                            DrawQuad(ci, masteryGemPip + new Vector2(0, -5.6f), masteryGemPip + new Vector2(4.6f, 0),
+                                masteryGemPip + new Vector2(0, 5.6f), masteryGemPip + new Vector2(-4.6f, 0),
+                                new Color(0.06f, 0.06f, 0.09f, 0.92f));
+                            DrawQuad(ci, masteryGemPip + new Vector2(0, -3.9f), masteryGemPip + new Vector2(3.1f, 0),
+                                masteryGemPip + new Vector2(0, 3.9f), masteryGemPip + new Vector2(-3.1f, 0), uCol);
+                            ci.DrawCircle(masteryGemPip + new Vector2(-0.8f, -1.2f), 1.1f, new Color(1f, 1f, 1f, 0.88f));
                         }
                     }
                 }
@@ -8680,6 +8684,18 @@ namespace ForsakenLords.Rendering
                 ci.DrawLine(new Vector2(rect.Position.X + x * WorldMap.TileSize, rect.Position.Y), new Vector2(rect.Position.X + x * WorldMap.TileSize, rect.End.Y), new Color(tint.R, tint.G, tint.B, 0.40f), 1.5f);
             for (int y = 1; y < spec.HeightTiles; y++)
                 ci.DrawLine(new Vector2(rect.Position.X, rect.Position.Y + y * WorldMap.TileSize), new Vector2(rect.End.X, rect.Position.Y + y * WorldMap.TileSize), new Color(tint.R, tint.G, tint.B, 0.40f), 1.5f);
+            float ghostCornerArm = 13f + MathF.Sin(_animTime * 6.0f) * 2.0f;
+            Color brkCol = valid
+                ? (ColorblindMode ? new Color(0.28f, 0.94f, 1.0f, 0.92f) : new Color(0.46f, 1.0f, 0.56f, 0.92f))
+                : (ColorblindMode ? new Color(1.0f, 0.68f, 0.14f, 0.95f) : new Color(1.0f, 0.34f, 0.28f, 0.95f));
+            ci.DrawLine(rect.Position, rect.Position + new Vector2(ghostCornerArm, 0), brkCol, 3.0f);
+            ci.DrawLine(rect.Position, rect.Position + new Vector2(0, ghostCornerArm), brkCol, 3.0f);
+            ci.DrawLine(new Vector2(rect.End.X, rect.Position.Y), new Vector2(rect.End.X - ghostCornerArm, rect.Position.Y), brkCol, 3.0f);
+            ci.DrawLine(new Vector2(rect.End.X, rect.Position.Y), new Vector2(rect.End.X, rect.Position.Y + ghostCornerArm), brkCol, 3.0f);
+            ci.DrawLine(new Vector2(rect.Position.X, rect.End.Y), new Vector2(rect.Position.X + ghostCornerArm, rect.End.Y), brkCol, 3.0f);
+            ci.DrawLine(new Vector2(rect.Position.X, rect.End.Y), new Vector2(rect.Position.X, rect.End.Y - ghostCornerArm), brkCol, 3.0f);
+            ci.DrawLine(rect.End, rect.End - new Vector2(ghostCornerArm, 0), brkCol, 3.0f);
+            ci.DrawLine(rect.End, rect.End - new Vector2(0, ghostCornerArm), brkCol, 3.0f);
             // Xeno organic Bio-Creep radius preview (matches exact sim radius: 225px Overhive / 145px organic)
             if (spec.IsOrganic)
             {
