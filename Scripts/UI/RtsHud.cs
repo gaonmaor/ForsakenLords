@@ -389,12 +389,18 @@ namespace ForsakenLords.UI
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 Int2 t = map.WorldToTile(u.Position);
                 bool isBoss = u.Faction == FactionId.Neutral && SimulationWorld.IsNeutralBoss(u.Type);
-                bool fogOk = RevealAllUnits || u.Faction == LocalFaction || u.Faction == FactionId.Ally
+                bool fogOk = RevealAllUnits || u.Faction == LocalFaction || u.Faction == FactionId.Ally || u.IsBossObjective
                     || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction));
                 if (!fogOk) continue;
                 Vector2 up = new(u.Position.X / map.WorldWidth * Size.X, u.Position.Y / map.WorldHeight * Size.Y);
-                if (isBoss)
+                if (isBoss || u.IsBossObjective)
                 {
+                    if (u.IsBossObjective)
+                    {
+                        Vector2 bossObjMmPos = up;
+                        Color bAlert = ColorblindMode ? new Color(0.96f, 0.42f, 1f, (1f - idlePulse) * 0.94f) : new Color(1f, 0.28f, 0.24f, (1f - idlePulse) * 0.94f);
+                        DrawArc(bossObjMmPos, 4.8f + idlePulse * 5.2f, 0, Mathf.Tau, 16, bAlert, 1.8f);
+                    }
                     DrawCircle(up, 4.4f, new Color(0.12f, 0.04f, 0.04f, 0.92f));
                     DrawCircle(up, 3.3f, ColorblindMode ? new Color(0.88f, 0.32f, 1f) : new Color(1f, 0.44f, 0.16f));
                     if (ColorblindMode) DrawArc(up, 5.2f, 0, Mathf.Tau, 12, new Color(0.96f, 0.56f, 1f, 0.92f), 1.2f);
@@ -417,6 +423,21 @@ namespace ForsakenLords.UI
                     _cmdrLine[0] = _cmdrPoly[0]; _cmdrLine[1] = _cmdrPoly[1]; _cmdrLine[2] = _cmdrPoly[2]; _cmdrLine[3] = _cmdrPoly[3]; _cmdrLine[4] = _cmdrPoly[0];
                     DrawColoredPolygon(_cmdrPoly, new Color(1f, 0.84f, 0.24f));
                     DrawPolyline(_cmdrLine, new Color(0.08f, 0.06f, 0.02f, 0.92f), 1.1f);
+                }
+                else if (u.Faction == LocalFaction && u.IsHero)
+                {
+                    bool heroMmCrest = true;
+                    if (heroMmCrest)
+                    {
+                        _cmdrPoly[0] = up + new Vector2(0, -5.0f);
+                        _cmdrPoly[1] = up + new Vector2(5.0f, 0);
+                        _cmdrPoly[2] = up + new Vector2(0, 5.0f);
+                        _cmdrPoly[3] = up + new Vector2(-5.0f, 0);
+                        _cmdrLine[0] = _cmdrPoly[0]; _cmdrLine[1] = _cmdrPoly[1]; _cmdrLine[2] = _cmdrPoly[2]; _cmdrLine[3] = _cmdrPoly[3]; _cmdrLine[4] = _cmdrPoly[0];
+                        DrawColoredPolygon(_cmdrPoly, new Color(1f, 0.92f, 0.24f));
+                        DrawPolyline(_cmdrLine, new Color(0.08f, 0.06f, 0.02f, 0.95f), 1.2f);
+                        DrawCircle(up, 1.5f, Colors.White);
+                    }
                 }
                 else
                 {

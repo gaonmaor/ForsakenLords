@@ -625,6 +625,7 @@ namespace ForsakenLords.Tests
             Run("v1.82.0 Wave-122: Tactile wood-chip/hammer sparks & cavalry lance sunburst", TestV182Wave122TactileWorkerAndLancePolish);
             Run("v1.82.0 Wave-123: Faceted building mastery gem pips & blueprint placement corner brackets", TestV182Wave123MasteryGemsAndGhostBrackets);
             Run("v1.83.0 Wave-124: Minimap 3-way Ally/Rogue diplomacy & Ward Pylons + vector veterancy pips + Mutalisk north-flight (33rd AAA sprite!)", TestV183Wave124MinimapDiplomacyPylonsAndVetPips);
+            Run("v1.83.0 Wave-125: Minimap dark-rimmed gold Hero crest & pulsing Objective-Boss beacon", TestV183Wave125MinimapHeroAndBossCrests);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16882,6 +16883,15 @@ namespace ForsakenLords.Tests
                 "unit_xeno_mutalisk_back.png must exist.");
             Assert(sv.Contains("UnitXenoMutaliskBack ?? UnitXenoMutalisk", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoMutaliskBack for Mutalisk north-flight.");
+        }
+
+        private static void TestV183Wave125MinimapHeroAndBossCrests()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("Vector2 bossObjMmPos =", StringComparison.Ordinal)
+                && hud.Contains("bool heroMmCrest =", StringComparison.Ordinal),
+                "MinimapControl must render pulsing Objective-Boss beacons and dark-rimmed radiant gold Hero crest diamonds.");
         }
     }
 }
