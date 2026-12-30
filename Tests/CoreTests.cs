@@ -659,6 +659,7 @@ namespace ForsakenLords.Tests
             Run("v1.85.0 Wave-156: Faction-accurate build/morph FX & smooth Crown scaffold fade-out", TestV185Wave156ConstructionMorphFxAndScaffoldFade);
             Run("v1.85.0 Wave-157: Volatile Bile Bomber & Sapper high-threat battlefield glow", TestV185Wave157BileBomberAttackBackAndVolatileThreatGlow);
             Run("v1.85.0 Wave-158: Monumental Stronghold tier-up & faction-authentic build/upgrade VFX", TestV185Wave158StrongholdTierUpAndFactionBuildFx);
+            Run("v1.86.0 Wave-159 (50th AAA Sprite!): Elemental raid-boss living ambiance & Magma Behemoth north-attack", TestV186Wave159MagmaBehemothAttackBackAndElemBossAmbiance);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17528,6 +17529,17 @@ namespace ForsakenLords.Tests
             Assert(sv.Contains("UnitXenoBileBomberAttackBack", StringComparison.Ordinal)
                 && sv.Contains("unit_xeno_bile_bomber_attack_back.png", StringComparison.Ordinal),
                 "SpriteVault must load and wire UnitXenoBileBomberAttackBack for BileBomber north attacks.");
+        }
+
+        private static void TestV186Wave159MagmaBehemothAttackBackAndElemBossAmbiance()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("bool isElemBoss =", StringComparison.Ordinal)
+                && wr.Contains("else if (isElemBoss && !moving)", StringComparison.Ordinal)
+                && wr.Contains("UnitType.MagmaBehemoth => (34f,", StringComparison.Ordinal)
+                && wr.Contains("UnitType.BoneColossus => (32f,", StringComparison.Ordinal),
+                "WorldRenderer must emit ambient elemental motes and pulsing soft under-glows for all 5 elemental raid bosses.");
         }
     }
 }

@@ -2055,7 +2055,8 @@ namespace ForsakenLords.Rendering
                 bool working = u.State == UnitState.Gathering || u.State == UnitState.Building;
                 bool retreating = u.State == UnitState.Retreating;
                 bool isDragon = u.Type is UnitType.Dragon or UnitType.EmberDrake;
-                if (!moving && !working && !isDragon) continue;
+                bool isElemBoss = u.Type is UnitType.MagmaBehemoth or UnitType.CrystalBasilisk or UnitType.VoidStalker or UnitType.BoneColossus or UnitType.ForestGolem;
+                if (!moving && !working && !isDragon && !isElemBoss) continue;
 
                 float t = _unitAmbientTimers.TryGetValue(u.Id, out float prev) ? prev - dt : 0.1f;
                 if (t > 0f) { _unitAmbientTimers[u.Id] = t; continue; }
@@ -2069,6 +2070,20 @@ namespace ForsakenLords.Rendering
                     SpawnBurst(p + back * 18f + new Vector2(0, -34f), new Color(1f, 0.56f, 0.16f, 0.88f), 1, 28f, 2.6f, 0.55f, rise: true, ambient: true);
                     if (moving)
                         SpawnBurst(p + back * 22f + new Vector2(0, -28f), new Color(0.28f, 0.22f, 0.22f, 0.44f), 1, 20f, 3.6f, 0.62f, rise: true, ambient: true);
+                }
+                else if (isElemBoss && !moving)
+                {
+                    _unitAmbientTimers[u.Id] = 0.38f;
+                    Color eCol = u.Type switch
+                    {
+                        UnitType.MagmaBehemoth => new Color(1.0f, 0.50f, 0.12f, 0.85f),
+                        UnitType.CrystalBasilisk => new Color(0.42f, 0.94f, 1.0f, 0.80f),
+                        UnitType.VoidStalker => new Color(0.76f, 0.34f, 1.0f, 0.82f),
+                        UnitType.BoneColossus => new Color(0.56f, 0.92f, 0.84f, 0.72f),
+                        _ => new Color(0.72f, 0.96f, 0.42f, 0.74f)
+                    };
+                    Vector2 eOff = new((float)(_fxRng.NextDouble() - 0.5) * 28f, -14f - (float)_fxRng.NextDouble() * 14f);
+                    SpawnBurst(p + eOff, eCol, 1, 24f, 2.6f, 0.62f, rise: true, ambient: true);
                 }
                 else if (moving && (u.Type == UnitType.Ballista || u.Type == UnitType.Catapult))
                 {
@@ -7501,6 +7516,20 @@ namespace ForsakenLords.Rendering
                 float freq = u.HpRatio < 0.55f ? 12.0f : 6.5f;
                 float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * freq + u.Id);
                 VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -4f), 22f + pulse * 6f, new Color(1.0f, 0.58f, 0.16f, 0.18f + pulse * 0.16f));
+            }
+            if (u.Type is UnitType.MagmaBehemoth or UnitType.CrystalBasilisk or UnitType.VoidStalker or UnitType.BoneColossus or UnitType.ForestGolem)
+            {
+                float bNf = _world?.NightFactor ?? 0f;
+                float bPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 3.0f + u.Id);
+                (float bRad, Color bCol) = u.Type switch
+                {
+                    UnitType.MagmaBehemoth => (34f, new Color(1.0f, 0.44f, 0.10f, 0.19f + bPulse * 0.08f + bNf * 0.07f)),
+                    UnitType.CrystalBasilisk => (28f, new Color(0.36f, 0.92f, 1.0f, 0.16f + bPulse * 0.07f + bNf * 0.06f)),
+                    UnitType.VoidStalker => (30f, new Color(0.74f, 0.30f, 1.0f, 0.18f + bPulse * 0.07f + bNf * 0.06f)),
+                    UnitType.BoneColossus => (32f, new Color(0.50f, 0.88f, 0.80f, 0.16f + bPulse * 0.06f + bNf * 0.06f)),
+                    _ => (28f, new Color(0.46f, 0.88f, 0.34f, 0.16f + bPulse * 0.06f + bNf * 0.05f))
+                };
+                VisualCraft.DrawSoftGlow(this, p + new Vector2(0, 4f), bRad + bPulse * 4f, bCol);
             }
             if (u.Faction == FactionId.Ally)
             {
