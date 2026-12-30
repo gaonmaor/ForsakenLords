@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.83.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.84.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.83.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.84.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -644,6 +644,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-141 (42nd AAA Sprite — 100% Neutral North-Walk!): Polygon guards, zero-GC HUD buffers & Void Stalker back sprite", TestV184Wave141PolygonGuardsZeroGcHudAndVoidStalkerBack);
             Run("v1.84.0 Wave-142: Molten Lava shoreline crust glow & wind-drifted rising magma embers", TestV184Wave142LavaCrustAndEmbers);
             Run("v1.84.0 Wave-143 (43rd AAA Sprite — ZERO Banned Off-Model Sprites!): Living landmarks dusk polish & Void Stalker north rend", TestV184Wave143LivingLandmarksAndZeroBannedSpritesComplete);
+            Run("v1.84.0 Wave-144: Warcraft-2 multi-frame walk sprite-sheet engine, zero-bleed UV rect & leg scissor fallback", TestV184Wave144WalkSpriteSheetEngine);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5084,7 +5085,7 @@ namespace ForsakenLords.Tests
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
                 && bqm.Contains("int maxBCols = Math.Clamp(")
-                && trailer.Contains("v1.83.0") && !trailer.Contains("v1.14.0")
+                && trailer.Contains("v1.84.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
@@ -11773,7 +11774,7 @@ namespace ForsakenLords.Tests
 
             // 4. Hybrid slash FX, ranged glints, flyer hover & wing-wisp dust guard
             Assert(wr.Contains("u.Spec.Style == CombatStyle.Hybrid") && wr.Contains("else if (isHoverPsi)")
-                && wr.Contains("else if (moving && !u.Spec.IsFlying)") && wr.Contains("(moving && !isHoverPsi)"),
+                && wr.Contains("else if (moving && !u.Spec.IsFlying)") && wr.Contains("(usingWalkSheet || !moving || isHoverPsi || u.IsBurrowed)"),
                 "WorldRenderer must unlock Warden/Champion hybrid slashes, Cerebrate hover, and flyer wing wisps instead of mid-air dirt dust.");
 
             // 5. Unshaded Night VFX/HP bars + dynamic zoom-safe weather bounds
@@ -16118,12 +16119,12 @@ namespace ForsakenLords.Tests
 
             // 2. Shader smoothstep tearing fix & team-tint clamp
             Assert(sh.Contains("smoothstep(-0.14, 0.14, dx)") && sh.Contains("smoothstep(-0.18, 0.18, uv.x - 0.5)")
-                && sh.Contains("smoothstep(-0.15, 0.15, uv.x - 0.5)") && sh.Contains("max(accent_bias, 0.12)"),
+                && sh.Contains("smoothstep(-0.08, 0.08, uv.x - 0.5)") && sh.Contains("max(accent_bias, 0.12)"),
                 "fantasy_sprite.gdshader must blend walk/gallop/bank smoothly across uv.x=0.5 and narrow neutral team tinting.");
 
             // 3. Animation engine & Hero/Officer identity preservation
             Assert(wr.Contains("if (u.IsBossSlam)") && wr.Contains("animSt.FacingNorth") && wr.Contains("animSt.VisualBank")
-                && wr.Contains("-tex.GetHeight() * 0.445f") && wr.Contains("Vector2 pAir = p + visOffOv - new Vector2(0f, flyLift);"),
+                && wr.Contains("-cellH * 0.445f") && wr.Contains("Vector2 pAir = p + visOffOv - new Vector2(0f, flyLift);"),
                 "WorldRenderer must use IsBossSlam, facingNorth hysteresis, continuous bank, foot pivot & VisualOffset-anchored overlays.");
             Assert(sv.Contains("public static bool PreservesOwnHeroSilhouette(UnitType type)")
                 && sv.Contains("UnitType.Warden or UnitType.Templar or UnitType.Spellbow or UnitType.KnightRider")
@@ -17137,6 +17138,47 @@ namespace ForsakenLords.Tests
                 "unit_neutral_void_stalker_attack_back.png must exist.");
             Assert(sv.Contains("(facingNorth && UnitNeutralVoidStalkerAttackBack != null) ? UnitNeutralVoidStalkerAttackBack : (UnitNeutralVoidStalkerAttack ?? UnitNeutralVoidStalker)", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitNeutralVoidStalkerAttackBack for Void Stalker north rend attack.");
+        }
+
+        private static void TestV184Wave144WalkSpriteSheetEngine()
+        {
+            string root = FindRepoRoot()!;
+            string shader = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_sprite.gdshader"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string tool = System.IO.Path.Combine(root, "Tools", "BuildWalkSpriteSheet.py");
+
+            Assert(shader.Contains("uniform vec4 u_uv_rect", StringComparison.Ordinal)
+                && shader.Contains("(UV - u_uv_rect.xy)", StringComparison.Ordinal)
+                && shader.Contains("stride * side", StringComparison.Ordinal),
+                "fantasy_sprite.gdshader must support atlas u_uv_rect cell remapping and counter-scissoring fallback leg stride.");
+            Assert(sv.Contains("public enum WalkSheetLayout", StringComparison.Ordinal)
+                && sv.Contains("public sealed class UnitWalkSheet", StringComparison.Ordinal)
+                && sv.Contains("public static UnitWalkSheet? TryGetWalkSheet(", StringComparison.Ordinal)
+                && sv.Contains("WalkFootman", StringComparison.Ordinal),
+                "SpriteVault must register WalkSheetLayout, UnitWalkSheet, TryGetWalkSheet, and WalkFootman.");
+            Assert(wr.Contains("WalkCycleDist", StringComparison.Ordinal)
+                && wr.Contains("SnUvRect", StringComparison.Ordinal)
+                && wr.Contains("ResolveWalkSheetDir(", StringComparison.Ordinal)
+                && wr.Contains("sp.Hframes", StringComparison.Ordinal)
+                && wr.Contains("sp.Vframes", StringComparison.Ordinal)
+                && wr.Contains("sp.Frame", StringComparison.Ordinal)
+                && wr.Contains("usingWalkSheet", StringComparison.Ordinal),
+                "WorldRenderer must drive multi-frame walk sprite sheets by ground distance and suppress rubber shear/hop when active.");
+            Assert(System.IO.File.Exists(tool), "Tools/BuildWalkSpriteSheet.py must exist.");
+
+            string footmanSheet = System.IO.Path.Combine(root, "Assets", "Sprites", "sheets", "walk_footman.png");
+            if (System.IO.File.Exists(footmanSheet))
+            {
+                byte[] hdr = new byte[24];
+                using var fs = System.IO.File.OpenRead(footmanSheet);
+                int read = fs.Read(hdr, 0, hdr.Length);
+                Assert(read == 24 && hdr[0] == 137 && hdr[1] == 80 && hdr[2] == 78 && hdr[3] == 71,
+                    "walk_footman.png must be a valid PNG file.");
+                int w = (hdr[16] << 24) | (hdr[17] << 16) | (hdr[18] << 8) | hdr[19];
+                int h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
+                Assert(w == 1024 && h == 512, $"walk_footman.png must be 1024x512 (4x2), got {w}x{h}.");
+            }
         }
     }
 }

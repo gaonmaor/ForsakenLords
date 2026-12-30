@@ -3,6 +3,34 @@ using Godot;
 
 namespace ForsakenLords.Rendering
 {
+    public enum WalkSheetLayout
+    {
+        /// <summary>Row 0 = Front-3/4 (S/SE/SW), Row 1 = Back-3/4 (N/NE/NW).</summary>
+        TwoDir = 2,
+        /// <summary>Row 0 = Front-3/4 (S/SE/SW), Row 1 = Side (E/W), Row 2 = Back-3/4 (N/NE/NW).</summary>
+        ThreeDir = 3,
+        /// <summary>Warcraft-2 5-direction sheet: Row 0=S, 1=SE, 2=E, 3=NE, 4=N (mirrored horizontally for W/SW/NW).</summary>
+        FiveDir = 5
+    }
+
+    public sealed class UnitWalkSheet
+    {
+        public Texture2D Texture { get; }
+        public int Cols { get; }
+        public int Rows { get; }
+        public WalkSheetLayout Layout { get; }
+        public float StridePixels { get; }
+
+        public UnitWalkSheet(Texture2D texture, int cols, int rows, WalkSheetLayout layout, float stridePixels = 32f)
+        {
+            Texture = texture;
+            Cols = cols;
+            Rows = rows;
+            Layout = layout;
+            StridePixels = stridePixels;
+        }
+    }
+
     /// <summary>
     /// Zero-GC registry of Forsaken Lords' hand-painted fantasy sprites (front, back-3/4,
     /// attack/cast/action poses, buildings, and props) paired with fantasy_sprite.gdshader.
@@ -110,6 +138,47 @@ namespace ForsakenLords.Rendering
         public static Texture2D? HeroShadowstalker { get; private set; }
         public static Texture2D? HeroArchmage { get; private set; }
         public static Texture2D? HeroDreadlord { get; private set; }
+
+        // Warcraft-2 style multi-frame directional walk-cycle sprite sheets (res://Assets/Sprites/sheets/walk_*.png)
+        public static UnitWalkSheet? WalkFootman { get; private set; }
+        public static UnitWalkSheet? WalkPeasant { get; private set; }
+        public static UnitWalkSheet? WalkPeasantCarry { get; private set; }
+        public static UnitWalkSheet? WalkPeasantCarryOre { get; private set; }
+        public static UnitWalkSheet? WalkArcher { get; private set; }
+        public static UnitWalkSheet? WalkAcolyte { get; private set; }
+        public static UnitWalkSheet? WalkWarden { get; private set; }
+        public static UnitWalkSheet? WalkTemplar { get; private set; }
+        public static UnitWalkSheet? WalkSpellbow { get; private set; }
+        public static UnitWalkSheet? WalkChampion { get; private set; }
+        public static UnitWalkSheet? WalkIronbreaker { get; private set; }
+        public static UnitWalkSheet? WalkArbalest { get; private set; }
+        public static UnitWalkSheet? WalkPyromancer { get; private set; }
+        public static UnitWalkSheet? WalkRoyalGuard { get; private set; }
+        public static UnitWalkSheet? WalkSapper { get; private set; }
+        public static UnitWalkSheet? WalkSunlance { get; private set; }
+        public static UnitWalkSheet? WalkDawnstrider { get; private set; }
+        public static UnitWalkSheet? WalkWindstrider { get; private set; }
+        public static UnitWalkSheet? WalkLieutenant { get; private set; }
+        public static UnitWalkSheet? WalkCommander { get; private set; }
+        public static UnitWalkSheet? WalkHeroWarlord { get; private set; }
+        public static UnitWalkSheet? WalkHeroShadowstalker { get; private set; }
+        public static UnitWalkSheet? WalkHeroArchmage { get; private set; }
+        public static UnitWalkSheet? WalkHeroDreadlord { get; private set; }
+        public static UnitWalkSheet? WalkXenoDrone { get; private set; }
+        public static UnitWalkSheet? WalkXenoScytheling { get; private set; }
+        public static UnitWalkSheet? WalkXenoSpitter { get; private set; }
+        public static UnitWalkSheet? WalkXenoRavager { get; private set; }
+        public static UnitWalkSheet? WalkXenoBileBomber { get; private set; }
+        public static UnitWalkSheet? WalkXenoSporeLurker { get; private set; }
+        public static UnitWalkSheet? WalkXenoBroodQueen { get; private set; }
+        public static UnitWalkSheet? WalkXenoLeviathan { get; private set; }
+        public static UnitWalkSheet? WalkXenoVoidStinger { get; private set; }
+        public static UnitWalkSheet? WalkForestGolem { get; private set; }
+        public static UnitWalkSheet? WalkBoneColossus { get; private set; }
+        public static UnitWalkSheet? WalkVoidStalker { get; private set; }
+        public static UnitWalkSheet? WalkMagmaBehemoth { get; private set; }
+        public static UnitWalkSheet? WalkCrystalBasilisk { get; private set; }
+        public static UnitWalkSheet? WalkDireWolf { get; private set; }
 
         // Back-3/4 directional sprites (walking North / away from camera)
         public static Texture2D? UnitPeasantBack { get; private set; }
@@ -921,6 +990,47 @@ namespace ForsakenLords.Rendering
             TitleKeyArtShader = ResourceLoader.Exists("res://Shaders/title_key_art.gdshader")
                 ? GD.Load<Shader>("res://Shaders/title_key_art.gdshader")
                 : null;
+
+            // Load Warcraft-2 style directional walk-cycle sprite sheets when present
+            WalkFootman = LoadWalkSheet("res://Assets/Sprites/sheets/walk_footman.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkPeasant = LoadWalkSheet("res://Assets/Sprites/sheets/walk_peasant.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
+            WalkPeasantCarry = LoadWalkSheet("res://Assets/Sprites/sheets/walk_peasant_carry.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
+            WalkPeasantCarryOre = LoadWalkSheet("res://Assets/Sprites/sheets/walk_peasant_carry_ore.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
+            WalkArcher = LoadWalkSheet("res://Assets/Sprites/sheets/walk_archer.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkAcolyte = LoadWalkSheet("res://Assets/Sprites/sheets/walk_acolyte.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
+            WalkWarden = LoadWalkSheet("res://Assets/Sprites/sheets/walk_warden.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkTemplar = LoadWalkSheet("res://Assets/Sprites/sheets/walk_templar.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkSpellbow = LoadWalkSheet("res://Assets/Sprites/sheets/walk_spellbow.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkChampion = LoadWalkSheet("res://Assets/Sprites/sheets/walk_champion.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
+            WalkIronbreaker = LoadWalkSheet("res://Assets/Sprites/sheets/walk_ironbreaker.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkArbalest = LoadWalkSheet("res://Assets/Sprites/sheets/walk_arbalest.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkPyromancer = LoadWalkSheet("res://Assets/Sprites/sheets/walk_pyromancer.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
+            WalkRoyalGuard = LoadWalkSheet("res://Assets/Sprites/sheets/walk_royal_guard.png", 4, 2, WalkSheetLayout.TwoDir, 32f);
+            WalkSapper = LoadWalkSheet("res://Assets/Sprites/sheets/walk_sapper.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
+            WalkSunlance = LoadWalkSheet("res://Assets/Sprites/sheets/walk_sunlance.png", 4, 2, WalkSheetLayout.TwoDir, 44f);
+            WalkDawnstrider = LoadWalkSheet("res://Assets/Sprites/sheets/walk_dawnstrider.png", 4, 2, WalkSheetLayout.TwoDir, 44f);
+            WalkWindstrider = LoadWalkSheet("res://Assets/Sprites/sheets/walk_windstrider.png", 4, 2, WalkSheetLayout.TwoDir, 44f);
+            WalkLieutenant = LoadWalkSheet("res://Assets/Sprites/sheets/walk_lieutenant.png", 4, 2, WalkSheetLayout.TwoDir, 32f);
+            WalkCommander = LoadWalkSheet("res://Assets/Sprites/sheets/walk_commander.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
+            WalkHeroWarlord = LoadWalkSheet("res://Assets/Sprites/sheets/walk_hero_warlord.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
+            WalkHeroShadowstalker = LoadWalkSheet("res://Assets/Sprites/sheets/walk_hero_shadowstalker.png", 4, 2, WalkSheetLayout.TwoDir, 32f);
+            WalkHeroArchmage = LoadWalkSheet("res://Assets/Sprites/sheets/walk_hero_archmage.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkHeroDreadlord = LoadWalkSheet("res://Assets/Sprites/sheets/walk_hero_dreadlord.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
+            WalkXenoDrone = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_drone.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
+            WalkXenoScytheling = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_scytheling.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkXenoSpitter = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_spitter.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkXenoRavager = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_ravager.png", 4, 2, WalkSheetLayout.TwoDir, 36f);
+            WalkXenoBileBomber = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_bile_bomber.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
+            WalkXenoSporeLurker = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_spore_lurker.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
+            WalkXenoBroodQueen = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_brood_queen.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
+            WalkXenoLeviathan = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_leviathan.png", 4, 2, WalkSheetLayout.TwoDir, 44f);
+            WalkXenoVoidStinger = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_void_stinger.png", 4, 2, WalkSheetLayout.TwoDir, 32f);
+            WalkForestGolem = LoadWalkSheet("res://Assets/Sprites/sheets/walk_neutral_forest_golem.png", 4, 2, WalkSheetLayout.TwoDir, 40f);
+            WalkBoneColossus = LoadWalkSheet("res://Assets/Sprites/sheets/walk_neutral_bone_colossus.png", 4, 2, WalkSheetLayout.TwoDir, 42f);
+            WalkVoidStalker = LoadWalkSheet("res://Assets/Sprites/sheets/walk_neutral_void_stalker.png", 4, 2, WalkSheetLayout.TwoDir, 38f);
+            WalkMagmaBehemoth = LoadWalkSheet("res://Assets/Sprites/sheets/walk_neutral_magma_behemoth.png", 4, 2, WalkSheetLayout.TwoDir, 42f);
+            WalkCrystalBasilisk = LoadWalkSheet("res://Assets/Sprites/sheets/walk_neutral_crystal_basilisk.png", 4, 2, WalkSheetLayout.TwoDir, 38f);
+            WalkDireWolf = LoadWalkSheet("res://Assets/Sprites/sheets/walk_neutral_dire_wolf.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
         }
 
         public static Texture2D? ForLieutenantArchetype(LieutenantArchetype arch)
@@ -1747,6 +1857,87 @@ namespace ForsakenLords.Rendering
                 BuildingType.AbyssalDen => BldXenoAbyssalDen ?? BldXenoSpawningPool ?? BldDragonRoost,
                 _ => BldHovel
             };
+        }
+
+        /// <summary>
+        /// Returns a Warcraft-2 style multi-frame directional walk sprite sheet for the given unit when authored.
+        /// Returning null falls back seamlessly to the single-frame sprite with counter-scissoring leg stride shader.
+        /// </summary>
+        public static UnitWalkSheet? TryGetWalkSheet(UnitEntity u, bool isCarrying)
+        {
+            EnsureLoaded();
+            if (u.Type == UnitType.Peasant && isCarrying)
+            {
+                return u.CarriedResourceKind == TileKind.OreVein ? WalkPeasantCarryOre : WalkPeasantCarry;
+            }
+            if (u.Type == UnitType.Drone && isCarrying)
+            {
+                return null; // Keep carry-crystal/timber visual intact until carry walk sheets exist
+            }
+            if (u.IsHero && !u.Spec.IsXeno && !PreservesOwnHeroSilhouette(u.Type))
+            {
+                return u.HeroLineage switch
+                {
+                    HeroLineage.Warlord => WalkHeroWarlord,
+                    HeroLineage.Shadowstalker => WalkHeroShadowstalker,
+                    HeroLineage.Archmage => WalkHeroArchmage,
+                    HeroLineage.FolkSovereign => WalkHeroDreadlord,
+                    _ => WalkCommander
+                };
+            }
+            if (!u.IsHero && !u.Spec.IsXeno && !PreservesOwnOfficerSprite(u.Type))
+            {
+                if (u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
+                    return null; // Keep unique archetype officer sprite until its walk sheet is authored
+                if (u.IsCommander) return WalkCommander;
+                if (u.IsLieutenant) return WalkLieutenant;
+            }
+            return u.Type switch
+            {
+                UnitType.Footman => WalkFootman,
+                UnitType.Peasant => WalkPeasant,
+                UnitType.Archer => WalkArcher,
+                UnitType.Acolyte => WalkAcolyte,
+                UnitType.Warden => WalkWarden,
+                UnitType.Templar => WalkTemplar,
+                UnitType.Spellbow => WalkSpellbow,
+                UnitType.Champion => WalkChampion,
+                UnitType.Berserker => WalkIronbreaker,
+                UnitType.Crossbowman => WalkArbalest,
+                UnitType.Warlock => WalkPyromancer,
+                UnitType.RoyalGuard => WalkRoyalGuard,
+                UnitType.Sapper => WalkSapper,
+                UnitType.KnightRider => WalkSunlance,
+                UnitType.PaladinRider => WalkDawnstrider,
+                UnitType.HorseArcher => WalkWindstrider,
+                UnitType.Drone => WalkXenoDrone,
+                UnitType.Scytheling => WalkXenoScytheling,
+                UnitType.AcidSpitter => WalkXenoSpitter,
+                UnitType.Ravager => WalkXenoRavager,
+                UnitType.BileBomber => WalkXenoBileBomber,
+                UnitType.SporeLurker => WalkXenoSporeLurker,
+                UnitType.BroodQueen => WalkXenoBroodQueen,
+                UnitType.HiveLeviathan => WalkXenoLeviathan,
+                UnitType.VoidStinger => WalkXenoVoidStinger,
+                UnitType.ForestGolem => WalkForestGolem,
+                UnitType.BoneColossus => WalkBoneColossus,
+                UnitType.VoidStalker => WalkVoidStalker,
+                UnitType.MagmaBehemoth => WalkMagmaBehemoth,
+                UnitType.CrystalBasilisk => WalkCrystalBasilisk,
+                UnitType.DireWolf => WalkDireWolf,
+                _ => null
+            };
+        }
+
+        private static UnitWalkSheet? LoadWalkSheet(string path, int cols, int defaultRows, WalkSheetLayout layout, float stridePx = 32f)
+        {
+            var tex = LoadTex(path);
+            if (tex == null || cols <= 0) return null;
+            int cellW = System.Math.Max(1, tex.GetWidth() / cols);
+            int inferredRows = System.Math.Max(1, tex.GetHeight() / cellW);
+            int rows = inferredRows >= 1 ? inferredRows : System.Math.Max(1, defaultRows);
+            var resolvedLayout = rows >= 5 ? WalkSheetLayout.FiveDir : (rows >= 3 ? WalkSheetLayout.ThreeDir : WalkSheetLayout.TwoDir);
+            return new UnitWalkSheet(tex, cols, rows, resolvedLayout == layout ? layout : resolvedLayout, stridePx);
         }
 
         private static Texture2D? LoadTex(string path) =>

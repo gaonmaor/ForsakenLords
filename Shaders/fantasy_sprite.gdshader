@@ -18,6 +18,7 @@ uniform float u_wing_phase = 0.0;
 uniform float u_walk_phase = 0.0;
 uniform float u_walk_amp = 0.0;
 uniform float u_action_swing = 0.0;
+uniform vec4 u_uv_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 u_team_col : source_color = vec4(0.24, 0.56, 0.96, 1.0);
 uniform float u_team_tint = 0.0;
 uniform vec4 u_rim_col : source_color = vec4(0.45, 0.78, 1.0, 1.0);
@@ -58,7 +59,7 @@ float fl_vnoise(vec2 p) {
 }
 
 void fragment() {
-    vec2 uv = UV;
+    vec2 uv = (UV - u_uv_rect.xy) / max(u_uv_rect.zw, vec2(0.0001));
     float bank_inner = 0.0;
 
     // 1. 8-direction 3D perspective yaw banking (smoothly blended across center — zero vertical seam!)
@@ -103,15 +104,22 @@ void fragment() {
             uv.x += sin(u_time * 8.5 + uv.y * 10.0) * u_walk_amp * 0.42 * plume_mask;
         }
     } else {
-        // Humanoid biped: smoothly blended leg-stride shear & subtle hip counter-sway
+        // Fallback humanoid biped (when unit has no bespoke walk sprite sheet yet):
+        // true counter-scissoring left/right leg stride + alternating foot lift + subtle hip sway
         if (u_walk_amp > 0.001) {
-            float leg_mask = smoothstep(0.56, 0.92, uv.y);
-            float torso_mask = smoothstep(0.25, 0.52, uv.y) * (1.0 - smoothstep(0.52, 0.75, uv.y));
-            float side = smoothstep(-0.15, 0.15, uv.x - 0.5) * 2.0 - 1.0;
+            float leg_mask = smoothstep(0.58, 0.86, uv.y);
+            float foot_mask = smoothstep(0.74, 0.94, uv.y);
+            float torso_mask = smoothstep(0.24, 0.50, uv.y) * (1.0 - smoothstep(0.52, 0.72, uv.y));
+            float side = smoothstep(-0.08, 0.08, uv.x - 0.5) * 2.0 - 1.0; // -1 left leg, +1 right leg
             float stride = sin(u_walk_phase);
-            uv.x += stride * u_walk_amp * 0.88 * leg_mask * (0.65 + 0.35 * side);
-            uv.y += max(0.0, stride * side) * u_walk_amp * 0.60 * leg_mask;
-            uv.x -= stride * u_walk_amp * 0.18 * torso_mask;
+            float lift = cos(u_walk_phase);
+            // Opposite-direction leg scissor (left forward while right pushes back)
+            uv.x += stride * side * u_walk_amp * 1.15 * leg_mask;
+            // Alternate foot lift on the forward-swinging leg only
+            float swing_lift = max(0.0, lift * side);
+            uv.y += swing_lift * u_walk_amp * 0.85 * foot_mask;
+            // Subtle natural hip/torso counter-twist
+            uv.x -= stride * u_walk_amp * 0.14 * torso_mask;
         }
     }
 
@@ -145,7 +153,8 @@ void fragment() {
         uv.x = (uv.x - 0.50) * (1.0 + br * 0.45) + 0.50;
     }
 
-    vec4 tex = texture(TEXTURE, clamp(uv, vec2(0.002), vec2(0.998)));
+    vec2 sample_uv = u_uv_rect.xy + clamp(uv, vec2(0.004), vec2(0.996)) * u_uv_rect.zw;
+    vec4 tex = texture(TEXTURE, sample_uv);
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || tex.a <= 0.02) {
         COLOR = vec4(0.0);
     } else {
@@ -183,7 +192,8 @@ void fragment() {
 
         // Directional top-rim highlight for crisp silhouette separation over dark terrain
         if (u_rim_strength > 0.01) {
-            float below_a = textureLod(TEXTURE, clamp(uv + vec2(0.0, -0.022), vec2(0.002), vec2(0.998)), 0.0).a;
+            vec2 rim_uv = u_uv_rect.xy + clamp(uv + vec2(0.0, -0.022), vec2(0.004), vec2(0.996)) * u_uv_rect.zw;
+            float below_a = textureLod(TEXTURE, rim_uv, 0.0).a;
             float rim_edge = clamp((tex.a - below_a) * 2.2, 0.0, 1.0);
             rgb += u_rim_col.rgb * (rim_edge * u_rim_strength);
         }

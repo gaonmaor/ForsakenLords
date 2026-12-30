@@ -107,8 +107,13 @@ if (Test-Path "$ProjectDir\Assets\Audio\Voices") {
 Write-Host "[1/2] Publishing ForsakenLords.web (Release AOT, single-threaded browser-wasm)..." -ForegroundColor Yellow
 $csprojPath = "$ProjectDir\ForsakenLords.csproj"
 $csprojOriginal = Get-Content $csprojPath -Raw
+$godotEditor = "$env:USERPROFILE\Downloads\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
+$publishArgs = @("publish", "$ProjectDir\ForsakenLords.web\ForsakenLords.web.csproj", "-c", "Release", "-p:TwoDogWeb=true")
+if (Test-Path $godotEditor) {
+    $publishArgs += "-p:GodotEditor=$godotEditor"
+}
 try {
-    & "$ShortSdk\dotnet.exe" publish "$ProjectDir\ForsakenLords.web\ForsakenLords.web.csproj" -c Release -p:TwoDogWeb=true
+    & "$ShortSdk\dotnet.exe" @publishArgs
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish ForsakenLords.web failed (exit $LASTEXITCODE)" }
 } finally {
     Set-Content -Path $csprojPath -Value $csprojOriginal -NoNewline

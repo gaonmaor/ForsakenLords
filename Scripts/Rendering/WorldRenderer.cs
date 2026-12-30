@@ -192,6 +192,8 @@ namespace ForsakenLords.Rendering
         public bool FacingNorth;
         public float VisualBank;
         public float WalkBlend;
+        public float WalkCycleDist;
+        public int WalkDirRow;
     }
 
     /// <summary>
@@ -249,6 +251,7 @@ namespace ForsakenLords.Rendering
         private struct UnitDynShaderState
         {
             public float SwayAmp, BreathAmp, Bank, AnimMode, WalkAmp, ActionSwing, HitFlash, HealFlash, EmissiveBoost, WindGust;
+            public Vector4 UvRect;
         }
         private struct BldgDynShaderState
         {
@@ -328,6 +331,7 @@ namespace ForsakenLords.Rendering
         private static readonly StringName SnWingPhase = new("u_wing_phase");
         private static readonly StringName SnWalkPhase = new("u_walk_phase");
         private static readonly StringName SnWalkAmp = new("u_walk_amp");
+        private static readonly StringName SnUvRect = new("u_uv_rect");
         private static readonly StringName SnActionSwing = new("u_action_swing");
         private static readonly StringName SnHitFlash = new("u_hit_flash");
         private static readonly StringName SnHealFlash = new("u_heal_flash");
@@ -1447,6 +1451,31 @@ namespace ForsakenLords.Rendering
         private static readonly string[] _coDigits = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
         private static readonly string[] _vetStars = { "", "*", "**", "***" };
         private static readonly string[] _heroLvLabels = { "LV.0", "LV.1", "LV.2", "LV.3", "LV.4", "LV.5", "LV.6", "LV.7", "LV.8", "LV.9", "LV.10" };
+
+        private static void ResolveWalkSheetDir(UnitAnimState st, float dirX, float dirY, WalkSheetLayout layout, bool facingNorth, bool flipH, out int row, out bool outFlipH)
+        {
+            if (layout == WalkSheetLayout.FiveDir)
+            {
+                // Warcraft-2 5-direction sprite sheet: 0=S, 1=SE, 2=E, 3=NE, 4=N (mirror horizontally for W/SW/NW)
+                if (dirY > 0.80f) { row = 0; outFlipH = false; }
+                else if (dirY > 0.30f) { row = 1; outFlipH = dirX < 0f; }
+                else if (dirY > -0.30f) { row = 2; outFlipH = dirX < 0f; }
+                else if (dirY > -0.80f) { row = 3; outFlipH = dirX < 0f; }
+                else { row = 4; outFlipH = false; }
+                return;
+            }
+            if (layout == WalkSheetLayout.ThreeDir)
+            {
+                if (dirY < -0.42f) st.WalkDirRow = 2;
+                else if (dirY > 0.38f) st.WalkDirRow = 0;
+                else if (dirY > -0.22f && dirY < 0.20f) st.WalkDirRow = 1;
+                row = st.WalkDirRow;
+                outFlipH = flipH;
+                return;
+            }
+            row = facingNorth ? 1 : 0;
+            outFlipH = flipH;
+        }
 
         private static float GetDesiredUnitSize(UnitType ut, bool isHero, bool isCommander, bool isLieutenant, bool isMounted)
         {
@@ -2926,6 +2955,8 @@ namespace ForsakenLords.Rendering
                 bool facingNorth = animSt.FacingNorth;
                 bool movingEarly = u.Velocity.Length() > 5f;
                 animSt.WalkBlend += ((movingEarly ? 1f : 0f) - animSt.WalkBlend) * Math.Clamp(dt * 12f, 0f, 1f);
+                if (movingEarly && disp > 0.05f && disp < 120f)
+                    animSt.WalkCycleDist += disp;
                 bool isDragon = u.Type is UnitType.Dragon or UnitType.EmberDrake;
                 bool isGryphon = u.Type is UnitType.GryphonRider or UnitType.Mutalisk or UnitType.Broodlord;
                 bool isHoverPsi = u.Type == UnitType.Cerebrate;
@@ -3027,6 +3058,7 @@ namespace ForsakenLords.Rendering
                     {
                         mat.SetShaderParameter(SnBuildPct, 1.0f);
                         mat.SetShaderParameter(SnDissolve, 0f);
+                        mat.SetShaderParameter(SnUvRect, new Vector4(0f, 0f, 1f, 1f));
                     }
                     sp = new Sprite2D
                     {
@@ -3041,12 +3073,48 @@ namespace ForsakenLords.Rendering
 
                 sp.Visible = true;
 
-                sp.Texture = tex;
                 bool moving = u.Velocity.Length() > 5f;
                 bool retreating = u.State == UnitState.Retreating;
                 if (dirX < -0.20f) animSt.FacingFlipH = true;
                 else if (dirX > 0.20f) animSt.FacingFlipH = false;
-                sp.FlipH = animSt.FacingFlipH;
+
+                // Warcraft-2 style distance-driven multi-frame directional walk sprite sheet
+                UnitWalkSheet? walkSheet = (movingEarly && !inAction && !inWindup && !u.IsBurrowed && !isDragon && !isGryphon && !isBallista && !isHoverPsi)
+                    ? SpriteVault.TryGetWalkSheet(u, isCarrying)
+                    : null;
+                bool usingWalkSheet = walkSheet != null;
+                float cellW, cellH;
+                Vector4 uvRect;
+                if (walkSheet != null)
+                {
+                    int cols = Math.Max(1, walkSheet.Cols);
+                    int rows = Math.Max(1, walkSheet.Rows);
+                    int walkCol = ((int)MathF.Floor((animSt.WalkCycleDist / MathF.Max(8f, walkSheet.StridePixels)) * cols)) % cols;
+                    if (walkCol < 0) walkCol += cols;
+                    ResolveWalkSheetDir(animSt, dirX, dirY, walkSheet.Layout, facingNorth, animSt.FacingFlipH, out int walkRow, out bool sheetFlipH);
+                    walkRow = Math.Clamp(walkRow, 0, rows - 1);
+                    animSt.WalkDirRow = walkRow;
+                    if (sp.Texture != walkSheet.Texture) sp.Texture = walkSheet.Texture;
+                    if (sp.Hframes != cols) sp.Hframes = cols;
+                    if (sp.Vframes != rows) sp.Vframes = rows;
+                    int frameIdx = walkRow * cols + walkCol;
+                    if (sp.Frame != frameIdx) sp.Frame = frameIdx;
+                    sp.FlipH = sheetFlipH;
+                    cellW = MathF.Max(1f, walkSheet.Texture.GetWidth() / (float)cols);
+                    cellH = MathF.Max(1f, walkSheet.Texture.GetHeight() / (float)rows);
+                    uvRect = new Vector4(walkCol / (float)cols, walkRow / (float)rows, 1f / cols, 1f / rows);
+                }
+                else
+                {
+                    if (sp.Hframes != 1) sp.Hframes = 1;
+                    if (sp.Vframes != 1) sp.Vframes = 1;
+                    if (sp.Frame != 0) sp.Frame = 0;
+                    if (sp.Texture != tex) sp.Texture = tex;
+                    sp.FlipH = animSt.FacingFlipH;
+                    cellW = MathF.Max(1f, tex.GetWidth());
+                    cellH = MathF.Max(1f, tex.GetHeight());
+                    uvRect = new Vector4(0f, 0f, 1f, 1f);
+                }
 
                 // Continuous smooth 8-direction yaw banking (eliminates abrupt angle snapping!)
                 float targetBank = MathF.Abs(dirX) * 0.18f;
@@ -3144,11 +3212,21 @@ namespace ForsakenLords.Rendering
                 }
                 else
                 {
-                    // Smooth rounded double-frequency biped stride (eliminates bouncing-ball |sin| cusp!)
-                    float strideBounce = 0.5f - 0.5f * MathF.Cos(u.AnimPhase * 2f);
-                    hop = strideBounce * (retreating ? 5.2f : 4.2f) * animSt.WalkBlend;
-                    tilt = (MathF.Sin(u.AnimPhase) * (retreating ? 0.10f : 0.075f) + dirX * 0.045f) * animSt.WalkBlend;
-                    squash = MathF.Sin(u.AnimPhase * 2f) * 0.038f * animSt.WalkBlend + MathF.Sin(_animTime * 2.6f + u.Id) * 0.016f * (1f - animSt.WalkBlend);
+                    // When a real Warcraft-2 walk sheet drives leg frames, suppress fake pogo-hop, wobble & squash!
+                    if (usingWalkSheet)
+                    {
+                        hop = 0f;
+                        tilt = dirX * 0.024f * animSt.WalkBlend;
+                        squash = 0f;
+                    }
+                    else
+                    {
+                        // Toned-down double-frequency stride paired with counter-scissoring leg shader
+                        float strideBounce = 0.5f - 0.5f * MathF.Cos(u.AnimPhase * 2f);
+                        hop = strideBounce * (retreating ? 2.4f : 1.8f) * animSt.WalkBlend;
+                        tilt = (MathF.Sin(u.AnimPhase) * (retreating ? 0.036f : 0.026f) + dirX * 0.032f) * animSt.WalkBlend;
+                        squash = MathF.Sin(u.AnimPhase * 2f) * 0.022f * animSt.WalkBlend + MathF.Sin(_animTime * 2.6f + u.Id) * 0.016f * (1f - animSt.WalkBlend);
+                    }
 
                     bool isHeavy = u.IsHero || u.Type is UnitType.Champion or UnitType.Templar or UnitType.KnightRider or UnitType.Ravager or UnitType.HiveLeviathan or UnitType.RoyalGuard or UnitType.Berserker or UnitType.ForestGolem or UnitType.BoneColossus or UnitType.MagmaBehemoth;
                     if (u.AttackAnimTimer > 0f && !isCarrying)
@@ -3260,9 +3338,9 @@ namespace ForsakenLords.Rendering
                 animSt.ShowingBackSprite = tex == SpriteVault.UnitBallistaBack || tex == SpriteVault.UnitCatapultBack;
                 if (isFlying) hop = 0f;
                 sp.ZIndex = isFlying ? 5 : 0; // Effective Z=7: strictly above ground sprites (2), strictly below _topFxLayer (10)!
-                float baseScale = desiredSize / Math.Max(1, tex.GetWidth());
+                float baseScale = desiredSize / cellW;
                 sp.Position = new Vector2(u.Position.X, u.Position.Y + 8f - hop - flyLift) + lunge + recoil;
-                sp.Offset = new Vector2(0, -tex.GetHeight() * 0.445f); // true foot-contact pivot (y=242/256)
+                sp.Offset = new Vector2(0, -cellH * 0.445f); // true foot-contact pivot (y=242/256)
                 sp.Rotation = tilt;
                 sp.Scale = new Vector2(baseScale * (1f - squash * 0.5f) * actScaleX, baseScale * (1f + squash) * dirScaleY * actScaleY);
                 bool hasBurrowedArt = u.Type == UnitType.SporeLurker && SpriteVault.UnitXenoSporeLurkerBurrowed != null;
@@ -3290,8 +3368,10 @@ namespace ForsakenLords.Rendering
                     float uWind = _currentWindGust * 0.45f;
                     float uSway = u.IsBurrowed ? 0f : (u.IsLieutenant ? 0.015f : 0.008f);
                     float uBreath = u.IsBurrowed ? 0.010f : (isBallista ? 0.0f : 0.018f);
-                    float uBank = (isBallista || u.IsBurrowed) ? 0f : bank;
-                    float uWalkAmp = ((moving && !isHoverPsi) && !u.IsBurrowed) ? (isBallista ? 0.028f : (isMounted ? 0.044f : (retreating ? 0.042f : 0.032f))) : 0.0f;
+                    float uBank = (isBallista || u.IsBurrowed || usingWalkSheet) ? 0f : bank;
+                    float uWalkAmp = (usingWalkSheet || !moving || isHoverPsi || u.IsBurrowed)
+                        ? 0.0f
+                        : (isBallista ? 0.028f : (isMounted ? 0.046f : (retreating ? 0.054f : 0.044f)));
                     if (u.IsBurrowed) actionSwing = 0f;
                     float uHit = u.HitFlashTimer > 0f ? Math.Clamp(u.HitFlashTimer / 0.14f, 0f, 1f) : 0f;
                     float uHeal = u.HealFlashTimer > 0f ? Math.Clamp(u.HealFlashTimer / 0.45f, 0f, 1f) : 0f;
@@ -3308,6 +3388,7 @@ namespace ForsakenLords.Rendering
                     if (!hadUState || MathF.Abs(prevU.ActionSwing - actionSwing) > 0.004f) um.SetShaderParameter(SnActionSwing, actionSwing);
                     if (!hadUState || MathF.Abs(prevU.HitFlash - uHit) > 0.005f) um.SetShaderParameter(SnHitFlash, uHit);
                     if (!hadUState || MathF.Abs(prevU.HealFlash - uHeal) > 0.005f) um.SetShaderParameter(SnHealFlash, uHeal);
+                    if (!hadUState || prevU.UvRect != uvRect) um.SetShaderParameter(SnUvRect, uvRect);
                     bool emissive = isDragon || u.Type == UnitType.Acolyte || u.IsHero || u.BuffTimer > 0f || u.CastAnimTimer > 0f || u.OnCreep;
                     Color eCol = isDragon ? new Color(1f, 0.48f, 0.10f)
                         : (u.IsHero ? (u.Spec.IsXeno ? new Color(0.84f, 0.36f, 0.98f) : new Color(1f, 0.86f, 0.34f))
@@ -3325,7 +3406,8 @@ namespace ForsakenLords.Rendering
                     _unitDynShaderCache[u.Id] = new UnitDynShaderState
                     {
                         SwayAmp = uSway, BreathAmp = uBreath, Bank = uBank, AnimMode = animMode,
-                        WalkAmp = uWalkAmp, ActionSwing = actionSwing, HitFlash = uHit, HealFlash = uHeal, EmissiveBoost = uEmBoost, WindGust = uWind
+                        WalkAmp = uWalkAmp, ActionSwing = actionSwing, HitFlash = uHit, HealFlash = uHeal, EmissiveBoost = uEmBoost, WindGust = uWind,
+                        UvRect = uvRect
                     };
                 }
                 // Multiplicative status tinting so Slow/Summoned/Burrowed compose cleanly instead of overwriting!
