@@ -1348,6 +1348,8 @@ namespace ForsakenLords.Rendering
                             SpawnBurst(p + new Vector2(0, -12), hBurstCol, 22, 115f, 4.4f, 0.85f);
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 120f, Color = hRingCol, Life = 0.70f, MaxLife = 0.70f });
                             AddLightPillar(new LightPillarFx { Pos = p, Color = hPillarCol, Width = 48f, Life = 1.0f, MaxLife = 1.0f });
+                            if (ev.Kind == SimEventKind.HeroLevelUp)
+                                AddSkyBeam(new SkyBeamFx { Pos = p, Color = hTxtCol, Delay = 0f, Life = 0.72f, MaxLife = 0.72f });
                             break;
                         }
                     case SimEventKind.HeroAbilityCast:
@@ -7523,6 +7525,13 @@ namespace ForsakenLords.Rendering
                     _ => new Color(1f, 0.80f, 0.30f)
                 };
                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -10), 42f + MathF.Sin(_animTime * 7.5f) * 5f, new Color(tGlow.R, tGlow.G, tGlow.B, 0.30f));
+                for (int tm = 0; tm < 2; tm++)
+                {
+                    float mt = (_animTime * 0.85f + tm * 0.5f + b.Id * 0.19f) % 1f;
+                    float ang = _animTime * 4.2f + tm * MathF.PI + b.Id;
+                    Vector2 mp = c + new Vector2(MathF.Cos(ang) * 16f, -6f - mt * 34f);
+                    ci.DrawCircle(mp, 2.5f * (1f - mt * 0.3f), new Color(tGlow.R, tGlow.G, tGlow.B, MathF.Sin(mt * MathF.PI) * 0.90f));
+                }
             }
 
             // Always-visible compact Building HP & Construction status bar with crisp frame
@@ -9807,9 +9816,10 @@ namespace ForsakenLords.Rendering
                 Vector2 up = new(hovU.Position.X, hovU.Position.Y);
                 float hovLift = _unitAnimStates.TryGetValue(hovU.Id, out var huAnim) ? huAnim.FlyLift : (hovU.Spec.IsFlying ? 30f : 0f);
                 ci.DrawArc(up, hovU.Spec.Radius + 7f + MathF.Sin(_animTime * 6f) * 1.5f, 0, Mathf.Tau, 24, col, 2.0f);
+                string shldTag = (hovU.ShieldHp > 0.5f && hovU.ShieldTimer > 0f) ? $" (+{(int)hovU.ShieldHp} Shld)" : "";
                 string tag = hostile && hasSelectedCombat
-                    ? $"ATTACK {hovU.DisplayName} ({(int)hovU.Hp}/{(int)hovU.MaxHp})"
-                    : $"{hovU.DisplayName} • {(int)hovU.Hp}/{(int)hovU.MaxHp} HP";
+                    ? $"ATTACK {hovU.DisplayName} ({(int)hovU.Hp}/{(int)hovU.MaxHp}){shldTag}"
+                    : $"{hovU.DisplayName} • {(int)hovU.Hp}/{(int)hovU.MaxHp} HP{shldTag}";
                 DrawHoverPill(ci, up + new Vector2(0f, -hovLift - hovU.Spec.Radius - 30f), tag, col);
                 return;
             }
@@ -9909,7 +9919,7 @@ namespace ForsakenLords.Rendering
                     {
                         ShrineKind.HealingFountain => (new Color(0.30f, 0.98f, 0.72f, 0.92f), "Healing Fountain • Restores Nearby Units"),
                         ShrineKind.MerchantCamp => (new Color(1f, 0.86f, 0.32f, 0.92f), "Wandering Merchant • Relics & Mercenaries (Click)"),
-                        ShrineKind.ShrineOfFury => (new Color(1f, 0.56f, 0.18f, 0.92f), "Shrine of Fury • +25% Attack Speed Aura"),
+                        ShrineKind.ShrineOfFury => (new Color(1f, 0.56f, 0.18f, 0.92f), "Shrine of Fury • +35% DMG, +18% Spd, +3 Armor"),
                         _ => (new Color(0.92f, 0.86f, 0.56f, 0.90f), "Ancient Shrine")
                     };
                     ci.DrawArc(sp, 28f + MathF.Sin(_animTime * 4.5f) * 2f, 0, Mathf.Tau, 28, sc, 2.2f);

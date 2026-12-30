@@ -3260,12 +3260,16 @@ namespace ForsakenLords.UI
             if (_idleBtn != null && _idleBtn.Visible)
             {
                 float ip = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 6.0f);
-                _idleBtn.Modulate = new Color(1f + ip * 0.14f, 0.90f + ip * 0.12f, 0.55f + ip * 0.20f);
+                _idleBtn.Modulate = _hudIsXeno
+                    ? new Color(0.96f + ip * 0.22f, 0.94f + ip * 0.20f, 1.08f + ip * 0.16f)
+                    : new Color(1f + ip * 0.14f, 0.90f + ip * 0.12f, 0.55f + ip * 0.20f);
             }
             if (_compactIdleBtn != null && _compactIdleBtn.Visible)
             {
                 float ip = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 6.0f);
-                _compactIdleBtn.Modulate = new Color(1f + ip * 0.16f, 0.90f + ip * 0.12f, 0.52f + ip * 0.20f);
+                _compactIdleBtn.Modulate = _hudIsXeno
+                    ? new Color(0.96f + ip * 0.24f, 0.94f + ip * 0.20f, 1.08f + ip * 0.18f)
+                    : new Color(1f + ip * 0.16f, 0.90f + ip * 0.12f, 0.52f + ip * 0.20f);
             }
             if (_alertBtn != null && _alertBtn.Visible)
             {
@@ -3732,9 +3736,9 @@ namespace ForsakenLords.UI
                 ClipContents = true,
                 Modulate = effDimmed ? new Color(0.76f, 0.78f, 0.84f, 0.88f) : Colors.White
             };
-            btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(effTint, false, false, false, 6, 3));
-            btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(effTint.Lightened(0.10f), false, true, false, 6, 3));
-            btn.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(effTint.Darkened(0.10f), false, false, true, 6, 3));
+            btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(effTint, false, false, false, 6, 3, forceXenoChitin: _hudIsXeno));
+            btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(effTint.Lightened(0.10f), false, true, false, 6, 3, forceXenoChitin: _hudIsXeno));
+            btn.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(effTint.Darkened(0.10f), false, false, true, 6, 3, forceXenoChitin: _hudIsXeno));
             var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
             vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             vb.OffsetLeft = 2; vb.OffsetRight = -2; vb.OffsetTop = 2; vb.OffsetBottom = -2;
@@ -8638,9 +8642,9 @@ namespace ForsakenLords.UI
                 TooltipText = tooltip,
                 ClipContents = true
             };
-            btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(tint, false, false, false, 6, 4));
-            btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(tint.Lightened(0.10f), false, true, false, 6, 4));
-            btn.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(tint.Darkened(0.10f), false, false, true, 6, 4));
+            btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(tint, false, false, false, 6, 4, forceXenoChitin: _hudIsXeno));
+            btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(tint.Lightened(0.10f), false, true, false, 6, 4, forceXenoChitin: _hudIsXeno));
+            btn.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(tint.Darkened(0.10f), false, false, true, 6, 4, forceXenoChitin: _hudIsXeno));
 
             var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
             vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -11276,13 +11280,15 @@ namespace ForsakenLords.UI
             return ImageTexture.CreateFromImage(img);
         }
 
-        private static Texture2D? PickAaaButtonTexture(Color tint, bool primary)
+        private static Texture2D? PickAaaButtonTexture(Color tint, bool primary, bool forceXenoChitin = false)
         {
             if (SpriteVault.UiBtnCrownGold == null) return null;
             bool isGold = tint.R > 0.56f && tint.G > 0.38f && tint.B < 0.38f;
             bool isCrimson = tint.R > tint.G + 0.14f && tint.R > tint.B + 0.14f;
             bool isEmerald = tint.G > tint.R + 0.08f && tint.G > tint.B + 0.04f;
             bool isArcane = tint.B > tint.G + 0.10f && tint.R > 0.24f && tint.R > tint.G * 0.85f;
+            if (forceXenoChitin && _hudIsXeno && SpriteVault.UiBtnXenoChitin != null)
+                return isCrimson ? (SpriteVault.UiBtnCrownCrimson ?? SpriteVault.UiBtnXenoChitin) : SpriteVault.UiBtnXenoChitin;
 
             if (isGold || (primary && !isCrimson && !isEmerald && !isArcane && tint.R > tint.B + 0.08f))
                 return SpriteVault.UiBtnCrownGold;
@@ -11297,11 +11303,11 @@ namespace ForsakenLords.UI
             return SpriteVault.UiBtnCrownSteel ?? SpriteVault.UiBtnCrownGold;
         }
 
-        private static StyleBoxTexture MakeModernButtonStyle(Color tint, bool primary = false, bool hovered = false, bool pressed = false, int padH = 14, int padV = 8)
+        private static StyleBoxTexture MakeModernButtonStyle(Color tint, bool primary = false, bool hovered = false, bool pressed = false, int padH = 14, int padV = 8, bool forceXenoChitin = false)
         {
-            Texture2D? aaaTex = PickAaaButtonTexture(tint, primary);
+            Texture2D? aaaTex = PickAaaButtonTexture(tint, primary, forceXenoChitin);
             ulong texKey = aaaTex != null ? aaaTex.GetInstanceId() : 0UL;
-            int flags = (primary ? 1 : 0) | (hovered ? 2 : 0) | (pressed ? 4 : 0) | ((padH & 63) << 4) | ((padV & 63) << 10);
+            int flags = (primary ? 1 : 0) | (hovered ? 2 : 0) | (pressed ? 4 : 0) | ((padH & 63) << 4) | ((padV & 63) << 10) | (forceXenoChitin ? (1 << 16) : 0);
             uint tintKey = aaaTex != null ? 0U : tint.ToRgba32();
             var cacheKey = (texKey, tintKey, flags);
             if (_modernBtnStyleCache.TryGetValue(cacheKey, out var cached)) return cached;

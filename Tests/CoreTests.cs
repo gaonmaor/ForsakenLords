@@ -708,6 +708,7 @@ namespace ForsakenLords.Tests
             Run("v1.91.0 Mega-Wave 205: Unambiguous tech costs, Xeno EVOLVE & Bio-Rally Spire, BONUS QUEST & clean toasts", TestV191MegaWave205TechCostXenoRallyAndCleanToasts);
             Run("v1.91.0 Mega-Wave 206: Complete Xeno chitin button chrome, full tech building names, research pulses, mutated turret wisps & building-flavor select audio", TestV191MegaWave206XenoChromeTechNamesBuildingAudioAndUpgrades);
             Run("v1.91.0 Mega-Wave 207 (680th CoreTest!): Xeno chitin control-group pins, Alt hotkey tooltips, Apex Hive, clean Xeno ShortNames, shield ward brackets & 487-clip Judge sync", TestV191MegaWave207XenoPinsShieldBracketsShortNamesAndShortcuts);
+            Run("v1.91.0 Mega-Wave 208: Bioluminescent Xeno idle pulse, cohesive Xeno chitin Quick/CMD tiles, Hero level-up sky beam, tower upgrade motes & numeric Shield hover pill", TestV191MegaWave208XenoIdlePulseChitinTilesShieldHoverAndLevelBeam);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18447,6 +18448,24 @@ namespace ForsakenLords.Tests
             Assert(lore.Contains("Alt+B/R", StringComparison.Ordinal)
                 && lore.Contains("Alt+C", StringComparison.Ordinal),
                 "LoreCatalog shortcuts card must document Alt+B/R and Alt+C.");
+        }
+
+        private static void TestV191MegaWave208XenoIdlePulseChitinTilesShieldHoverAndLevelBeam()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("bool forceXenoChitin = false", StringComparison.Ordinal)
+                && hud.Contains("(forceXenoChitin ? (1 << 16) : 0)", StringComparison.Ordinal)
+                && hud.Contains("forceXenoChitin: _hudIsXeno", StringComparison.Ordinal)
+                && hud.Contains("_idleBtn.Modulate = _hudIsXeno", StringComparison.Ordinal)
+                && hud.Contains("_compactIdleBtn.Modulate = _hudIsXeno", StringComparison.Ordinal),
+                "RtsHud must pulse Xeno idle badges in violet bio-chitin glow and theme QuickMenu/CMD tiles with forceXenoChitin.");
+            Assert(wr.Contains("if (ev.Kind == SimEventKind.HeroLevelUp)", StringComparison.Ordinal)
+                && wr.Contains("AddSkyBeam(new SkyBeamFx { Pos = p, Color = hTxtCol", StringComparison.Ordinal)
+                && wr.Contains("Shld)", StringComparison.Ordinal),
+                "WorldRenderer must render HeroLevelUp sky beam, pending tower upgrade motes, and numeric shield hover readout.");
         }
     }
 }
