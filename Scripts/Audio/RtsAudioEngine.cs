@@ -1596,6 +1596,36 @@ namespace ForsakenLords.Audio
                             }
                         }
                         break;
+                    case SimEventKind.ObjectiveUpdated:
+                        {
+                            string objTxt = ev.Text ?? "";
+                            if (objTxt.Contains("GARRISON RESCUED", StringComparison.OrdinalIgnoreCase)
+                                || objTxt.Contains("CONVOY ARRIVED", StringComparison.OrdinalIgnoreCase)
+                                || objTxt.Contains("REINFORCEMENTS", StringComparison.OrdinalIgnoreCase))
+                            {
+                                PlayThrottled(_xenoMode ? "sfx_hivemind_pulse" : "sfx_war_blessing", -3.2f, 0.8f, 0.02f);
+                                if (!_xenoMode) PlayThrottled("sfx_commander_horn", -5.5f, 1.2f, 0.03f);
+                            }
+                            else if (objTxt.Contains("ELIMINATE", StringComparison.OrdinalIgnoreCase))
+                            {
+                                PlayThrottled("sfx_boss_telegraph_warn", -3.5f, 1.0f, 0.03f);
+                                PlayThrottled(_xenoMode ? "sfx_xeno_ravager_roar" : "sfx_commander_horn", -5.0f, 1.2f, 0.03f);
+                            }
+                            else if (objTxt.Contains("WARD SHIELD", StringComparison.OrdinalIgnoreCase)
+                                || objTxt.Contains("SHATTER", StringComparison.OrdinalIgnoreCase))
+                            {
+                                PlayThrottled(_xenoMode ? "sfx_xeno_hive_thrum" : "sfx_mage_shield", -3.8f, 0.8f, 0.03f);
+                            }
+                            else if (objTxt.Contains("RESCUE", StringComparison.OrdinalIgnoreCase))
+                            {
+                                PlayThrottled("sfx_tactical_ping", -4.5f, 0.8f, 0.02f);
+                            }
+                            else
+                            {
+                                PlayThrottled(_xenoMode ? "sfx_hivemind_pulse" : "sfx_relay_capture", -4.2f, 0.6f, 0.02f);
+                            }
+                        }
+                        break;
                     case SimEventKind.MatchEnded:
                         if (_xenoMode)
                         {

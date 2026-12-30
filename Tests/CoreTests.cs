@@ -649,6 +649,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-146: Articulated 2-bone walk baker & 6 core 4x2 walk sheets (Peasant/Carry/Archer/Warlord/Scytheling)", TestV184Wave146ArticulatedWalkSheets);
             Run("v1.84.0 Wave-147: Complete 15 Iron Crown infantry/caster/officer/hero 4x2 walk sheets (22/39 total!)", TestV184Wave147IronCrownWalkSheets);
             Run("v1.84.0 Wave-148: Complete ALL 39/39 Warcraft-2 walk sprite sheets (Xeno Hive + Neutral Bosses + Cavalry!)", TestV184Wave148Complete39WalkSheets);
+            Run("v1.85.0 Wave-149: Final 6 officer/drone-carry sheets (45/45!) & cinematic objective audio cues", TestV185Wave149Complete45WalkSheetsAndObjectiveAudio);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17313,6 +17314,54 @@ namespace ForsakenLords.Tests
                 int h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
                 Assert(w == 1024 && h == 512, $"{name} must be 1024x512 (4x2), got {w}x{h}.");
             }
+        }
+
+        private static void TestV185Wave149Complete45WalkSheetsAndObjectiveAudio()
+        {
+            string root = FindRepoRoot()!;
+            string[] extra6 =
+            {
+                "walk_lt_vanguard.png",
+                "walk_lt_runeblade.png",
+                "walk_lt_astral.png",
+                "walk_lt_stormrider.png",
+                "walk_xeno_drone_carry.png",
+                "walk_xeno_drone_carry_timber.png"
+            };
+            foreach (string name in extra6)
+            {
+                string path = System.IO.Path.Combine(root, "Assets", "Sprites", "sheets", name);
+                Assert(System.IO.File.Exists(path), $"Walk sprite sheet {name} must exist.");
+                byte[] hdr = new byte[24];
+                using var fs = System.IO.File.OpenRead(path);
+                int read = fs.Read(hdr, 0, hdr.Length);
+                Assert(read == 24 && hdr[0] == 137 && hdr[1] == 80 && hdr[2] == 78 && hdr[3] == 71,
+                    $"{name} must be a valid PNG file.");
+                int w = (hdr[16] << 24) | (hdr[17] << 16) | (hdr[18] << 8) | hdr[19];
+                int h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
+                Assert(w == 1024 && h == 512, $"{name} must be 1024x512 (4x2), got {w}x{h}.");
+            }
+            int totalWalkPngs = System.IO.Directory.GetFiles(System.IO.Path.Combine(root, "Assets", "Sprites", "sheets"), "walk_*.png").Length;
+            Assert(totalWalkPngs == 45, $"Expected 45 total walk_*.png sheets, got {totalWalkPngs}.");
+
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("WalkLtVanguard", StringComparison.Ordinal)
+                && sv.Contains("WalkLtRuneblade", StringComparison.Ordinal)
+                && sv.Contains("WalkLtAstral", StringComparison.Ordinal)
+                && sv.Contains("WalkLtStormrider", StringComparison.Ordinal)
+                && sv.Contains("WalkXenoDroneCarry", StringComparison.Ordinal)
+                && sv.Contains("WalkXenoDroneCarryTimber", StringComparison.Ordinal)
+                && sv.Contains("WalkXenoDroneCarryTimber : WalkXenoDroneCarry", StringComparison.Ordinal),
+                "SpriteVault must wire all 4 specialty officer sheets and both Xeno Drone carry walk sheets.");
+
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(aud.Contains("case SimEventKind.ObjectiveUpdated:", StringComparison.Ordinal)
+                && aud.Contains("GARRISON RESCUED", StringComparison.Ordinal)
+                && aud.Contains("sfx_war_blessing", StringComparison.Ordinal)
+                && aud.Contains("sfx_boss_telegraph_warn", StringComparison.Ordinal)
+                && aud.Contains("sfx_mage_shield", StringComparison.Ordinal)
+                && aud.Contains("sfx_relay_capture", StringComparison.Ordinal),
+                "RtsAudioEngine must play distinct cinematic SFX cues for SimEventKind.ObjectiveUpdated.");
         }
     }
 }

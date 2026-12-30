@@ -4357,7 +4357,6 @@ namespace ForsakenLords
                         if (ev.Kind == SimEventKind.ObjectiveUpdated)
                         {
                             _hud.ShowToast(ev.Text, ev.Faction == FactionId.Rogue ? new Color(1.0f, 0.62f, 0.24f) : new Color(0.46f, 1.0f, 0.78f));
-                            _audio.PlayUiClick();
                         }
                         if (ev.Kind == SimEventKind.CinematicLine)
                         {

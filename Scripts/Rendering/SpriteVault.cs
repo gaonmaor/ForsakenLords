@@ -160,11 +160,17 @@ namespace ForsakenLords.Rendering
         public static UnitWalkSheet? WalkWindstrider { get; private set; }
         public static UnitWalkSheet? WalkLieutenant { get; private set; }
         public static UnitWalkSheet? WalkCommander { get; private set; }
+        public static UnitWalkSheet? WalkLtVanguard { get; private set; }
+        public static UnitWalkSheet? WalkLtRuneblade { get; private set; }
+        public static UnitWalkSheet? WalkLtAstral { get; private set; }
+        public static UnitWalkSheet? WalkLtStormrider { get; private set; }
         public static UnitWalkSheet? WalkHeroWarlord { get; private set; }
         public static UnitWalkSheet? WalkHeroShadowstalker { get; private set; }
         public static UnitWalkSheet? WalkHeroArchmage { get; private set; }
         public static UnitWalkSheet? WalkHeroDreadlord { get; private set; }
         public static UnitWalkSheet? WalkXenoDrone { get; private set; }
+        public static UnitWalkSheet? WalkXenoDroneCarry { get; private set; }
+        public static UnitWalkSheet? WalkXenoDroneCarryTimber { get; private set; }
         public static UnitWalkSheet? WalkXenoScytheling { get; private set; }
         public static UnitWalkSheet? WalkXenoSpitter { get; private set; }
         public static UnitWalkSheet? WalkXenoRavager { get; private set; }
@@ -1012,11 +1018,17 @@ namespace ForsakenLords.Rendering
             WalkWindstrider = LoadWalkSheet("res://Assets/Sprites/sheets/walk_windstrider.png", 4, 2, WalkSheetLayout.TwoDir, 44f);
             WalkLieutenant = LoadWalkSheet("res://Assets/Sprites/sheets/walk_lieutenant.png", 4, 2, WalkSheetLayout.TwoDir, 32f);
             WalkCommander = LoadWalkSheet("res://Assets/Sprites/sheets/walk_commander.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
+            WalkLtVanguard = LoadWalkSheet("res://Assets/Sprites/sheets/walk_lt_vanguard.png", 4, 2, WalkSheetLayout.TwoDir, 32f);
+            WalkLtRuneblade = LoadWalkSheet("res://Assets/Sprites/sheets/walk_lt_runeblade.png", 4, 2, WalkSheetLayout.TwoDir, 32f);
+            WalkLtAstral = LoadWalkSheet("res://Assets/Sprites/sheets/walk_lt_astral.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
+            WalkLtStormrider = LoadWalkSheet("res://Assets/Sprites/sheets/walk_lt_stormrider.png", 4, 2, WalkSheetLayout.TwoDir, 44f);
             WalkHeroWarlord = LoadWalkSheet("res://Assets/Sprites/sheets/walk_hero_warlord.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
             WalkHeroShadowstalker = LoadWalkSheet("res://Assets/Sprites/sheets/walk_hero_shadowstalker.png", 4, 2, WalkSheetLayout.TwoDir, 32f);
             WalkHeroArchmage = LoadWalkSheet("res://Assets/Sprites/sheets/walk_hero_archmage.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
             WalkHeroDreadlord = LoadWalkSheet("res://Assets/Sprites/sheets/walk_hero_dreadlord.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
             WalkXenoDrone = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_drone.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
+            WalkXenoDroneCarry = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_drone_carry.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
+            WalkXenoDroneCarryTimber = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_drone_carry_timber.png", 4, 2, WalkSheetLayout.TwoDir, 28f);
             WalkXenoScytheling = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_scytheling.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
             WalkXenoSpitter = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_spitter.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
             WalkXenoRavager = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_ravager.png", 4, 2, WalkSheetLayout.TwoDir, 36f);
@@ -1872,7 +1884,7 @@ namespace ForsakenLords.Rendering
             }
             if (u.Type == UnitType.Drone && isCarrying)
             {
-                return null; // Keep carry-crystal/timber visual intact until carry walk sheets exist
+                return u.CarriedResourceKind == TileKind.Forest ? WalkXenoDroneCarryTimber : WalkXenoDroneCarry;
             }
             if (u.IsHero && !u.Spec.IsXeno && !PreservesOwnHeroSilhouette(u.Type))
             {
@@ -1888,7 +1900,16 @@ namespace ForsakenLords.Rendering
             if (!u.IsHero && !u.Spec.IsXeno && !PreservesOwnOfficerSprite(u.Type))
             {
                 if (u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
-                    return null; // Keep unique archetype officer sprite until its walk sheet is authored
+                {
+                    return u.LtArchetype switch
+                    {
+                        LieutenantArchetype.VanguardCaptain => WalkLtVanguard,
+                        LieutenantArchetype.RunebladeMarshal => WalkLtRuneblade,
+                        LieutenantArchetype.AstralRanger => WalkLtAstral,
+                        LieutenantArchetype.StormriderCaptain => WalkLtStormrider,
+                        _ => null
+                    };
+                }
                 if (u.IsCommander) return WalkCommander;
                 if (u.IsLieutenant) return WalkLieutenant;
             }
