@@ -7179,9 +7179,18 @@ namespace ForsakenLords.Rendering
                 if (total > 12f)
                 {
                     Vector2 dir = delta / total;
+                    Vector2 perp = new(-dir.Y, dir.X);
                     float step = MathF.Max(16f, (total - 20f) / 48f);
-                    for (float d = 10f; d < total - 10f; d += step)
+                    float moveFlowPhase = (_animTime * 34f) % step;
+                    for (float d = 10f + moveFlowPhase; d < total - 10f; d += step)
                         DrawLine(p + dir * d, p + dir * MathF.Min(d + step * 0.5f, total - 10f), mc, isSelected ? 2.4f : 1.6f);
+                    if (total > 42f)
+                    {
+                        float cf = (_animTime * 0.9f) % 1.0f;
+                        Vector2 orderFlowChev = p + dir * (14f + (total - 28f) * cf);
+                        DrawLine(orderFlowChev - dir * 6f + perp * 4.5f, orderFlowChev, mc, 2.2f);
+                        DrawLine(orderFlowChev - dir * 6f - perp * 4.5f, orderFlowChev, mc, 2.2f);
+                    }
                 }
                 DrawArc(targetPt, isSelected ? 10f : 7f, 0, Mathf.Tau, 18, mc, 2.0f);
             }
@@ -7194,9 +7203,18 @@ namespace ForsakenLords.Rendering
                 if (total > 12f)
                 {
                     Vector2 dir = delta / total;
+                    Vector2 perp = new(-dir.Y, dir.X);
                     float step = MathF.Max(16f, (total - 20f) / 48f);
-                    for (float d = 10f; d < total - 10f; d += step)
+                    float atkFlowPhase = (_animTime * 42f) % step;
+                    for (float d = 10f + atkFlowPhase; d < total - 10f; d += step)
                         DrawLine(p + dir * d, p + dir * MathF.Min(d + step * 0.5f, total - 10f), ac, isSelected ? 2.6f : 1.7f);
+                    if (total > 42f)
+                    {
+                        float cf = (_animTime * 1.15f) % 1.0f;
+                        Vector2 atkFlowChev = p + dir * (14f + (total - 28f) * cf);
+                        DrawLine(atkFlowChev - dir * 6.5f + perp * 5.0f, atkFlowChev, ac, 2.4f);
+                        DrawLine(atkFlowChev - dir * 6.5f - perp * 5.0f, atkFlowChev, ac, 2.4f);
+                    }
                 }
                 float cr = isSelected ? 11f : 7.5f;
                 DrawArc(targetPt, cr, 0, Mathf.Tau, 18, ac, 2.2f);
@@ -7216,6 +7234,10 @@ namespace ForsakenLords.Rendering
                     float step = MathF.Max(18f, total / 44f);
                     for (float d = 0f; d < total; d += step)
                         DrawLine(pa + dir * d, pa + dir * MathF.Min(d + step * 0.5f, total), pc, isSelected ? 2.2f : 1.4f);
+                    float pf = 0.5f + 0.5f * MathF.Sin(_animTime * 1.8f + u.Id);
+                    Vector2 patrolFlowPt = pa.Lerp(pb, pf);
+                    DrawQuad(this, patrolFlowPt + new Vector2(0, -4.5f), patrolFlowPt + new Vector2(3.8f, 0),
+                        patrolFlowPt + new Vector2(0, 4.5f), patrolFlowPt + new Vector2(-3.8f, 0), pc);
                 }
                 float ds = isSelected ? 6.5f : 4.5f;
                 DrawQuad(this, pa + new Vector2(0, -ds), pa + new Vector2(ds, 0), pa + new Vector2(0, ds), pa + new Vector2(-ds, 0), pc);

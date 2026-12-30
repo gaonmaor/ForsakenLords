@@ -628,6 +628,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-125: Minimap dark-rimmed gold Hero crest & pulsing Objective-Boss beacon", TestV183Wave125MinimapHeroAndBossCrests);
             Run("v1.83.0 Wave-126: Over-sprite RESCUE/VIP/TARGET objective pills & Mutalisk north Bio-Glaive attack (34th AAA sprite!)", TestV183Wave126CampaignObjectiveUnitPills);
             Run("v1.83.0 Wave-127 (600th Test!): Tactical cursor reticle polish & Mutalisk north wingbeat downstroke (35th AAA sprite!)", TestV183Wave127TacticalCursorsAndMutaliskDownBack);
+            Run("v1.83.0 Wave-128: Animated marching order path chevrons & Skyclaw Griffin north wingbeat downstroke (36th AAA sprite!)", TestV183Wave128AnimatedOrderPathsAndGryphonDownBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16309,8 +16310,7 @@ namespace ForsakenLords.Tests
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
             string[] banned =
             {
-                "UnitNeutralVoidStalkerAttackBack",
-                "UnitGryphonFlyDownBack"
+                "UnitNeutralVoidStalkerAttackBack"
             };
             for (int i = 0; i < banned.Length; i++)
             {
@@ -16921,6 +16921,21 @@ namespace ForsakenLords.Tests
                 "unit_xeno_mutalisk_down_back.png must exist.");
             Assert(sv.Contains("UnitXenoMutaliskDownBack ?? UnitXenoMutaliskBack ?? UnitXenoMutalisk", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoMutaliskDownBack for Mutalisk 2-frame north wingbeat.");
+        }
+
+        private static void TestV183Wave128AnimatedOrderPathsAndGryphonDownBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(wr.Contains("float moveFlowPhase =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 orderFlowChev =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 patrolFlowPt =", StringComparison.Ordinal),
+                "WorldRenderer must animate marching Move/Attack-Move dashes, gliding chevrons, and oscillating Patrol diamonds.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_griffin_fly_down_back.png")),
+                "unit_griffin_fly_down_back.png must exist.");
+            Assert(sv.Contains("UnitGryphonFlyDownBack ?? UnitGryphonBack ?? UnitGryphonRider", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitGryphonFlyDownBack for Skyclaw Griffin 2-frame north wingbeat.");
         }
     }
 }

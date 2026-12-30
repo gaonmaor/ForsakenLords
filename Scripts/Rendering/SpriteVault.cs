@@ -1230,7 +1230,7 @@ namespace ForsakenLords.Rendering
                         ? ((facingNorth && UnitDragonBreathBack != null) ? UnitDragonBreathBack : (UnitDragonBreath ?? UnitDragon))
                         : (facingNorth ? (inWindupPose ? (UnitDragonFlyDownBack ?? UnitDragonBack ?? UnitDragon) : (UnitDragonBack ?? UnitDragonFlyDownBack ?? UnitDragon)) : (inWindupPose ? (UnitDragonFlyDown ?? UnitDragon) : UnitDragon)),
                     UnitType.GryphonRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitGryphonAttackBack != null) ? UnitGryphonAttackBack : (UnitGryphonAttack ?? UnitGryphonRider))
-                        : (facingNorth ? (UnitGryphonBack ?? UnitGryphonRider) : (inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider)),
+                        : (facingNorth ? (inWindupPose ? (UnitGryphonFlyDownBack ?? UnitGryphonBack ?? UnitGryphonRider) : (UnitGryphonBack ?? UnitGryphonRider)) : (inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider)),
                     UnitType.KnightRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitSunlanceAttackBack != null) ? UnitSunlanceAttackBack : (UnitSunlanceAttack ?? UnitKnightRider)) : (facingNorth ? (UnitSunlanceBack ?? UnitKnightRider) : UnitKnightRider),
                     UnitType.PaladinRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitDawnstriderAttackBack != null) ? UnitDawnstriderAttackBack : (UnitDawnstriderAttack ?? UnitPaladinRider)) : (facingNorth ? (UnitDawnstriderBack ?? UnitPaladinRider) : UnitPaladinRider),
                     UnitType.HorseArcher => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitWindstriderAttackBack != null) ? UnitWindstriderAttackBack : (UnitWindstriderAttack ?? UnitHorseArcher)) : (facingNorth ? (UnitWindstriderBack ?? UnitHorseArcher) : UnitHorseArcher),
@@ -1351,7 +1351,7 @@ namespace ForsakenLords.Rendering
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
                     return (facingNorth && UnitGryphonAttackBack != null) ? UnitGryphonAttackBack : (UnitGryphonAttack ?? UnitGryphonRider);
                 if (facingNorth)
-                    return UnitGryphonBack ?? UnitGryphonRider;
+                    return inWindupPose ? (UnitGryphonFlyDownBack ?? UnitGryphonBack ?? UnitGryphonRider) : (UnitGryphonBack ?? UnitGryphonRider);
                 return inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider;
             }
             if (u.Type == UnitType.Mutalisk)
