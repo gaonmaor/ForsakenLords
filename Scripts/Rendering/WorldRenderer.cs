@@ -1416,6 +1416,14 @@ namespace ForsakenLords.Rendering
                                 Life = 2.6f,
                                 MaxLife = 2.6f
                             });
+                            _scorchPatches.Add(new ScorchPatchFx
+                            {
+                                Pos = p,
+                                Radius = Math.Max(36f, MathF.Max(wTiles, hTiles) * 22f),
+                                IsAcid = isXenoBld,
+                                Life = 5.5f,
+                                MaxLife = 5.5f
+                            });
                             if (isWardPylon)
                             {
                                 _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 145f, Color = new Color(0.36f, 0.94f, 1f), Life = 0.78f, MaxLife = 0.78f });
@@ -6088,6 +6096,37 @@ namespace ForsakenLords.Rendering
                                 DrawCircle(new Vector2((tx + 1) * ts - 3f, (ty + 1) * ts - 6f), 3.6f, new Color(0.62f, 0.56f, 0.46f));
                             }
                         }
+                        // Earthen bank-abutment ramps where wooden bridges meet land roads
+                        bool wLandAbutN = !wN && map.GetTile(tx, ty - 1) != TileKind.Bridge;
+                        bool wLandAbutS = !wS && map.GetTile(tx, ty + 1) != TileKind.Bridge;
+                        bool wLandAbutW = !wW && map.GetTile(tx - 1, ty) != TileKind.Bridge;
+                        bool wLandAbutE = !wE && map.GetTile(tx + 1, ty) != TileKind.Bridge;
+                        Color wAbutCol = new(0.28f, 0.22f, 0.14f, 0.56f);
+                        Color wStakeCol = new(0.46f, 0.34f, 0.20f, 0.82f);
+                        if (wLandAbutN)
+                        {
+                            DrawRect(new Rect2(tx * ts + 2f, ty * ts - 1f, ts - 4f, 4f), wAbutCol);
+                            DrawCircle(new Vector2(tx * ts + 7f, ty * ts + 1f), 2.8f, wStakeCol);
+                            DrawCircle(new Vector2((tx + 1) * ts - 7f, ty * ts + 1f), 2.8f, wStakeCol);
+                        }
+                        if (wLandAbutS)
+                        {
+                            DrawRect(new Rect2(tx * ts + 2f, (ty + 1) * ts - 3f, ts - 4f, 4f), wAbutCol);
+                            DrawCircle(new Vector2(tx * ts + 7f, (ty + 1) * ts - 1f), 2.8f, wStakeCol);
+                            DrawCircle(new Vector2((tx + 1) * ts - 7f, (ty + 1) * ts - 1f), 2.8f, wStakeCol);
+                        }
+                        if (wLandAbutW)
+                        {
+                            DrawRect(new Rect2(tx * ts - 1f, ty * ts + 2f, 4f, ts - 4f), wAbutCol);
+                            DrawCircle(new Vector2(tx * ts + 1f, ty * ts + 7f), 2.8f, wStakeCol);
+                            DrawCircle(new Vector2(tx * ts + 1f, (ty + 1) * ts - 7f), 2.8f, wStakeCol);
+                        }
+                        if (wLandAbutE)
+                        {
+                            DrawRect(new Rect2((tx + 1) * ts - 3f, ty * ts + 2f, 4f, ts - 4f), wAbutCol);
+                            DrawCircle(new Vector2((tx + 1) * ts - 1f, ty * ts + 7f), 2.8f, wStakeCol);
+                            DrawCircle(new Vector2((tx + 1) * ts - 1f, (ty + 1) * ts - 7f), 2.8f, wStakeCol);
+                        }
                         }
                     }
                     else if (kind == TileKind.Cliff)
@@ -6140,11 +6179,37 @@ namespace ForsakenLords.Rendering
                         if (shoreN || shoreS || shoreW || shoreE)
                         {
                             float crustPulse = 0.55f + 0.45f * MathF.Sin(_animTime * 3.1f + tx * 0.8f + ty * 1.1f);
-                            Color lavaCrustEdge = new(1.0f, 0.56f, 0.14f, 0.28f + crustPulse * 0.24f);
-                            if (shoreN) DrawLine(new Vector2(tx * ts + 2f, ty * ts + 2f), new Vector2((tx + 1) * ts - 2f, ty * ts + 2f), lavaCrustEdge, 2.6f);
-                            if (shoreS) DrawLine(new Vector2(tx * ts + 2f, (ty + 1) * ts - 2f), new Vector2((tx + 1) * ts - 2f, (ty + 1) * ts - 2f), lavaCrustEdge, 2.6f);
-                            if (shoreW) DrawLine(new Vector2(tx * ts + 2f, ty * ts + 2f), new Vector2(tx * ts + 2f, (ty + 1) * ts - 2f), lavaCrustEdge, 2.6f);
-                            if (shoreE) DrawLine(new Vector2((tx + 1) * ts - 2f, ty * ts + 2f), new Vector2((tx + 1) * ts - 2f, (ty + 1) * ts - 2f), lavaCrustEdge, 2.6f);
+                            Color lavaCrustEdge = new(1.0f, 0.56f, 0.14f, 0.24f + crustPulse * 0.20f);
+                            Color lavaCrustSoft = new(0.96f, 0.36f, 0.08f, (0.24f + crustPulse * 0.20f) * 0.55f);
+                            int lh = ((tx * 23 + ty * 19) & 0x7FFFFFFF);
+                            if (shoreN)
+                            {
+                                float ly = c.Y - ts * 0.22f;
+                                DrawCircle(new Vector2(c.X - 10f + (lh % 5), ly), 2.8f, lavaCrustSoft);
+                                DrawCircle(new Vector2(c.X + 1f - ((lh >> 2) % 4), ly - 1.0f), 2.0f, lavaCrustEdge);
+                                DrawCircle(new Vector2(c.X + 10f - (lh % 4), ly + 0.6f), 2.4f, lavaCrustSoft);
+                            }
+                            if (shoreS)
+                            {
+                                float ly = c.Y + ts * 0.22f;
+                                DrawCircle(new Vector2(c.X - 9f + (lh % 4), ly), 2.6f, lavaCrustSoft);
+                                DrawCircle(new Vector2(c.X + 2f + ((lh >> 1) % 4), ly + 1.0f), 2.0f, lavaCrustEdge);
+                                DrawCircle(new Vector2(c.X + 9f - ((lh >> 2) % 4), ly - 0.8f), 2.3f, lavaCrustSoft);
+                            }
+                            if (shoreW)
+                            {
+                                float lx = c.X - ts * 0.22f;
+                                DrawCircle(new Vector2(lx, c.Y - 9f + (lh % 5)), 2.6f, lavaCrustSoft);
+                                DrawCircle(new Vector2(lx - 1.0f, c.Y + 1f - ((lh >> 2) % 4)), 2.0f, lavaCrustEdge);
+                                DrawCircle(new Vector2(lx + 0.8f, c.Y + 9f - (lh % 4)), 2.3f, lavaCrustSoft);
+                            }
+                            if (shoreE)
+                            {
+                                float lx = c.X + ts * 0.22f;
+                                DrawCircle(new Vector2(lx, c.Y - 8f + ((lh >> 1) % 5)), 2.6f, lavaCrustSoft);
+                                DrawCircle(new Vector2(lx + 1.0f, c.Y + 2f - (lh % 4)), 2.0f, lavaCrustEdge);
+                                DrawCircle(new Vector2(lx - 0.6f, c.Y + 10f - ((lh >> 2) % 4)), 2.3f, lavaCrustSoft);
+                            }
                         }
                         if (((tx * 37 + ty * 13) & 15) == 9)
                         {

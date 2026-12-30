@@ -506,6 +506,8 @@ namespace ForsakenLords.Core
         private bool _enemyExpandTauntSent;
         private bool _forsakenEarlyRaidSent;
         private bool _holdoutReliefSent;
+        private bool _campaignCounterRaidSent;
+        public bool CampaignCounterRaidSent => _campaignCounterRaidSent;
         private float _relicStormTimer = 60f;
 
         // Timers
@@ -13278,6 +13280,33 @@ namespace ForsakenLords.Core
                     Events.Add(new SimEvent(SimEventKind.HeroAscended, pKeep.Center, FactionId.Player, 0f,
                         Player.Race == RaceId.XenoHive ? "APEX RELIEF: 2 Ravagers burst forth for the final stand!" : "DAWN RELIEF: 2 Sunshield Bulwarks arrive for the final stand!"));
                 }
+            }
+
+            // Veteran (Lord) & Forsaken mid-mission flanking counter-raid for exciting defensive tension (never on Story/Squire!)
+            if (!_campaignCounterRaidSent
+                && !_forsakenEarlyRaidSent
+                && Difficulty != SkirmishDifficulty.Squire
+                && spec.Id >= 4 && spec.Id != 9
+                && spec.GoalKind != MissionGoalKind.SurviveTimer
+                && (ElapsedTime >= 42f || eKeep.HpRatio < 0.94f || ActiveStageIndex >= 1))
+            {
+                _campaignCounterRaidSent = true;
+                int raidCount = Difficulty == SkirmishDifficulty.Forsaken ? 4 : 3;
+                bool xenoFoe = Enemy.Race == RaceId.XenoHive;
+                for (int ri = 0; ri < raidCount; ri++)
+                {
+                    UnitType rt;
+                    if (xenoFoe)
+                        rt = (Difficulty == SkirmishDifficulty.Forsaken && ri == raidCount - 1) ? UnitType.Ravager
+                            : (ri == 1 ? UnitType.AcidSpitter : UnitType.Scytheling);
+                    else
+                        rt = (Difficulty == SkirmishDifficulty.Forsaken && ri == raidCount - 1) ? UnitType.KnightRider
+                            : (ri == 1 ? UnitType.Archer : UnitType.Footman);
+                    var ru = SpawnCampaignUnitSafe(FactionId.Enemy, rt, eKeep.Center + new Vec2(-130f + ri * 24f, 110f - (ri & 1) * 28f));
+                    SendCampaignWaveAttackMove(ru, pKeep.Center);
+                }
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Enemy, raidCount,
+                    xenoFoe ? "ALERT: Xeno flanking brood surging toward our stronghold!" : "ALERT: Enemy flanking column marching on our stronghold!"));
             }
 
             if (_campaignEventStage >= spec.CutsceneBeats.Length) return;

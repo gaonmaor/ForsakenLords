@@ -4502,7 +4502,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Visual Craft & Lighting | `{sVisual}` | 15 | Hand-painted sprites, dynamic day/night, rain/mist, Bio-Creep |");
             sb.AppendLine($"| Animation Choreography | `{sAnim}` | 15 | Directional poses, windups, Dragon flight, wheeled siege, slash/cast FX |");
             sb.AppendLine($"| Orchestral Audio & Voices | `{sAudio}` | 15 | {audio.LoadedMusicCount} SF2/Sci-Fi themes (Crown + creepy Xeno), {audio.LoadedSfxCount} SFX, {audio.LoadedVoiceCount} TTS voices |");
-            sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 5 maps |");
+            sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 11 handcrafted maps |");
             sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | 39 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |");
             sb.AppendLine($"| Touch & Desktop HUD | `{sHud}` | 15 | Zero overlap, {telemetry.ButtonTextOverflows} text overflows, bespoke AAA plaques, Xeno chitin HUD |");
             sb.AppendLine($"| Frame Pacing & Stability | `{sPerf}` | 10 | Avg {telemetry.AvgFps} FPS, P99 {telemetry.P99FrameMs} ms, Boot {telemetry.BootTimeMs} ms |");

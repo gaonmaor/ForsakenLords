@@ -435,8 +435,8 @@ namespace ForsakenLords.Core
             new()
             {
                 Title = "Bosses, Shrines & Hazards",
-                Badge = "LIVING 88×60 & 96×64 MAPS",
-                Summary = "Six neutral camps hold fierce Boss Monsters guarding world Relics, Tomes, and Scrolls. Claim Healing Fountains (+9 HP/s), Wayfarer Merchants, and Shrines of Fury while fighting across Bridges, Cliffs, and Lava.",
+                Badge = "11 LIVING MAPS (UP TO 128×88)",
+                Summary = "Six neutral camps hold fierce Boss Monsters guarding world Relics, Tomes, and Scrolls. Claim Healing Fountains (+9 HP/s), Wayfarer Merchants, and Shrines of Fury while fighting across Bridges, Causeways, Cliffs, and Lava.",
                 Controls = "H snaps to Keep • F1–F3 select Heroes • Space jumps to alert / skips cutscenes • Spore Lurker [B] burrows",
                 UnitIcon = UnitType.ForestGolem
             },

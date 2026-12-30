@@ -697,6 +697,7 @@ namespace ForsakenLords.Tests
             Run("v1.90.0 Wave-194: Regal Roman difficulty tiers, clean Armory/Bonus/Accolade badges & 487-voice trailer sync", TestV190Wave194RegalTypographyAndVoiceCount);
             Run("v1.90.0 Wave-195: Terrain-aware footstep/hoofbeat/wheel FX, mounted Hero hooves & Survival wave grammar", TestV190Wave195TerrainReactiveStepsAndSurvivalGrammar);
             Run("v1.90.0 Wave-196: Organic shoreline surf beads, dappled highland ridges & weathered causeway abutments", TestV190Wave196OrganicShorelinePlateauAndCausewayAbutments);
+            Run("v1.90.0 Mega-Wave 197: Organic lava crusts, wooden bridge abutments, 11-map Judge sync & Veteran/Forsaken counter-raids", TestV190MegaWave197TerrainJudgeAndCampaignCounterRaids);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18103,6 +18104,40 @@ namespace ForsakenLords.Tests
                 && wr.Contains("abutEarth", StringComparison.Ordinal)
                 && wr.Contains("abutMoss", StringComparison.Ordinal),
                 "WorldRenderer must render tucked organic shoreline surf beads, dappled highland ridges, and weathered stone causeway land abutments.");
+        }
+
+        private static void TestV190MegaWave197TerrainJudgeAndCampaignCounterRaids()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string lore = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "LoreCatalog.cs"));
+            Assert(wr.Contains("lavaCrustSoft", StringComparison.Ordinal)
+                && !wr.Contains("new Vector2(tx * ts + 2f, ty * ts + 2f), new Vector2((tx + 1) * ts - 2f, ty * ts + 2f), lavaCrustEdge", StringComparison.Ordinal)
+                && wr.Contains("wLandAbutN", StringComparison.Ordinal)
+                && wr.Contains("wStakeCol", StringComparison.Ordinal)
+                && wr.Contains("IsAcid = isXenoBld", StringComparison.Ordinal)
+                && wr.Contains("Life = 5.5f", StringComparison.Ordinal),
+                "WorldRenderer must render organic molten lava crust beads, wooden bridge bank abutments, and razed-building scorch/acid craters.");
+            Assert(judge.Contains("11 handcrafted maps", StringComparison.Ordinal) && !judge.Contains("10 upgrades, 5 maps", StringComparison.Ordinal),
+                "RtsAiJudge scorecard must accurately report 11 handcrafted maps.");
+            Assert(lore.Contains("11 LIVING MAPS (UP TO 128×88)", StringComparison.Ordinal)
+                && !lore.Contains("LIVING 88×60 & 96×64 MAPS", StringComparison.Ordinal),
+                "LoreCatalog must report 11 living maps up to 128×88.");
+            Assert(sim.Contains("!_campaignCounterRaidSent", StringComparison.Ordinal)
+                && sim.Contains("&& !_forsakenEarlyRaidSent", StringComparison.Ordinal),
+                "SimulationWorld must guard mid-mission counter-raids so Forsaken early-raid missions are never double-raided.");
+
+            var wStory = SimulationWorld.CreateCampaignWorld(5, SkirmishDifficulty.Squire);
+            wStory.DisableEnemyAi = true;
+            for (int i = 0; i < 460; i++) wStory.Step(0.1f);
+            Assert(!wStory.CampaignCounterRaidSent, "Story (Squire) difficulty must never trigger flanking counter-raids.");
+
+            var wVet = SimulationWorld.CreateCampaignWorld(5, SkirmishDifficulty.Lord);
+            wVet.DisableEnemyAi = true;
+            for (int i = 0; i < 460; i++) wVet.Step(0.1f);
+            Assert(wVet.CampaignCounterRaidSent, "Veteran (Lord) mid-mission M5 (no early scout raid) must trigger the flanking counter-raid after 42s.");
         }
     }
 }

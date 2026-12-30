@@ -1,6 +1,6 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.89.0`)
 
-> **Generated:** `2026-12-30 22:22:56` | **Wall Runtime:** `72.4s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
+> **Generated:** `2026-12-30 23:19:43` | **Wall Runtime:** `73.7s` | **Runs:** `48` (`48` W / `0` L / `0` Timeout)
 
 ## Composite Playtest Score: **`94 / 100`**
 
@@ -66,16 +66,16 @@
 | `M4` First Contact — The Overhive | Iron Crown | DestroyStronghold | Veteran | `Victory` | 58s | 100% | 20/3 | 16 | 9 | 100 | 90 | 94 |  |
 | `M4` First Contact — The Overhive | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 126s | 100% | 46/17 | 16 | 10 | 100 | 90 | 94 |  |
 | `M5` Relics of the Ancients | Iron Crown | CollectRelics | Story | `Victory` | 51s | 100% | 12/0 | 16 | 7 | 100 | 80 | 94 |  |
-| `M5` Relics of the Ancients | Iron Crown | CollectRelics | Veteran | `Victory` | 61s | 100% | 8/3 | 18 | 7 | 100 | 76 | 94 |  |
+| `M5` Relics of the Ancients | Iron Crown | CollectRelics | Veteran | `Victory` | 62s | 100% | 11/2 | 18 | 7 | 100 | 76 | 94 |  |
 | `M5` Relics of the Ancients | Iron Crown | CollectRelics | Forsaken | `Victory` | 83s | 100% | 29/8 | 15 | 7 | 100 | 90 | 94 |  |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Story | `Victory` | 79s | 100% | 16/1 | 27 | 10 | 100 | 90 | 94 |  |
-| `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Veteran | `Victory` | 145s | 100% | 21/18 | 24 | 12 | 100 | 90 | 94 |  |
+| `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Veteran | `Victory` | 98s | 100% | 24/7 | 25 | 11 | 100 | 90 | 94 |  |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Forsaken | `Victory` | 100s | 100% | 28/8 | 22 | 10 | 100 | 90 | 94 |  |
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Story | `Victory` | 72s | 100% | 9/1 | 19 | 8 | 100 | 85 | 94 |  |
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Veteran | `Victory` | 77s | 100% | 9/0 | 17 | 8 | 100 | 82 | 94 |  |
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 79s | 100% | 9/6 | 19 | 8 | 100 | 90 | 94 |  |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Story | `Victory` | 65s | 100% | 18/0 | 27 | 13 | 100 | 80 | 94 |  |
-| `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Veteran | `Victory` | 74s | 100% | 25/5 | 19 | 13 | 100 | 90 | 94 |  |
+| `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Veteran | `Victory` | 81s | 100% | 32/5 | 23 | 13 | 100 | 90 | 94 |  |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 348s | 37% | 94/42 | 19 | 14 | 100 | 100 | 94 |  |
 | `X1` First Hatching | Xeno Hive | DestroyStronghold | Story | `Victory` | 64s | 100% | 7/2 | 9 | 3 | 100 | 71 | 94 |  |
 | `X1` First Hatching | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 78s | 100% | 10/4 | 11 | 3 | 100 | 79 | 94 |  |
@@ -84,19 +84,19 @@
 | `X2` Brood Awakening | Xeno Hive | DestroyStructures | Veteran | `Victory` | 75s | 100% | 13/10 | 14 | 5 | 100 | 77 | 94 |  |
 | `X2` Brood Awakening | Xeno Hive | DestroyStructures | Forsaken | `Victory` | 84s | 100% | 20/6 | 20 | 5 | 100 | 87 | 94 |  |
 | `X3` Defend the Spawning Grounds | Xeno Hive | BreakWards | Story | `Victory` | 60s | 100% | 10/1 | 18 | 6 | 100 | 90 | 94 |  |
-| `X3` Defend the Spawning Grounds | Xeno Hive | BreakWards | Veteran | `Victory` | 74s | 100% | 14/1 | 19 | 7 | 100 | 90 | 94 |  |
-| `X3` Defend the Spawning Grounds | Xeno Hive | BreakWards | Forsaken | `Victory` | 110s | 100% | 17/10 | 19 | 7 | 100 | 86 | 94 |  |
+| `X3` Defend the Spawning Grounds | Xeno Hive | BreakWards | Veteran | `Victory` | 76s | 100% | 17/1 | 20 | 7 | 100 | 90 | 94 |  |
+| `X3` Defend the Spawning Grounds | Xeno Hive | BreakWards | Forsaken | `Victory` | 85s | 100% | 19/4 | 22 | 7 | 100 | 90 | 94 |  |
 | `X4` Harvest of Relics | Xeno Hive | CollectRelics | Story | `Victory` | 81s | 100% | 15/1 | 24 | 8 | 100 | 86 | 94 |  |
-| `X4` Harvest of Relics | Xeno Hive | CollectRelics | Veteran | `Victory` | 89s | 100% | 23/1 | 26 | 8 | 100 | 90 | 94 |  |
+| `X4` Harvest of Relics | Xeno Hive | CollectRelics | Veteran | `Victory` | 92s | 100% | 24/1 | 31 | 8 | 100 | 90 | 94 |  |
 | `X4` Harvest of Relics | Xeno Hive | CollectRelics | Forsaken | `Victory` | 99s | 100% | 30/4 | 28 | 8 | 100 | 90 | 94 |  |
 | `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Story | `Victory` | 96s | 100% | 16/1 | 10 | 8 | 100 | 90 | 94 |  |
-| `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Veteran | `Victory` | 133s | 100% | 20/6 | 30 | 7 | 100 | 80 | 94 |  |
+| `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Veteran | `Victory` | 130s | 100% | 23/6 | 22 | 8 | 100 | 90 | 94 |  |
 | `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Forsaken | `Victory` | 155s | 100% | 25/12 | 22 | 7 | 100 | 90 | 94 |  |
 | `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Story | `Victory` | 47s | 100% | 14/0 | 19 | 10 | 100 | 90 | 94 |  |
-| `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 49s | 100% | 18/1 | 17 | 11 | 100 | 90 | 94 |  |
+| `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 49s | 100% | 21/1 | 17 | 11 | 100 | 90 | 94 |  |
 | `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Forsaken | `Victory` | 84s | 100% | 31/11 | 18 | 10 | 100 | 90 | 94 |  |
 | `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Story | `Victory` | 122s | 100% | 18/1 | 29 | 10 | 100 | 88 | 94 |  |
-| `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Veteran | `Victory` | 123s | 100% | 14/1 | 29 | 8 | 100 | 83 | 94 |  |
+| `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Veteran | `Victory` | 123s | 100% | 17/1 | 37 | 8 | 100 | 86 | 94 |  |
 | `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Forsaken | `Victory` | 139s | 100% | 33/7 | 30 | 9 | 100 | 90 | 94 |  |
 | `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Story | `Victory` | 68s | 100% | 8/0 | 21 | 10 | 100 | 82 | 94 |  |
 | `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 82s | 100% | 23/6 | 20 | 10 | 100 | 90 | 94 |  |
@@ -104,13 +104,13 @@
 
 ## Compressed Retrospective Highlights (`judge_output/retrospectives/`)
 
-> **Total SSD Footprint:** **`539.9 KB`** / `10 MB` cap (raw `9854.4 KB` -> **`94.5%` gzip reduction**)
+> **Total SSD Footprint:** **`538.0 KB`** / `10 MB` cap (raw `9841.5 KB` -> **`94.5%` gzip reduction**)
 
 | Highlight | File | Mission | Diff | Outcome | Time | Raw | GZip | Saved |
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: |
 | Closest Victory | `highlight_closest_win.flrep.gz` | `M8` | Forsaken | `Victory` | 348s | 2550.7 KB | 146.3 KB | 94.3% |
 | Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2665.6 KB | 133.8 KB | 95.0% |
-| Fastest Clear | `highlight_fastest.flrep.gz` | `X6` | Veteran | `Victory` | 49s | 1199.5 KB | 68.5 KB | 94.3% |
+| Fastest Clear | `highlight_fastest.flrep.gz` | `X6` | Veteran | `Victory` | 49s | 1186.7 KB | 66.6 KB | 94.4% |
 | Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Forsaken | `Victory` | 144s | 2044.8 KB | 125.7 KB | 93.9% |
 | Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1393.7 KB | 65.6 KB | 95.3% |
 
