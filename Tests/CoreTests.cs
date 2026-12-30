@@ -688,6 +688,7 @@ namespace ForsakenLords.Tests
             Run("v1.88.0 Wave-185: Phone landscape Keep single-row fit, 2-row progress clearance & rounded Lasso badge", TestV188Wave185PhoneLandKeepSingleRowAndLassoBadgePolish);
             Run("v1.88.0 Wave-186: Map Editor pinned-tool alignment, Hero portrait pills & clean Victory subtitle", TestV188Wave186MapEditorAlignmentHeroPillsAndEndSubtitleClear);
             Run("v1.88.0 Wave-187 (660th CoreTest!): Hero TAL diagonal placement, clean War Blessing header & portrait Survival pill", TestV188Wave187HeroTalBottomRightCleanBlessingAndPortraitSurvivalPill);
+            Run("v1.89.0 Wave-188: Zero-ellipsis Keep Tier text, clean Hero relic tag, Title Best guard & How-To-Play fit", TestV189Wave188ZeroEllipsisKeepTierCleanHeroRelicTagAndTitleBest);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17951,6 +17952,20 @@ namespace ForsakenLords.Tests
                 && !hud.Contains("\"* WAR BLESSING — CHOOSE 1 OF 3 *\"", StringComparison.Ordinal)
                 && hud.Contains("$\"SURVIVAL  •  {_world.GetMissionProgressText()}\"", StringComparison.Ordinal),
                 "RtsHud must anchor compact Hero TAL pill bottom-right, strip asterisks from War Blessing header, and shorten portrait Survival mission pill.");
+        }
+
+        private static void TestV189Wave188ZeroEllipsisKeepTierCleanHeroRelicTagAndTitleBest()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string core = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CoreTypes.cs"));
+            Assert(hud.Contains("profile.BestWinSeconds >= 1f", StringComparison.Ordinal)
+                && hud.Contains(" • {h.Relics.Count}R", StringComparison.Ordinal)
+                && !hud.Contains(" *{h.Relics.Count}", StringComparison.Ordinal)
+                && hud.Contains("box.AddThemeConstantOverride(\"separation\", 5);", StringComparison.Ordinal)
+                && core.Contains("Keep -> Stronghold -> Citadel: +260 HP, +3 Pop/tier. Unlocks Altar, Foundry, Bulwark, Griffins & Wyrmspire.", StringComparison.Ordinal)
+                && core.Contains("Overhive -> Lair -> Apex Overhive: +260 HP, +3 Pop/tier. Unlocks Ravager, Lurker, Bio-Spire, Den & Heroes.", StringComparison.Ordinal),
+                "Wave-188 must omit sub-1s Best timer on Title, replace raw Hero relic asterisks with R tag, tighten How-To-Play spacing, and eliminate Keep Tier ellipsis while matching tier names.");
         }
     }
 }

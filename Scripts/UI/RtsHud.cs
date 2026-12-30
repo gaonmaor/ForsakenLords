@@ -4383,8 +4383,8 @@ namespace ForsakenLords.UI
                 RefreshBattleSummaryLabel(profile);
             }
             string appVer = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
-            string best = profile.BestWinSeconds > 0f ? $"{(int)(profile.BestWinSeconds / 60f):00}:{(int)(profile.BestWinSeconds % 60f):00}" : "—";
-            _profileStatsLbl.Text = $"v{appVer}  •  Wins: {profile.Wins}/{profile.MatchesPlayed}  •  Best: {best}  •  Survival: W{profile.BestSurvivalWave}";
+            string bestSeg = profile.BestWinSeconds >= 1f ? $"  •  Best: {(int)(profile.BestWinSeconds / 60f):00}:{(int)(profile.BestWinSeconds % 60f):00}" : "";
+            _profileStatsLbl.Text = $"v{appVer}  •  Wins: {profile.Wins}/{profile.MatchesPlayed}{bestSeg}  •  Survival: W{profile.BestSurvivalWave}";
             _musicToggleBtn.Text = profile.MusicMuted ? "MUSIC: OFF" : "MUSIC: ON";
             _sfxToggleBtn.Text = profile.SfxMuted ? "SFX: OFF" : "SFX: ON";
             _syncingSliders = true;
@@ -6625,7 +6625,7 @@ namespace ForsakenLords.UI
                     else if (rf.LastLevel != h.HeroLevel || rf.LastHpPct != hpPct || rf.LastRelicCnt != h.Relics.Count)
                     {
                         rf.LastLevel = h.HeroLevel; rf.LastHpPct = hpPct; rf.LastRelicCnt = h.Relics.Count;
-                        rf.Pill.Text = $"{h.Name} L{h.HeroLevel} {hpPct}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}";
+                        rf.Pill.Text = $"{h.Name} L{h.HeroLevel} {hpPct}%{(h.Relics.Count > 0 ? $" • {h.Relics.Count}R" : "")}";
                     }
                     rf.HpBar.AnchorRight = Math.Clamp(h.HpRatio, 0.04f, 1f);
                     rf.HpBar.Color = _colorblindMode
@@ -6878,7 +6878,7 @@ namespace ForsakenLords.UI
                         });
                         row.AddChild(pFrame);
                     }
-                    var pill = MakeButton($"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}",
+                    var pill = MakeButton($"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" • {h.Relics.Count}R" : "")}",
                         isXenoHero ? new Color(0.46f, 0.24f, 0.64f) : new Color(0.68f, 0.54f, 0.30f), 44, 12);
                     pill.CustomMinimumSize = new Vector2(184, 44);
                     var hpBar = new ColorRect
@@ -13725,11 +13725,11 @@ namespace ForsakenLords.UI
             RegisterResponsiveModal(card, new Vector2(720, 560), 22, 16);
 
             var rootBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
-            rootBox.AddThemeConstantOverride("separation", 8); card.AddChild(rootBox);
+            rootBox.AddThemeConstantOverride("separation", 6); card.AddChild(rootBox);
             AddModalHeader(rootBox, "HOW TO COMMAND", "Touch-first RTS controls • Classic Command, Hybrid Dojos & Asymmetric Warfare", new Color(0.96f, 0.84f, 0.42f));
 
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            box.AddThemeConstantOverride("separation", 7);
+            box.AddThemeConstantOverride("separation", 5);
             (string head, string body, Color accent)[] sections =
             {
                 ("TOUCH, QUICK MENUS & SMART COMMANDS",
@@ -13745,7 +13745,7 @@ namespace ForsakenLords.UI
             foreach (var (head, body, accent) in sections)
             {
                 var sec = new PanelContainer();
-                sec.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.88f), new Color(accent.R, accent.G, accent.B, 0.56f), 1, 14, 8));
+                sec.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.88f), new Color(accent.R, accent.G, accent.B, 0.56f), 1, 14, 6));
                 var sb = new VBoxContainer(); sb.AddThemeConstantOverride("separation", 3);
                 var hl = new Label { Text = head };
                 hl.AddThemeFontOverride("font", _fontBold); hl.AddThemeFontSizeOverride("font_size", 13);

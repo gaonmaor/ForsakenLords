@@ -1887,7 +1887,7 @@ namespace ForsakenLords.Core
             UpgradeKind.DragonfireScale => race == RaceId.XenoHive ? "+60 Max HP for all flying Hive organisms per level." : "+25% Dragon splash radius & +60 Max HP for all flying units per level.",
             UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
             UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Synapse Lord/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
-            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Overhive -> Lair -> Apex Overhive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Void Stinger, Synapse Lord, Bio-Spire, Abyssal Den & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar, Foundry, Bulwark & Griffins; Altar unlocks Wyrmspire!",
+            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Overhive -> Lair -> Apex Overhive: +260 HP, +3 Pop/tier. Unlocks Ravager, Lurker, Bio-Spire, Den & Heroes." : "Keep -> Stronghold -> Citadel: +260 HP, +3 Pop/tier. Unlocks Altar, Foundry, Bulwark, Griffins & Wyrmspire.",
             _ => ""
         };
 
