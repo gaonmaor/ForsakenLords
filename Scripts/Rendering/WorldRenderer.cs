@@ -7261,10 +7261,24 @@ namespace ForsakenLords.Rendering
                     {
                         Vector2 dir = delta / total;
                         float step = MathF.Max(14f, total / 36f);
-                        for (float d = 0f; d < total; d += step)
-                            DrawLine(prev + dir * d, prev + dir * MathF.Min(d + step * 0.5f, total), wc, isSelected ? 2.0f : 1.3f);
+                        float wpFlowPhase = (_animTime * 34f) % step;
+                        for (float d = wpFlowPhase; d < total; d += step)
+                            DrawLine(prev + dir * d, prev + dir * MathF.Min(d + step * 0.5f, total), wc, isSelected ? 2.1f : 1.3f);
                     }
-                    DrawCircle(next, isSelected ? 5.0f : 3.5f, wc);
+                    Vector2 wpNodePos = next;
+                    float wnd = isSelected ? 6.2f : 4.2f;
+                    DrawQuad(this, wpNodePos + new Vector2(0, -(wnd + 1.5f)), wpNodePos + new Vector2(wnd + 1.5f, 0),
+                        wpNodePos + new Vector2(0, wnd + 1.5f), wpNodePos + new Vector2(-(wnd + 1.5f), 0), new Color(0.04f, 0.05f, 0.08f, isSelected ? 0.85f : 0.45f));
+                    DrawQuad(this, wpNodePos + new Vector2(0, -wnd), wpNodePos + new Vector2(wnd, 0),
+                        wpNodePos + new Vector2(0, wnd), wpNodePos + new Vector2(-wnd, 0), wc);
+                    if (isSelected && wi < 9)
+                    {
+                        string wpNum = (wi + 1).ToString();
+                        Vector2 badgePos = wpNodePos + new Vector2(-7f, -22f);
+                        DrawRect(new Rect2(badgePos, new Vector2(14f, 13f)), new Color(0.06f, 0.07f, 0.11f, 0.88f));
+                        DrawRect(new Rect2(badgePos, new Vector2(14f, 13f)), wc, false, 1.1f);
+                        DrawString(_fontBold, badgePos + new Vector2(3.5f, 10.5f), wpNum, HorizontalAlignment.Left, -1, 10, new Color(0.98f, 0.98f, 1f, 0.96f));
+                    }
                     prev = next;
                 }
             }
@@ -7280,7 +7294,8 @@ namespace ForsakenLords.Rendering
                     if (total > 12f)
                     {
                         Vector2 dir = delta / total;
-                        for (float d = 12f; d < total - 18f; d += 18f)
+                        float dojoFlowPhase = (_animTime * 36f) % 18f;
+                        for (float d = 12f + dojoFlowPhase; d < total - 18f; d += 18f)
                         {
                             float d2 = MathF.Min(d + 9f, total - 18f);
                             DrawLine(p + dir * d, p + dir * d2, new Color(1f, 0.86f, 0.32f, 0.78f), 2.4f);

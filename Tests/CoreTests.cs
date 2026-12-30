@@ -629,6 +629,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-126: Over-sprite RESCUE/VIP/TARGET objective pills & Mutalisk north Bio-Glaive attack (34th AAA sprite!)", TestV183Wave126CampaignObjectiveUnitPills);
             Run("v1.83.0 Wave-127 (600th Test!): Tactical cursor reticle polish & Mutalisk north wingbeat downstroke (35th AAA sprite!)", TestV183Wave127TacticalCursorsAndMutaliskDownBack);
             Run("v1.83.0 Wave-128: Animated marching order path chevrons & Skyclaw Griffin north wingbeat downstroke (36th AAA sprite!)", TestV183Wave128AnimatedOrderPathsAndGryphonDownBack);
+            Run("v1.83.0 Wave-129: Animated Shift-queued waypoint paths, numbered diamond nodes & Dojo evolution path", TestV183Wave129WaypointQueuePolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16936,6 +16937,16 @@ namespace ForsakenLords.Tests
                 "unit_griffin_fly_down_back.png must exist.");
             Assert(sv.Contains("UnitGryphonFlyDownBack ?? UnitGryphonBack ?? UnitGryphonRider", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitGryphonFlyDownBack for Skyclaw Griffin 2-frame north wingbeat.");
+        }
+
+        private static void TestV183Wave129WaypointQueuePolish()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float wpFlowPhase =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 wpNodePos =", StringComparison.Ordinal)
+                && wr.Contains("float dojoFlowPhase =", StringComparison.Ordinal),
+                "WorldRenderer must animate Shift-queued waypoint dashes, faceted numbered diamond nodes, and the Dojo evolution path.");
         }
     }
 }
