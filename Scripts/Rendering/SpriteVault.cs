@@ -1392,7 +1392,7 @@ namespace ForsakenLords.Rendering
                 if (u.Type == UnitType.Ravager && inActionPose)
                     return (facingNorth && UnitXenoRavagerAttackBack != null) ? UnitXenoRavagerAttackBack : (UnitXenoRavagerAttack ?? UnitXenoRavager);
                 if (u.Type == UnitType.Cerebrate && (inActionPose || u.CastAnimTimer > 0.04f))
-                    return UnitXenoCerebrateCast ?? UnitXenoCerebrate;
+                    return (facingNorth && UnitXenoCerebrateCastBack != null) ? UnitXenoCerebrateCastBack : (UnitXenoCerebrateCast ?? UnitXenoCerebrate);
                 if (u.Type == UnitType.BroodQueen && (inActionPose || u.CastAnimTimer > 0.04f))
                     return (facingNorth && UnitXenoBroodQueenCastBack != null) ? UnitXenoBroodQueenCastBack : (UnitXenoBroodQueenCast ?? UnitXenoBroodQueen);
                 if (u.Type == UnitType.HiveLeviathan && (inActionPose || u.AttackAnimTimer > 0.04f))

@@ -609,6 +609,7 @@ namespace ForsakenLords.Tests
             Run("v1.81.0 Wave-106: 4-biome living world polish (shore foam, magma bubbles, forest fireflies, bio-creep spores)", TestV181Wave106FourBiomeLivingWorldPolish);
             Run("v1.81.0 Wave-107: Hero ultimate VFX overhaul & Archmage Hero north-walk (26th AAA sprite)", TestV181Wave107HeroUltVfxOverhaul);
             Run("v1.81.0 Wave-108: Crater/ruins aftermath VFX & Stormrider north-walk (27th AAA sprite)", TestV181Wave108CraterRuinsAftermathAndStormriderBack);
+            Run("v1.81.0 Wave-109: Combat status VFX & Xeno Cerebrate north psionic cast (28th AAA sprite)", TestV181Wave109CombatStatusVfxAndCerebrateCastBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16296,7 +16297,6 @@ namespace ForsakenLords.Tests
                 "UnitXenoMutaliskDownBack",
                 "UnitXenoMutaliskBack",
                 "UnitXenoSporeLurkerAttackBack",
-                "UnitXenoCerebrateCastBack",
                 "UnitXenoLeviathanAttackBack"
             };
             for (int i = 0; i < banned.Length; i++)
@@ -16675,6 +16675,21 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("UnitLtStormriderBack ?? UnitLtStormrider ?? UnitKnightRider ?? UnitLieutenantBack", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitLtStormriderBack for Stormrider Captain north-walk.");
+        }
+
+        private static void TestV181Wave109CombatStatusVfxAndCerebrateCastBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float acidDripT =", StringComparison.Ordinal)
+                && wr.Contains("float frostShardT =", StringComparison.Ordinal)
+                && wr.Contains("float furyEmberT =", StringComparison.Ordinal),
+                "WorldRenderer must render acid drips, frost-crystal diamonds, and rising battle-fury embers.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_cerebrate_cast_back.png")),
+                "unit_xeno_cerebrate_cast_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("(facingNorth && UnitXenoCerebrateCastBack != null) ? UnitXenoCerebrateCastBack : (UnitXenoCerebrateCast ?? UnitXenoCerebrate)", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoCerebrateCastBack for Cerebrate north psionic casts.");
         }
     }
 }

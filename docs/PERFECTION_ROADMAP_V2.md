@@ -229,7 +229,12 @@
 - [x] Regenerated, visually verified (10/10 exact match to `hero_archmage.png`: royal-blue gold-trimmed cloth hood, billowing royal-purple gold-filigree cloak, brown boots, spiked purple-and-gold pauldrons beneath twin floating cyan rune-stones, winged golden cyan-crystal staff), green-screen keyed (`--bg green`), cyan-safe despilled (`green_dom_px=0`), re-wired in `SpriteVault.cs:1594` & Godot-imported `hero_archmage_back.png`!
 - [x] Updated `TestV179Wave95HeroAndOfficerZeroMorphGuarantee` and added `TestV181Wave107HeroUltVfxOverhaul` (`CoreTests 580/580`) + live windowed Judge v6 `100/100 S-Tier` (`116.8 FPS`, `STDERR_BYTES=0`).
 
-### Wave-108 — Crater/Ruins Aftermath VFX & Stormrider Captain North-Walk (Bonus **27th** AAA Sprite — 100% Hero/Officer North-Walk! ✅)
+### Wave-108 — Crater/Ruins Aftermath VFX & Stormrider Captain North-Walk (`22d103d` ✅)
 - [x] Added zero-alloc aftermath VFX in `WorldRenderer.cs`: smoldering fire-crater smoke/embers & acid-crater toxic vapors on `_scorchPatches`, plus rising Crown ash/ember plumes & Xeno bio-lime/violet decay mist wisps on `_ruins`.
 - [x] Regenerated, visually verified (10/10 exact animation-pair match to `unit_lt_stormrider.png` & `unit_lt_stormrider_attack_back.png`), magenta-keyed (`--bg magenta`), cyan-safe despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1607` & Godot-imported `unit_lt_stormrider_back.png`!
 - [x] Updated `TestV179Wave95HeroAndOfficerZeroMorphGuarantee` and added `TestV181Wave108CraterRuinsAftermathAndStormriderBack` (`CoreTests 581/581`) + live windowed Judge v6 `100/100 S-Tier` (`113.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-109 — Combat Status VFX Polish & Xeno Cerebrate North Psionic Cast (Bonus **28th** AAA Sprite! ✅)
+- [x] Added zero-alloc combat status VFX in `WorldRenderer.cs`: neon-lime corrosive acid drips (`acidDripT`) and twinkling icy cyan-white frost crystal diamonds (`frostShardT`) on slowed units, plus rising faction-tinted battle-fury embers (`furyEmberT`) on buffed units.
+- [x] Regenerated, visually verified (10/10 exact animation-pair match to `unit_xeno_cerebrate_back.png`: hovering lavender-pink brain-shell, dark obsidian carapace, pale-bone horns, tentacles & clawed legs, blazing cyan/violet psionic lightning), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired in `SpriteVault.cs:1395` & Godot-imported `unit_xeno_cerebrate_cast_back.png`!
+- [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave109CombatStatusVfxAndCerebrateCastBack` (`CoreTests 582/582`) + live windowed Judge v6 `100/100 S-Tier` (`116.5 FPS`, `STDERR_BYTES=0`).

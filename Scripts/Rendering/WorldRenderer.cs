@@ -7439,6 +7439,27 @@ namespace ForsakenLords.Rendering
                 ci.DrawLine(dc, dc + new Vector2(4f, -3.5f), dOut, 3.2f);
                 ci.DrawLine(dc + new Vector2(-3.5f, -3f), dc, slowCol, 1.8f);
                 ci.DrawLine(dc, dc + new Vector2(3.5f, -3f), slowCol, 1.8f);
+                if (u.SlowIsAcid)
+                {
+                    for (int ad = 0; ad < 2; ad++)
+                    {
+                        float acidDripT = (_animTime * 1.1f + ad * 0.5f + u.Id * 0.23f) % 1.0f;
+                        Vector2 ap = pAir + new Vector2((ad == 0 ? -r * 0.55f : r * 0.55f), -r * 0.2f + acidDripT * (r * 0.9f + 8f));
+                        ci.DrawCircle(ap, 2.2f * (1f - acidDripT * 0.35f), new Color(0.56f, 1f, 0.24f, MathF.Sin(acidDripT * MathF.PI) * 0.88f));
+                    }
+                }
+                else
+                {
+                    for (int fs = 0; fs < 2; fs++)
+                    {
+                        float frostShardT = (_animTime * 0.72f + fs * 0.5f + u.Id * 0.31f) % 1.0f;
+                        float ang = _animTime * 2.4f + fs * MathF.PI + u.Id;
+                        Vector2 fp = pAir + new Vector2(MathF.Cos(ang) * (r * 0.68f + 4f), -r * 0.35f - MathF.Sin(frostShardT * MathF.PI) * 8f);
+                        float dSz = 3.2f * (0.7f + 0.3f * MathF.Sin(_animTime * 8f + fs));
+                        DrawQuad(ci, fp + new Vector2(0, -dSz), fp + new Vector2(dSz * 0.62f, 0), fp + new Vector2(0, dSz), fp + new Vector2(-dSz * 0.62f, 0),
+                            new Color(0.76f, 0.98f, 1f, 0.84f * spSlow));
+                    }
+                }
             }
             if ((u.BuffTimer > 0f || u.WarcallerAuraTimer > 0f) && !IsTitleDiorama)
             {
@@ -7460,6 +7481,12 @@ namespace ForsakenLords.Rendering
                     ci.DrawLine(chev2, chev2 + new Vector2(3.5f, 3f), bgOutline, 3.0f);
                     ci.DrawLine(chev2 + new Vector2(-3f, 2.5f), chev2, buffCol, 1.6f);
                     ci.DrawLine(chev2, chev2 + new Vector2(3f, 2.5f), buffCol, 1.6f);
+                    for (int fe = 0; fe < 2; fe++)
+                    {
+                        float furyEmberT = (_animTime * 1.15f + fe * 0.5f + u.Id * 0.19f) % 1.0f;
+                        Vector2 ep = pAir + new Vector2((fe == 0 ? -r * 0.6f : r * 0.6f) + MathF.Sin(_animTime * 5f + fe) * 3f, 2f - furyEmberT * (r + 18f));
+                        ci.DrawCircle(ep, 2.2f * (1f - furyEmberT * 0.35f), new Color(buffCol.R, buffCol.G, buffCol.B, MathF.Sin(furyEmberT * MathF.PI) * 0.90f));
+                    }
                 }
             }
             else if (u.HasLieutenantAura && !u.IsLieutenant && !u.IsHero && !IsTitleDiorama)
