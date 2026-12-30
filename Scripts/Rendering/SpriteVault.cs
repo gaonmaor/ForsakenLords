@@ -1269,6 +1269,7 @@ namespace ForsakenLords.Rendering
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralBoneColossusWindup ?? UnitNeutralBoneColossus;
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
                     return (facingNorth && UnitNeutralBoneColossusAttackBack != null) ? UnitNeutralBoneColossusAttackBack : (UnitNeutralBoneColossusAttack ?? UnitNeutralBoneColossus);
+                if (facingNorth && UnitNeutralBoneColossusBack != null) return UnitNeutralBoneColossusBack;
                 return UnitNeutralBoneColossus;
             }
             if (u.Type == UnitType.MagmaBehemoth)

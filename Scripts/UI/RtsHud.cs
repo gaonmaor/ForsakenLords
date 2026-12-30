@@ -457,8 +457,10 @@ namespace ForsakenLords.UI
             {
                 Vector2 qp = new(_world.SideQuestTargetPos.X / map.WorldWidth * Size.X, _world.SideQuestTargetPos.Y / map.WorldHeight * Size.Y);
                 float qa = 0.65f + 0.35f * MathF.Sin(idlePulse * Mathf.Tau);
-                DrawArc(qp, 4.5f + idlePulse * 6.5f, 0, Mathf.Tau, 16, new Color(1f, 0.88f, 0.24f, qa), 1.8f);
-                DrawCircle(qp, 2.8f, new Color(1f, 0.92f, 0.36f, 0.95f));
+                Vector2 sideQuestMmDiamond = qp;
+                DrawArc(sideQuestMmDiamond, 5.0f + idlePulse * 6.0f, 0, Mathf.Tau, 16, new Color(1f, 0.88f, 0.24f, qa * 0.85f), 1.6f);
+                DrawColoredPolygon(new[] { sideQuestMmDiamond + new Vector2(0, -4.8f), sideQuestMmDiamond + new Vector2(4.8f, 0), sideQuestMmDiamond + new Vector2(0, 4.8f), sideQuestMmDiamond + new Vector2(-4.8f, 0) }, new Color(0.05f, 0.06f, 0.09f, 0.94f));
+                DrawColoredPolygon(new[] { sideQuestMmDiamond + new Vector2(0, -3.4f), sideQuestMmDiamond + new Vector2(3.4f, 0), sideQuestMmDiamond + new Vector2(0, 3.4f), sideQuestMmDiamond + new Vector2(-3.4f, 0) }, new Color(1f, 0.90f, 0.28f, 0.98f));
             }
 
             // Pulsing color-coded battle pings on UnderAttack
@@ -481,7 +483,23 @@ namespace ForsakenLords.UI
                     vpWorld.X / map.WorldWidth * Size.X, vpWorld.Y / map.WorldHeight * Size.Y);
                 camRect = camRect.Intersection(new Rect2(Vector2.Zero, Size));
                 if (camRect.Size.X > 1f && camRect.Size.Y > 1f)
+                {
+                    DrawRect(camRect.Grow(1f), new Color(0.04f, 0.05f, 0.08f, 0.72f), false, 1.4f);
                     DrawRect(camRect, new Color(1f, 0.92f, 0.55f, 0.92f), false, 1.5f);
+                    float cl = MathF.Min(6f, MathF.Min(camRect.Size.X, camRect.Size.Y) * 0.35f);
+                    Color cc = new(1f, 0.98f, 0.80f, 0.98f);
+                    Vector2 camRectCorner = camRect.Position;
+                    DrawLine(camRectCorner, camRectCorner + new Vector2(cl, 0), cc, 2.0f);
+                    DrawLine(camRectCorner, camRectCorner + new Vector2(0, cl), cc, 2.0f);
+                    Vector2 ctr = new(camRect.End.X, camRect.Position.Y);
+                    DrawLine(ctr, ctr + new Vector2(-cl, 0), cc, 2.0f);
+                    DrawLine(ctr, ctr + new Vector2(0, cl), cc, 2.0f);
+                    Vector2 cbl = new(camRect.Position.X, camRect.End.Y);
+                    DrawLine(cbl, cbl + new Vector2(cl, 0), cc, 2.0f);
+                    DrawLine(cbl, cbl + new Vector2(0, -cl), cc, 2.0f);
+                    DrawLine(camRect.End, camRect.End + new Vector2(-cl, 0), cc, 2.0f);
+                    DrawLine(camRect.End, camRect.End + new Vector2(0, -cl), cc, 2.0f);
+                }
             }
             DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.76f, 0.62f, 0.32f, 0.9f), false, 2f);
         }

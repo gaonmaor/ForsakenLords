@@ -631,6 +631,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-128: Animated marching order path chevrons & Skyclaw Griffin north wingbeat downstroke (36th AAA sprite!)", TestV183Wave128AnimatedOrderPathsAndGryphonDownBack);
             Run("v1.83.0 Wave-129: Animated Shift-queued waypoint paths, numbered diamond nodes & Dojo evolution path", TestV183Wave129WaypointQueuePolish);
             Run("v1.83.0 Wave-130: Tactical zone compass ticks, animated rally preview & Map Editor objective diamond stamps", TestV183Wave130TacticalRallyZoneAndEditorStamps);
+            Run("v1.83.0 Wave-131: Company zone clarity, minimap quest diamond/camera corners & Bone Colossus back sprite (37th AAA sprite!)", TestV183Wave131CompanyZoneClarityMinimapAndBoneColossusBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16460,8 +16461,7 @@ namespace ForsakenLords.Tests
             string[] banned =
             {
                 "UnitNeutralForestGolemAttackBack",
-                "UnitNeutralVoidStalkerBack",
-                "UnitNeutralBoneColossusBack"
+                "UnitNeutralVoidStalkerBack"
             };
             for (int i = 0; i < banned.Length; i++)
             {
@@ -16959,6 +16959,25 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 rallyFinialTip =", StringComparison.Ordinal)
                 && wr.Contains("Vector2 customObjDiamond =", StringComparison.Ordinal),
                 "WorldRenderer must render zone compass ticks, animated rally preview flag/chevron, and Map Editor diamond objective stamps.");
+        }
+
+        private static void TestV183Wave131CompanyZoneClarityMinimapAndBoneColossusBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(wr.Contains("Vector2 squadCompassTick =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 squadZoneAnchor =", StringComparison.Ordinal)
+                && wr.Contains("float squadTetherFlow =", StringComparison.Ordinal),
+                "WorldRenderer DrawSquadZones must draw compass ticks, faceted diamond anchor, and animated commander-to-zone tether.");
+            Assert(hud.Contains("Vector2 sideQuestMmDiamond =", StringComparison.Ordinal)
+                && hud.Contains("Vector2 camRectCorner =", StringComparison.Ordinal),
+                "MinimapControl must render gold side-quest diamond marker and high-contrast viewport corner ticks.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_neutral_bone_colossus_back.png")),
+                "unit_neutral_bone_colossus_back.png must exist.");
+            Assert(sv.Contains("if (facingNorth && UnitNeutralBoneColossusBack != null) return UnitNeutralBoneColossusBack;", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitNeutralBoneColossusBack for Bone Colossus north-walk.");
         }
     }
 }

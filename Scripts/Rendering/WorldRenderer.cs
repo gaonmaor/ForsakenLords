@@ -5880,15 +5880,56 @@ namespace ForsakenLords.Rendering
                 float alpha = isSel ? 0.80f : 0.28f;
                 Vector2 zc = new(sq.ZoneCenter.X, sq.ZoneCenter.Y);
                 DrawArc(zc, sq.ZoneRadius, 0, Mathf.Tau, 44, new Color(col.R, col.G, col.B, alpha), isSel ? 3.0f : 1.6f);
+                for (int st = 0; st < 4; st++)
+                {
+                    float ang = st * MathF.PI * 0.5f;
+                    Vector2 sDir = new(MathF.Cos(ang), MathF.Sin(ang));
+                    Vector2 squadCompassTick = zc + sDir * sq.ZoneRadius;
+                    DrawLine(squadCompassTick - sDir * (isSel ? 12f : 8f), squadCompassTick + sDir * 4f, new Color(col.R, col.G, col.B, alpha), isSel ? 2.4f : 1.5f);
+                }
 
                 if (isSel)
                 {
-                    DrawCircle(zc, 8f, new Color(col.R, col.G, col.B, 0.85f));
+                    Vector2 squadZoneAnchor = zc;
+                    DrawQuad(this, squadZoneAnchor + new Vector2(0, -9.5f), squadZoneAnchor + new Vector2(9.5f, 0),
+                        squadZoneAnchor + new Vector2(0, 9.5f), squadZoneAnchor + new Vector2(-9.5f, 0), new Color(0.04f, 0.05f, 0.09f, 0.84f));
+                    DrawQuad(this, squadZoneAnchor + new Vector2(0, -7.2f), squadZoneAnchor + new Vector2(7.2f, 0),
+                        squadZoneAnchor + new Vector2(0, 7.2f), squadZoneAnchor + new Vector2(-7.2f, 0), new Color(col.R, col.G, col.B, 0.92f));
+                    if (_fontBold != null)
+                    {
+                        string sqOrderLbl = sq.Order switch
+                        {
+                            SquadOrderType.HoldZone => "HOLD ZONE",
+                            SquadOrderType.HuntArea => "HUNT AREA",
+                            SquadOrderType.AttackTarget => "ATTACK",
+                            _ => "GUARD CAMP"
+                        };
+                        float pw = MathF.Max(56f, sqOrderLbl.Length * 6.8f + 12f);
+                        Vector2 olp = squadZoneAnchor + new Vector2(-pw * 0.5f, -24f);
+                        DrawRect(new Rect2(olp.X, olp.Y - 11f, pw, 15f), new Color(0.04f, 0.05f, 0.09f, 0.86f));
+                        DrawRect(new Rect2(olp.X, olp.Y - 11f, pw, 15f), new Color(col.R, col.G, col.B, 0.78f), false, 1.1f);
+                        DrawString(_fontBold, olp + new Vector2(6f, 0.5f), sqOrderLbl, HorizontalAlignment.Left, -1, 10, col);
+                    }
                     var lt = _world.GetUnit(sq.LieutenantUnitId);
                     if (lt != null && lt.IsAlive)
                     {
                         Vector2 lp = new(lt.Position.X, lt.Position.Y);
-                        DrawLine(lp, zc, new Color(col.R, col.G, col.B, 0.45f), 2f);
+                        Vector2 ld = zc - lp;
+                        float ll = ld.Length();
+                        if (ll > 28f)
+                        {
+                            Vector2 ldir = ld / ll;
+                            Vector2 lperp = new(-ldir.Y, ldir.X);
+                            float squadTetherFlow = (_animTime * 34f) % 16f;
+                            for (float d = 10f + squadTetherFlow; d < ll - 10f; d += 16f)
+                                DrawLine(lp + ldir * d, lp + ldir * MathF.Min(d + 8f, ll - 10f), new Color(col.R, col.G, col.B, 0.65f), 2.0f);
+                            float cf = (_animTime * 0.75f) % 1f;
+                            Vector2 tip = lp + ldir * (12f + (ll - 24f) * cf);
+                            DrawLine(tip - ldir * 6f + lperp * 4.5f, tip, new Color(col.R, col.G, col.B, 0.86f), 1.9f);
+                            DrawLine(tip - ldir * 6f - lperp * 4.5f, tip, new Color(col.R, col.G, col.B, 0.86f), 1.9f);
+                        }
+                        else
+                            DrawLine(lp, zc, new Color(col.R, col.G, col.B, 0.45f), 2f);
                         for (int m = 0; m < sq.MemberIds.Count; m++)
                         {
                             var mem = _world.GetUnit(sq.MemberIds[m]);
