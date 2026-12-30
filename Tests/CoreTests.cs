@@ -637,6 +637,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-134: Faceted train-queue diamond pips, progress pill specular shine & rotating RNG pill", TestV183Wave134RangePillQueueGemsAndProgressShine);
             Run("v1.84.0 Wave-135: Bombardment compass ticks, focus-fire target-lock chevrons & crisp unit HP bar shine", TestV184Wave135TargetLockBombardAndUnitHpPolish);
             Run("v1.84.0 Wave-136: Building HP shine/ticks/readout pill & 2-segment fluttering Officer war banners", TestV184Wave136BuildingHpPillAndOfficerBanner);
+            Run("v1.84.0 Wave-137: Tower range compass/pill, Warded/Pylon/Keep-Critical pills & Xeno Drone back sprite (39th AAA sprite!)", TestV184Wave137TowerRangeCompassWardedPillsAndXenoDroneBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16437,7 +16438,6 @@ namespace ForsakenLords.Tests
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
             string[] banned =
             {
-                "UnitXenoDroneBack",
                 "UnitXenoScythelingBack",
                 "UnitXenoScythelingAttackBack"
             };
@@ -17041,6 +17041,22 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Rect2 bldgHpPill =", StringComparison.Ordinal)
                 && wr.Contains("Vector2 officerFinialTip =", StringComparison.Ordinal),
                 "WorldRenderer must render building HP specular shine, dark-backed HP readout pills, and 2-segment fluttering Officer banners with finials.");
+        }
+
+        private static void TestV184Wave137TowerRangeCompassWardedPillsAndXenoDroneBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(wr.Contains("Vector2 keepCritPillPos =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 towerRangeTick =", StringComparison.Ordinal)
+                && wr.Contains("\"WARDED\"", StringComparison.Ordinal)
+                && wr.Contains("\"PYLON\"", StringComparison.Ordinal),
+                "WorldRenderer must draw Warded/Pylon pills, critical Keep/Hive warning pill, and Tower range compass ticks.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_drone_back.png")),
+                "unit_xeno_drone_back.png must exist.");
+            Assert(sv.Contains("UnitType.Drone => UnitXenoDroneBack ?? UnitXenoDrone,", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoDroneBack for Xeno Drone north-walk.");
         }
     }
 }

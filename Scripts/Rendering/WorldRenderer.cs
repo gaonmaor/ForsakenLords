@@ -6762,7 +6762,7 @@ namespace ForsakenLords.Rendering
                             new Color(0.76f, 0.96f, 1.0f, 0.78f + wp * 0.20f));
                     }
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, new Vector2(b.Center.X - 28f, rect.Position.Y - 12f), "WARDED", HorizontalAlignment.Left, -1, 11, new Color(0.72f, 0.94f, 1.0f, 0.98f));
+                        DrawWorldLabelPill(ci, new Vector2(b.Center.X, rect.Position.Y - 16f), "WARDED", new Color(0.72f, 0.94f, 1.0f, 0.98f));
                 }
                 else if (b.IsConstructed && b.IsWardPylon)
                 {
@@ -6780,7 +6780,7 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(psp, 2.3f * (1f - pst * 0.35f), new Color(1.0f, 0.94f, 0.54f, MathF.Sin(pst * MathF.PI) * 0.86f));
                     }
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, new Vector2(b.Center.X - 22f, rect.Position.Y - 12f), "PYLON", HorizontalAlignment.Left, -1, 11, new Color(1.0f, 0.92f, 0.44f, 0.98f));
+                        DrawWorldLabelPill(ci, new Vector2(b.Center.X, rect.Position.Y - 16f), "PYLON", new Color(1.0f, 0.92f, 0.44f, 0.98f));
                 }
             }
 
@@ -6792,6 +6792,12 @@ namespace ForsakenLords.Rendering
                 float dRad = MathF.Max(w, h) * 0.64f + dp * 12f;
                 ci.DrawArc(c, dRad, 0f, Mathf.Tau, 36, dCol, 3.2f);
                 VisualCraft.DrawSoftGlow(ci, c, dRad * 1.12f, new Color(dCol.R, dCol.G, dCol.B, 0.18f * dp));
+                if (_fontBold != null)
+                {
+                    Vector2 keepCritPillPos = new(b.Center.X, rect.Position.Y - 18f - dp * 4f);
+                    string critLbl = b.Spec.IsOrganic ? "! HIVE CRITICAL" : "! KEEP CRITICAL";
+                    DrawWorldLabelPill(ci, keepCritPillPos, critLbl, new Color(dCol.R, dCol.G, dCol.B, 0.98f), 11);
+                }
             }
 
             // Selected defensive tower attack-range ring (matches SimulationWorld.GetEffectiveTowerRange!)
@@ -6809,6 +6815,15 @@ namespace ForsakenLords.Rendering
                 };
                 ci.DrawCircle(c, tRange, new Color(ringCol.R, ringCol.G, ringCol.B, 0.06f));
                 ci.DrawArc(c, tRange, 0f, Mathf.Tau, 56, new Color(ringCol.R, ringCol.G, ringCol.B, 0.56f), 2.0f);
+                for (int tt = 0; tt < 4; tt++)
+                {
+                    float tang = tt * MathF.PI * 0.5f;
+                    Vector2 tDir = new(MathF.Cos(tang), MathF.Sin(tang));
+                    Vector2 towerRangeTick = c + tDir * tRange;
+                    ci.DrawLine(towerRangeTick - tDir * 9f, towerRangeTick + tDir * 4f, new Color(ringCol.R, ringCol.G, ringCol.B, 0.88f), 2.0f);
+                }
+                if (_fontBold != null)
+                    DrawWorldLabelPill(ci, c + new Vector2(0f, -tRange - 11f), $"RNG {(int)tRange}", new Color(ringCol.R, ringCol.G, ringCol.B, 0.96f), 10);
             }
 
             // Animated rally point banner (tracks moving Hero/Officer target live; turns gold/emerald on Ore/Timber!)

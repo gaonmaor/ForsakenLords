@@ -1402,7 +1402,7 @@ namespace ForsakenLords.Rendering
                 {
                     Texture2D? xb = u.Type switch
                     {
-                        UnitType.Drone => UnitXenoDrone,
+                        UnitType.Drone => UnitXenoDroneBack ?? UnitXenoDrone,
                         UnitType.Scytheling => UnitXenoScytheling,
                         UnitType.AcidSpitter => UnitXenoSpitterBack,
                         UnitType.Ravager => UnitXenoRavagerBack,
