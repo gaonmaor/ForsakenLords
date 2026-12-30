@@ -4937,6 +4937,10 @@ namespace ForsakenLords.UI
         {
             var profile = _lastCampaignProfile;
             if (profile == null) return;
+            bool prevHudXeno = _hudIsXeno;
+            _hudIsXeno = _campaignArc == "XenoHive";
+            try
+            {
             foreach (Node ch in _campaignListBox.GetChildren()) ch.QueueFree();
             int crownUnlocked = Math.Max(1, profile.HighestCampaignMissionUnlocked);
             int xenoUnlocked = Math.Max(9, profile.HighestXenoCampaignUnlocked);
@@ -4996,6 +5000,11 @@ namespace ForsakenLords.UI
                 int mid = m.Id;
                 b.Pressed += () => { ShowBriefingModal(mid); };
                 _campaignListBox.AddChild(b);
+            }
+            }
+            finally
+            {
+                _hudIsXeno = prevHudXeno;
             }
         }
 
@@ -5306,6 +5315,7 @@ namespace ForsakenLords.UI
         public void ShowTitleScreen()
         {
             ClearSubtitle();
+            _hudIsXeno = false;
             TryCloseInMatchChat();
             ResetPinHold();
             ResetBlessingOverlayState();
@@ -8143,6 +8153,8 @@ namespace ForsakenLords.UI
             {
                 // Keep 65%+ of battlefield open while preventing 2-row phone docks from jumping upward
                 top = hasRelics ? (twoRows ? -236 : -154) : (twoRows ? -214 : -132);
+                if (large && !twoRows) top -= hasRelics ? 16 : 28;
+                else if (large && twoRows && !hasRelics) top -= 14;
                 if (!twoRows && hasProg) top -= hasRelics ? 14 : 24;
             }
             else if (narrowPortCtx)

@@ -683,6 +683,7 @@ namespace ForsakenLords.Tests
             Run("v1.88.0 Wave-180 (180th Wave!): Accented subtitles, Merchant 2-row clearance, Xeno relic sockets & Roman veterancy", TestV188Wave180AccentedSubtitlesMerchantClearanceAndRomanVeterancy);
             Run("v1.88.0 Wave-181: Complete Xeno Hive HUD chrome (Hero XP bar, chitin stat chips & toast plaques)", TestV188Wave181CompleteXenoHudCohesionXpChipsAndToasts);
             Run("v1.88.0 Wave-182: Faction-accented Xeno/Crown briefing cards & wide cost command tiles", TestV188Wave182FactionAccentedBriefingAndWideCostCmdTiles);
+            Run("v1.88.0 Wave-183: Phone landscape Context Dock clearance & zero-leak Campaign/Title chrome", TestV188Wave183PhoneLandContextClearanceAndCampaignChromeIsolation);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17879,6 +17880,23 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_briefLaunchBtn", StringComparison.Ordinal)
                 && hud.Contains("bool wideLabel = multiLine || costTimber > 0 || costOre > 0 || label.Length >= 8;", StringComparison.Ordinal),
                 "RtsHud must theme Xeno/Crown briefing cards and widen cost/long-label command tiles.");
+        }
+
+        private static void TestV188Wave183PhoneLandContextClearanceAndCampaignChromeIsolation()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("ClearSubtitle();\r\n            _hudIsXeno = false;", StringComparison.Ordinal)
+                    || hud.Contains("ClearSubtitle();\n            _hudIsXeno = false;", StringComparison.Ordinal),
+                "ShowTitleScreen must reset _hudIsXeno so Xeno chitin never leaks onto Title/menus.");
+            Assert(hud.Contains("bool prevHudXeno = _hudIsXeno;", StringComparison.Ordinal)
+                && hud.Contains("_hudIsXeno = _campaignArc == \"XenoHive\";", StringComparison.Ordinal)
+                && (hud.Contains("finally\r\n            {\r\n                _hudIsXeno = prevHudXeno;\r\n            }", StringComparison.Ordinal)
+                    || hud.Contains("finally\n            {\n                _hudIsXeno = prevHudXeno;\n            }", StringComparison.Ordinal)),
+                "PopulateCampaignList must scope _hudIsXeno to active campaign arc.");
+            Assert(hud.Contains("if (large && !twoRows) top -= hasRelics ? 16 : 28;", StringComparison.Ordinal)
+                && hud.Contains("else if (large && twoRows && !hasRelics) top -= 14;", StringComparison.Ordinal),
+                "AutoFitContextDockHeight must clear large-touch buttons in phone landscape docks.");
         }
     }
 }
