@@ -177,7 +177,12 @@
 - [x] Fixed `RtsHud.cs` pinned touch-popover hover-hijack bug (ROG Ally X / Windows touchscreen).
 - [x] CoreTests Wave-98 (`571/571`) + live windowed Judge v6 `100/100 S-Tier` (`116.1 FPS`, `STDERR_BYTES=0`).
 
-### Wave-99 — Living Construction/Morph Micro-FX & Complete 4-Pose Sunpriest Suite (✅)
+### Wave-99 — Living Construction/Morph Micro-FX & Complete 4-Pose Sunpriest Suite (`cbf1db2` ✅)
 - [x] Added zero-alloc rising bio-lime & violet organic morph spores on Xeno Hive Bio-Cocoons and warm wind-drifted masonry/sawdust puffs on Iron Crown construction scaffolding in `WorldRenderer.cs`.
 - [x] Regenerated, visually verified (10/10 exact hooded royal-purple/sapphire/gold priest raising glowing ice-blue crystal staff & floating runes), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired & Godot-imported `unit_acolyte_cast_back.png` — completing the **4-pose Sunpriest suite** (**19/25** priority poses complete!).
-- [x] CoreTests Wave-99 (`572/572`) + live windowed Judge v6 verification.
+- [x] CoreTests Wave-99 (`572/572`) + live windowed Judge v6 `100/100 S-Tier` (`115.7 FPS`, `STDERR_BYTES=0`).
+
+### Wave-100 (Milestone!) — Burning/Rupturing Damaged Building VFX & Complete 4-Pose Bladewarden Suite (✅)
+- [x] Added flickering layered orange-gold flame tongues + firelight glow on critically damaged Iron Crown buildings (`HpRatio < 0.45f`) and pulsing crimson-violet arterial bio-rupture glow + spurting acid droplets on critically damaged Xeno Hive structures in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified (10/10 exact silver-steel/teal-blue hoplite thrusting spear upper-right with round shield), magenta-keyed (`--bg magenta`), re-wired & Godot-imported `unit_warden_attack_back.png` — completing the **4-pose Bladewarden suite** (**20/25** priority poses complete — 80% milestone!).
+- [x] CoreTests Wave-100 (`573/573`) + live windowed Judge v6 verification.

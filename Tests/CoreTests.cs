@@ -600,6 +600,7 @@ namespace ForsakenLords.Tests
             Run("v1.80.0 Wave-97: Ore mineral glints, Relic treasure sparkles & complete 5-pose Emberwyrm Dragon suite", TestV180Wave97OreGlintsRelicSparklesAndDragonSuite);
             Run("v1.80.0 Wave-98: Living neutral shrine micro-FX & complete 4-pose Pyromancer suite", TestV180Wave98ShrineMicroFxAndPyromancerBack);
             Run("v1.80.0 Wave-99: Construction/morph micro-FX & complete 4-pose Sunpriest suite", TestV180Wave99ConstructionMorphFxAndAcolyteCastBack);
+            Run("v1.80.0 Wave-100: Damaged building flame/rupture VFX & complete 4-pose Bladewarden suite", TestV180Wave100DamagedBuildingVfxAndWardenAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16325,7 +16326,7 @@ namespace ForsakenLords.Tests
             Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
             int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            string[] banned = { "UnitWardenAttackBack", "UnitTemplarAttackBack", "UnitDawnstriderAttackBack" };
+            string[] banned = { "UnitTemplarAttackBack", "UnitDawnstriderAttackBack" };
             for (int i = 0; i < banned.Length; i++)
             {
                 Assert(!body.Contains(banned[i], StringComparison.Ordinal),
@@ -16536,6 +16537,20 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("UnitAcolyteCastBack ?? UnitAcolyteCast", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitAcolyteCastBack for north arcane casts.");
+        }
+
+        private static void TestV180Wave100DamagedBuildingVfxAndWardenAttackBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("int flameCount = b.HpRatio < 0.25f ? 3 : 2;", StringComparison.Ordinal)
+                && wr.Contains("float rp = 0.6f + 0.4f * MathF.Sin(_animTime * 8.2f + b.Id);", StringComparison.Ordinal),
+                "WorldRenderer must render flickering roof flames and Xeno organic bio-rupture VFX on critically damaged buildings.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_warden_attack_back.png")),
+                "unit_warden_attack_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitWardenAttackBack ?? UnitWardenAttack", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitWardenAttackBack for north spear-thrust attacks.");
         }
     }
 }

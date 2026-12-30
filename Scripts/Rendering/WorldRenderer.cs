@@ -6324,6 +6324,27 @@ namespace ForsakenLords.Rendering
                     float bp = 0.5f + 0.5f * MathF.Sin(_animTime * 5.0f + b.Id);
                     ci.DrawCircle(c + new Vector2(-14f, 12f + bp * 8f), 3.6f, new Color(0.62f, 0.14f, 0.42f, 0.78f * (1f - bp * 0.4f)));
                     ci.DrawCircle(c + new Vector2(18f, 10f + (1f - bp) * 7f), 2.8f, new Color(0.32f, 0.92f, 0.30f, 0.72f));
+                    if (b.HpRatio < 0.45f)
+                    {
+                        float rp = 0.6f + 0.4f * MathF.Sin(_animTime * 8.2f + b.Id);
+                        VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -4f), 26f * rp, new Color(0.76f, 0.14f, 0.46f, 0.32f * rp));
+                        float spT = (_animTime * 1.3f + b.Id * 0.37f) % 1f;
+                        Vector2 drop = c + new Vector2(MathF.Sin(b.Id * 2.1f) * 16f * spT, -8f - MathF.Sin(spT * MathF.PI) * 14f + spT * 12f);
+                        ci.DrawCircle(drop, 2.6f * (1f - spT * 0.4f), new Color(0.56f, 1f, 0.24f, MathF.Sin(spT * MathF.PI) * 0.88f));
+                    }
+                }
+                if (!b.Spec.IsOrganic && b.IsConstructed && b.HpRatio < 0.45f)
+                {
+                    int flameCount = b.HpRatio < 0.25f ? 3 : 2;
+                    for (int fl = 0; fl < flameCount; fl++)
+                    {
+                        float sway = MathF.Sin(_animTime * (9.5f + fl * 1.7f) + b.Id + fl * 2.1f) * 3.5f;
+                        float fh = 12f + (b.HpRatio < 0.25f ? 6f : 0f) + MathF.Sin(_animTime * 13f + fl * 1.9f) * 3.2f;
+                        Vector2 fb = c + new Vector2((fl - 1) * 18f + (fl == 2 ? -6f : 4f), -6f + (fl & 1) * 10f);
+                        VisualCraft.DrawSoftGlow(ci, fb + new Vector2(0, -fh * 0.45f), 18f, new Color(1f, 0.48f, 0.10f, 0.34f));
+                        DrawTri(ci, fb + new Vector2(-5.5f, 0f), fb + new Vector2(sway, -fh), fb + new Vector2(5.5f, 0f), new Color(1f, 0.42f, 0.08f, 0.90f));
+                        DrawTri(ci, fb + new Vector2(-2.8f, 0f), fb + new Vector2(sway * 0.6f, -fh * 0.64f), fb + new Vector2(2.8f, 0f), new Color(1f, 0.92f, 0.44f, 0.95f));
+                    }
                 }
                 if (!b.IsConstructed)
                 {
