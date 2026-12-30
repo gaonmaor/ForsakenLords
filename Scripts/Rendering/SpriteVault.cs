@@ -1388,7 +1388,7 @@ namespace ForsakenLords.Rendering
                 if (u.Type == UnitType.Scytheling && inActionPose)
                     return UnitXenoScythelingAttack ?? UnitXenoScytheling;
                 if (u.Type == UnitType.AcidSpitter && (inActionPose || u.CastAnimTimer > 0.04f))
-                    return UnitXenoSpitterAttack ?? UnitXenoSpitter;
+                    return (facingNorth && UnitXenoSpitterAttackBack != null) ? UnitXenoSpitterAttackBack : (UnitXenoSpitterAttack ?? UnitXenoSpitter);
                 if (u.Type == UnitType.Ravager && inActionPose)
                     return (facingNorth && UnitXenoRavagerAttackBack != null) ? UnitXenoRavagerAttackBack : (UnitXenoRavagerAttack ?? UnitXenoRavager);
                 if (u.Type == UnitType.Cerebrate && (inActionPose || u.CastAnimTimer > 0.04f))

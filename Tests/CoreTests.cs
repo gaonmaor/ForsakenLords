@@ -604,6 +604,7 @@ namespace ForsakenLords.Tests
             Run("v1.80.0 Wave-101: Starwarden Relay energy spires & complete 4-pose Dawnblade Templar suite", TestV180Wave101RelaySpireVfxAndTemplarAttackBack);
             Run("v1.80.0 Wave-102: Wind-coupled rally pennant VFX & Dawnstrider north warhammer attack", TestV180Wave102RallyPennantAndDawnstriderAttackBack);
             Run("v1.81.0 Wave-103: Altar/EvoChamber/AbyssalDen micro-FX & Stormrider north lightning-lance attack", TestV181Wave103SanctuaryMutationMicroFxAndStormriderAttackBack);
+            Run("v1.81.0 Wave-104: Upgraded tower micro-FX & Xeno Acid Spitter north venom-blast", TestV181Wave104TowerMicroFxAndXenoSpitterAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16287,7 +16288,6 @@ namespace ForsakenLords.Tests
             {
                 "UnitNeutralVoidStalkerAttackBack",
                 "UnitGryphonFlyDownBack",
-                "UnitXenoSpitterAttackBack",
                 "UnitXenoMutaliskAttackBack",
                 "UnitXenoMutaliskDownBack",
                 "UnitXenoMutaliskBack",
@@ -16598,6 +16598,21 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("UnitLtStormriderAttackBack ?? UnitLtStormriderAttack ?? UnitLtStormrider", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitLtStormriderAttackBack for Stormrider Captain north lightning-lance attacks.");
+        }
+
+        private static void TestV181Wave104TowerMicroFxAndXenoSpitterAttackBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 fp = apex + new Vector2(MathF.Cos(ang) * 18f, MathF.Sin(ang) * 7f - 4f);", StringComparison.Ordinal)
+                && wr.Contains("Vector2 fuse = c + new Vector2(8f, -34f);", StringComparison.Ordinal)
+                && wr.Contains("float dtAcid = (_animTime * 0.72f + ad * 0.5f + b.Id * 0.29f) % 1f;", StringComparison.Ordinal),
+                "WorldRenderer must render ArcaneFrost orbiting motes, HeavyCannon fuse/smoke, and VenomAcid dripping droplets.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_spitter_attack_back.png")),
+                "unit_xeno_spitter_attack_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("(facingNorth && UnitXenoSpitterAttackBack != null) ? UnitXenoSpitterAttackBack : (UnitXenoSpitterAttack ?? UnitXenoSpitter)", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoSpitterAttackBack for Acid Spitter north venom-blast attacks.");
         }
     }
 }

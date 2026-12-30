@@ -5918,6 +5918,14 @@ namespace ForsakenLords.Rendering
                                 VisualCraft.DrawSoftGlow(ci, apex, 30f * p, new Color(0.38f, 0.88f, 1f, 0.68f));
                                 if (SpriteVault.BldWatchtowerFrost == null)
                                     DrawQuad(ci, apex + new Vector2(0, -14), apex + new Vector2(8, 0), apex + new Vector2(0, 12), apex + new Vector2(-8, 0), new Color(0.56f, 0.94f, 1f));
+                                // Orbiting icy frost-crystal motes around the Frost spire apex
+                                for (int fm = 0; fm < 2; fm++)
+                                {
+                                    float ang = _animTime * 2.8f + fm * MathF.PI + b.Id;
+                                    Vector2 fp = apex + new Vector2(MathF.Cos(ang) * 18f, MathF.Sin(ang) * 7f - 4f);
+                                    ci.DrawCircle(fp, 2.3f, new Color(0.76f, 0.98f, 1f, 0.88f));
+                                    ci.DrawCircle(fp, 1.1f, Colors.White);
+                                }
                                 // Zoom-readable Arcane Frost crest badge
                                 Vector2 fb = c + new Vector2(20f, -44f);
                                 ci.DrawCircle(fb, 9.5f, new Color(0.06f, 0.14f, 0.22f, 0.92f));
@@ -5933,6 +5941,17 @@ namespace ForsakenLords.Rendering
                                     ci.DrawRect(new Rect2(deck - new Vector2(18, 6), new Vector2(36, 12)), new Color(0.95f, 0.76f, 0.28f, 0.90f), false, 1.5f);
                                     ci.DrawRect(new Rect2(deck + new Vector2(4, -3), new Vector2(22, 6)), new Color(0.46f, 0.42f, 0.36f));
                                     ci.DrawCircle(deck + new Vector2(26, 0), 3.6f, new Color(1f, 0.78f, 0.24f));
+                                }
+                                // Brass fuse ember & rising wind-drifted gunpowder smoke wisps
+                                Vector2 fuse = c + new Vector2(8f, -34f);
+                                float fFlick = 0.65f + 0.35f * MathF.Sin(_animTime * 11f + b.Id);
+                                VisualCraft.DrawSoftGlow(ci, fuse, 10f * fFlick, new Color(1f, 0.64f, 0.16f, 0.50f * fFlick));
+                                ci.DrawCircle(fuse, 1.8f, new Color(1f, 0.94f, 0.56f, 0.92f));
+                                for (int gs = 0; gs < 2; gs++)
+                                {
+                                    float gt = (_animTime * 0.46f + gs * 0.5f + b.Id * 0.19f) % 1f;
+                                    Vector2 gp = fuse + new Vector2(gt * (7f + _currentWindGust * 10f), -4f - gt * 18f);
+                                    ci.DrawCircle(gp, 2.8f + gt * 2.8f, new Color(0.56f, 0.54f, 0.52f, MathF.Sin(gt * MathF.PI) * 0.28f));
                                 }
                                 // Zoom-readable Heavy Cannon crest badge
                                 Vector2 cb = c + new Vector2(20f, -44f);
@@ -5956,6 +5975,13 @@ namespace ForsakenLords.Rendering
                             {
                                 float p = 0.72f + 0.28f * MathF.Sin(_animTime * 5.0f + b.Id);
                                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -32f), 26f * p, new Color(0.46f, 1f, 0.22f, 0.52f));
+                                // Shimmering rising/dripping toxic acid droplets above barb crest
+                                for (int ad = 0; ad < 2; ad++)
+                                {
+                                    float dtAcid = (_animTime * 0.72f + ad * 0.5f + b.Id * 0.29f) % 1f;
+                                    Vector2 dp = c + new Vector2((ad == 0 ? -9f : 9f) + MathF.Sin(_animTime * 3.1f + ad) * 3f, -28f - MathF.Sin(dtAcid * MathF.PI) * 14f + dtAcid * 10f);
+                                    ci.DrawCircle(dp, 2.3f * (1f - dtAcid * 0.35f), new Color(0.56f, 1f, 0.22f, MathF.Sin(dtAcid * MathF.PI) * 0.88f));
+                                }
                                 // Zoom-readable Venom Acid crest badge
                                 Vector2 vb = c + new Vector2(20f, -42f);
                                 ci.DrawCircle(vb, 9.5f, new Color(0.08f, 0.18f, 0.06f, 0.92f));

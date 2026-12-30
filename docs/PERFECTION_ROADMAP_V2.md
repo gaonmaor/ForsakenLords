@@ -205,7 +205,12 @@
   - **Android ARM64** (`dist/ForsakenLords_v1.80.0.apk`, `113.78 MiB`): build `#2969877`
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.80.0_Web_HTML5.zip`, `135.23 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2969884`
 
-### Wave-103 — Altar/EvoChamber/AbyssalDen Micro-FX & Stormrider Captain North Lightning-Lance Attack (✅)
+### Wave-103 — Altar/EvoChamber/AbyssalDen Micro-FX & Stormrider Captain North Lightning-Lance Attack (`2152143` ✅)
 - [x] Added zero-alloc living micro-FX in `WorldRenderer.cs` for `EvoChamber` (spiraling emerald-cyan mutation wisps, boosted during upgrades), `AbyssalDen` (pulsing violet-crimson bio-spores, boosted when training), and `AltarOfLords` (3 ascending golden-ivory sanctuary motes, boosted during upgrades).
 - [x] Regenerated, visually verified (10/10 exact jet-black armored warhorse, royal-blue scalloped gold-trimmed barding, dark-steel & gold greathelm with royal-blue/gold horsehair plume, crackling cyan-white lightning spear & forked war-pennant), magenta-keyed (`--bg magenta`), cyan-safe despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1560` & Godot-imported `unit_lt_stormrider_attack_back.png` (**23/25** priority poses complete!).
 - [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave103SanctuaryMutationMicroFxAndStormriderAttackBack` (`CoreTests 576/576`) + live windowed Judge v6 `100/100 S-Tier` (`117 FPS`, `STDERR_BYTES=0`).
+
+### Wave-104 — Upgraded Tower Living Micro-FX & Xeno Acid Spitter North Venom-Blast (✅)
+- [x] Added zero-alloc living micro-FX in `WorldRenderer.cs` for upgraded `Watchtower` (`ArcaneFrost`: 2 orbiting icy cyan-white crystal motes; `HeavyCannon`: flickering brass fuse ember + 2 wind-drifted gunpowder smoke wisps) and `SpineCrawler` (`VenomAcid`: 2 rising/dripping neon toxic acid droplets).
+- [x] Regenerated, visually verified (10/10 exact coiled dark slate-indigo armored snake tail, pale-bone dorsal spikes, two pairs of scythe-arms, swept-back xenomorph skull crest, glowing acid-green throat sac & pressurized venom blast), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1391` & Godot-imported `unit_xeno_spitter_attack_back.png` (**24/25** priority poses complete!).
+- [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave104TowerMicroFxAndXenoSpitterAttackBack` (`CoreTests 577/577`) + live windowed Judge v6 `100/100 S-Tier` (`116.2 FPS`, `STDERR_BYTES=0`).
