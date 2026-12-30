@@ -3900,7 +3900,7 @@ namespace ForsakenLords.Rendering
                 if (_fontBold != null)
                 {
                     string rLbl = sealedByGuards ? (sealGuards >= 0 && sealGuards < _sealedRelicLabels.Length ? _sealedRelicLabels[sealGuards] : $"SEALED ({sealGuards})") : "RELIC";
-                    ci.DrawString(_fontBold, rp + new Vector2(sealedByGuards ? -34f : -20f, -34f - pulse * 4f), rLbl, HorizontalAlignment.Left, -1, 11,
+                    DrawWorldLabelPill(ci, rp + new Vector2(0f, -38f - pulse * 4f), rLbl,
                         sealedByGuards ? (ColorblindMode ? new Color(1f, 0.78f, 0.26f) : new Color(1f, 0.58f, 0.40f)) : new Color(0.56f, 0.99f, 1f));
                 }
             }
@@ -3927,7 +3927,7 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(bonusQuestMote, 2.2f * (1f - qmt * 0.35f), new Color(1f, 0.94f, 0.56f, MathF.Sin(qmt * MathF.PI) * 0.86f));
                     }
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "* BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f, 0.92f));
+                        DrawWorldLabelPill(ci, qp + new Vector2(0f, -ds - 28f), "* BONUS", new Color(1f, 0.92f, 0.44f, 0.95f));
                 }
             }
             if (_world.ActiveMissionId > 0 && _world.ActiveMissionGoalKind == MissionGoalKind.DestroyStructures)
@@ -3955,7 +3955,7 @@ namespace ForsakenLords.Rendering
                     ci.DrawLine(bp + new Vector2(missionTgtBracket, missionTgtBracket), bp + new Vector2(missionTgtBracket - tArm, missionTgtBracket), tgtRing, 2.8f);
                     ci.DrawLine(bp + new Vector2(missionTgtBracket, missionTgtBracket), bp + new Vector2(missionTgtBracket, missionTgtBracket - tArm), tgtRing, 2.8f);
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, bp + new Vector2(-24f, -42f - pulse * 4f), "TARGET", HorizontalAlignment.Left, -1, 11, tgtTxt);
+                        DrawWorldLabelPill(ci, bp + new Vector2(0f, -46f - pulse * 4f), "TARGET", tgtTxt);
                 }
             }
 
@@ -3964,6 +3964,18 @@ namespace ForsakenLords.Rendering
 
             // Pending order reticles & live rally preview drawn ABOVE fog so player cursor stays crisp when targeting unexplored terrain
             DrawPendingOrderReticles(ci);
+        }
+
+        private void DrawWorldLabelPill(CanvasItem ci, Vector2 center, string text, Color col, int fontSize = 11)
+        {
+            if (_fontBold == null || string.IsNullOrEmpty(text)) return;
+            float textW = text.Length * (fontSize * 0.58f);
+            float pw = MathF.Max(46f, textW + 14f);
+            float ph = fontSize + 6f;
+            Rect2 pr = new(center.X - pw * 0.5f, center.Y - ph * 0.5f, pw, ph);
+            ci.DrawRect(pr, new Color(0.04f, 0.05f, 0.09f, 0.84f));
+            ci.DrawRect(pr, new Color(col.R, col.G, col.B, 0.72f), false, 1.1f);
+            ci.DrawString(_fontBold, new Vector2(center.X - textW * 0.5f, center.Y + fontSize * 0.34f), text, HorizontalAlignment.Left, -1, fontSize, col);
         }
 
         private void DrawPendingOrderReticles(CanvasItem ci)
@@ -4422,8 +4434,7 @@ namespace ForsakenLords.Rendering
                 if (_fontBold != null)
                 {
                     string lbl = cb.Owner == LocalFaction ? "RELAY [+8 Ore / +5 Timb]" : (cb.Owner != FactionId.Neutral ? "HOSTILE RELAY" : GetCachedUpperLabel(cb.Label));
-                    float lblX = cb.Owner == LocalFaction ? -74f : -50f;
-                    ci.DrawString(_fontBold, bp + new Vector2(lblX, 36f), lbl, HorizontalAlignment.Left, -1, 12, new Color(baseCol.R, baseCol.G, baseCol.B, 0.95f));
+                    DrawWorldLabelPill(ci, bp + new Vector2(0f, 34f), lbl, new Color(baseCol.R, baseCol.G, baseCol.B, 0.96f), 11);
                 }
             }
 
@@ -4523,7 +4534,7 @@ namespace ForsakenLords.Rendering
                     if (_fontBold != null)
                     {
                         string rLbl = sealedByGuards ? (sealGuards >= 0 && sealGuards < _sealedRelicLabels.Length ? _sealedRelicLabels[sealGuards] : $"SEALED ({sealGuards})") : "RELIC";
-                        ci.DrawString(_fontBold, rp + new Vector2(sealedByGuards ? -34f : -20f, -34f - pulse * 4f), rLbl, HorizontalAlignment.Left, -1, 11,
+                        DrawWorldLabelPill(ci, rp + new Vector2(0f, -38f - pulse * 4f), rLbl,
                             sealedByGuards ? (ColorblindMode ? new Color(1f, 0.78f, 0.26f) : new Color(1f, 0.56f, 0.38f)) : new Color(0.52f, 0.98f, 1f));
                     }
                 }
@@ -4610,7 +4621,7 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(bonusQuestMote, 2.2f * (1f - qmt * 0.35f), new Color(1f, 0.94f, 0.56f, MathF.Sin(qmt * MathF.PI) * 0.86f));
                     }
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "* BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f));
+                        DrawWorldLabelPill(ci, qp + new Vector2(0f, -ds - 28f), "* BONUS", new Color(1f, 0.92f, 0.44f));
                 }
             }
             for (int i = 0; i < _world.Shrines.Count; i++)
@@ -4647,7 +4658,7 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(fp, 2.2f + ft * 1.2f, new Color(0.56f, 0.96f, 1f, MathF.Sin(ft * MathF.PI) * 0.72f));
                     }
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, sp + new Vector2(-46f, -54f), "FOUNTAIN • HEAL", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.94f, 1f));
+                        DrawWorldLabelPill(ci, sp + new Vector2(0f, -58f), "FOUNTAIN • HEAL", new Color(0.68f, 0.94f, 1f));
                 }
                 else if (sh.Kind == ShrineKind.ShrineOfFury)
                 {
@@ -4671,7 +4682,7 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(fp, 2.3f * (1f - ft * 0.45f), new Color(1f, 0.62f - ft * 0.26f, 0.16f, MathF.Sin(ft * MathF.PI) * 0.88f));
                     }
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, sp + new Vector2(-36f, -54f), "FURY • +DMG", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.74f, 0.32f));
+                        DrawWorldLabelPill(ci, sp + new Vector2(0f, -58f), "FURY • +DMG", new Color(1f, 0.74f, 0.32f));
                 }
                 else
                 {
@@ -4694,7 +4705,7 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(mp, 3.0f + mt * 3.5f, new Color(0.72f, 0.66f, 0.58f, MathF.Sin(mt * MathF.PI) * 0.22f));
                     }
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, sp + new Vector2(-46f, -56f), "MERCHANT • SHOP", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.42f));
+                        DrawWorldLabelPill(ci, sp + new Vector2(0f, -60f), "MERCHANT • SHOP", new Color(1f, 0.88f, 0.42f));
                 }
             }
 

@@ -633,6 +633,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-130: Tactical zone compass ticks, animated rally preview & Map Editor objective diamond stamps", TestV183Wave130TacticalRallyZoneAndEditorStamps);
             Run("v1.83.0 Wave-131: Company zone clarity, minimap quest diamond/camera corners & Bone Colossus back sprite (37th AAA sprite!)", TestV183Wave131CompanyZoneClarityMinimapAndBoneColossusBack);
             Run("v1.83.0 Wave-132: Volumetric Watchtower searchlights, Raid-Boss diamond pips & rotating tactical aura pill", TestV183Wave132SearchlightBossPipsAndAuraPill);
+            Run("v1.83.0 Wave-133: Unified high-contrast world POI label pills & Forest Golem north ground-slam attack (38th AAA sprite!)", TestV183Wave133WorldPoiLabelPillsAndForestGolemAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16461,7 +16462,6 @@ namespace ForsakenLords.Tests
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
             string[] banned =
             {
-                "UnitNeutralForestGolemAttackBack",
                 "UnitNeutralVoidStalkerBack"
             };
             for (int i = 0; i < banned.Length; i++)
@@ -16989,6 +16989,24 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 bossRingPip =", StringComparison.Ordinal)
                 && wr.Contains("Vector2 auraLabelPos =", StringComparison.Ordinal),
                 "WorldRenderer must draw volumetric Watchtower searchlights, orbiting Raid-Boss diamond pips, and dark-backed rotating tactical aura pills.");
+        }
+
+        private static void TestV183Wave133WorldPoiLabelPillsAndForestGolemAttackBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(wr.Contains("private void DrawWorldLabelPill(", StringComparison.Ordinal)
+                && wr.Contains("\"FOUNTAIN • HEAL\"", StringComparison.Ordinal)
+                && wr.Contains("\"FURY • +DMG\"", StringComparison.Ordinal)
+                && wr.Contains("\"MERCHANT • SHOP\"", StringComparison.Ordinal)
+                && wr.Contains("\"* BONUS\"", StringComparison.Ordinal)
+                && wr.Contains("\"TARGET\"", StringComparison.Ordinal),
+                "WorldRenderer must route world POI labels through DrawWorldLabelPill.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_neutral_forest_golem_attack_back.png")),
+                "unit_neutral_forest_golem_attack_back.png must exist.");
+            Assert(sv.Contains("(facingNorth && UnitNeutralForestGolemAttackBack != null) ? UnitNeutralForestGolemAttackBack : (UnitNeutralForestGolemAttack ?? UnitNeutralForestGolem)", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitNeutralForestGolemAttackBack for Forest Golem north ground-slam attack.");
         }
     }
 }

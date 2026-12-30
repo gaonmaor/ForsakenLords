@@ -1245,7 +1245,7 @@ namespace ForsakenLords.Rendering
             {
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralForestGolemWindup ?? UnitNeutralForestGolem;
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
-                    return UnitNeutralForestGolemAttack ?? UnitNeutralForestGolem;
+                    return (facingNorth && UnitNeutralForestGolemAttackBack != null) ? UnitNeutralForestGolemAttackBack : (UnitNeutralForestGolemAttack ?? UnitNeutralForestGolem);
                 if (facingNorth && UnitNeutralForestGolemBack != null) return UnitNeutralForestGolemBack;
                 return UnitNeutralForestGolem;
             }
