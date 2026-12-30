@@ -1216,6 +1216,8 @@ namespace ForsakenLords.UI
         private bool _hidDrawerForQuickPopup;
         private PanelContainer? _quickUnitPopup;
         private Label? _quickUnitTitle;
+        private ColorRect? _quickUnitRule;
+        private bool? _quickUnitLastXeno;
         private GridContainer? _quickUnitGrid;
         private Vector2 _radialWorldPos;
         private Button? _radialSkillBtn;
@@ -3712,6 +3714,16 @@ namespace ForsakenLords.UI
         private void PositionQuickPopupNextTo(Vector2 screenPos)
         {
             if (_quickUnitPopup == null || _radialOverlay == null || _radialMenuHost == null) return;
+            bool isXenoQuick = _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
+            if (_quickUnitLastXeno != isXenoQuick)
+            {
+                _quickUnitLastXeno = isXenoQuick;
+                Color qRim = isXenoQuick ? new Color(0.72f, 0.40f, 0.98f, 0.94f) : new Color(0.95f, 0.78f, 0.30f, 0.94f);
+                Color qBg = isXenoQuick ? new Color(0.055f, 0.042f, 0.095f, 0.96f) : new Color(0.045f, 0.055f, 0.095f, 0.96f);
+                _quickUnitPopup.AddThemeStyleboxOverride("panel", MakePanelStyle(qBg, qRim, 2, 8, 6));
+                if (_quickUnitRule != null) _quickUnitRule.Color = new Color(qRim.R, qRim.G, qRim.B, 0.38f);
+                _quickUnitTitle?.AddThemeColorOverride("font_color", isXenoQuick ? new Color(0.84f, 0.98f, 0.56f) : new Color(0.98f, 0.86f, 0.42f));
+            }
             _radialMenuHost.Visible = false;
             _quickUnitPopup.Visible = true;
             _quickUnitPopup.ResetSize();
@@ -3814,7 +3826,7 @@ namespace ForsakenLords.UI
             _quickUnitTitle.Text = multiCombatSelected
                 ? $"WARBAND (×{_selectedUnitIds.Count})"
                 : (u.IsHero
-                    ? $"{u.DisplayName.ToUpperInvariant()} • {u.Spec.Name.ToUpperInvariant()} (LV.{u.HeroLevel})"
+                    ? $"{u.Name.ToUpperInvariant()} • LV.{u.HeroLevel} {u.Spec.Name.ToUpperInvariant()}"
                     : (string.Equals(u.DisplayName, u.Spec.Name, StringComparison.OrdinalIgnoreCase)
                         ? $"{u.DisplayName.ToUpperInvariant()} • {GameCatalog.GetUnitClassBadge(u.Type).ToUpperInvariant()}"
                         : $"{u.DisplayName.ToUpperInvariant()} • {u.Spec.Name.ToUpperInvariant()}"));
@@ -9285,6 +9297,14 @@ namespace ForsakenLords.UI
             _quickUnitTitle.AddThemeFontSizeOverride("font_size", 11);
             _quickUnitTitle.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
             qpV.AddChild(_quickUnitTitle);
+            _quickUnitRule = new ColorRect
+            {
+                Color = new Color(0.95f, 0.78f, 0.30f, 0.38f),
+                CustomMinimumSize = new Vector2(0, 1),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            qpV.AddChild(_quickUnitRule);
             _quickUnitGrid = new GridContainer { Columns = 3, MouseFilter = Control.MouseFilterEnum.Ignore };
             _quickUnitGrid.AddThemeConstantOverride("h_separation", 4);
             _quickUnitGrid.AddThemeConstantOverride("v_separation", 4);

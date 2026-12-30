@@ -8725,11 +8725,14 @@ namespace ForsakenLords.Rendering
                 {
                     // Gently bobbing floating "! Zzz" pill badge above the lazy worker
                     string txt = "! Zzz";
-                    float pw = 46f;
+                    float tw = _fontBold.GetStringSize(txt, HorizontalAlignment.Left, -1, 12).X;
+                    float pw = MathF.Max(46f, tw + 14f);
                     Rect2 pill = new(p.X - pw * 0.5f, p.Y - r - 40f + bob, pw, 18f);
+                    ci.DrawRect(new Rect2(pill.Position + new Vector2(1f, 1.5f), pill.Size), new Color(0f, 0f, 0f, 0.48f));
                     ci.DrawRect(pill, new Color(0.07f, 0.06f, 0.10f, 0.94f));
+                    ci.DrawLine(new Vector2(pill.Position.X + 2f, pill.Position.Y + 1f), new Vector2(pill.End.X - 2f, pill.Position.Y + 1f), new Color(accent.R, accent.G, accent.B, 0.34f), 1.0f);
                     ci.DrawRect(pill, new Color(accent.R, accent.G, accent.B, 0.86f + 0.14f * pulse), false, 1.5f);
-                    ci.DrawString(_fontBold, new Vector2(pill.Position.X + 7f, pill.Position.Y + 13.5f), txt, HorizontalAlignment.Left, -1, 12, accent.Lightened(0.18f));
+                    ci.DrawString(_fontBold, new Vector2(pill.Position.X + (pw - tw) * 0.5f, pill.Position.Y + 13.5f), txt, HorizontalAlignment.Left, -1, 12, accent.Lightened(0.18f));
 
                     // Two small rising animated "z" glyphs drifting softly upward
                     for (int zi = 0; zi < 2; zi++)
@@ -8738,7 +8741,10 @@ namespace ForsakenLords.Rendering
                         float zx = pill.Position.X + pw + 3f + phase * 10f;
                         float zy = pill.Position.Y + 6f - phase * 16f;
                         float za = (1f - phase) * 0.88f;
-                        ci.DrawString(_fontBold, new Vector2(zx, zy), zi == 0 ? "z" : "Z", HorizontalAlignment.Left, -1, 10 + zi * 2, new Color(accent.R, accent.G, accent.B, za));
+                        string zChar = zi == 0 ? "z" : "Z";
+                        int zSz = 10 + zi * 2;
+                        ci.DrawString(_fontBold, new Vector2(zx + 1f, zy + 1f), zChar, HorizontalAlignment.Left, -1, zSz, new Color(0.03f, 0.04f, 0.08f, za * 0.90f));
+                        ci.DrawString(_fontBold, new Vector2(zx, zy), zChar, HorizontalAlignment.Left, -1, zSz, new Color(accent.R, accent.G, accent.B, za));
                     }
                 }
             }

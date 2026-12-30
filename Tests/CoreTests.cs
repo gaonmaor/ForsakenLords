@@ -672,6 +672,7 @@ namespace ForsakenLords.Tests
             Run("v1.87.0 Wave-169: Desktop Hero-Strip / Toast-Lane safe-zone fix & Xeno Hero Strip theming", TestV187Wave169ToastHeroSafeZoneAndXenoHeroStrip);
             Run("v1.87.0 Wave-170 (170th Wave!): Unified AAA world progress/status pills & Xeno bio-queue badges", TestV187Wave170UnifiedWorldProgressAndStatusPills);
             Run("v1.87.0 Wave-171: Zero-truncation tech detail bar & AAA faction-themed codex HUD popover", TestV187Wave171TechDetailClarityAndCodexPopover);
+            Run("v1.87.0 Wave-172: Faction-themed Quick Menu, concise Hero title & beveled ! Zzz idle badges", TestV187Wave172QuickMenuFactionPolishAndIdleBadge);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17727,6 +17728,20 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_hudInfoLastXeno", StringComparison.Ordinal)
                 && hud.Contains("_hudInfoTitle.AddThemeFontOverride(\"font\", _fontTitle);", StringComparison.Ordinal),
                 "RtsHud must format tech detail titles without ellipsis truncation and theme _hudInfoPopover with icon frame & hairline.");
+        }
+
+        private static void TestV187Wave172QuickMenuFactionPolishAndIdleBadge()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_quickUnitRule", StringComparison.Ordinal)
+                && hud.Contains("_quickUnitLastXeno", StringComparison.Ordinal)
+                && hud.Contains("$\"{u.Name.ToUpperInvariant()} • LV.{u.HeroLevel} {u.Spec.Name.ToUpperInvariant()}\"", StringComparison.Ordinal),
+                "RtsHud must faction-theme _quickUnitPopup with hairline rule and concise Hero quick-menu titles.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("_fontBold.GetStringSize(txt, HorizontalAlignment.Left, -1, 12).X", StringComparison.Ordinal)
+                && wr.Contains("new Color(0.03f, 0.04f, 0.08f, za * 0.90f)", StringComparison.Ordinal),
+                "WorldRenderer must font-measure and bevel ! Zzz idle badges and shadow rising z/Z glyphs.");
         }
     }
 }
