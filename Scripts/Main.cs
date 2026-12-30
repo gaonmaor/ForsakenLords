@@ -1583,7 +1583,7 @@ namespace ForsakenLords
                 _replayPlayer.Seek(bm.TimeSec, _world);
                 _renderer.ClearTransientFx();
                 _camera.FocusWorldPosition(new Vector2(bm.X, bm.Y));
-                _hud.ShowToast($"* {bm.Label}", new Color(1f, 0.86f, 0.34f));
+                _hud.ShowToast($"Bookmark: {bm.Label}", new Color(1f, 0.86f, 0.34f));
             };
             _hud.OnExitReplay += ExitReplayToTitle;
             _hud.OnReplayCycleFog += () =>
@@ -4027,9 +4027,9 @@ namespace ForsakenLords
             var unlocked = _profile.Data.EvaluateAchievementsDetailed();
             _profile.Save();
             if (unlocked.Count == 1)
-                _hud.ShowToast($"* Medal Unlocked: {unlocked[0]}!", new Color(1f, 0.88f, 0.30f));
+                _hud.ShowToast($"Medal Unlocked: {unlocked[0]}!", new Color(1f, 0.88f, 0.30f));
             else if (unlocked.Count > 1)
-                _hud.ShowToast($"* {unlocked.Count} Medals Unlocked: {unlocked[0]} & more!", new Color(1f, 0.88f, 0.30f));
+                _hud.ShowToast($"{unlocked.Count} Medals Unlocked: {unlocked[0]} & more!", new Color(1f, 0.88f, 0.30f));
         }
 
         private void PersistLiveAccoladeDeltas(bool evaluateAndSave = true)
@@ -4669,9 +4669,9 @@ namespace ForsakenLords
                 for (int mi = 0; mi < newMedalNames.Count; mi++)
                     endRewards.Add($"Medal: {newMedalNames[mi]}");
                 if (newMedals == 1)
-                    _hud.ShowToast($"* Medal Unlocked: {newMedalNames[0]}!", new Color(1f, 0.88f, 0.30f));
+                    _hud.ShowToast($"Medal Unlocked: {newMedalNames[0]}!", new Color(1f, 0.88f, 0.30f));
                 else if (newMedals > 1)
-                    _hud.ShowToast($"* {newMedals} Medals Unlocked: {newMedalNames[0]} & more!", new Color(1f, 0.88f, 0.30f));
+                    _hud.ShowToast($"{newMedals} Medals Unlocked: {newMedalNames[0]} & more!", new Color(1f, 0.88f, 0.30f));
                 }
                 if (_profile.Data.SubtitlesEnabled && !_hud.IsCutsceneVisible)
                 {

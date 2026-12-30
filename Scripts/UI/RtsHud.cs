@@ -6849,7 +6849,7 @@ namespace ForsakenLords.UI
                         revLbl.AddThemeColorOverride("font_color", canAfford ? new Color(1f, 0.88f, 0.36f) : new Color(1f, 0.46f, 0.40f));
                         revLbl.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.98f));
                         fBtn.AddChild(revLbl);
-                        string revSiteCompact = pfHero.Race == RaceId.XenoHive ? "Overhive" : "Altar of Kings";
+                        string revSiteCompact = pfHero.Race == RaceId.XenoHive ? "Overhive" : "Altar of Lords";
                         AttachHudTooltipInspector(fBtn, () => ($"Revive {fh.Name} (Lv.{fh.Level})", $"Fallen Hero — Tap to revive at {revSiteCompact} for {fh.ReviveCostOre} Ore.\nKeeps Level, Talents & all {fh.Relics.Count} equipped Relics.", fPortrait));
                         fBtn.Pressed += () => { if (ConsumeSuppressedHudPress(fBtn)) return; HideHudInfoPopover(); OnReviveHero?.Invoke(capIdx); };
                         iconRow.AddChild(fBtn);
@@ -7005,7 +7005,7 @@ namespace ForsakenLords.UI
                         var revBtn = MakeButton($"REVIVE {fh.Name} L{fh.Level} ({fh.ReviveCostOre} Ore)",
                             canAfford ? new Color(0.76f, 0.30f, 0.30f) : new Color(0.36f, 0.30f, 0.34f), 44, 12, SpriteVault.IconCmdCrown, 16);
                         revBtn.CustomMinimumSize = new Vector2(MathF.Max(revBtn.CustomMinimumSize.X, 210f), 44);
-                        string revSite = pfHero.Race == RaceId.XenoHive ? "Overhive" : "Altar of Kings";
+                        string revSite = pfHero.Race == RaceId.XenoHive ? "Overhive" : "Altar of Lords";
                         revBtn.TooltipText = $"Fallen Hero {fh.Name} (Lv.{fh.Level}) — Click to revive at {revSite} for {fh.ReviveCostOre} Ore (keeps all {fh.Relics.Count} Relics & Talents)";
                         AttachHudTooltipInspector(revBtn, () => ($"Revive {fh.Name} (Lv.{fh.Level})", $"Fallen Hero — Revive at {revSite} for {fh.ReviveCostOre} Ore.\nKeeps Level, Talents & all {fh.Relics.Count} equipped Relics.", fPortrait));
                         revBtn.Pressed += () => { if (ConsumeSuppressedHudPress(revBtn)) return; HideHudInfoPopover(); OnReviveHero?.Invoke(capIdx); };
@@ -10699,9 +10699,10 @@ namespace ForsakenLords.UI
                     _ => bName.ToUpperInvariant()
                 };
                 bool isNarrowTech = (GetViewport()?.GetVisibleRect().Size.X ?? 1280f) < 520f;
+                string costStr = FormatCost(ut, uo);
                 _techDetailTitle.Text = isNarrowTech
-                    ? $"{upgName} {curLv}/{maxLv} • {ut}T {uo}O"
-                    : $"{upgName} {curLv}/{maxLv} • {ut}T {uo}O • Needs {bName}";
+                    ? $"{upgName} {curLv}/{maxLv} • {costStr}"
+                    : $"{upgName} {curLv}/{maxLv} • {costStr} • Needs {bName}";
                 _techDetailActionBtn.Text = $"NEED {needTag}";
                 _techDetailActionBtn.Disabled = true;
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.88f, 0.78f));
@@ -10711,10 +10712,11 @@ namespace ForsakenLords.UI
             {
                 bool afford = p.Timber >= ut && p.Ore >= uo;
                 bool isNarrowTech = (GetViewport()?.GetVisibleRect().Size.X ?? 1280f) < 520f;
+                string costStr = FormatCost(ut, uo);
                 _techDetailTitle.Text = isNarrowTech
-                    ? $"{upgName} {curLv}->{curLv + 1}/{maxLv} • {ut}T {uo}O"
-                    : $"{upgName} {curLv}->{curLv + 1}/{maxLv} • {ut}T {uo}O • {GameCatalog.GetUpgradeTime(k, curLv):F0}s";
-                _techDetailActionBtn.Text = "RESEARCH";
+                    ? $"{upgName} {curLv}->{curLv + 1}/{maxLv} • {costStr}"
+                    : $"{upgName} {curLv}->{curLv + 1}/{maxLv} • {costStr} • {GameCatalog.GetUpgradeTime(k, curLv):F0}s";
+                _techDetailActionBtn.Text = p.Race == RaceId.XenoHive ? "EVOLVE" : "RESEARCH";
                 _techDetailActionBtn.Disabled = !afford;
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.76f, 0.72f));
                 _techDetailActionBtn.Modulate = afford ? new Color(0.76f, 1f, 0.80f) : new Color(0.94f, 0.78f, 0.76f);

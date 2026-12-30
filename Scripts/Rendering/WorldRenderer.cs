@@ -4543,7 +4543,7 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(bonusQuestMote, 2.2f * (1f - qmt * 0.35f), new Color(1f, 0.94f, 0.56f, MathF.Sin(qmt * MathF.PI) * 0.86f));
                     }
                     if (_fontBold != null)
-                        DrawWorldLabelPill(ci, qp + new Vector2(0f, -ds - 28f), "* BONUS", new Color(1f, 0.92f, 0.44f, 0.95f));
+                        DrawWorldLabelPill(ci, qp + new Vector2(0f, -ds - 28f), "BONUS QUEST", new Color(1f, 0.92f, 0.44f, 0.95f));
                 }
             }
             if (_world.ActiveMissionId > 0 && _world.ActiveMissionGoalKind == MissionGoalKind.DestroyStructures)
@@ -5260,7 +5260,7 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(bonusQuestMote, 2.2f * (1f - qmt * 0.35f), new Color(1f, 0.94f, 0.56f, MathF.Sin(qmt * MathF.PI) * 0.86f));
                     }
                     if (_fontBold != null)
-                        DrawWorldLabelPill(ci, qp + new Vector2(0f, -ds - 28f), "* BONUS", new Color(1f, 0.92f, 0.44f));
+                        DrawWorldLabelPill(ci, qp + new Vector2(0f, -ds - 28f), "BONUS QUEST", new Color(1f, 0.92f, 0.44f));
                 }
             }
             for (int i = 0; i < _world.Shrines.Count; i++)
@@ -7678,8 +7678,13 @@ namespace ForsakenLords.Rendering
                     && (rallyTileKind == TileKind.OreVein || rallyTileKind == TileKind.Forest)
                     && _world.Map.GetResource(b.RallyResourceTile.Value.X, b.RallyResourceTile.Value.Y) > 0;
                 bool isOre = isResRally && rallyTileKind == TileKind.OreVein;
-                Color lineCol = followU != null ? new Color(0.38f, 0.92f, 1f, 0.86f) : (isResRally ? (isOre ? new Color(1f, 0.84f, 0.24f, 0.88f) : new Color(0.38f, 0.92f, 0.44f, 0.88f)) : new Color(1f, 0.86f, 0.34f, 0.70f));
-                Color flagCol = followU != null ? new Color(0.32f, 0.88f, 1f, 0.96f) : (isResRally ? (isOre ? new Color(1f, 0.78f, 0.16f, 0.96f) : new Color(0.28f, 0.86f, 0.38f, 0.96f)) : new Color(0.32f, 0.72f, 1f, 0.95f));
+                bool isXenoRally = b.Spec.IsOrganic;
+                Color lineCol = followU != null ? new Color(0.38f, 0.92f, 1f, 0.86f)
+                    : (isResRally ? (isOre ? new Color(1f, 0.84f, 0.24f, 0.88f) : new Color(0.38f, 0.92f, 0.44f, 0.88f))
+                        : (isXenoRally ? new Color(0.76f, 0.36f, 0.98f, 0.84f) : new Color(1f, 0.86f, 0.34f, 0.70f)));
+                Color flagCol = followU != null ? new Color(0.32f, 0.88f, 1f, 0.96f)
+                    : (isResRally ? (isOre ? new Color(1f, 0.78f, 0.16f, 0.96f) : new Color(0.28f, 0.86f, 0.38f, 0.96f))
+                        : (isXenoRally ? new Color(0.68f, 0.30f, 0.96f, 0.96f) : new Color(0.32f, 0.72f, 1f, 0.95f)));
                 Vector2 delta = rp - c;
                 float total = delta.Length();
                 if (total > 16f)
@@ -7702,33 +7707,58 @@ namespace ForsakenLords.Rendering
                 ci.DrawArc(rp, (followU != null ? 20f : 10f) + rpPulse * 4f, 0, Mathf.Tau, 20, new Color(flagCol.R, flagCol.G, flagCol.B, (followU != null ? 0.82f : 0.42f) * rpPulse), followU != null ? 2.4f : 1.8f);
                 if (followU == null)
                 {
-                    float glowR = isResRally ? 11.5f : 9.5f;
-                    ci.DrawCircle(rp, glowR, new Color(flagCol.R, flagCol.G, flagCol.B, 0.22f * rpPulse));
-                    ci.DrawCircle(rp + new Vector2(1.5f, 1.5f), 4.5f, new Color(0f, 0f, 0f, 0.35f));
-                    ci.DrawCircle(rp, isResRally ? 6.2f : 4.8f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.68f));
-                    // Brass-and-gold flagpole with subtle shadow shaft and spearhead finial
-                    ci.DrawLine(rp + new Vector2(-1f, 0), rp + new Vector2(-1f, -32f), new Color(0.28f, 0.20f, 0.10f, 0.85f), 2.2f);
-                    ci.DrawLine(rp, rp + new Vector2(0, -32f), new Color(0.95f, 0.83f, 0.45f), 2.4f);
-                    Vector2 finialTip = rp + new Vector2(0, -38f);
-                    DrawTri(ci, finialTip, rp + new Vector2(-3.2f, -32.2f), rp + new Vector2(3.2f, -32.2f), new Color(0.98f, 0.88f, 0.48f));
-                    // Wind-coupled 2-segment fluttering banner with lagging tail wave
-                    float fl1 = MathF.Sin(_animTime * 6.8f) * 2.1f;
-                    float fl2 = MathF.Sin(_animTime * 6.8f - 1.35f) * 3.9f;
-                    Vector2 t0 = rp + new Vector2(0.5f, -31f);
-                    Vector2 b0 = rp + new Vector2(0.5f, -16.5f);
-                    Vector2 t1 = rp + new Vector2(13f, -29.5f + fl1);
-                    Vector2 b1 = rp + new Vector2(13f, -18.2f + fl1 * 0.9f);
-                    Vector2 tip = rp + new Vector2(26f, -24.2f + fl2);
-                    DrawTri(ci, t0, t1, b0, flagCol);
-                    DrawTri(ci, t1, b1, b0, flagCol.Lightened(0.08f));
-                    DrawTri(ci, t1, tip, b1, flagCol.Darkened(0.14f));
-                    // Gold top-edge hem and subtle lower trim for AAA pennant readability
-                    var topHemCol = new Color(0.98f, 0.87f, 0.46f, 0.94f);
-                    var botHemCol = new Color(0.86f, 0.72f, 0.34f, 0.68f);
-                    ci.DrawLine(t0, t1, topHemCol, 1.7f);
-                    ci.DrawLine(t1, tip, topHemCol, 1.5f);
-                    ci.DrawLine(b0, b1, botHemCol, 1.1f);
-                    ci.DrawLine(b1, tip, botHemCol, 1.0f);
+                    if (isXenoRally)
+                    {
+                        float sway = MathF.Sin(_animTime * 4.4f) * 2.8f;
+                        Vector2 mid = rp + new Vector2(sway * 0.45f, -15f);
+                        Vector2 tipBulb = rp + new Vector2(sway, -30f);
+                        ci.DrawCircle(rp + new Vector2(1.5f, 2f), 9.0f, new Color(0f, 0f, 0f, 0.38f));
+                        ci.DrawCircle(rp, 8.2f, new Color(0.24f, 0.08f, 0.30f, 0.92f));
+                        ci.DrawCircle(rp, 4.6f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.78f * rpPulse));
+                        ci.DrawLine(rp + new Vector2(-1f, 0f), mid + new Vector2(-1f, 0f), new Color(0.16f, 0.06f, 0.22f, 0.90f), 4.0f);
+                        ci.DrawLine(mid + new Vector2(-1f, 0f), tipBulb + new Vector2(-0.8f, 0f), new Color(0.16f, 0.06f, 0.22f, 0.90f), 3.0f);
+                        ci.DrawLine(rp, mid, new Color(0.50f, 0.20f, 0.68f, 0.95f), 2.8f);
+                        ci.DrawLine(mid, tipBulb, new Color(flagCol.R, flagCol.G, flagCol.B, 0.95f), 2.1f);
+                        VisualCraft.DrawSoftGlow(ci, tipBulb, 13f + rpPulse * 4f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.46f));
+                        ci.DrawCircle(tipBulb, 5.2f + rpPulse * 1.1f, flagCol);
+                        ci.DrawCircle(tipBulb + new Vector2(-1f, -1f), 2.3f, new Color(0.86f, 1f, 0.62f, 0.94f));
+                        for (int sm = 0; sm < 3; sm++)
+                        {
+                            float mt = (_animTime * 0.68f + sm * 0.33f) % 1f;
+                            Vector2 motePos = tipBulb + new Vector2(MathF.Sin(_animTime * 3.1f + sm * 2.1f) * 9f, -4f - mt * 24f);
+                            ci.DrawCircle(motePos, 1.9f * (1f - mt * 0.35f), new Color(0.74f, 1f, 0.44f, MathF.Sin(mt * MathF.PI) * 0.85f));
+                        }
+                    }
+                    else
+                    {
+                        float glowR = isResRally ? 11.5f : 9.5f;
+                        ci.DrawCircle(rp, glowR, new Color(flagCol.R, flagCol.G, flagCol.B, 0.22f * rpPulse));
+                        ci.DrawCircle(rp + new Vector2(1.5f, 1.5f), 4.5f, new Color(0f, 0f, 0f, 0.35f));
+                        ci.DrawCircle(rp, isResRally ? 6.2f : 4.8f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.68f));
+                        // Brass-and-gold flagpole with subtle shadow shaft and spearhead finial
+                        ci.DrawLine(rp + new Vector2(-1f, 0), rp + new Vector2(-1f, -32f), new Color(0.28f, 0.20f, 0.10f, 0.85f), 2.2f);
+                        ci.DrawLine(rp, rp + new Vector2(0, -32f), new Color(0.95f, 0.83f, 0.45f), 2.4f);
+                        Vector2 finialTip = rp + new Vector2(0, -38f);
+                        DrawTri(ci, finialTip, rp + new Vector2(-3.2f, -32.2f), rp + new Vector2(3.2f, -32.2f), new Color(0.98f, 0.88f, 0.48f));
+                        // Wind-coupled 2-segment fluttering banner with lagging tail wave
+                        float fl1 = MathF.Sin(_animTime * 6.8f) * 2.1f;
+                        float fl2 = MathF.Sin(_animTime * 6.8f - 1.35f) * 3.9f;
+                        Vector2 t0 = rp + new Vector2(0.5f, -31f);
+                        Vector2 b0 = rp + new Vector2(0.5f, -16.5f);
+                        Vector2 t1 = rp + new Vector2(13f, -29.5f + fl1);
+                        Vector2 b1 = rp + new Vector2(13f, -18.2f + fl1 * 0.9f);
+                        Vector2 tip = rp + new Vector2(26f, -24.2f + fl2);
+                        DrawTri(ci, t0, t1, b0, flagCol);
+                        DrawTri(ci, t1, b1, b0, flagCol.Lightened(0.08f));
+                        DrawTri(ci, t1, tip, b1, flagCol.Darkened(0.14f));
+                        // Gold top-edge hem and subtle lower trim for AAA pennant readability
+                        var topHemCol = new Color(0.98f, 0.87f, 0.46f, 0.94f);
+                        var botHemCol = new Color(0.86f, 0.72f, 0.34f, 0.68f);
+                        ci.DrawLine(t0, t1, topHemCol, 1.7f);
+                        ci.DrawLine(t1, tip, topHemCol, 1.5f);
+                        ci.DrawLine(b0, b1, botHemCol, 1.1f);
+                        ci.DrawLine(b1, tip, botHemCol, 1.0f);
+                    }
                 }
                 if (_fontBold != null)
                 {

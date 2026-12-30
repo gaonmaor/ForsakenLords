@@ -705,6 +705,7 @@ namespace ForsakenLords.Tests
             Run("v1.90.0 Mega-Wave 202 (675th CoreTest!): Leak-free audio _ExitTree, signature VoidStinger/Bulwark/Ironbreaker slashes & Xeno research/mutation toasts", TestV190MegaWave202AudioTeardownSignatureSlashesAndXenoToasts);
             Run("v1.90.0 Mega-Wave 203: Complete FX pool bounds, exact tower upgrade cost & Xeno revival toasts", TestV190MegaWave203CompleteBoundsAndToasts);
             Run("v1.91.0 Mega-Wave 204: Complete VFX capping, event VFX, sky flocks, unified helpers, Relic audio & multi-repair", TestV191MegaWave204VfxHelpersAudioAndMultiRepair);
+            Run("v1.91.0 Mega-Wave 205: Unambiguous tech costs, Xeno EVOLVE & Bio-Rally Spire, BONUS QUEST & clean toasts", TestV191MegaWave205TechCostXenoRallyAndCleanToasts);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -11802,7 +11803,7 @@ namespace ForsakenLords.Tests
             Assert(hudCs.Contains("IsBlockingCutsceneVisible") && hudCs.Contains("OnClickMissionPill") && hudCs.Contains("OnCallSurvivalWaveEarly")
                 && hudCs.Contains("hivemind_victory") && hudCs.Contains("BEGIN XENO ARC"),
                 "RtsHud must expose IsBlockingCutsceneVisible, clickable Mission Pill, NEXT WAVE +50 button, Xeno victory voice, and M8/X8 cross-arc CTA.");
-            Assert(wrCs.Contains("if (_world.Map.GetFog(qt.X, qt.Y) == FogState.Unexplored)") && wrCs.Contains("\"* BONUS\""),
+            Assert(wrCs.Contains("if (_world.Map.GetFog(qt.X, qt.Y) == FogState.Unexplored)") && wrCs.Contains("\"BONUS QUEST\""),
                 "WorldRenderer must render Side Quest gold beacon softly through unexplored fog.");
         }
 
@@ -17061,7 +17062,7 @@ namespace ForsakenLords.Tests
                 && wr.Contains("\"FOUNTAIN • HEAL\"", StringComparison.Ordinal)
                 && wr.Contains("\"FURY • +DMG\"", StringComparison.Ordinal)
                 && wr.Contains("\"MERCHANT • SHOP\"", StringComparison.Ordinal)
-                && wr.Contains("\"* BONUS\"", StringComparison.Ordinal)
+                && wr.Contains("\"BONUS QUEST\"", StringComparison.Ordinal)
                 && wr.Contains("\"TARGET\"", StringComparison.Ordinal),
                 "WorldRenderer must route world POI labels through DrawWorldLabelPill.");
             Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_neutral_forest_golem_attack_back.png")),
@@ -17755,7 +17756,7 @@ namespace ForsakenLords.Tests
         {
             string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("$\"{upgName} {curLv}/{maxLv} • {ut}T {uo}O • Needs {bName}\"", StringComparison.Ordinal)
+            Assert(hud.Contains("$\"{upgName} {curLv}/{maxLv} • {costStr} • Needs {bName}\"", StringComparison.Ordinal)
                 && hud.Contains("_hudInfoIconFrame", StringComparison.Ordinal)
                 && hud.Contains("_hudInfoRule", StringComparison.Ordinal)
                 && hud.Contains("_hudInfoLastXeno", StringComparison.Ordinal)
@@ -18330,8 +18331,8 @@ namespace ForsakenLords.Tests
             Assert(aud.Contains("ev.Text.StartsWith(\"RELIC STORM:\", StringComparison.Ordinal)", StringComparison.Ordinal),
                 "RtsAudioEngine must play bespoke audio stingers on RELIC STORM.");
             Assert(!hud.Contains("Altar/Overhive", StringComparison.Ordinal)
-                && hud.Contains("pfHero.Race == RaceId.XenoHive ? \"Overhive\" : \"Altar of Kings\"", StringComparison.Ordinal),
-                "RtsHud must show race-aware revive site text ('Altar of Kings' vs 'Overhive').");
+                && hud.Contains("pfHero.Race == RaceId.XenoHive ? \"Overhive\" : \"Altar of Lords\"", StringComparison.Ordinal),
+                "RtsHud must show race-aware revive site text ('Altar of Lords' vs 'Overhive').");
 
             var sim = new SimulationWorld(204, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
             var keep = sim.GetKeep(FactionId.Player) ?? throw new InvalidOperationException("Player Keep missing.");
@@ -18361,6 +18362,32 @@ namespace ForsakenLords.Tests
             }
             Assert(firstSent == 2 && secondSent == 2 && keepRepairers == 2 && towerRepairers == 2,
                 $"Multi-building IssueRepairAll must dispatch 2 workers to Keep and next 2 to Tower (got first={firstSent}, second={secondSent}, keep={keepRepairers}, tower={towerRepairers}).");
+        }
+
+        private static void TestV191MegaWave205TechCostXenoRallyAndCleanToasts()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(hud.Contains("string costStr = FormatCost(ut, uo);", StringComparison.Ordinal)
+                && !hud.Contains("{ut}T {uo}O", StringComparison.Ordinal)
+                && hud.Contains("p.Race == RaceId.XenoHive ? \"EVOLVE\" : \"RESEARCH\"", StringComparison.Ordinal)
+                && !hud.Contains("Altar of Kings", StringComparison.Ordinal)
+                && hud.Contains("Altar of Lords", StringComparison.Ordinal),
+                "RtsHud must use unambiguous FormatCost in RefreshTechDetailBar, Xeno EVOLVE button, and canonical 'Altar of Lords'.");
+            Assert(!wr.Contains("\"* BONUS\"", StringComparison.Ordinal)
+                && wr.Contains("\"BONUS QUEST\"", StringComparison.Ordinal)
+                && wr.Contains("bool isXenoRally = b.Spec.IsOrganic;", StringComparison.Ordinal),
+                "WorldRenderer must show 'BONUS QUEST' pills and render asymmetric Xeno Bio-Pheromone Rally Spires.");
+            Assert(!main.Contains("* Medal Unlocked:", StringComparison.Ordinal)
+                && !main.Contains("* {bm.Label}", StringComparison.Ordinal),
+                "Main.cs must not emit raw '* ' prefixes on Medal or Bookmark toasts.");
+            Assert(GameCatalog.AltarOfLords.Name == "Altar of Lords"
+                && GameCatalog.IsXenoBuilding(BuildingType.Overhive)
+                && !GameCatalog.IsXenoBuilding(BuildingType.Keep),
+                "Canonical building catalog checks must stay intact.");
         }
     }
 }
