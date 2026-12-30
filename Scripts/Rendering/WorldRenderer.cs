@@ -3885,8 +3885,18 @@ namespace ForsakenLords.Rendering
                     ? (ColorblindMode ? new Color(1f, 0.88f, 0.32f, 0.92f) : new Color(1f, 0.68f, 0.22f, 0.90f))
                     : new Color(1f, 0.88f, 0.32f, 0.90f);
                 VisualCraft.DrawSoftGlow(ci, rp, 52f + pulse * 10f, glowCol);
-                ci.DrawArc(rp, 34f + pulse * 10f, 0, Mathf.Tau, 28, outerRing, 2.4f);
-                ci.DrawArc(rp, 26f, 0, Mathf.Tau, 24, innerRing, 2.0f);
+                Vector2 relicBeaconTop = rp + new Vector2(0, -54f - pulse * 12f);
+                ci.DrawLine(rp + new Vector2(0, -6f), relicBeaconTop, new Color(outerRing.R, outerRing.G, outerRing.B, 0.22f + pulse * 0.14f), 9.0f);
+                ci.DrawLine(rp + new Vector2(0, -6f), relicBeaconTop, new Color(innerRing.R, innerRing.G, innerRing.B, 0.62f + pulse * 0.24f), 2.2f);
+                float rtSpan = 24f + pulse * 4f;
+                ci.DrawLine(rp + new Vector2(-rtSpan, -rtSpan), rp + new Vector2(-rtSpan + 8f, -rtSpan), outerRing, 2.2f);
+                ci.DrawLine(rp + new Vector2(-rtSpan, -rtSpan), rp + new Vector2(-rtSpan, -rtSpan + 8f), outerRing, 2.2f);
+                ci.DrawLine(rp + new Vector2(rtSpan, -rtSpan), rp + new Vector2(rtSpan - 8f, -rtSpan), outerRing, 2.2f);
+                ci.DrawLine(rp + new Vector2(rtSpan, -rtSpan), rp + new Vector2(rtSpan, -rtSpan + 8f), outerRing, 2.2f);
+                ci.DrawLine(rp + new Vector2(-rtSpan, rtSpan), rp + new Vector2(-rtSpan + 8f, rtSpan), outerRing, 2.2f);
+                ci.DrawLine(rp + new Vector2(-rtSpan, rtSpan), rp + new Vector2(-rtSpan, rtSpan - 8f), outerRing, 2.2f);
+                ci.DrawLine(rp + new Vector2(rtSpan, rtSpan), rp + new Vector2(rtSpan - 8f, rtSpan), outerRing, 2.2f);
+                ci.DrawLine(rp + new Vector2(rtSpan, rtSpan), rp + new Vector2(rtSpan, rtSpan - 8f), outerRing, 2.2f);
                 if (_fontBold != null)
                 {
                     string rLbl = sealedByGuards ? (sealGuards >= 0 && sealGuards < _sealedRelicLabels.Length ? _sealedRelicLabels[sealGuards] : $"SEALED ({sealGuards})") : "RELIC";
@@ -3903,7 +3913,19 @@ namespace ForsakenLords.Rendering
                     float qpPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f);
                     float ds = 16f + qpPulse * 4f;
                     VisualCraft.DrawSoftGlow(ci, qp, 62f + qpPulse * 14f, new Color(1f, 0.84f, 0.24f, 0.30f + qpPulse * 0.14f));
-                    ci.DrawArc(qp, 42f + qpPulse * 12f, 0, Mathf.Tau, 28, new Color(1f, 0.86f, 0.30f, 0.72f), 2.2f);
+                    Vector2 bonusQuestShaft = qp + new Vector2(0, -64f - qpPulse * 10f);
+                    ci.DrawLine(qp + new Vector2(0, -4f), bonusQuestShaft, new Color(1f, 0.84f, 0.26f, 0.22f + qpPulse * 0.14f), 10f);
+                    ci.DrawLine(qp + new Vector2(0, -4f), bonusQuestShaft, new Color(1f, 0.96f, 0.70f, 0.56f + qpPulse * 0.22f), 2.4f);
+                    float qBob = MathF.Sin(_animTime * 4.0f) * 3.5f;
+                    Vector2 qc = qp + new Vector2(0, -18f + qBob);
+                    DrawQuad(ci, qc + new Vector2(0, -ds), qc + new Vector2(ds * 0.78f, 0), qc + new Vector2(0, ds), qc + new Vector2(-ds * 0.78f, 0), new Color(1f, 0.86f, 0.24f, 0.92f));
+                    DrawQuad(ci, qc + new Vector2(0, -ds * 0.48f), qc + new Vector2(ds * 0.36f, 0), qc + new Vector2(0, ds * 0.48f), qc + new Vector2(-ds * 0.36f, 0), new Color(1f, 0.98f, 0.82f, 0.95f));
+                    for (int qm = 0; qm < 2; qm++)
+                    {
+                        float qmt = (_animTime * 0.65f + qm * 0.5f) % 1.0f;
+                        Vector2 bonusQuestMote = qp + new Vector2(MathF.Sin(_animTime * 3.0f + qm * 3.14f) * 12f, -8f - qmt * 48f);
+                        ci.DrawCircle(bonusQuestMote, 2.2f * (1f - qmt * 0.35f), new Color(1f, 0.94f, 0.56f, MathF.Sin(qmt * MathF.PI) * 0.86f));
+                    }
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "* BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f, 0.92f));
                 }
@@ -3922,7 +3944,16 @@ namespace ForsakenLords.Rendering
                     Color tgtRing = ColorblindMode ? new Color(1f, 0.70f, 0.14f, 0.86f) : new Color(1f, 0.42f, 0.28f, 0.78f);
                     Color tgtTxt = ColorblindMode ? new Color(1f, 0.82f, 0.28f) : new Color(1f, 0.64f, 0.44f);
                     VisualCraft.DrawSoftGlow(ci, bp, 58f + pulse * 10f, tgtGlow);
-                    ci.DrawArc(bp, 38f + pulse * 10f, 0, Mathf.Tau, 28, tgtRing, 2.4f);
+                    float missionTgtBracket = 30f + pulse * 6f;
+                    float tArm = 11f;
+                    ci.DrawLine(bp + new Vector2(-missionTgtBracket, -missionTgtBracket), bp + new Vector2(-missionTgtBracket + tArm, -missionTgtBracket), tgtRing, 2.8f);
+                    ci.DrawLine(bp + new Vector2(-missionTgtBracket, -missionTgtBracket), bp + new Vector2(-missionTgtBracket, -missionTgtBracket + tArm), tgtRing, 2.8f);
+                    ci.DrawLine(bp + new Vector2(missionTgtBracket, -missionTgtBracket), bp + new Vector2(missionTgtBracket - tArm, -missionTgtBracket), tgtRing, 2.8f);
+                    ci.DrawLine(bp + new Vector2(missionTgtBracket, -missionTgtBracket), bp + new Vector2(missionTgtBracket, -missionTgtBracket + tArm), tgtRing, 2.8f);
+                    ci.DrawLine(bp + new Vector2(-missionTgtBracket, missionTgtBracket), bp + new Vector2(-missionTgtBracket + tArm, missionTgtBracket), tgtRing, 2.8f);
+                    ci.DrawLine(bp + new Vector2(-missionTgtBracket, missionTgtBracket), bp + new Vector2(-missionTgtBracket, missionTgtBracket - tArm), tgtRing, 2.8f);
+                    ci.DrawLine(bp + new Vector2(missionTgtBracket, missionTgtBracket), bp + new Vector2(missionTgtBracket - tArm, missionTgtBracket), tgtRing, 2.8f);
+                    ci.DrawLine(bp + new Vector2(missionTgtBracket, missionTgtBracket), bp + new Vector2(missionTgtBracket, missionTgtBracket - tArm), tgtRing, 2.8f);
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, bp + new Vector2(-24f, -42f - pulse * 4f), "TARGET", HorizontalAlignment.Left, -1, 11, tgtTxt);
                 }
@@ -4429,8 +4460,18 @@ namespace ForsakenLords.Rendering
                         ? (ColorblindMode ? new Color(1f, 0.88f, 0.32f, 0.92f) : new Color(1f, 0.68f, 0.22f, 0.88f))
                         : new Color(1f, 0.88f, 0.32f, 0.85f);
                     VisualCraft.DrawSoftGlow(ci, rp, 52f + pulse * 10f, glowCol);
-                    ci.DrawArc(rp, 34f + pulse * 10f, 0, Mathf.Tau, 28, outerRing, 2.4f);
-                    ci.DrawArc(rp, 26f, 0, Mathf.Tau, 24, innerRing, 2.0f);
+                    Vector2 relicBeaconTop = rp + new Vector2(0, -54f - pulse * 12f);
+                    ci.DrawLine(rp + new Vector2(0, -6f), relicBeaconTop, new Color(outerRing.R, outerRing.G, outerRing.B, 0.22f + pulse * 0.14f), 9.0f);
+                    ci.DrawLine(rp + new Vector2(0, -6f), relicBeaconTop, new Color(innerRing.R, innerRing.G, innerRing.B, 0.62f + pulse * 0.24f), 2.2f);
+                    float rtSpan = 24f + pulse * 4f;
+                    ci.DrawLine(rp + new Vector2(-rtSpan, -rtSpan), rp + new Vector2(-rtSpan + 8f, -rtSpan), outerRing, 2.2f);
+                    ci.DrawLine(rp + new Vector2(-rtSpan, -rtSpan), rp + new Vector2(-rtSpan, -rtSpan + 8f), outerRing, 2.2f);
+                    ci.DrawLine(rp + new Vector2(rtSpan, -rtSpan), rp + new Vector2(rtSpan - 8f, -rtSpan), outerRing, 2.2f);
+                    ci.DrawLine(rp + new Vector2(rtSpan, -rtSpan), rp + new Vector2(rtSpan, -rtSpan + 8f), outerRing, 2.2f);
+                    ci.DrawLine(rp + new Vector2(-rtSpan, rtSpan), rp + new Vector2(-rtSpan + 8f, rtSpan), outerRing, 2.2f);
+                    ci.DrawLine(rp + new Vector2(-rtSpan, rtSpan), rp + new Vector2(-rtSpan, rtSpan - 8f), outerRing, 2.2f);
+                    ci.DrawLine(rp + new Vector2(rtSpan, rtSpan), rp + new Vector2(rtSpan - 8f, rtSpan), outerRing, 2.2f);
+                    ci.DrawLine(rp + new Vector2(rtSpan, rtSpan), rp + new Vector2(rtSpan, rtSpan - 8f), outerRing, 2.2f);
                     if (chestTex != null) ci.DrawTextureRect(chestTex, new Rect2(rp - new Vector2(19f, 19f), new Vector2(38f, 38f)), false, sealedByGuards ? new Color(1f, 0.72f, 0.66f) : Colors.White);
                     else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), innerRing, false, 2.5f); }
                     if (_fontBold != null)
@@ -4490,8 +4531,19 @@ namespace ForsakenLords.Rendering
                     float qpPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f);
                     float ds = 16f + qpPulse * 4f;
                     VisualCraft.DrawSoftGlow(ci, qp, 62f + qpPulse * 14f, new Color(1f, 0.84f, 0.24f, 0.28f + qpPulse * 0.14f));
-                    DrawQuad(ci, qp + new Vector2(0, -ds - 14f), qp + new Vector2(ds, -14f), qp + new Vector2(0, ds - 14f), qp + new Vector2(-ds, -14f), new Color(1f, 0.86f, 0.24f, 0.90f));
-                    ci.DrawArc(qp, 42f + qpPulse * 12f, 0, Mathf.Tau, 28, new Color(1f, 0.86f, 0.30f, 0.58f), 2.2f);
+                    Vector2 bonusQuestShaft = qp + new Vector2(0, -64f - qpPulse * 10f);
+                    ci.DrawLine(qp + new Vector2(0, -4f), bonusQuestShaft, new Color(1f, 0.84f, 0.26f, 0.22f + qpPulse * 0.14f), 10f);
+                    ci.DrawLine(qp + new Vector2(0, -4f), bonusQuestShaft, new Color(1f, 0.96f, 0.70f, 0.56f + qpPulse * 0.22f), 2.4f);
+                    float qBob = MathF.Sin(_animTime * 4.0f) * 3.5f;
+                    Vector2 qc = qp + new Vector2(0, -18f + qBob);
+                    DrawQuad(ci, qc + new Vector2(0, -ds), qc + new Vector2(ds * 0.78f, 0), qc + new Vector2(0, ds), qc + new Vector2(-ds * 0.78f, 0), new Color(1f, 0.86f, 0.24f, 0.92f));
+                    DrawQuad(ci, qc + new Vector2(0, -ds * 0.48f), qc + new Vector2(ds * 0.36f, 0), qc + new Vector2(0, ds * 0.48f), qc + new Vector2(-ds * 0.36f, 0), new Color(1f, 0.98f, 0.82f, 0.95f));
+                    for (int qm = 0; qm < 2; qm++)
+                    {
+                        float qmt = (_animTime * 0.65f + qm * 0.5f) % 1.0f;
+                        Vector2 bonusQuestMote = qp + new Vector2(MathF.Sin(_animTime * 3.0f + qm * 3.14f) * 12f, -8f - qmt * 48f);
+                        ci.DrawCircle(bonusQuestMote, 2.2f * (1f - qmt * 0.35f), new Color(1f, 0.94f, 0.56f, MathF.Sin(qmt * MathF.PI) * 0.86f));
+                    }
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "* BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f));
                 }

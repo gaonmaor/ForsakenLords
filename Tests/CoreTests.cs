@@ -621,6 +621,7 @@ namespace ForsakenLords.Tests
             Run("v1.82.0 Wave-118: Arcane Ward Dome rune nodes & Ward Pylon spire beams", TestV182Wave118WardDomeAndPylonSpire);
             Run("v1.82.0 Wave-119: 11/11 biome weather (CalderaRing/CrownBasin) & storm sky-lightning bolts", TestV182Wave119BiomeWeatherAndStormBolts);
             Run("v1.82.0 Wave-120: Hero soul pillar, Boss slain shockwave, Griffin/Void deaths & Relic claim ring", TestV182Wave120HeroBossElementalDeathAndRelicFx);
+            Run("v1.82.0 Wave-121: Objective beacon circle de-clutter (Relic shafts, Bonus crystals & Target brackets)", TestV182Wave121ObjectiveBeaconDeclutter);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16827,6 +16828,20 @@ namespace ForsakenLords.Tests
                 && wr.Contains("bool isStormFlyer =", StringComparison.Ordinal)
                 && wr.Contains("bool isVoidDeath =", StringComparison.Ordinal),
                 "WorldRenderer must render Hero soul pillars, Boss slain shockwaves, Storm/Void death bursts, and Relic claim rings.");
+        }
+
+        private static void TestV182Wave121ObjectiveBeaconDeclutter()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(!wr.Contains("ci.DrawArc(qp, 42f + qpPulse * 12f", StringComparison.Ordinal)
+                && !wr.Contains("ci.DrawArc(rp, 34f + pulse * 10f", StringComparison.Ordinal)
+                && !wr.Contains("ci.DrawArc(bp, 38f + pulse * 10f", StringComparison.Ordinal)
+                && wr.Contains("Vector2 relicBeaconTop =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 bonusQuestShaft =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 bonusQuestMote =", StringComparison.Ordinal)
+                && wr.Contains("float missionTgtBracket =", StringComparison.Ordinal),
+                "WorldRenderer must replace objective beacon mystery DrawArc circles with Relic shafts, Bonus crystals, and Target brackets.");
         }
     }
 }
