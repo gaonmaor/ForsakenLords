@@ -680,6 +680,7 @@ namespace ForsakenLords.Tests
             Run("v1.87.0 Wave-177 (650th CoreTest!): Xeno mission pill/banner chrome, clean BONUS tags & Editor top-bar hygiene", TestV187Wave177XenoMissionPillBannerAndEditorTopBarHygiene);
             Run("v1.87.0 Wave-178: End-modal stale toast clear, Campaign progress bar & Xeno Duty tab chrome", TestV187Wave178EndModalClearToastsCampaignBarAndXenoDutyChrome);
             Run("v1.88.0 Wave-179: Exact Context Dock auto-fit for building progress, Hero XP & wrapped rows", TestV188Wave179ExactContextDockAutoFitForProgressAndWrappedRows);
+            Run("v1.88.0 Wave-180 (180th Wave!): Accented subtitles, Merchant 2-row clearance, Xeno relic sockets & Roman veterancy", TestV188Wave180AccentedSubtitlesMerchantClearanceAndRomanVeterancy);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17839,6 +17840,20 @@ namespace ForsakenLords.Tests
                 && hud.Contains("if (lineW > 0f && lineW + 3f + cw > availW)", StringComparison.Ordinal)
                 && hud.Contains("if (_buildingProgRow.Visible != prevProgVis) AutoFitContextDockHeight();", StringComparison.Ordinal),
                 "RtsHud must measure actual wrapped action rows and reserve space for _buildingProgRow and _heroXpBar.");
+        }
+
+        private static void TestV188Wave180AccentedSubtitlesMerchantClearanceAndRomanVeterancy()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(hud.Contains("_lastSubtitleStyleKey", StringComparison.Ordinal)
+                && hud.Contains("isXenoHeroRelic", StringComparison.Ordinal)
+                && hud.Contains("twoRows ? -258 : -204", StringComparison.Ordinal)
+                && sim.Contains("\"VETERAN I\"", StringComparison.Ordinal)
+                && sim.Contains("\"VETERAN II\"", StringComparison.Ordinal)
+                && sim.Contains("\"VETERAN III\"", StringComparison.Ordinal),
+                "Wave-180 must add severity/faction-accented subtitles, Xeno relic sockets, Hero-at-Merchant 2-row clearance, and Roman numeral veterancy tags.");
         }
     }
 }

@@ -1246,6 +1246,7 @@ namespace ForsakenLords.UI
         private Button? _replayFollowBtn;
         public Func<bool>? IsVoiceLoadingCheck;
         private PanelContainer? _subtitlePanel;
+        private int _lastSubtitleStyleKey = -1;
         private Label? _subtitleLbl;
         private float _subtitleTimer;
         private PanelContainer? _hudInfoPopover;
@@ -8126,9 +8127,9 @@ namespace ForsakenLords.UI
                 top = -Math.Clamp(headerH + rows * rowH + 18, 176, 400);
             }
             else if (large)
-                top = (hasRelics ? (twoRows ? -268 : -214) : (twoRows ? -232 : -182)) - extraProg - extraXp;
+                top = (hasRelics ? (twoRows ? -280 : -214) : (twoRows ? -232 : -182)) - extraProg - extraXp;
             else
-                top = (hasRelics ? (twoRows ? -246 : -204) : (twoRows ? -212 : -174)) - extraProg - extraXp;
+                top = (hasRelics ? (twoRows ? -258 : -204) : (twoRows ? -212 : -174)) - extraProg - extraXp;
             var (_, inBotCtx, _, _) = GetSafeInsetsLogical();
             _contextPanel.OffsetTop = top - inBotCtx;
             UpdateArmyButtonVisibility();
@@ -9002,15 +9003,21 @@ namespace ForsakenLords.UI
             _relicSocketRow.Visible = true;
             foreach (Node ch in _relicSocketRow.GetChildren()) { _relicSocketRow.RemoveChild(ch); ch.QueueFree(); }
             bool portRelic = GetViewport().GetVisibleRect().Size.X < 520f;
+            bool isXenoHeroRelic = hero.Spec.IsXeno || (_world != null && _world.GetFaction(hero.Faction).Race == RaceId.XenoHive);
             for (int i = 0; i < GameCatalog.MaxRelicsPerHero; i++)
             {
                 bool filled = i < hero.Relics.Count;
                 if (!filled)
                 {
                     var emptySock = new PanelContainer { CustomMinimumSize = portRelic ? new Vector2(44, 28) : new Vector2(68, 38) };
-                    emptySock.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.07f, 0.10f, 0.86f), new Color(0.42f, 0.38f, 0.30f, 0.55f), 1, portRelic ? 3 : 5, 2));
+                    var esStyle = MakePanelStyle(
+                        isXenoHeroRelic ? new Color(0.065f, 0.045f, 0.105f, 0.90f) : new Color(0.06f, 0.07f, 0.10f, 0.88f),
+                        isXenoHeroRelic ? new Color(0.48f, 0.32f, 0.66f, 0.72f) : new Color(0.54f, 0.46f, 0.30f, 0.68f),
+                        1, portRelic ? 3 : 5, 2);
+                    if (esStyle is StyleBoxFlat esFlat) esFlat.SetCornerRadiusAll(5);
+                    emptySock.AddThemeStyleboxOverride("panel", esStyle);
                     var eLbl = new Label { Text = portRelic ? "—" : "EMPTY", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                    eLbl.AddThemeFontOverride("font", _fontBold); eLbl.AddThemeFontSizeOverride("font_size", portRelic ? 10 : 11); eLbl.AddThemeColorOverride("font_color", new Color(0.48f, 0.50f, 0.56f));
+                    eLbl.AddThemeFontOverride("font", _fontBold); eLbl.AddThemeFontSizeOverride("font_size", portRelic ? 10 : 11); eLbl.AddThemeColorOverride("font_color", isXenoHeroRelic ? new Color(0.60f, 0.54f, 0.72f) : new Color(0.52f, 0.52f, 0.58f));
                     emptySock.AddChild(eLbl);
                     _relicSocketRow.AddChild(emptySock);
                     continue;
@@ -9024,7 +9031,7 @@ namespace ForsakenLords.UI
                     ? $"{rName}\n{GameCatalog.GetRelicBonusSummary(rk)}\n1x Tap/Click: Inspect • 2x Tap/Click: Pass to allied Hero (or Drop)"
                     : $"{rName}\n{GameCatalog.GetRelicBonusSummary(rk)}\nEnemy Relic (inspect only)";
                 Texture2D? rIcon = SpriteVault.ForRelic(rk);
-                var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), portRelic ? 44 : 40, portRelic ? 10 : 11, rIcon, portRelic ? 18 : 22);
+                var sockBtn = MakeButton(badgeTxt, isXenoHeroRelic ? new Color(0.38f, 0.22f, 0.54f) : new Color(0.48f, 0.34f, 0.14f), portRelic ? 44 : 40, portRelic ? 10 : 11, rIcon, portRelic ? 18 : 22);
                 sockBtn.CustomMinimumSize = portRelic ? new Vector2(64, 44) : new Vector2(96, 40);
                 sockBtn.TooltipText = tipText;
                 AttachHudTooltipInspector(sockBtn, () => (rName, tipText, rIcon));
@@ -13304,6 +13311,8 @@ namespace ForsakenLords.UI
             _subtitleLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
             _subtitleLbl.AddThemeFontOverride("font", _fontSemi); _subtitleLbl.AddThemeFontSizeOverride("font_size", 13);
             _subtitleLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.94f, 0.80f));
+            _subtitleLbl.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.92f));
+            _subtitleLbl.AddThemeConstantOverride("shadow_offset_y", 1);
             _subtitlePanel.AddChild(_subtitleLbl);
             _subtitlePanel.ZIndex = 240;
             _root.AddChild(_subtitlePanel);
@@ -13694,6 +13703,24 @@ namespace ForsakenLords.UI
             float halfW = MathF.Min(280f, GetViewport().GetVisibleRect().Size.X * 0.44f);
             _subtitlePanel.OffsetLeft = -halfW;
             _subtitlePanel.OffsetRight = halfW;
+            int styleKey = (text.Contains("[ALERT]", StringComparison.OrdinalIgnoreCase) || text.Contains("[HERO FALLEN]", StringComparison.OrdinalIgnoreCase) || text.Contains("[BOSS]", StringComparison.OrdinalIgnoreCase)) ? 2
+                : ((text.Contains("[MATCH]", StringComparison.OrdinalIgnoreCase) || text.Contains("[SURVIVAL]", StringComparison.OrdinalIgnoreCase) || text.Contains("[OBJECTIVE]", StringComparison.OrdinalIgnoreCase)) ? 3
+                : (_hudIsXeno ? 1 : 0));
+            if (styleKey != _lastSubtitleStyleKey)
+            {
+                _lastSubtitleStyleKey = styleKey;
+                var (sBg, sRim, sTxt) = styleKey switch
+                {
+                    2 => (new Color(0.12f, 0.035f, 0.045f, 0.94f), new Color(0.98f, 0.40f, 0.28f, 0.92f), new Color(1f, 0.90f, 0.72f)),
+                    3 => (new Color(0.055f, 0.07f, 0.11f, 0.94f), new Color(1f, 0.84f, 0.34f, 0.94f), new Color(1f, 0.95f, 0.74f)),
+                    1 => (new Color(0.06f, 0.038f, 0.105f, 0.92f), new Color(0.68f, 0.42f, 0.98f, 0.88f), new Color(0.88f, 0.98f, 0.70f)),
+                    _ => (new Color(0.035f, 0.045f, 0.08f, 0.92f), new Color(0.92f, 0.76f, 0.34f, 0.86f), new Color(0.99f, 0.95f, 0.82f))
+                };
+                var sBox = MakePanelStyle(sBg, sRim, 1, 14, 6);
+                if (sBox is StyleBoxFlat sFlat) sFlat.SetCornerRadiusAll(6);
+                _subtitlePanel.AddThemeStyleboxOverride("panel", sBox);
+                _subtitleLbl.AddThemeColorOverride("font_color", sTxt);
+            }
             _subtitleLbl.Text = text;
             _subtitleTimer = duration;
             _subtitlePanel.Modulate = Colors.White;

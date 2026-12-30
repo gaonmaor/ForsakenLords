@@ -10189,7 +10189,8 @@ namespace ForsakenLords.Core
                 atk.AttackDamage = MathF.Round(atk.AttackDamage * 1.10f);
                 atk.Armor += 1f;
                 atk.HealFlashTimer = 0.55f;
-                Events.Add(new SimEvent(SimEventKind.Promoted, atk.Position, atk.Faction, targetRank, $"VETERAN {new string('*', targetRank)}"));
+                string vetTag = targetRank switch { 1 => "VETERAN I", 2 => "VETERAN II", _ => "VETERAN III" };
+                Events.Add(new SimEvent(SimEventKind.Promoted, atk.Position, atk.Faction, targetRank, vetTag));
             }
         }
 
