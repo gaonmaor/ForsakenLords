@@ -5335,6 +5335,14 @@ namespace ForsakenLords.Rendering
                     float op = 0.5f + 0.5f * MathF.Sin(_animTime * 3.1f + li);
                     // Subtle ambient crystal shimmer only (no ground ring so decorative obelisk never impersonates a Relay!)
                     VisualCraft.DrawSoftGlow(this, lp + new Vector2(0, -18), 42f + op * 10f, new Color(0.28f, 0.90f, 1.0f, 0.18f + op * 0.10f));
+                    // Orbiting celestial cyan rune motes spiraling gently upward around the crystal
+                    for (int om = 0; om < 2; om++)
+                    {
+                        float ot = (_animTime * 0.36f + om * 0.5f + li * 0.21f) % 1.0f;
+                        float ang = _animTime * 1.9f + om * MathF.PI + li;
+                        Vector2 mp = lp + new Vector2(MathF.Cos(ang) * 16f, -12f - ot * 42f + MathF.Sin(ang) * 5f);
+                        DrawCircle(mp, 2.2f, new Color(0.56f, 0.96f, 1.0f, MathF.Sin(ot * MathF.PI) * 0.72f));
+                    }
                 }
                 else if (lm.Kind == LandmarkKind.Watermill)
                 {
@@ -5349,6 +5357,13 @@ namespace ForsakenLords.Rendering
                     }
                     float splash = 0.5f + 0.5f * MathF.Sin(_animTime * 6.0f + li);
                     DrawLine(wheelPos + new Vector2(-10f, 14f), wheelPos + new Vector2(12f, 14f), new Color(0.84f, 0.95f, 1.0f, 0.34f + splash * 0.24f), 2.6f);
+                    // Foaming white-aqua splash droplets arcing off the bottom of the waterwheel
+                    for (int sd = 0; sd < 3; sd++)
+                    {
+                        float st = (_animTime * 1.25f + sd * 0.33f + li * 0.17f) % 1.0f;
+                        Vector2 dp = wheelPos + new Vector2((sd - 1) * 7f + st * (sd == 0 ? -8f : 10f), 12f - MathF.Sin(st * MathF.PI) * 9f + st * 4f);
+                        DrawCircle(dp, 1.9f * (1f - st * 0.35f), new Color(0.86f, 0.97f, 1.0f, MathF.Sin(st * MathF.PI) * 0.76f));
+                    }
                 }
                 else if (lm.Kind == LandmarkKind.RuinedCastle)
                 {
@@ -5371,13 +5386,22 @@ namespace ForsakenLords.Rendering
                 }
                 else if (lm.Kind == LandmarkKind.CrashedPod)
                 {
-                    // Crackling alien-hull cyan electrical arcs & faint damage smoke pulse
+                    // Continuous rising wind-drifted hull smoke wisps
+                    for (int sm = 0; sm < 2; sm++)
+                    {
+                        float st = (_animTime * 0.38f + sm * 0.5f + li * 0.29f) % 1.0f;
+                        Vector2 wp = lp + new Vector2(-12f + st * (11f + _currentWindGust * 14f), -16f - st * 32f);
+                        DrawCircle(wp, 3.8f + st * 4.4f, new Color(0.28f, 0.30f, 0.34f, MathF.Sin(st * MathF.PI) * 0.28f));
+                    }
+                    // Crackling alien-hull 2-segment jagged cyan plasma arc
                     float sp = (_animTime * 2.7f + li) % 2.4f;
                     if (sp < 0.22f)
                     {
                         Vector2 p0 = lp + new Vector2(-10f, -14f);
-                        Vector2 p1 = p0 + new Vector2(12f, -8f + MathF.Sin(_animTime * 41f) * 4f);
-                        DrawLine(p0, p1, new Color(0.46f, 0.90f, 1.0f, 0.85f), 2.0f);
+                        Vector2 pm = p0 + new Vector2(6f, -6f + MathF.Sin(_animTime * 53f + li) * 4.5f);
+                        Vector2 p1 = p0 + new Vector2(13f, -8f + MathF.Sin(_animTime * 41f) * 4f);
+                        DrawLine(p0, pm, new Color(0.56f, 0.96f, 1.0f, 0.92f), 2.1f);
+                        DrawLine(pm, p1, new Color(0.46f, 0.90f, 1.0f, 0.85f), 1.8f);
                         VisualCraft.DrawSoftGlow(this, p1, 16f, new Color(0.32f, 0.82f, 1.0f, 0.38f));
                     }
                 }

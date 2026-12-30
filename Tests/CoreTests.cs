@@ -605,6 +605,7 @@ namespace ForsakenLords.Tests
             Run("v1.80.0 Wave-102: Wind-coupled rally pennant VFX & Dawnstrider north warhammer attack", TestV180Wave102RallyPennantAndDawnstriderAttackBack);
             Run("v1.81.0 Wave-103: Altar/EvoChamber/AbyssalDen micro-FX & Stormrider north lightning-lance attack", TestV181Wave103SanctuaryMutationMicroFxAndStormriderAttackBack);
             Run("v1.81.0 Wave-104: Upgraded tower micro-FX & Xeno Acid Spitter north venom-blast", TestV181Wave104TowerMicroFxAndXenoSpitterAttackBack);
+            Run("v1.81.0 Wave-105: Living landmark micro-FX & Xeno Brood Queen north cast (25/25 milestone)", TestV181Wave105LandmarkMicroFxAndBroodQueenCastBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16293,7 +16294,6 @@ namespace ForsakenLords.Tests
                 "UnitXenoMutaliskBack",
                 "UnitXenoSporeLurkerAttackBack",
                 "UnitXenoCerebrateCastBack",
-                "UnitXenoBroodQueenCastBack",
                 "UnitXenoLeviathanAttackBack"
             };
             for (int i = 0; i < banned.Length; i++)
@@ -16613,6 +16613,21 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("(facingNorth && UnitXenoSpitterAttackBack != null) ? UnitXenoSpitterAttackBack : (UnitXenoSpitterAttack ?? UnitXenoSpitter)", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoSpitterAttackBack for Acid Spitter north venom-blast attacks.");
+        }
+
+        private static void TestV181Wave105LandmarkMicroFxAndBroodQueenCastBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float ot = (_animTime * 0.36f + om * 0.5f + li * 0.21f) % 1.0f;", StringComparison.Ordinal)
+                && wr.Contains("float st = (_animTime * 1.25f + sd * 0.33f + li * 0.17f) % 1.0f;", StringComparison.Ordinal)
+                && wr.Contains("Vector2 pm = p0 + new Vector2(6f, -6f + MathF.Sin(_animTime * 53f + li) * 4.5f);", StringComparison.Ordinal),
+                "WorldRenderer must render StarwardenObelisk rune motes, Watermill splash droplets, and CrashedPod smoke/2-segment plasma arc.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_brood_queen_cast_back.png")),
+                "unit_xeno_brood_queen_cast_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("(facingNorth && UnitXenoBroodQueenCastBack != null) ? UnitXenoBroodQueenCastBack : (UnitXenoBroodQueenCast ?? UnitXenoBroodQueen)", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoBroodQueenCastBack for Brood Queen north bio-plasma casts.");
         }
     }
 }
