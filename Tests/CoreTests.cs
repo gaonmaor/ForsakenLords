@@ -684,6 +684,7 @@ namespace ForsakenLords.Tests
             Run("v1.88.0 Wave-181: Complete Xeno Hive HUD chrome (Hero XP bar, chitin stat chips & toast plaques)", TestV188Wave181CompleteXenoHudCohesionXpChipsAndToasts);
             Run("v1.88.0 Wave-182: Faction-accented Xeno/Crown briefing cards & wide cost command tiles", TestV188Wave182FactionAccentedBriefingAndWideCostCmdTiles);
             Run("v1.88.0 Wave-183: Phone landscape Context Dock clearance & zero-leak Campaign/Title chrome", TestV188Wave183PhoneLandContextClearanceAndCampaignChromeIsolation);
+            Run("v1.88.0 Wave-184: Phone landscape Hero command unclip & portrait minimap-safe toast lane", TestV188Wave184PhoneLandHeroCmdUnclipAndPortraitMinimapSafeToast);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17894,9 +17895,19 @@ namespace ForsakenLords.Tests
                 && (hud.Contains("finally\r\n            {\r\n                _hudIsXeno = prevHudXeno;\r\n            }", StringComparison.Ordinal)
                     || hud.Contains("finally\n            {\n                _hudIsXeno = prevHudXeno;\n            }", StringComparison.Ordinal)),
                 "PopulateCampaignList must scope _hudIsXeno to active campaign arc.");
-            Assert(hud.Contains("if (large && !twoRows) top -= hasRelics ? 16 : 28;", StringComparison.Ordinal)
+            Assert(hud.Contains("if (large && !twoRows) top -= hasRelics ? 56 : 28;", StringComparison.Ordinal)
                 && hud.Contains("else if (large && twoRows && !hasRelics) top -= 14;", StringComparison.Ordinal),
                 "AutoFitContextDockHeight must clear large-touch buttons in phone landscape docks.");
+        }
+
+        private static void TestV188Wave184PhoneLandHeroCmdUnclipAndPortraitMinimapSafeToast()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("if (portraitSafe && _minimapFrame != null && _minimapFrame.Visible)", StringComparison.Ordinal)
+                && hud.Contains("bool shortLandRelic = !portRelic && GetViewport().GetVisibleRect().Size.Y < 520f;", StringComparison.Ordinal)
+                && hud.Contains("if (large && !twoRows) top -= hasRelics ? 56 : 28;", StringComparison.Ordinal),
+                "RtsHud must keep portrait toasts clear of the minimap, compact empty relic sockets on short landscape, and unclip Hero commands.");
         }
     }
 }

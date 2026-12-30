@@ -2667,6 +2667,18 @@ namespace ForsakenLords.UI
                         }
                     }
                 }
+                if (portraitSafe && _minimapFrame != null && _minimapFrame.Visible)
+                {
+                    float mmLeft = _minimapFrame.Position.X > 10f ? _minimapFrame.Position.X : (realVpW - 156f);
+                    float mmBot = (_minimapFrame.Position.Y > 1f ? _minimapFrame.Position.Y : 58f) + (_minimapFrame.Size.Y > 10f ? _minimapFrame.Size.Y : mmH);
+                    if (top < mmBot + 4f && mmLeft > 190f)
+                    {
+                        float leftCenter = (8f + (mmLeft - 8f)) * 0.5f;
+                        float leftHalf = MathF.Max(80f, (mmLeft - 16f) * 0.5f);
+                        toastLeftOff = leftCenter - realVpW * 0.5f - leftHalf;
+                        toastRightOff = leftCenter - realVpW * 0.5f + leftHalf;
+                    }
+                }
                 _toastLane.OffsetLeft = toastLeftOff;
                 _toastLane.OffsetRight = toastRightOff;
                 _toastLane.OffsetTop = top;
@@ -8153,7 +8165,7 @@ namespace ForsakenLords.UI
             {
                 // Keep 65%+ of battlefield open while preventing 2-row phone docks from jumping upward
                 top = hasRelics ? (twoRows ? -236 : -154) : (twoRows ? -214 : -132);
-                if (large && !twoRows) top -= hasRelics ? 16 : 28;
+                if (large && !twoRows) top -= hasRelics ? 56 : 28;
                 else if (large && twoRows && !hasRelics) top -= 14;
                 if (!twoRows && hasProg) top -= hasRelics ? 14 : 24;
             }
@@ -9055,13 +9067,14 @@ namespace ForsakenLords.UI
             _relicSocketRow.Visible = true;
             foreach (Node ch in _relicSocketRow.GetChildren()) { _relicSocketRow.RemoveChild(ch); ch.QueueFree(); }
             bool portRelic = GetViewport().GetVisibleRect().Size.X < 520f;
+            bool shortLandRelic = !portRelic && GetViewport().GetVisibleRect().Size.Y < 520f;
             bool isXenoHeroRelic = hero.Spec.IsXeno || (_world != null && _world.GetFaction(hero.Faction).Race == RaceId.XenoHive);
             for (int i = 0; i < GameCatalog.MaxRelicsPerHero; i++)
             {
                 bool filled = i < hero.Relics.Count;
                 if (!filled)
                 {
-                    var emptySock = new PanelContainer { CustomMinimumSize = portRelic ? new Vector2(44, 28) : new Vector2(68, 38) };
+                    var emptySock = new PanelContainer { CustomMinimumSize = portRelic ? new Vector2(44, 28) : (shortLandRelic ? new Vector2(68, 26) : new Vector2(68, 38)) };
                     var esStyle = MakePanelStyle(
                         isXenoHeroRelic ? new Color(0.065f, 0.045f, 0.105f, 0.90f) : new Color(0.06f, 0.07f, 0.10f, 0.88f),
                         isXenoHeroRelic ? new Color(0.48f, 0.32f, 0.66f, 0.72f) : new Color(0.54f, 0.46f, 0.30f, 0.68f),
