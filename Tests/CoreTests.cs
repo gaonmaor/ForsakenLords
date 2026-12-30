@@ -635,6 +635,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-132: Volumetric Watchtower searchlights, Raid-Boss diamond pips & rotating tactical aura pill", TestV183Wave132SearchlightBossPipsAndAuraPill);
             Run("v1.83.0 Wave-133: Unified high-contrast world POI label pills & Forest Golem north ground-slam attack (38th AAA sprite!)", TestV183Wave133WorldPoiLabelPillsAndForestGolemAttackBack);
             Run("v1.83.0 Wave-134: Faceted train-queue diamond pips, progress pill specular shine & rotating RNG pill", TestV183Wave134RangePillQueueGemsAndProgressShine);
+            Run("v1.84.0 Wave-135: Bombardment compass ticks, focus-fire target-lock chevrons & crisp unit HP bar shine", TestV184Wave135TargetLockBombardAndUnitHpPolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17018,6 +17019,17 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Color pillFillGlow =", StringComparison.Ordinal)
                 && wr.Contains("float rngRot =", StringComparison.Ordinal),
                 "WorldRenderer must draw faceted train-queue diamond pips, progress pill specular shine, and rotating dashed range rings with RNG pill.");
+        }
+
+        private static void TestV184Wave135TargetLockBombardAndUnitHpPolish()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 bombardZoneTick =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 atkTetherChev =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 atkLockTick =", StringComparison.Ordinal)
+                && wr.Contains("Color unitHpShine =", StringComparison.Ordinal),
+                "WorldRenderer must render Bombardment compass ticks, focus-fire tether chevrons/lock ticks, and unit HP bar specular shine.");
         }
     }
 }

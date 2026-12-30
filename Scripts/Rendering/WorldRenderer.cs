@@ -8049,6 +8049,15 @@ namespace ForsakenLords.Rendering
                         float dragonSplashScale = u.Type == UnitType.Dragon ? 1f + _world.GetFaction(u.Faction).DragonScaleLevel * 0.25f : 1f;
                         float splashR = MathF.Max(22f, u.Spec.SplashRadius * dragonSplashScale);
                         ci.DrawArc(bombPt, splashR, 0, Mathf.Tau, 24, new Color(1f, 0.56f, 0.16f, 0.68f), 1.8f);
+                        for (int bt = 0; bt < 4; bt++)
+                        {
+                            float bang = bt * MathF.PI * 0.5f;
+                            Vector2 bDir = new(MathF.Cos(bang), MathF.Sin(bang));
+                            Vector2 bombardZoneTick = bombPt + bDir * splashR;
+                            ci.DrawLine(bombardZoneTick - bDir * 6f, bombardZoneTick + bDir * 4f, bCol, 1.8f);
+                        }
+                        DrawQuad(ci, bombPt + new Vector2(0, -4.5f), bombPt + new Vector2(4.5f, 0),
+                            bombPt + new Vector2(0, 4.5f), bombPt + new Vector2(-4.5f, 0), new Color(0.05f, 0.06f, 0.09f, 0.85f));
                         ci.DrawLine(bombPt + new Vector2(-7f, 0), bombPt + new Vector2(7f, 0), bCol, 1.8f);
                         ci.DrawLine(bombPt + new Vector2(0, -7f), bombPt + new Vector2(0, 7f), bCol, 1.8f);
                     }
@@ -8074,10 +8083,27 @@ namespace ForsakenLords.Rendering
                     {
                         Vector2 dirT = deltaT / distT;
                         Color tetherCol = ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.72f) : new Color(1f, 0.30f, 0.24f, 0.62f);
+                        Vector2 perpT = new(-dirT.Y, dirT.X);
                         float phase = (_animTime * 44f) % 16f;
                         for (float d = 14f + phase; d < distT - 14f; d += 16f)
                             ci.DrawLine(p + dirT * d, p + dirT * MathF.Min(d + 8f, distT - 14f), tetherCol, 1.8f);
-                        ci.DrawArc(atkTargetPos.Value, 16f + MathF.Sin(_animTime * 8f) * 2f, 0, Mathf.Tau, 16, new Color(tetherCol.R, tetherCol.G, tetherCol.B, 0.76f), 1.8f);
+                        if (distT > 46f)
+                        {
+                            float tf = (_animTime * 1.1f) % 1f;
+                            Vector2 atkTetherChev = p + dirT * (14f + (distT - 28f) * tf);
+                            ci.DrawLine(atkTetherChev - dirT * 5.5f + perpT * 4.2f, atkTetherChev, tetherCol, 2.0f);
+                            ci.DrawLine(atkTetherChev - dirT * 5.5f - perpT * 4.2f, atkTetherChev, tetherCol, 2.0f);
+                        }
+                        float lockR = 16f + MathF.Sin(_animTime * 8f) * 2f;
+                        Color lockCol = new(tetherCol.R, tetherCol.G, tetherCol.B, 0.82f);
+                        ci.DrawArc(atkTargetPos.Value, lockR, 0, Mathf.Tau, 16, lockCol, 1.8f);
+                        for (int lt = 0; lt < 4; lt++)
+                        {
+                            float lang = lt * MathF.PI * 0.5f + MathF.PI * 0.25f;
+                            Vector2 lDir = new(MathF.Cos(lang), MathF.Sin(lang));
+                            Vector2 atkLockTick = atkTargetPos.Value + lDir * lockR;
+                            ci.DrawLine(atkLockTick - lDir * 4.5f, atkLockTick + lDir * 3.5f, lockCol, 1.8f);
+                        }
                     }
                 }
             }
@@ -8087,11 +8113,17 @@ namespace ForsakenLords.Rendering
                 float bh = u.IsHero ? 5.5f : 4.5f;
                 float topY = pAir.Y - (u.IsLieutenant ? r + 24f : r + 18f);
                 Rect2 bar = new(pAir.X - bw * 0.5f, topY, bw, bh);
-                ci.DrawRect(bar, new Color(0.08f, 0.08f, 0.1f, 0.88f));
+                ci.DrawRect(bar.Grow(0.6f), new Color(0.04f, 0.05f, 0.08f, 0.92f));
                 Color hpCol = ColorblindMode
                     ? (u.HpRatio > 0.55f ? new Color(0.18f, 0.88f, 1f) : (u.HpRatio > 0.28f ? new Color(1f, 0.76f, 0.16f) : new Color(0.96f, 0.46f, 0.08f)))
                     : (u.HpRatio > 0.55f ? new Color(0.32f, 0.90f, 0.38f) : u.HpRatio > 0.28f ? new Color(0.96f, 0.78f, 0.22f) : new Color(0.95f, 0.28f, 0.26f));
-                ci.DrawRect(new Rect2(bar.Position, new Vector2(bw * u.HpRatio, bh)), hpCol);
+                float hpFillW = bw * u.HpRatio;
+                ci.DrawRect(new Rect2(bar.Position, new Vector2(hpFillW, bh)), hpCol);
+                if (hpFillW > 2f)
+                {
+                    Color unitHpShine = new(MathF.Min(1f, hpCol.R + 0.30f), MathF.Min(1f, hpCol.G + 0.30f), MathF.Min(1f, hpCol.B + 0.30f), 0.62f);
+                    ci.DrawRect(new Rect2(bar.Position, new Vector2(hpFillW, 1.3f)), unitHpShine);
+                }
                 // 100-HP visual segment ticks for instant unit bulk readability
                 if (u.MaxHp >= 180f)
                 {
