@@ -5529,6 +5529,7 @@ namespace ForsakenLords.UI
             HideRadialWheel(restoreContext: false);
             ResetHudTooltipState();
             ClearToasts();
+            ClearSubtitle();
             _pauseModal.Visible = false;
             if (_howToPlayModal != null) _howToPlayModal.Visible = false;
             if (_loreCodexModal != null) _loreCodexModal.Visible = false;
@@ -6730,14 +6731,17 @@ namespace ForsakenLords.UI
                     var lvLbl = new Label
                     {
                         Text = $"L{h.HeroLevel}",
-                        Position = new Vector2(3, 1),
+                        Position = new Vector2(2, 2),
                         MouseFilter = Control.MouseFilterEnum.Ignore
                     };
                     lvLbl.AddThemeFontOverride("font", _fontBold);
-                    lvLbl.AddThemeFontSizeOverride("font_size", 10);
-                    lvLbl.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.52f));
+                    lvLbl.AddThemeFontSizeOverride("font_size", 9);
+                    lvLbl.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.56f));
                     lvLbl.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.96f));
                     lvLbl.AddThemeConstantOverride("shadow_offset_y", 1);
+                    var lvBg = MakePanelStyle(new Color(0.04f, 0.05f, 0.09f, 0.86f), new Color(0.84f, 0.68f, 0.30f, 0.62f), 1, 3, 1);
+                    if (lvBg is StyleBoxFlat lvFlat) lvFlat.SetCornerRadiusAll(3);
+                    lvLbl.AddThemeStyleboxOverride("normal", lvBg);
                     btn.AddChild(lvLbl);
 
                     bool hasTal = (h.HeroLevel >= 3 && h.TalentTier1 == HeroTalent.None) || (h.HeroLevel >= 6 && h.TalentTier2 == HeroTalent.None);
@@ -6745,15 +6749,18 @@ namespace ForsakenLords.UI
                     {
                         Text = "TAL",
                         Visible = hasTal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
+                        HorizontalAlignment = HorizontalAlignment.Center,
                         MouseFilter = Control.MouseFilterEnum.Ignore
                     };
-                    talPip.AnchorLeft = 1; talPip.AnchorRight = 1; talPip.OffsetLeft = -26; talPip.OffsetRight = -2; talPip.OffsetTop = 1; talPip.OffsetBottom = 15;
+                    talPip.AnchorLeft = 1; talPip.AnchorRight = 1; talPip.OffsetLeft = -27; talPip.OffsetRight = -2; talPip.OffsetTop = 2; talPip.OffsetBottom = 16;
                     talPip.AddThemeFontOverride("font", _fontBold);
-                    talPip.AddThemeFontSizeOverride("font_size", 9);
-                    talPip.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.24f));
+                    talPip.AddThemeFontSizeOverride("font_size", 8);
+                    talPip.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.34f));
                     talPip.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.98f));
                     talPip.AddThemeConstantOverride("shadow_offset_y", 1);
+                    var talBg = MakePanelStyle(new Color(0.18f, 0.11f, 0.02f, 0.92f), new Color(1f, 0.82f, 0.24f, 0.92f), 1, 2, 1);
+                    if (talBg is StyleBoxFlat talFlat) talFlat.SetCornerRadiusAll(3);
+                    talPip.AddThemeStyleboxOverride("normal", talBg);
                     btn.AddChild(talPip);
 
                     var hpBar = new ColorRect
@@ -9722,6 +9729,7 @@ namespace ForsakenLords.UI
             {
                 HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
                 VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                ClipContents = true,
                 CustomMinimumSize = new Vector2(0, 48),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
             };
@@ -9770,7 +9778,9 @@ namespace ForsakenLords.UI
             RegisterTouchScroll(edRow1Scroll);
             var edRow1Wrap = new HBoxContainer(); edRow1Wrap.AddThemeConstantOverride("separation", 6);
             edRow1Wrap.AddChild(edRow1Scroll);
-            var edPinnedTools = new HBoxContainer(); edPinnedTools.AddThemeConstantOverride("separation", 4);
+            var edPinSep = new ColorRect { CustomMinimumSize = new Vector2(1, 38), Color = new Color(0.84f, 0.68f, 0.30f, 0.40f), SizeFlagsVertical = Control.SizeFlags.ShrinkBegin, MouseFilter = Control.MouseFilterEnum.Ignore };
+            edRow1Wrap.AddChild(edPinSep);
+            var edPinnedTools = new HBoxContainer(); edPinnedTools.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin; edPinnedTools.AddThemeConstantOverride("separation", 4);
             edPinnedTools.AddChild(_editorBrushSizeBtn); edPinnedTools.AddChild(edUndo); edPinnedTools.AddChild(edRedo);
             edRow1Wrap.AddChild(edPinnedTools);
             edBox.AddChild(edRow1Wrap);

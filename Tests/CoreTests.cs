@@ -686,6 +686,7 @@ namespace ForsakenLords.Tests
             Run("v1.88.0 Wave-183: Phone landscape Context Dock clearance & zero-leak Campaign/Title chrome", TestV188Wave183PhoneLandContextClearanceAndCampaignChromeIsolation);
             Run("v1.88.0 Wave-184: Phone landscape Hero command unclip & portrait minimap-safe toast lane", TestV188Wave184PhoneLandHeroCmdUnclipAndPortraitMinimapSafeToast);
             Run("v1.88.0 Wave-185: Phone landscape Keep single-row fit, 2-row progress clearance & rounded Lasso badge", TestV188Wave185PhoneLandKeepSingleRowAndLassoBadgePolish);
+            Run("v1.88.0 Wave-186: Map Editor pinned-tool alignment, Hero portrait pills & clean Victory subtitle", TestV188Wave186MapEditorAlignmentHeroPillsAndEndSubtitleClear);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17925,6 +17926,19 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_hudInfoSuppressedTip", StringComparison.Ordinal)
                 && hud.Contains("title.Trim().StartsWith(firstLine + \" (\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
                 "RtsHud must fit 8 Keep tiles cleanly with no scrollbar, measure/round Lasso badge, suppress duplicate native tooltips, and strip redundant popover title echoes.");
+        }
+
+        private static void TestV188Wave186MapEditorAlignmentHeroPillsAndEndSubtitleClear()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert((hud.Contains("ClearToasts();\r\n            ClearSubtitle();", StringComparison.Ordinal)
+                    || hud.Contains("ClearToasts();\n            ClearSubtitle();", StringComparison.Ordinal))
+                && hud.Contains("if (lvBg is StyleBoxFlat lvFlat) lvFlat.SetCornerRadiusAll(3);", StringComparison.Ordinal)
+                && hud.Contains("if (talBg is StyleBoxFlat talFlat) talFlat.SetCornerRadiusAll(3);", StringComparison.Ordinal)
+                && hud.Contains("var edPinSep = new ColorRect", StringComparison.Ordinal)
+                && hud.Contains("edPinnedTools.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;", StringComparison.Ordinal),
+                "RtsHud must clear stale match subtitle on End modal, back compact Hero L/TAL badges with rounded pills, and align/separate Map Editor pinned tools.");
         }
     }
 }
