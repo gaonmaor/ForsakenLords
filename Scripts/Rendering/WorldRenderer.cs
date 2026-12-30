@@ -9246,9 +9246,16 @@ namespace ForsakenLords.Rendering
                 if (Vec2.Distance(cw, rd.Position) <= 32f)
                 {
                     Vector2 rp = new(rd.Position.X, rd.Position.Y);
-                    Color gc = new(1f, 0.88f, 0.32f, 0.92f);
+                    int sealGuards = 0;
+                    bool sealedByGuards = rd.IsObjectiveRelic && _world.IsObjectiveRelicSealed(rd, out sealGuards);
+                    Color gc = sealedByGuards
+                        ? (ColorblindMode ? new Color(1f, 0.66f, 0.14f, 0.92f) : new Color(1f, 0.38f, 0.26f, 0.92f))
+                        : new Color(1f, 0.88f, 0.32f, 0.92f);
                     ci.DrawArc(rp, 22f, 0, Mathf.Tau, 20, gc, 2.2f);
-                    DrawHoverPill(ci, rp + new Vector2(0f, -34f), $"{GameCatalog.GetRelicName(rd.Kind)} (Hero Pickup)", gc);
+                    string rTag = sealedByGuards
+                        ? $"{GameCatalog.GetRelicName(rd.Kind)} • SEALED ({sealGuards} GUARDS)"
+                        : $"{GameCatalog.GetRelicName(rd.Kind)} • {GameCatalog.GetRelicBonusSummary(rd.Kind)}";
+                    DrawHoverPill(ci, rp + new Vector2(0f, -34f), rTag, gc);
                     return;
                 }
             }
@@ -9263,14 +9270,95 @@ namespace ForsakenLords.Rendering
                 if (br.HasPoint(CursorWorldPos))
                 {
                     bool hostile = SimulationWorld.AreHostile(LocalFaction, b.Faction);
-                    Color col = hostile
-                        ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.88f) : new Color(1f, 0.38f, 0.30f, 0.85f))
-                        : new Color(0.42f, 0.92f, 1f, 0.78f);
+                    bool wardShielded = b.ShieldNodeGroupId > 0 && _world.HasAliveWardPylon(b.ShieldNodeGroupId);
+                    Color col = wardShielded
+                        ? new Color(0.68f, 0.48f, 1f, 0.92f)
+                        : (b.IsWardPylon
+                            ? new Color(0.36f, 0.94f, 1f, 0.92f)
+                            : (b.Faction == FactionId.Ally
+                                ? new Color(0.28f, 0.94f, 0.68f, 0.86f)
+                                : (hostile
+                                    ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.88f) : new Color(1f, 0.38f, 0.30f, 0.85f))
+                                    : new Color(0.42f, 0.92f, 1f, 0.78f))));
                     ci.DrawRect(br.Grow(3f), col, false, 2.0f);
                     string hint = hostile && hasSelectedCombat ? "SIEGE " : (!hostile && hasSelectedWorker && (!b.IsConstructed || b.Hp < b.MaxHp) ? (b.IsConstructed ? "REPAIR " : "BUILD ") : "");
+                    if (b.IsWardPylon) hint += "WARD PYLON: ";
                     bool showLiveHp = b.Faction == LocalFaction || IsBuildingFootprintVisible(b);
                     string hpSuffix = showLiveHp ? $" • {(int)b.Hp}/{(int)b.MaxHp}" : "";
+                    if (!b.IsConstructed && showLiveHp) hpSuffix += $" • {Mathf.RoundToInt(b.BuildRatio * 100f)}%";
+                    if (wardShielded) hpSuffix += " • WARD SHIELDED (Break Pylons)";
                     DrawHoverPill(ci, new Vector2(b.Center.X, br.Position.Y - 14f), $"{hint}{b.Spec.ShortName}{hpSuffix}", col);
+                    return;
+                }
+            }
+
+            // 3b. Hovered ControlBeaconEntity
+            for (int i = 0; i < _world.ControlBeacons.Count; i++)
+            {
+                var cb = _world.ControlBeacons[i];
+                Int2 bt = _world.Map.WorldToTile(cb.Position);
+                if (_world.Map.GetFog(bt.X, bt.Y) == FogState.Unexplored) continue;
+                if (Vec2.Distance(cw, cb.Position) <= 38f)
+                {
+                    Vector2 bp = new(cb.Position.X, cb.Position.Y);
+                    bool hostileOwner = cb.Owner != FactionId.Neutral && SimulationWorld.AreHostile(LocalFaction, cb.Owner);
+                    Color bc = cb.Owner == LocalFaction
+                        ? new Color(0.32f, 0.94f, 1f, 0.92f)
+                        : (hostileOwner
+                            ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.92f) : new Color(1f, 0.36f, 0.30f, 0.92f))
+                            : new Color(1f, 0.86f, 0.34f, 0.90f));
+                    ci.DrawArc(bp, 28f + MathF.Sin(_animTime * 5f) * 2f, 0, Mathf.Tau, 28, bc, 2.2f);
+                    string status = (cb.CaptureProgress > 0.02f && cb.CaptureProgress < 0.99f)
+                        ? $"{cb.Label} • CAPTURING {Mathf.RoundToInt(cb.CaptureProgress * 100f)}%"
+                        : (cb.Owner == LocalFaction
+                            ? $"{cb.Label} • HELD (+Ore/Timber)"
+                            : (hostileOwner ? $"{cb.Label} • ENEMY HELD" : $"{cb.Label} • NEUTRAL (Capture for Income)"));
+                    DrawHoverPill(ci, bp + new Vector2(0f, -42f), status, bc);
+                    return;
+                }
+            }
+
+            // 3c. Hovered MapShrineEntity
+            for (int i = 0; i < _world.Shrines.Count; i++)
+            {
+                var sh = _world.Shrines[i];
+                Int2 st = _world.Map.WorldToTile(sh.Position);
+                if (_world.Map.GetFog(st.X, st.Y) == FogState.Unexplored) continue;
+                if (Vec2.Distance(cw, sh.Position) <= 40f)
+                {
+                    Vector2 sp = new(sh.Position.X, sh.Position.Y);
+                    (Color sc, string sLabel) = sh.Kind switch
+                    {
+                        ShrineKind.HealingFountain => (new Color(0.30f, 0.98f, 0.72f, 0.92f), "Healing Fountain • Restores Nearby Units"),
+                        ShrineKind.MerchantCamp => (new Color(1f, 0.86f, 0.32f, 0.92f), "Wandering Merchant • Relics & Mercenaries (Click)"),
+                        ShrineKind.ShrineOfFury => (new Color(1f, 0.56f, 0.18f, 0.92f), "Shrine of Fury • +25% Attack Speed Aura"),
+                        _ => (new Color(0.92f, 0.86f, 0.56f, 0.90f), "Ancient Shrine")
+                    };
+                    ci.DrawArc(sp, 28f + MathF.Sin(_animTime * 4.5f) * 2f, 0, Mathf.Tau, 28, sc, 2.2f);
+                    DrawHoverPill(ci, sp + new Vector2(0f, -42f), sLabel, sc);
+                    return;
+                }
+            }
+
+            // 3d. Hovered CreepNodeEntity
+            for (int i = 0; i < _world.CreepNodes.Count; i++)
+            {
+                var cn = _world.CreepNodes[i];
+                if (!cn.IsAlive) continue;
+                Int2 ct = _world.Map.WorldToTile(cn.Position);
+                if (_world.Map.GetFog(ct.X, ct.Y) == FogState.Unexplored) continue;
+                if (Vec2.Distance(cw, cn.Position) <= 30f)
+                {
+                    Vector2 cp = new(cn.Position.X, cn.Position.Y);
+                    bool hostile = SimulationWorld.AreHostile(LocalFaction, cn.Faction);
+                    Color cc = hostile
+                        ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.90f) : new Color(1f, 0.36f, 0.30f, 0.90f))
+                        : new Color(0.72f, 0.38f, 1f, 0.90f);
+                    ci.DrawArc(cp, 22f, 0, Mathf.Tau, 24, cc, 2.0f);
+                    string cLabel = hostile && hasSelectedCombat
+                        ? $"PURGE Bio-Creep Node • {(int)cn.Hp}/{(int)cn.MaxHp}"
+                        : $"Bio-Creep Node • {(int)cn.Hp}/{(int)cn.MaxHp}";
+                    DrawHoverPill(ci, cp + new Vector2(0f, -32f), cLabel, cc);
                     return;
                 }
             }
@@ -9296,11 +9384,13 @@ namespace ForsakenLords.Rendering
         private void DrawHoverPill(CanvasItem ci, Vector2 center, string text, Color accent)
         {
             if (_fontBold == null) return;
-            float pw = MathF.Max(82f, text.Length * 6.8f + 16f);
+            float tw = _fontBold.GetStringSize(text, HorizontalAlignment.Left, -1, 11).X;
+            float pw = MathF.Max(82f, tw + 18f);
             Rect2 pill = new(center.X - pw * 0.5f, center.Y - 14f, pw, 19f);
-            ci.DrawRect(pill, new Color(0.05f, 0.06f, 0.10f, 0.88f));
+            ci.DrawRect(pill, new Color(0.05f, 0.06f, 0.10f, 0.90f));
+            ci.DrawLine(new Vector2(pill.Position.X + 2f, pill.Position.Y + 1f), new Vector2(pill.End.X - 2f, pill.Position.Y + 1f), new Color(accent.R, accent.G, accent.B, 0.32f), 1.0f);
             ci.DrawRect(pill, new Color(accent.R, accent.G, accent.B, 0.78f), false, 1.2f);
-            ci.DrawString(_fontBold, new Vector2(pill.Position.X + 8f, pill.Position.Y + 13.5f), text, HorizontalAlignment.Left, -1, 11, new Color(0.98f, 0.96f, 0.90f));
+            ci.DrawString(_fontBold, new Vector2(pill.Position.X + 9f, pill.Position.Y + 13.5f), text, HorizontalAlignment.Left, -1, 11, new Color(0.98f, 0.96f, 0.90f));
         }
 
         private void DrawBuildingGhost(CanvasItem ci, BuildingType type)
