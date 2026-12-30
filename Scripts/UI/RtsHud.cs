@@ -1273,6 +1273,10 @@ namespace ForsakenLords.UI
         private ProgressBar? _medalsProgBar;
         private ProgressBar? _campProgBar;
         private PanelContainer? _dutyIdleCard;
+        private PanelContainer? _briefPortFrame;
+        private ColorRect? _briefRule;
+        private PanelContainer? _briefStoryCard;
+        private Button? _briefLaunchBtn;
         private readonly List<(PanelContainer Card, Color BaseTint)> _dutyCardPanels = new();
         private Button? _pauseRestartBtn;
         private bool _compactHudMode;
@@ -5064,6 +5068,22 @@ namespace ForsakenLords.UI
             if (m == null || _briefingModal == null) { OnStartCampaignMission?.Invoke(missionId); return; }
             _pendingMissionId = m.Id;
             _briefActLbl.Text = m.ActLabel;
+            bool xenoBrief = m.PlayerRace == RaceId.XenoHive;
+            _briefActLbl.AddThemeColorOverride("font_color", xenoBrief ? new Color(0.62f, 0.96f, 0.56f) : new Color(0.68f, 0.88f, 1f));
+            _briefTitleLbl.AddThemeColorOverride("font_color", xenoBrief ? new Color(0.84f, 0.98f, 0.56f) : new Color(0.98f, 0.86f, 0.42f));
+            if (_briefPortFrame != null)
+                _briefPortFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(
+                    xenoBrief ? new Color(0.88f, 1f, 0.88f, 1f) : new Color(0.98f, 0.86f, 0.56f, 1f),
+                    16, 6, 6, xenoBrief ? SpriteVault.UiPanelXeno : null));
+            if (_briefRule != null)
+                _briefRule.Color = xenoBrief ? new Color(0.68f, 0.42f, 0.98f, 0.48f) : new Color(0.98f, 0.86f, 0.42f, 0.35f);
+            if (_briefStoryCard != null)
+                _briefStoryCard.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                    xenoBrief ? new Color(0.06f, 0.042f, 0.105f, 0.92f) : new Color(0.05f, 0.06f, 0.10f, 0.86f),
+                    xenoBrief ? new Color(0.64f, 0.38f, 0.94f, 0.72f) : new Color(0.84f, 0.68f, 0.34f, 0.52f),
+                    1, 10, 6));
+            _briefPrologueLbl.AddThemeColorOverride("font_color", xenoBrief ? new Color(0.88f, 0.96f, 0.78f) : new Color(0.96f, 0.88f, 0.64f));
+            ApplyOrnateButtonTint(_briefLaunchBtn, xenoBrief ? new Color(0.56f, 0.30f, 0.82f) : new Color(0.86f, 0.62f, 0.22f));
             // Show each mission's own distinct showcase unit/hero portrait instead of repeating Aldric/Krax'thul on 12/16 missions!
             _briefPortrait.Texture = SpriteVault.ForUnitPortrait(m.PortraitUnit)
                 ?? SpriteVault.ForSpeakerPortrait(m.HeroSpawns.Length > 0 ? m.HeroSpawns[0].Name : "", m.PortraitUnit);
@@ -8521,7 +8541,8 @@ namespace ForsakenLords.UI
         {
             bool large = IsLargeTouchActionMode;
             bool multiLine = label.Contains('\n');
-            int tileW = large ? (multiLine ? 84 : 78) : (multiLine ? 74 : 66);
+            bool wideLabel = multiLine || costTimber > 0 || costOre > 0 || label.Length >= 8;
+            int tileW = large ? (wideLabel ? 84 : 78) : (wideLabel ? 74 : 66);
             int tileH = large ? (multiLine ? 66 : 62) : (multiLine ? 56 : 52);
             int iconSz = large ? (multiLine ? 18 : 24) : (multiLine ? 16 : 20);
             int fontSz = large ? 11 : 10;
@@ -14062,6 +14083,7 @@ namespace ForsakenLords.UI
             _briefActLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.88f, 1f)); bRootBox.AddChild(_briefActLbl);
             var bHeadRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; bHeadRow.AddThemeConstantOverride("separation", 12);
             var bPortFrame = new PanelContainer { CustomMinimumSize = new Vector2(62, 62), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            _briefPortFrame = bPortFrame;
             bPortFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.98f, 0.86f, 0.56f, 1f), 16, 6, 6));
             _briefPortrait = new TextureRect { CustomMinimumSize = new Vector2(48, 48), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
             bPortFrame.AddChild(_briefPortrait);
@@ -14076,11 +14098,13 @@ namespace ForsakenLords.UI
             bHeadCol.AddChild(_briefTitleLbl); bHeadCol.AddChild(_briefMetaLbl);
             bHeadRow.AddChild(bHeadCol);
             bRootBox.AddChild(bHeadRow);
-            bRootBox.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.98f, 0.86f, 0.42f, 0.35f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+            _briefRule = new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.98f, 0.86f, 0.42f, 0.35f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            bRootBox.AddChild(_briefRule);
 
             var bBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             bBox.AddThemeConstantOverride("separation", 5);
             var storyCard = new PanelContainer();
+            _briefStoryCard = storyCard;
             storyCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.86f), new Color(0.84f, 0.68f, 0.34f, 0.52f), 1, 10, 6));
             _briefPrologueLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             _briefPrologueLbl.AddThemeFontOverride("font", _fontSemi); _briefPrologueLbl.AddThemeFontSizeOverride("font_size", 12);
@@ -14116,6 +14140,7 @@ namespace ForsakenLords.UI
             bRootBox.AddChild(MakeAppleDivider());
             var bRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; bRow.AddThemeConstantOverride("h_separation", 12); bRow.AddThemeConstantOverride("v_separation", 6);
             var bGo = MakeButton("LAUNCH MISSION", new Color(0.86f, 0.62f, 0.22f), 44, 15);
+            _briefLaunchBtn = bGo;
             bGo.CustomMinimumSize = new Vector2(182, 44);
             bGo.Pressed += () => { OnStopLoreVoice?.Invoke(); CloseTopModal(_briefingModal); OnStartCampaignMission?.Invoke(_pendingMissionId); };
             var bBack = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 44, 14);

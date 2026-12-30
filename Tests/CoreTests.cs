@@ -682,6 +682,7 @@ namespace ForsakenLords.Tests
             Run("v1.88.0 Wave-179: Exact Context Dock auto-fit for building progress, Hero XP & wrapped rows", TestV188Wave179ExactContextDockAutoFitForProgressAndWrappedRows);
             Run("v1.88.0 Wave-180 (180th Wave!): Accented subtitles, Merchant 2-row clearance, Xeno relic sockets & Roman veterancy", TestV188Wave180AccentedSubtitlesMerchantClearanceAndRomanVeterancy);
             Run("v1.88.0 Wave-181: Complete Xeno Hive HUD chrome (Hero XP bar, chitin stat chips & toast plaques)", TestV188Wave181CompleteXenoHudCohesionXpChipsAndToasts);
+            Run("v1.88.0 Wave-182: Faction-accented Xeno/Crown briefing cards & wide cost command tiles", TestV188Wave182FactionAccentedBriefingAndWideCostCmdTiles);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17865,6 +17866,19 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_hudIsXeno ? new Color(0.60f, 0.38f, 0.90f, 0.78f)", StringComparison.Ordinal)
                 && hud.Contains("if (xBg is StyleBoxFlat xBgF) xBgF.SetCornerRadiusAll(4);", StringComparison.Ordinal),
                 "RtsHud must theme Xeno Hive toast plaques, stat chips, and Hero XP bar end-to-end.");
+        }
+
+        private static void TestV188Wave182FactionAccentedBriefingAndWideCostCmdTiles()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("bool xenoBrief = m.PlayerRace == RaceId.XenoHive;", StringComparison.Ordinal)
+                && hud.Contains("_briefPortFrame", StringComparison.Ordinal)
+                && hud.Contains("_briefStoryCard", StringComparison.Ordinal)
+                && hud.Contains("_briefRule", StringComparison.Ordinal)
+                && hud.Contains("_briefLaunchBtn", StringComparison.Ordinal)
+                && hud.Contains("bool wideLabel = multiLine || costTimber > 0 || costOre > 0 || label.Length >= 8;", StringComparison.Ordinal),
+                "RtsHud must theme Xeno/Crown briefing cards and widen cost/long-label command tiles.");
         }
     }
 }
