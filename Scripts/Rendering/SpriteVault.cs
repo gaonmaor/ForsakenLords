@@ -88,6 +88,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitSapper { get; private set; }
         public static Texture2D? UnitSapperBack { get; private set; }
         public static Texture2D? UnitSapperAttack { get; private set; }
+        public static Texture2D? UnitSapperAttackBack { get; private set; }
         public static Texture2D? UnitXenoBroodlord { get; private set; }
         public static Texture2D? UnitXenoBroodlordDown { get; private set; }
         public static Texture2D? UnitXenoBroodlordAttack { get; private set; }
@@ -590,6 +591,7 @@ namespace ForsakenLords.Rendering
             UnitSapper = LoadTex("res://Assets/Sprites/units/unit_sapper.png");
             UnitSapperBack = LoadTex("res://Assets/Sprites/units/unit_sapper_back.png");
             UnitSapperAttack = LoadTex("res://Assets/Sprites/units/unit_sapper_attack.png");
+            UnitSapperAttackBack = LoadTex("res://Assets/Sprites/units/unit_sapper_attack_back.png");
             UnitXenoBroodlord = LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord.png");
             UnitXenoBroodlordDown = LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord_down.png");
             UnitXenoBroodlordAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord_attack.png");
@@ -1418,7 +1420,8 @@ namespace ForsakenLords.Rendering
             }
             if (u.Type == UnitType.Sapper && !u.IsHero)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitSapperAttack ?? UnitSapper;
+                if (inActionPose || u.AttackAnimTimer > 0.04f)
+                    return (facingNorth && UnitSapperAttackBack != null) ? UnitSapperAttackBack : (UnitSapperAttack ?? UnitSapper);
                 if (facingNorth && UnitSapperBack != null) return UnitSapperBack;
                 return UnitSapper;
             }

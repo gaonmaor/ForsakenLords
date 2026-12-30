@@ -4856,9 +4856,12 @@ namespace ForsakenLords.UI
                 _briefUnlockLbl.Text = m.UnlockCallout;
             }
             var bSq = CampaignCatalog.GetSideQuest(m.Id);
-            _briefObjLbl.Text = bSq != null
-                ? $"OBJECTIVE: {m.Objective}\n* BONUS: {bSq.Title} — {bSq.RewardSummary}"
+            string objLine = (m.Stages != null && m.Stages.Length > 1)
+                ? $"OBJECTIVE ({m.Stages.Length} STAGES): {m.Objective}"
                 : $"OBJECTIVE: {m.Objective}";
+            _briefObjLbl.Text = bSq != null
+                ? $"{objLine}\n* BONUS: {bSq.Title} — {bSq.RewardSummary}"
+                : objLine;
             OpenTopModal(_briefingModal, preservePauseReturn: false);
             if (_briefScrollRef != null) _briefScrollRef.ScrollVertical = 0;
             if (playVoice && !string.IsNullOrEmpty(m.NarratorVoiceId))
