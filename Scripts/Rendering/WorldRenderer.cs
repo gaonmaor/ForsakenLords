@@ -8933,6 +8933,17 @@ namespace ForsakenLords.Rendering
                 ci.DrawCircle(dotP, 3.3f, new Color(0.05f, 0.06f, 0.10f, 0.86f));
                 ci.DrawCircle(dotP, 2.2f, new Color(0.98f, 0.84f, 0.36f, 0.88f));
             }
+            if (u.ShieldHp > 0.5f && u.ShieldTimer > 0f && !IsTitleDiorama)
+            {
+                float sPulse = 0.62f + 0.38f * MathF.Sin(_animTime * 5.2f + u.Id);
+                float sAlpha = 0.78f * sPulse;
+                Color shCol = ColorblindMode
+                    ? new Color(0.92f, 0.98f, 1f, sAlpha)
+                    : (u.Spec.IsXeno ? new Color(0.54f, 0.98f, 0.72f, sAlpha) : new Color(0.56f, 0.92f, 1f, sAlpha));
+                float sr = r + 5.5f;
+                ci.DrawArc(pAir, sr, -0.58f, 0.58f, 10, shCol, 2.1f);
+                ci.DrawArc(pAir, sr, MathF.PI - 0.58f, MathF.PI + 0.58f, 10, shCol, 2.1f);
+            }
 
             if (u.IsWorker && !u.IsMilitia && u.CarriedAmount > 0)
             {

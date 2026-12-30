@@ -3449,6 +3449,13 @@ namespace ForsakenLords.UI
 
         private readonly string[] _lastPinLabels = { "1", "2", "3", "4" };
         private readonly string[] _lastPinStateKey = { "", "", "", "" };
+        private readonly (Color Col, bool Filled)[] _lastPinStyleData =
+        {
+            (new Color(0.20f, 0.24f, 0.34f), false),
+            (new Color(0.20f, 0.24f, 0.34f), false),
+            (new Color(0.20f, 0.24f, 0.34f), false),
+            (new Color(0.20f, 0.24f, 0.34f), false)
+        };
 
         public void UpdateControlGroupPins(string[] labels, bool[] filled, Color[]? colors = null, string[]? tooltips = null)
         {
@@ -3470,12 +3477,13 @@ namespace ForsakenLords.UI
                         : (raw.StartsWith('G')
                             ? $"Group {i + 1} (Tap: select • Double-tap: center • Hold / Right-click / Shift+Tap: add selected troops)"
                             : $"Group / Pin {i + 1} (Select troops & tap to form Group {i + 1})"));
-                string pKey = $"{txt}|{(isFilled ? 1 : 0)}|{col.ToRgba32()}|{tip}";
+                string pKey = $"{txt}|{(isFilled ? 1 : 0)}|{col.ToRgba32()}|{_hudIsXeno}|{tip}";
                 if (pKey == _lastPinStateKey[i]) continue;
                 _lastPinStateKey[i] = pKey;
+                _lastPinStyleData[i] = (col, isFilled);
                 btn.Text = txt;
                 btn.TooltipText = tip;
-                ApplyToggleStyle(btn, col, isFilled);
+                ApplyToggleStyle(btn, col, isFilled, useXenoChitin: _hudIsXeno);
             }
         }
 
@@ -4112,8 +4120,8 @@ namespace ForsakenLords.UI
                 bool popFull = pfK.PopFree <= 0;
                 AddQuickPopupTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre, popFull, popFull ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : "Train Peasant (+1 Pop)");
                 string bellCdStr = pfK.Doctrine == CommanderDoctrine.IronVanguard ? "56s" : "75s";
-                AddQuickPopupTile(bellReady ? "Bell" : $"Bell {(int)MathF.Ceiling(pfK.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), dimmed: !bellReady, tooltip: $"Call to Arms ({bellCdStr} CD): arms nearby Peasants as Militia (+40 HP, +2 Armor) for 35s.");
-                AddQuickPopupTile("Repair", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), tooltip: "Dispatch up to 2 nearest Peasants to repair your most damaged structure.");
+                AddQuickPopupTile(bellReady ? "Bell" : $"Bell {(int)MathF.Ceiling(pfK.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), dimmed: !bellReady, tooltip: $"Call to Arms [Alt+B] ({bellCdStr} CD): arms nearby Peasants as Militia (+40 HP, +2 Armor) for 35s.");
+                AddQuickPopupTile("Repair", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), tooltip: "Repair All [Alt+R]: dispatch up to 2 nearest Peasants to repair your most damaged structure.");
                 int kMaxTier = _world.ActiveMissionId > 0 ? _world.ActiveMaxKeepTier : 3;
                 if (pfK.KeepTier < kMaxTier && !_world.HasUpgradeInProgress(LocalFaction, UpgradeKind.KeepTierUpgrade) && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.KeepTierUpgrade))
                 {
@@ -4131,7 +4139,7 @@ namespace ForsakenLords.UI
                 if (pfK.KeepTier < xMaxTier && !_world.HasUpgradeInProgress(LocalFaction, UpgradeKind.KeepTierUpgrade) && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.KeepTierUpgrade))
                 {
                     var (kt, ko) = GameCatalog.GetUpgradeCost(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1);
-                    AddQuickPopupTile(pfK.KeepTier == 1 ? "Lair" : "Apex Overhive", SpriteVault.IconUpgKeepTier ?? SpriteVault.IconCmdCrown, new Color(0.82f, 0.36f, 0.96f), () => OnResearchUpgrade?.Invoke(UpgradeKind.KeepTierUpgrade), kt, ko, tooltip: GameCatalog.GetUpgradeTooltip(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1, RaceId.XenoHive));
+                    AddQuickPopupTile(pfK.KeepTier == 1 ? "Lair" : "Apex Hive", SpriteVault.IconUpgKeepTier ?? SpriteVault.IconCmdCrown, new Color(0.82f, 0.36f, 0.96f), () => OnResearchUpgrade?.Invoke(UpgradeKind.KeepTierUpgrade), kt, ko, tooltip: GameCatalog.GetUpgradeTooltip(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1, RaceId.XenoHive));
                 }
                 if (pfK.FallenHeroes.Count > 0 && (pfK.KeepTier >= 2 || _world.IsSurvivalMode) && _world.IsHeroReviveUnlockedInCampaign(LocalFaction))
                 {
@@ -7923,8 +7931,8 @@ namespace ForsakenLords.UI
                             AddCmdTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), pf.PopFree <= 0 ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.Peasant), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre, dimmed: pf.PopFree <= 0);
                             AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.50f, 0.62f, 0.74f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-training Peasants");
                             string bellCdDock = pf.Doctrine == CommanderDoctrine.IronVanguard ? "56s" : "75s";
-                            AddCmdTile(bellReady ? "Militia\nBell" : $"Bell\n{(int)MathF.Ceiling(pf.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), $"Call to Arms ({bellCdDock} CD): arms nearby Peasants as Militia for 35s (+40 HP, +2 Armor).", dimmed: !bellReady);
-                            AddCmdTile("Repair\nAll", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), "Send up to 2 nearest Peasants to repair your most damaged structure.");
+                            AddCmdTile(bellReady ? "Militia\nBell" : $"Bell\n{(int)MathF.Ceiling(pf.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), $"Call to Arms [Alt+B] ({bellCdDock} CD): arms nearby Peasants as Militia for 35s (+40 HP, +2 Armor).", dimmed: !bellReady);
+                            AddCmdTile("Repair\nAll", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), "Repair All [Alt+R]: send up to 2 nearest Peasants to repair your most damaged structure.");
                             AddCmdTile(pf.AutoRepairEnabled ? "AutoRep:\nOn" : "AutoRep:\nOff", SpriteVault.IconStatArmor, pf.AutoRepairEnabled ? new Color(0.44f, 0.84f, 0.58f) : new Color(0.50f, 0.50f, 0.56f), () => OnToggleAutoRepair?.Invoke(), "Toggle automatic Peasant repair for damaged buildings (<75% HP).");
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
                         }
@@ -8471,6 +8479,10 @@ namespace ForsakenLords.UI
             _hudChromeRace = race;
             _hudIsXeno = race == RaceId.XenoHive;
             bool xeno = _hudIsXeno;
+            for (int pi = 0; pi < _lastPinStateKey.Length; pi++) _lastPinStateKey[pi] = "";
+            for (int pi = 0; pi < _pinBtns.Length; pi++)
+                if (_pinBtns[pi] != null)
+                    ApplyToggleStyle(_pinBtns[pi], _lastPinStyleData[pi].Col, _lastPinStyleData[pi].Filled, useXenoChitin: xeno);
             Texture2D? panelTex = xeno ? SpriteVault.UiPanelXeno : (SpriteVault.UiSheetOrnate ?? SpriteVault.UiPanelStone);
             Color tint = xeno ? new Color(1.0f, 0.96f, 1.04f, 0.98f) : new Color(0.96f, 0.94f, 0.92f, 0.98f);
             float rawChromeW = GetViewport().GetVisibleRect().Size.X;
@@ -11486,18 +11498,23 @@ namespace ForsakenLords.UI
             }
         }
 
-        private static void ApplyToggleStyle(Button btn, Color baseTint, bool selected)
+        private static void ApplyToggleStyle(Button btn, Color baseTint, bool selected, bool useXenoChitin = false)
         {
             if (SpriteVault.UiBtnCrownGold != null)
             {
                 bool isPurple = baseTint.R > baseTint.G + 0.10f && baseTint.B > baseTint.G + 0.14f && baseTint.B >= baseTint.R;
                 bool isCrimson = !isPurple && baseTint.R > baseTint.G + 0.16f && baseTint.R > baseTint.B + 0.08f;
-                Texture2D tex = selected
-                    ? (isPurple
-                        ? (SpriteVault.UiBtnCrownArcane ?? SpriteVault.UiBtnXenoChitin ?? SpriteVault.UiBtnCrownGold)
-                        : (isCrimson ? (SpriteVault.UiBtnCrownCrimson ?? SpriteVault.UiBtnCrownGold) : SpriteVault.UiBtnCrownGold))
-                    : (SpriteVault.UiBtnCrownSteel ?? SpriteVault.UiBtnCrownGold);
-                var normal = MakeDirectAaaStyle(tex, selected ? new Color(1.06f, 1.03f, 0.98f, 1f) : new Color(0.62f, 0.66f, 0.74f, 0.95f), 12, 4);
+                Texture2D tex = (useXenoChitin && SpriteVault.UiBtnXenoChitin != null)
+                    ? ((selected && isCrimson && SpriteVault.UiBtnCrownCrimson != null) ? SpriteVault.UiBtnCrownCrimson : SpriteVault.UiBtnXenoChitin)
+                    : (selected
+                        ? (isPurple
+                            ? (SpriteVault.UiBtnCrownArcane ?? SpriteVault.UiBtnXenoChitin ?? SpriteVault.UiBtnCrownGold)
+                            : (isCrimson ? (SpriteVault.UiBtnCrownCrimson ?? SpriteVault.UiBtnCrownGold) : SpriteVault.UiBtnCrownGold))
+                        : (SpriteVault.UiBtnCrownSteel ?? SpriteVault.UiBtnCrownGold));
+                Color normMod = (useXenoChitin && SpriteVault.UiBtnXenoChitin != null)
+                    ? (selected ? (isCrimson ? new Color(1.06f, 1.03f, 0.98f, 1f) : new Color(1.16f, 1.08f, 1.24f, 1f)) : new Color(0.66f, 0.62f, 0.74f, 0.95f))
+                    : (selected ? new Color(1.06f, 1.03f, 0.98f, 1f) : new Color(0.62f, 0.66f, 0.74f, 0.95f));
+                var normal = MakeDirectAaaStyle(tex, normMod, 12, 4);
                 var hover = MakeDirectAaaStyle(tex, selected ? new Color(1.16f, 1.12f, 1.04f, 1f) : new Color(0.86f, 0.90f, 0.98f, 1f), 12, 4);
                 var pressed = MakeDirectAaaStyle(tex, new Color(0.76f, 0.74f, 0.78f, 1f), 12, 4);
                 btn.AddThemeStyleboxOverride("normal", normal);

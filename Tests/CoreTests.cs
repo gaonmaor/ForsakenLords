@@ -707,6 +707,7 @@ namespace ForsakenLords.Tests
             Run("v1.91.0 Mega-Wave 204: Complete VFX capping, event VFX, sky flocks, unified helpers, Relic audio & multi-repair", TestV191MegaWave204VfxHelpersAudioAndMultiRepair);
             Run("v1.91.0 Mega-Wave 205: Unambiguous tech costs, Xeno EVOLVE & Bio-Rally Spire, BONUS QUEST & clean toasts", TestV191MegaWave205TechCostXenoRallyAndCleanToasts);
             Run("v1.91.0 Mega-Wave 206: Complete Xeno chitin button chrome, full tech building names, research pulses, mutated turret wisps & building-flavor select audio", TestV191MegaWave206XenoChromeTechNamesBuildingAudioAndUpgrades);
+            Run("v1.91.0 Mega-Wave 207 (680th CoreTest!): Xeno chitin control-group pins, Alt hotkey tooltips, Apex Hive, clean Xeno ShortNames, shield ward brackets & 487-clip Judge sync", TestV191MegaWave207XenoPinsShieldBracketsShortNamesAndShortcuts);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18417,6 +18418,35 @@ namespace ForsakenLords.Tests
                 && main.Contains("_audio.PlaySelectBuilding(k.Type);", StringComparison.Ordinal)
                 && main.Contains("_audio.PlaySelectBuilding(bld.Type);", StringComparison.Ordinal),
                 "RtsAudioEngine and Main.cs must play building-flavor selection accents.");
+        }
+
+        private static void TestV191MegaWave207XenoPinsShieldBracketsShortNamesAndShortcuts()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+            string lore = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "LoreCatalog.cs"));
+
+            Assert(hud.Contains("bool useXenoChitin = false", StringComparison.Ordinal)
+                && hud.Contains("useXenoChitin: _hudIsXeno", StringComparison.Ordinal)
+                && hud.Contains("for (int pi = 0; pi < _lastPinStateKey.Length; pi++) _lastPinStateKey[pi] = \"\";", StringComparison.Ordinal)
+                && hud.Contains("Call to Arms [Alt+B]", StringComparison.Ordinal)
+                && hud.Contains("Repair All [Alt+R]", StringComparison.Ordinal)
+                && hud.Contains("\"Apex Hive\"", StringComparison.Ordinal),
+                "RtsHud must theme Xeno control-group pins, show Alt+B/Alt+R hotkey tooltips, and label Apex Hive compactly.");
+            Assert(GameCatalog.SporeNest.ShortName == "Spore Nest"
+                && GameCatalog.BioSpire.ShortName == "Bio-Spire"
+                && GameCatalog.SporeCannon.ShortName == "Spore AA",
+                "CoreTypes must use clean spaced Xeno building ShortNames.");
+            Assert(wr.Contains("if (u.ShieldHp > 0.5f && u.ShieldTimer > 0f && !IsTitleDiorama)", StringComparison.Ordinal),
+                "WorldRenderer must draw sleek side-bracket shield ward arcs for shielded units.");
+            Assert(!judge.Contains("456 TTS clips", StringComparison.Ordinal)
+                && judge.Contains("487 TTS clips", StringComparison.Ordinal),
+                "RtsAiJudge must report 487 TTS clips instead of stale 456.");
+            Assert(lore.Contains("Alt+B/R", StringComparison.Ordinal)
+                && lore.Contains("Alt+C", StringComparison.Ordinal),
+                "LoreCatalog shortcuts card must document Alt+B/R and Alt+C.");
         }
     }
 }

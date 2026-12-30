@@ -389,7 +389,7 @@ namespace ForsakenLords.Core
                 Title = "Touch & Mouse Controls",
                 Badge = "GESTURES & SHORTCUTS",
                 Summary = "Use bottom-left CMD to open/hide Unit Commands (auto-selects your army if nothing is selected) and HUD to open/hide Build, Train, Elite, Tech & Duty — tap either active button again to hide it for a full battlefield view. Hold & drag a finger on touch, or left-click & drag on mouse (Shift+Drag to add), to box-select units! Double-tap to interact, long-press any unit/tower/Keep (or right-hold on mouse) for its Quick Menu, or long-press ground for the radial wheel. Drag inside any menu or codex to touch-scroll.",
-                Controls = "WASD Pan • Move [M] • A-Move [V] • Patrol [L] • Shift+R-Click Queue • Form [O] • Shift+1-4 Add Group • Tab Subgroup • Army [F6] • Idle [.] • Ping [K]",
+                Controls = "WASD Pan • Move [M] • A-Move [V] • Patrol [L] • Shift+R-Click Queue • Form [O] • Shift+1-4 Add Group • Tab Subgroup • Army [F6] • Idle [.] • Ping [K] • Bell/Repair [Alt+B/R] • Creep [Alt+C]",
                 UnitIcon = UnitType.Footman
             },
             new()

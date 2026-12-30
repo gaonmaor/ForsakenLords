@@ -909,7 +909,7 @@ namespace ForsakenLords.Core
 
         public static readonly BuildingSpec SporeNest = new()
         {
-            Type = BuildingType.SporeNest, Name = "Spore Nest", ShortName = "SporeNest",
+            Type = BuildingType.SporeNest, Name = "Spore Nest", ShortName = "Spore Nest",
             WidthTiles = 3, HeightTiles = 2, MaxHp = 450f,
             CostTimber = 90, CostOre = 65, BuildTime = 8.5f, VisionTiles = 9f,
             IsOrganic = true, SelfRegen = 1.6f
@@ -926,7 +926,7 @@ namespace ForsakenLords.Core
 
         public static readonly BuildingSpec BioSpire = new()
         {
-            Type = BuildingType.BioSpire, Name = "Bio-Spire", ShortName = "BioSpire",
+            Type = BuildingType.BioSpire, Name = "Bio-Spire", ShortName = "Bio-Spire",
             WidthTiles = 2, HeightTiles = 2, MaxHp = 540f,
             CostTimber = 120, CostOre = 110, BuildTime = 11.0f, VisionTiles = 10f,
             IsOrganic = true, SelfRegen = 1.9f
@@ -934,7 +934,7 @@ namespace ForsakenLords.Core
 
         public static readonly BuildingSpec EvoChamber = new()
         {
-            Type = BuildingType.EvoChamber, Name = "Evo Chamber", ShortName = "EvoChmbr",
+            Type = BuildingType.EvoChamber, Name = "Evo Chamber", ShortName = "Evo Chamber",
             WidthTiles = 2, HeightTiles = 2, MaxHp = 480f,
             CostTimber = 75, CostOre = 70, BuildTime = 9.0f, VisionTiles = 8f,
             IsOrganic = true, SelfRegen = 1.7f
@@ -942,7 +942,7 @@ namespace ForsakenLords.Core
 
         public static readonly BuildingSpec SporeCannon = new()
         {
-            Type = BuildingType.SporeCannon, Name = "Spore Cannon", ShortName = "SporeAA",
+            Type = BuildingType.SporeCannon, Name = "Spore Cannon", ShortName = "Spore AA",
             WidthTiles = 2, HeightTiles = 2, MaxHp = 430f,
             CostTimber = 65, CostOre = 65, BuildTime = 8.0f, VisionTiles = 12f,
             AttackDamage = 24f, AttackRange = 255f, AttackCooldown = 1.05f,
@@ -951,7 +951,7 @@ namespace ForsakenLords.Core
 
         public static readonly BuildingSpec AbyssalDen = new()
         {
-            Type = BuildingType.AbyssalDen, Name = "Abyssal Den", ShortName = "AbyssDen",
+            Type = BuildingType.AbyssalDen, Name = "Abyssal Den", ShortName = "Abyssal Den",
             WidthTiles = 3, HeightTiles = 3, MaxHp = 640f,
             CostTimber = 125, CostOre = 115, BuildTime = 11.5f, VisionTiles = 10f,
             IsOrganic = true, SelfRegen = 2.2f
