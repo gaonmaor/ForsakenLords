@@ -8080,6 +8080,8 @@ namespace ForsakenLords.UI
             if (_contextPanel == null || _contextActions == null) return;
             int n = _contextActions.GetChildCount();
             bool hasRelics = _relicSocketRow != null && _relicSocketRow.Visible;
+            bool hasProg = _buildingProgRow != null && _buildingProgRow.Visible;
+            bool hasXp = _heroXpBar != null && _heroXpBar.Visible;
             bool large = IsLargeTouchActionMode;
             Vector2 vp = GetViewport().GetVisibleRect().Size;
             float vpW = MathF.Max(260f, vp.X);
@@ -8094,26 +8096,39 @@ namespace ForsakenLords.UI
             }
             float portraitReserve = narrowPortCtx ? 24f : 118f;
             float availW = MathF.Max(160f, panelW - portraitReserve);
-            float tileStep = large ? 78f : 66f;
-            int perRow = Math.Max(1, (int)MathF.Floor((availW + 6f) / tileStep));
-            int rows = Math.Max(1, (int)MathF.Ceiling(n / (float)perRow));
+            int rows = 1;
+            float lineW = 0f;
+            for (int ci = 0; ci < n; ci++)
+            {
+                if (_contextActions.GetChild(ci) is not Control cc || !cc.Visible) continue;
+                float cw = MathF.Max(cc.CustomMinimumSize.X, large ? 78f : 66f);
+                if (lineW > 0f && lineW + 3f + cw > availW)
+                {
+                    rows++;
+                    lineW = cw;
+                }
+                else lineW += (lineW > 0f ? 3f : 0f) + cw;
+            }
             bool twoRows = rows >= 2;
+            int extraProg = hasProg ? 28 : 0;
+            int extraXp = hasXp ? 14 : 0;
             int top;
             if (vpH < 520f)
             {
                 // Keep 65%+ of battlefield open while preventing 2-row phone docks from jumping upward
                 top = hasRelics ? (twoRows ? -236 : -154) : (twoRows ? -214 : -132);
+                if (!twoRows && hasProg) top -= hasRelics ? 14 : 24;
             }
             else if (narrowPortCtx)
             {
                 int rowH = large ? 58 : 50;
-                int headerH = hasRelics ? 116 : 82;
+                int headerH = (hasRelics ? 116 : 82) + extraProg + extraXp;
                 top = -Math.Clamp(headerH + rows * rowH + 18, 176, 400);
             }
             else if (large)
-                top = hasRelics ? (twoRows ? -268 : -214) : (twoRows ? -232 : -182);
+                top = (hasRelics ? (twoRows ? -268 : -214) : (twoRows ? -232 : -182)) - extraProg - extraXp;
             else
-                top = hasRelics ? (twoRows ? -246 : -204) : (twoRows ? -212 : -174);
+                top = (hasRelics ? (twoRows ? -246 : -204) : (twoRows ? -212 : -174)) - extraProg - extraXp;
             var (_, inBotCtx, _, _) = GetSafeInsetsLogical();
             _contextPanel.OffsetTop = top - inBotCtx;
             UpdateArmyButtonVisibility();
@@ -8890,6 +8905,14 @@ namespace ForsakenLords.UI
         }
 
         private void RefreshBuildingProgressBar(BuildingEntity b)
+        {
+            if (_buildingProgRow == null) return;
+            bool prevProgVis = _buildingProgRow.Visible;
+            RefreshBuildingProgressBarCore(b);
+            if (_buildingProgRow.Visible != prevProgVis) AutoFitContextDockHeight();
+        }
+
+        private void RefreshBuildingProgressBarCore(BuildingEntity b)
         {
             if (_world == null) { _buildingProgRow.Visible = false; return; }
             if (b.Faction != LocalFaction)

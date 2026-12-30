@@ -679,6 +679,7 @@ namespace ForsakenLords.Tests
             Run("v1.87.0 Wave-176: AAA Commander Medals badges, beveled Replay power bar & short Subgroup labels", TestV187Wave176MedalsBadgesReplayPowerBarAndShortSubgroup);
             Run("v1.87.0 Wave-177 (650th CoreTest!): Xeno mission pill/banner chrome, clean BONUS tags & Editor top-bar hygiene", TestV187Wave177XenoMissionPillBannerAndEditorTopBarHygiene);
             Run("v1.87.0 Wave-178: End-modal stale toast clear, Campaign progress bar & Xeno Duty tab chrome", TestV187Wave178EndModalClearToastsCampaignBarAndXenoDutyChrome);
+            Run("v1.88.0 Wave-179: Exact Context Dock auto-fit for building progress, Hero XP & wrapped rows", TestV188Wave179ExactContextDockAutoFitForProgressAndWrappedRows);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17827,6 +17828,17 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_dutyIdleCard", StringComparison.Ordinal)
                 && hud.Contains("_dutyCardPanels", StringComparison.Ordinal),
                 "RtsHud must display Campaign mastery progress bar and faction-theme Duty tab cards.");
+        }
+
+        private static void TestV188Wave179ExactContextDockAutoFitForProgressAndWrappedRows()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("bool hasProg = _buildingProgRow != null && _buildingProgRow.Visible;", StringComparison.Ordinal)
+                && hud.Contains("bool hasXp = _heroXpBar != null && _heroXpBar.Visible;", StringComparison.Ordinal)
+                && hud.Contains("if (lineW > 0f && lineW + 3f + cw > availW)", StringComparison.Ordinal)
+                && hud.Contains("if (_buildingProgRow.Visible != prevProgVis) AutoFitContextDockHeight();", StringComparison.Ordinal),
+                "RtsHud must measure actual wrapped action rows and reserve space for _buildingProgRow and _heroXpBar.");
         }
     }
 }
