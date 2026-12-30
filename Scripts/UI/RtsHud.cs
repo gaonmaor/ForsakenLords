@@ -2068,7 +2068,7 @@ namespace ForsakenLords.UI
             for (int i = 0; i < _campDiffBtns.Length; i++)
                 if (_campDiffBtns[i] != null)
                 {
-                    _campDiffBtns[i].CustomMinimumSize = phone ? new Vector2(114, shortModal ? 34 : 44) : new Vector2(156, 44);
+                    _campDiffBtns[i].CustomMinimumSize = phone ? new Vector2(114, shortModal ? 40 : 44) : new Vector2(156, 44);
                     _campDiffBtns[i].AddThemeFontSizeOverride("font_size", phone ? 11 : 13);
                 }
             if (_campCloseBtn != null)
@@ -2079,7 +2079,7 @@ namespace ForsakenLords.UI
             for (int i = 0; i < _briefDiffBtns.Length; i++)
                 if (_briefDiffBtns[i] != null)
                 {
-                    _briefDiffBtns[i].CustomMinimumSize = phone ? new Vector2(104, shortModal ? 32 : 44) : new Vector2(132, 44);
+                    _briefDiffBtns[i].CustomMinimumSize = phone ? new Vector2(104, shortModal ? 40 : 44) : new Vector2(132, 44);
                     _briefDiffBtns[i].AddThemeFontSizeOverride("font_size", phone ? 10 : 12);
                 }
 
@@ -11469,16 +11469,16 @@ namespace ForsakenLords.UI
         {
             if (SpriteVault.UiBtnCrownGold != null)
             {
-                bool isPurple = baseTint.B > baseTint.G + 0.14f && baseTint.B >= baseTint.R;
+                bool isPurple = baseTint.R > baseTint.G + 0.10f && baseTint.B > baseTint.G + 0.14f && baseTint.B >= baseTint.R;
                 bool isCrimson = !isPurple && baseTint.R > baseTint.G + 0.16f && baseTint.R > baseTint.B + 0.08f;
                 Texture2D tex = selected
                     ? (isPurple
                         ? (SpriteVault.UiBtnCrownArcane ?? SpriteVault.UiBtnXenoChitin ?? SpriteVault.UiBtnCrownGold)
                         : (isCrimson ? (SpriteVault.UiBtnCrownCrimson ?? SpriteVault.UiBtnCrownGold) : SpriteVault.UiBtnCrownGold))
                     : (SpriteVault.UiBtnCrownSteel ?? SpriteVault.UiBtnCrownGold);
-                var normal = MakeDirectAaaStyle(tex, selected ? new Color(1.06f, 1.03f, 0.98f, 1f) : new Color(0.62f, 0.66f, 0.74f, 0.95f), 12, 6);
-                var hover = MakeDirectAaaStyle(tex, selected ? new Color(1.16f, 1.12f, 1.04f, 1f) : new Color(0.86f, 0.90f, 0.98f, 1f), 12, 6);
-                var pressed = MakeDirectAaaStyle(tex, new Color(0.76f, 0.74f, 0.78f, 1f), 12, 6);
+                var normal = MakeDirectAaaStyle(tex, selected ? new Color(1.06f, 1.03f, 0.98f, 1f) : new Color(0.62f, 0.66f, 0.74f, 0.95f), 12, 4);
+                var hover = MakeDirectAaaStyle(tex, selected ? new Color(1.16f, 1.12f, 1.04f, 1f) : new Color(0.86f, 0.90f, 0.98f, 1f), 12, 4);
+                var pressed = MakeDirectAaaStyle(tex, new Color(0.76f, 0.74f, 0.78f, 1f), 12, 4);
                 btn.AddThemeStyleboxOverride("normal", normal);
                 btn.AddThemeStyleboxOverride("hover", hover);
                 btn.AddThemeStyleboxOverride("pressed", pressed);

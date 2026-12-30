@@ -693,6 +693,7 @@ namespace ForsakenLords.Tests
             Run("v1.89.0 Wave-190 (190th Wave!): Portrait-matched male/female Iron Crown officer & Hero name pools", TestV189Wave190PortraitMatchedOfficerAndHeroNamePools);
             Run("v1.89.0 Wave-191: Responsive 2-column Workshop grid & custom popovers on HUD/CMD toggles", TestV189Wave191ResponsiveWorkshopGridAndTogglePopovers);
             Run("v1.89.0 Wave-192 (665th CoreTest!): Purple Xeno toggles in ApplyToggleStyle & crisp action icons", TestV189Wave192XenoPurpleTogglesAndCrispActionIcons);
+            Run("v1.89.0 Wave-193: True-purple Xeno toggle filter & unpinched short-modal difficulty buttons", TestV189Wave193TruePurpleFilterAndUnpinchedDiffBtns);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18024,11 +18025,21 @@ namespace ForsakenLords.Tests
         {
             string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("bool isPurple = baseTint.B > baseTint.G + 0.14f && baseTint.B >= baseTint.R;", StringComparison.Ordinal)
+            Assert(hud.Contains("bool isPurple = baseTint.R > baseTint.G + 0.10f && baseTint.B > baseTint.G + 0.14f && baseTint.B >= baseTint.R;", StringComparison.Ordinal)
                 && hud.Contains("SpriteVault.UiBtnCrownArcane ?? SpriteVault.UiBtnXenoChitin", StringComparison.Ordinal)
                 && hud.Contains("MakeAppleButton(\"MULTIPLAYER\", new Color(0.22f, 0.42f, 0.72f), 46, 13, primary: false, SpriteVault.IconCmdCrown, 18);", StringComparison.Ordinal)
                 && hud.Contains("MakeAppleButton(\"RESTART\", new Color(0.24f, 0.34f, 0.52f), 48, 14, false, SpriteVault.IconCmdAttack, 18);", StringComparison.Ordinal),
                 "ApplyToggleStyle must render purple/Xeno tabs in arcane/chitin texture instead of crimson, and MULTIPLAYER/RESTART must use bold icons.");
+        }
+
+        private static void TestV189Wave193TruePurpleFilterAndUnpinchedDiffBtns()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("baseTint.R > baseTint.G + 0.10f && baseTint.B > baseTint.G + 0.14f && baseTint.B >= baseTint.R", StringComparison.Ordinal)
+                && hud.Contains("_campDiffBtns[i].CustomMinimumSize = phone ? new Vector2(114, shortModal ? 40 : 44) : new Vector2(156, 44);", StringComparison.Ordinal)
+                && hud.Contains("_briefDiffBtns[i].CustomMinimumSize = phone ? new Vector2(104, shortModal ? 40 : 44) : new Vector2(132, 44);", StringComparison.Ordinal),
+                "ApplyToggleStyle must distinguish true purple from steel-blue, and short-modal difficulty buttons must be >=40px tall.");
         }
     }
 }
