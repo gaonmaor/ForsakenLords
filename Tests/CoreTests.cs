@@ -689,6 +689,7 @@ namespace ForsakenLords.Tests
             Run("v1.88.0 Wave-186: Map Editor pinned-tool alignment, Hero portrait pills & clean Victory subtitle", TestV188Wave186MapEditorAlignmentHeroPillsAndEndSubtitleClear);
             Run("v1.88.0 Wave-187 (660th CoreTest!): Hero TAL diagonal placement, clean War Blessing header & portrait Survival pill", TestV188Wave187HeroTalBottomRightCleanBlessingAndPortraitSurvivalPill);
             Run("v1.89.0 Wave-188: Zero-ellipsis Keep Tier text, clean Hero relic tag, Title Best guard & How-To-Play fit", TestV189Wave188ZeroEllipsisKeepTierCleanHeroRelicTagAndTitleBest);
+            Run("v1.89.0 Wave-189: Immediate faction chrome sync in BindWorld & single-row desktop Emberwyrm Co. tiles", TestV189Wave189BindWorldFactionChromeSyncAndSingleRowCoTiles);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17966,6 +17967,16 @@ namespace ForsakenLords.Tests
                 && core.Contains("Keep -> Stronghold -> Citadel: +260 HP, +3 Pop/tier. Unlocks Altar, Foundry, Bulwark, Griffins & Wyrmspire.", StringComparison.Ordinal)
                 && core.Contains("Overhive -> Lair -> Apex Overhive: +260 HP, +3 Pop/tier. Unlocks Ravager, Lurker, Bio-Spire, Den & Heroes.", StringComparison.Ordinal),
                 "Wave-188 must omit sub-1s Best timer on Title, replace raw Hero relic asterisks with R tag, tighten How-To-Play spacing, and eliminate Keep Tier ellipsis while matching tier names.");
+        }
+
+        private static void TestV189Wave189BindWorldFactionChromeSyncAndSingleRowCoTiles()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("RaceId bindRace = world.GetFaction(LocalFaction).Race;", StringComparison.Ordinal)
+                && hud.Contains("if (_drawerPanel != null) ApplyFactionHudChrome(bindRace);", StringComparison.Ordinal)
+                && hud.Contains("if (!large && label.StartsWith(\"->Co.\", StringComparison.Ordinal)) tileW = 56;", StringComparison.Ordinal),
+                "BindWorld must immediately sync _hudIsXeno/ApplyFactionHudChrome and AddCmdTile must size desktop ->Co. tiles to fit Emberwyrm on 1 row.");
         }
     }
 }

@@ -3402,9 +3402,13 @@ namespace ForsakenLords.UI
         public void BindWorld(SimulationWorld world, Camera2D camera)
         {
             _world = world;
+            RaceId bindRace = world.GetFaction(LocalFaction).Race;
+            _hudIsXeno = bindRace == RaceId.XenoHive;
+            _lastSubtitleStyleKey = -1;
             ClearToasts();
             HideRadialWheel(restoreContext: false);
             ClearSubtitle();
+            if (_drawerPanel != null) ApplyFactionHudChrome(bindRace);
             TryCloseInMatchChat();
             ResetPinHold();
             ResetBlessingOverlayState();
@@ -8589,6 +8593,7 @@ namespace ForsakenLords.UI
             bool multiLine = label.Contains('\n');
             bool wideLabel = multiLine || costTimber > 0 || costOre > 0 || label.Length >= 8;
             int tileW = large ? ((wideLabel && !shortLandTile) ? 84 : 78) : (wideLabel ? 74 : 66);
+            if (!large && label.StartsWith("->Co.", StringComparison.Ordinal)) tileW = 56;
             int tileH = large ? (multiLine ? 66 : 62) : (multiLine ? 56 : 52);
             int iconSz = large ? (multiLine ? 18 : 24) : (multiLine ? 16 : 20);
             int fontSz = large ? 11 : 10;
