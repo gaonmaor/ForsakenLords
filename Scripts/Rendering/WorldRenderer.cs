@@ -1316,6 +1316,8 @@ namespace ForsakenLords.Rendering
                         SpawnFloatingText(p + new Vector2(0, -34), ev.Text, new Color(1f, 0.84f, 0.28f), 1.75f, 17);
                         SpawnBurst(p, new Color(1f, 0.88f, 0.36f), 16, 95f, 3.8f, 0.72f);
                         _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(1f, 0.88f, 0.30f), Width = 32f, Life = 0.65f, MaxLife = 0.65f });
+                        var relicClaimRing = new SpellRingFx { Pos = p, MaxRadius = 92f, Color = new Color(1f, 0.88f, 0.34f), Life = 0.58f, MaxLife = 0.58f };
+                        _spellRings.Add(relicClaimRing);
                         break;
                     case SimEventKind.BuildingDestroyed:
                         {
@@ -1350,15 +1352,27 @@ namespace ForsakenLords.Rendering
                         }
                     case SimEventKind.UnitDied:
                         {
-                            ParseUnitDiedMeta(ev.Text, out UnitType dut, out _, out _, out _, out _);
+                            ParseUnitDiedMeta(ev.Text, out UnitType dut, out _, out HeroLineage deadLineage, out _, out _);
+                            bool isVoidDeath = dut is UnitType.VoidStalker or UnitType.VoidStinger;
+                            bool isStormFlyer = dut == UnitType.GryphonRider;
                             bool isXenoDeath = dut is UnitType.Scytheling or UnitType.AcidSpitter or UnitType.Ravager
                                 or UnitType.Mutalisk or UnitType.Cerebrate or UnitType.Drone
                                 or UnitType.BileBomber or UnitType.SporeLurker or UnitType.BroodQueen
-                                or UnitType.HiveLeviathan or UnitType.VoidStinger or UnitType.Broodlord;
+                                or UnitType.HiveLeviathan or UnitType.Broodlord;
                             bool isSiegeDeath = dut is UnitType.Ballista or UnitType.Catapult;
                             bool isStoneBone = dut is UnitType.ForestGolem or UnitType.BoneColossus or UnitType.MagmaBehemoth;
                             bool isDragonDeath = dut is UnitType.Dragon or UnitType.EmberDrake;
-                            if (isXenoDeath)
+                            if (isVoidDeath)
+                            {
+                                SpawnBurst(p + new Vector2(0, -6), new Color(0.76f, 0.34f, 1f), 11, 92f, 3.8f, 0.56f);
+                                SpawnBurst(p + new Vector2(0, -6), new Color(0.36f, 0.94f, 1f), 7, 74f, 3.0f, 0.48f, rise: true);
+                            }
+                            else if (isStormFlyer)
+                            {
+                                SpawnBurst(p + new Vector2(0, -8), new Color(0.46f, 0.92f, 1f), 12, 108f, 3.6f, 0.52f);
+                                SpawnBurst(p + new Vector2(0, -8), new Color(0.94f, 0.96f, 1f), 8, 66f, 3.2f, 0.62f, rise: true);
+                            }
+                            else if (isXenoDeath)
                             {
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.46f, 0.96f, 0.24f), 9, 80f, 3.6f, 0.54f);
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.66f, 0.26f, 0.88f), 6, 62f, 3.2f, 0.48f);
@@ -1374,6 +1388,22 @@ namespace ForsakenLords.Rendering
                                 SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.52f, 0.16f), 14, 98f, 4.4f, 0.60f, rise: true);
                             else
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.88f, 0.32f, 0.28f), 10, 74f, 3.4f, 0.52f);
+                            if (deadLineage != HeroLineage.None)
+                            {
+                                bool foeHero = ev.Faction != LocalFaction;
+                                Color soulCol = foeHero ? new Color(0.94f, 0.30f, 0.48f) : new Color(1f, 0.90f, 0.44f);
+                                var heroDeathPillar = new LightPillarFx { Pos = p, Color = soulCol, Width = 44f, Life = 0.95f, MaxLife = 0.95f };
+                                _pillars.Add(heroDeathPillar);
+                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 115f, Color = soulCol, Life = 0.68f, MaxLife = 0.68f });
+                                SpawnBurst(p + new Vector2(0, -10), soulCol, 18, 92f, 3.8f, 0.85f, rise: true);
+                            }
+                            if (SimulationWorld.IsNeutralBoss(dut))
+                            {
+                                var bossDeathRing = new SpellRingFx { Pos = p, MaxRadius = 148f, Color = new Color(1f, 0.78f, 0.24f), Life = 0.78f, MaxLife = 0.78f };
+                                _spellRings.Add(bossDeathRing);
+                                SpawnBurst(p + new Vector2(0, -10), new Color(1f, 0.84f, 0.32f), 22, 138f, 4.6f, 0.76f);
+                                SpawnBurst(p + new Vector2(0, -10), new Color(0.32f, 0.28f, 0.26f, 0.86f), 14, 72f, 6.2f, 1.05f, rise: true);
+                            }
                             SpawnCorpseFromEvent(p, ev.Faction, ev.Text);
                             break;
                         }

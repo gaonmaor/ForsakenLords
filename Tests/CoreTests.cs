@@ -620,6 +620,7 @@ namespace ForsakenLords.Tests
             Run("v1.82.0 Wave-117: 21/21 living base roster (Barracks/Hovel/BroodPit/SporeNest micro-FX)", TestV182Wave117CompleteLivingBase);
             Run("v1.82.0 Wave-118: Arcane Ward Dome rune nodes & Ward Pylon spire beams", TestV182Wave118WardDomeAndPylonSpire);
             Run("v1.82.0 Wave-119: 11/11 biome weather (CalderaRing/CrownBasin) & storm sky-lightning bolts", TestV182Wave119BiomeWeatherAndStormBolts);
+            Run("v1.82.0 Wave-120: Hero soul pillar, Boss slain shockwave, Griffin/Void deaths & Relic claim ring", TestV182Wave120HeroBossElementalDeathAndRelicFx);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16814,6 +16815,18 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 crownPollenPos =", StringComparison.Ordinal)
                 && wr.Contains("Vector2 stormBoltMid =", StringComparison.Ordinal),
                 "WorldRenderer must render CalderaRing ash/embers, CrownBasin meadow pollen, and storm sky-lightning bolts.");
+        }
+
+        private static void TestV182Wave120HeroBossElementalDeathAndRelicFx()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("var relicClaimRing =", StringComparison.Ordinal)
+                && wr.Contains("var heroDeathPillar =", StringComparison.Ordinal)
+                && wr.Contains("var bossDeathRing =", StringComparison.Ordinal)
+                && wr.Contains("bool isStormFlyer =", StringComparison.Ordinal)
+                && wr.Contains("bool isVoidDeath =", StringComparison.Ordinal),
+                "WorldRenderer must render Hero soul pillars, Boss slain shockwaves, Storm/Void death bursts, and Relic claim rings.");
         }
     }
 }
