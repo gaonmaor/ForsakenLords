@@ -1269,6 +1269,7 @@ namespace ForsakenLords.UI
         private PanelContainer? _medalsModal;
         private Label? _medalsStatsLbl;
         private GridContainer? _medalsGrid;
+        private ProgressBar? _medalsProgBar;
         private Button? _pauseRestartBtn;
         private bool _compactHudMode;
         private bool _prevLargeTouchActions;
@@ -4699,7 +4700,7 @@ namespace ForsakenLords.UI
             _replayTimeLbl.Text = $"{(int)(cur / 60f):00}:{(int)(cur % 60f):00} / {(int)(dur / 60f):00}:{(int)(dur % 60f):00}";
             _replayPlayBtn.Text = playing ? "||" : ">";
             _replaySpeedBtn.Text = $"{speed:0.#}×";
-            _replayEventBtn.Text = bookmarkCount > 0 ? $"* EVENT ({bookmarkCount})" : "* EVENT";
+            _replayEventBtn.Text = bookmarkCount > 0 ? $"EVENT ({bookmarkCount})" : "EVENT";
             _replayEventBtn.Disabled = bookmarkCount == 0;
             if (_replayVsPlayer != null && _replayVsEnemy != null && _replayVsLabel != null)
             {
@@ -7260,8 +7261,7 @@ namespace ForsakenLords.UI
                     {
                         int curSubIdx = orderedTypes.IndexOf(effSub.Value);
                         UnitType nextSub = orderedTypes[(curSubIdx + 1) % orderedTypes.Count];
-                        string curName = GameCatalog.GetUnit(effSub.Value).Name;
-                        if (curName.Length > 10) curName = curName[..10];
+                        string curName = ShortSubgroupLabel(effSub.Value);
                         AddCmdTile($"Sub: {curName}\n[Tab]", SpriteVault.ForUnitType(effSub.Value) ?? SpriteVault.IconCmdAssign, new Color(0.48f, 0.72f, 0.96f), () => OnSelectSubgroupType?.Invoke(nextSub), $"Cycle active subgroup [Tab] ({curSubIdx + 1}/{orderedTypes.Count}) to cast subgroup abilities with [Q]/[E].");
                     }
                     UnitEntity? subCaster = null;
@@ -7532,8 +7532,7 @@ namespace ForsakenLords.UI
                     {
                         int curSqSubIdx = sqOrderedTypes.IndexOf(sqEffSub.Value);
                         UnitType nextSqSub = sqOrderedTypes[(curSqSubIdx + 1) % sqOrderedTypes.Count];
-                        string curSqName = GameCatalog.GetUnit(sqEffSub.Value).Name;
-                        if (curSqName.Length > 10) curSqName = curSqName[..10];
+                        string curSqName = ShortSubgroupLabel(sqEffSub.Value);
                         AddCmdTile($"Sub: {curSqName}\n[Tab]", SpriteVault.ForUnitType(sqEffSub.Value) ?? SpriteVault.IconCmdAssign, new Color(0.48f, 0.72f, 0.96f), () => OnSelectSubgroupType?.Invoke(nextSqSub), $"Cycle Company subgroup [Tab] ({curSqSubIdx + 1}/{sqOrderedTypes.Count}) to cast member skills with [Q]/[E].");
                     }
                     if (sqSubCaster != null)
@@ -8307,6 +8306,39 @@ namespace ForsakenLords.UI
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatRanged, $"{dmg} ({rng})", new Color(1f, 0.88f, 0.52f), $"{tLabel} Damage & Range"));
             }
         }
+
+        private static string ShortSubgroupLabel(UnitType ut) => ut switch
+        {
+            UnitType.Footman => "Shield",
+            UnitType.Archer => "Longbow",
+            UnitType.Acolyte => "Priest",
+            UnitType.Warden => "Warden",
+            UnitType.Templar => "Dawn",
+            UnitType.Spellbow => "Starwvr",
+            UnitType.Champion => "Archon",
+            UnitType.KnightRider => "Knight",
+            UnitType.HorseArcher => "Outridr",
+            UnitType.PaladinRider => "Paladin",
+            UnitType.GryphonRider => "Griffin",
+            UnitType.Dragon => "Wyrm",
+            UnitType.Berserker => "Breaker",
+            UnitType.Crossbowman => "Arbalst",
+            UnitType.Warlock => "Pyro",
+            UnitType.Catapult => "Treb",
+            UnitType.Scytheling => "Scythe",
+            UnitType.AcidSpitter => "Spitter",
+            UnitType.Ravager => "Ravager",
+            UnitType.Mutalisk => "Vesper",
+            UnitType.Cerebrate => "Synapse",
+            UnitType.BileBomber => "Bile",
+            UnitType.SporeLurker => "Lurker",
+            UnitType.BroodQueen => "Queen",
+            UnitType.HiveLeviathan => "Leviath",
+            UnitType.Broodlord => "Brood",
+            UnitType.RoyalGuard => "Bulwark",
+            UnitType.VoidStinger => "Stinger",
+            _ => GameCatalog.GetUnit(ut).Name is string n && n.Length > 7 ? n[..7] : GameCatalog.GetUnit(ut).Name
+        };
 
         private static bool _hudIsXeno;
 
@@ -9485,6 +9517,10 @@ namespace ForsakenLords.UI
             _replayTimeLbl = MakeStatLabel("00:00 / 00:00", new Color(0.80f, 0.92f, 1f));
             _replayTimeLbl.AddThemeFontSizeOverride("font_size", 13);
             rpInfo.AddChild(_replayEconLbl); rpInfo.AddChild(_replayTimeLbl); rpBox.AddChild(rpInfo);
+            var vsFrame = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var vsFb = MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.84f, 0.68f, 0.30f, 0.88f), 1, 2, 2);
+            if (vsFb is StyleBoxFlat vsFbF) vsFbF.SetCornerRadiusAll(5);
+            vsFrame.AddThemeStyleboxOverride("panel", vsFb);
             var vsWrap = new HBoxContainer { CustomMinimumSize = new Vector2(0, 12), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             vsWrap.AddThemeConstantOverride("separation", 2);
             _replayVsPlayer = new ColorRect { Color = new Color(0.26f, 0.62f, 0.98f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.5f, CustomMinimumSize = new Vector2(0, 10) };
@@ -9493,7 +9529,8 @@ namespace ForsakenLords.UI
             _replayVsLabel.AddThemeFontOverride("font", _fontBold); _replayVsLabel.AddThemeFontSizeOverride("font_size", 12);
             _replayVsLabel.AddThemeColorOverride("font_color", new Color(0.94f, 0.92f, 0.84f));
             vsWrap.AddChild(_replayVsPlayer); vsWrap.AddChild(_replayVsEnemy);
-            rpBox.AddChild(vsWrap); rpBox.AddChild(_replayVsLabel);
+            vsFrame.AddChild(vsWrap);
+            rpBox.AddChild(vsFrame); rpBox.AddChild(_replayVsLabel);
             var rpCtrls = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rpCtrls.AddThemeConstantOverride("h_separation", 6); rpCtrls.AddThemeConstantOverride("v_separation", 4);
             _replayPlayBtn = MakeButton("||", new Color(0.32f, 0.62f, 0.36f), 44, 14); _replayPlayBtn.CustomMinimumSize = new Vector2(56, 44);
             _replayPlayBtn.Pressed += () => OnReplayPlayPause?.Invoke();
@@ -9506,7 +9543,7 @@ namespace ForsakenLords.UI
             _replayBookmarkTrack = new ReplayBookmarkTrack { CustomMinimumSize = new Vector2(120, 8), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
             sliderCol.AddChild(_replaySlider);
             sliderCol.AddChild(_replayBookmarkTrack);
-            _replayEventBtn = MakeButton("* EVENT", new Color(0.86f, 0.64f, 0.24f), 44, 12); _replayEventBtn.CustomMinimumSize = new Vector2(94, 44);
+            _replayEventBtn = MakeButton("EVENT", new Color(0.86f, 0.64f, 0.24f), 44, 12); _replayEventBtn.CustomMinimumSize = new Vector2(94, 44);
             _replayEventBtn.TooltipText = "Jump to the next major battle, boss, or capture event bookmark.";
             _replayEventBtn.Pressed += () => OnReplayNextBookmark?.Invoke();
             _replayFollowBtn = MakeButton("FOLLOW: ON", new Color(0.28f, 0.56f, 0.44f), 44, 11); _replayFollowBtn.CustomMinimumSize = new Vector2(92, 44);
@@ -13218,6 +13255,14 @@ namespace ForsakenLords.UI
             _medalsStatsLbl.AddThemeFontOverride("font", _fontBold); _medalsStatsLbl.AddThemeFontSizeOverride("font_size", 13);
             _medalsStatsLbl.AddThemeColorOverride("font_color", new Color(0.78f, 0.90f, 1f));
             mBox.AddChild(_medalsStatsLbl);
+            _medalsProgBar = new ProgressBar { ShowPercentage = false, MaxValue = 16, CustomMinimumSize = new Vector2(0, 10), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var mpBg = MakePanelStyle(new Color(0.06f, 0.07f, 0.11f, 0.96f), new Color(0.82f, 0.66f, 0.28f, 0.85f), 1, 0, 0);
+            if (mpBg is StyleBoxFlat mpBgF) mpBgF.SetCornerRadiusAll(4);
+            var mpFill = MakePanelStyle(new Color(0.96f, 0.78f, 0.26f), new Color(1f, 0.92f, 0.60f, 0.78f), 1, 0, 0);
+            if (mpFill is StyleBoxFlat mpFillF) mpFillF.SetCornerRadiusAll(3);
+            _medalsProgBar.AddThemeStyleboxOverride("background", mpBg);
+            _medalsProgBar.AddThemeStyleboxOverride("fill", mpFill);
+            mBox.AddChild(_medalsProgBar);
             var mScroll = new ScrollContainer { CustomMinimumSize = new Vector2(560, 310), SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             ApplySleekScrollbarTheme(mScroll);
             RegisterTouchScroll(mScroll);
@@ -13664,6 +13709,11 @@ namespace ForsakenLords.UI
                 return;
             }
             _medalsStatsLbl.Text = $"{profile.CountUnlockedAchievements()} / 16 Unlocked  •  Wins {profile.Wins} (Crown {profile.CrownWins} / Xeno {profile.XenoWins})  •  Slain {profile.TotalEnemiesSlain}  •  Bosses {profile.TotalBossesSlain}  •  Relics {profile.TotalRelicsClaimed}  •  Best Wave {profile.BestSurvivalWave}";
+            if (_medalsProgBar != null)
+            {
+                _medalsProgBar.MaxValue = PlayerProfileData.AchievementCatalog.Length;
+                _medalsProgBar.Value = profile.CountUnlockedAchievements();
+            }
             foreach (Node ch in _medalsGrid.GetChildren()) ch.QueueFree();
             for (int i = 0; i < PlayerProfileData.AchievementCatalog.Length; i++)
             {
@@ -13671,17 +13721,48 @@ namespace ForsakenLords.UI
                 var (name, desc) = PlayerProfileData.AchievementCatalog[i];
                 var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 card.AddThemeStyleboxOverride("panel", MakePanelStyle(
-                    got ? new Color(0.14f, 0.12f, 0.06f, 0.94f) : new Color(0.06f, 0.07f, 0.10f, 0.82f),
-                    got ? new Color(1f, 0.82f, 0.28f, 0.88f) : new Color(0.32f, 0.34f, 0.40f, 0.55f),
-                    1, 10, 6));
-                var vb = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; vb.AddThemeConstantOverride("separation", 1);
-                var tl = new Label { Text = (got ? "* " : "o ") + name, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    got ? new Color(0.14f, 0.11f, 0.055f, 0.95f) : new Color(0.06f, 0.07f, 0.10f, 0.86f),
+                    got ? new Color(1f, 0.82f, 0.28f, 0.92f) : new Color(0.32f, 0.36f, 0.44f, 0.62f),
+                    1, 10, 7));
+                var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                row.AddThemeConstantOverride("separation", 9);
+                var icoFrame = new PanelContainer { CustomMinimumSize = new Vector2(36, 36), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                icoFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                    got ? new Color(0.20f, 0.15f, 0.06f, 0.98f) : new Color(0.08f, 0.09f, 0.13f, 0.92f),
+                    got ? new Color(1f, 0.84f, 0.32f, 0.92f) : new Color(0.34f, 0.38f, 0.46f, 0.58f),
+                    1, 3, 3));
+                var ico = new TextureRect
+                {
+                    Texture = SpriteVault.IconMenuTrophy ?? SpriteVault.IconMenuMedals,
+                    CustomMinimumSize = new Vector2(28, 28),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    Modulate = got ? Colors.White : new Color(0.45f, 0.48f, 0.56f, 0.68f),
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                };
+                icoFrame.AddChild(ico);
+                row.AddChild(icoFrame);
+                var vb = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                vb.AddThemeConstantOverride("separation", 2);
+                var hdr = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                hdr.AddThemeConstantOverride("separation", 6);
+                var tl = new Label { Text = name, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 tl.AddThemeFontOverride("font", _fontBold); tl.AddThemeFontSizeOverride("font_size", 12);
-                tl.AddThemeColorOverride("font_color", got ? new Color(1f, 0.88f, 0.36f) : new Color(0.62f, 0.64f, 0.70f));
+                tl.AddThemeColorOverride("font_color", got ? new Color(1f, 0.88f, 0.36f) : new Color(0.68f, 0.72f, 0.80f));
+                var badge = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                badge.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                    got ? new Color(0.16f, 0.34f, 0.18f, 0.94f) : new Color(0.12f, 0.14f, 0.20f, 0.90f),
+                    got ? new Color(0.46f, 0.92f, 0.54f, 0.88f) : new Color(0.36f, 0.40f, 0.48f, 0.60f),
+                    1, 5, 1));
+                var bl = new Label { Text = got ? "EARNED" : "LOCKED", HorizontalAlignment = HorizontalAlignment.Center };
+                bl.AddThemeFontOverride("font", _fontBold); bl.AddThemeFontSizeOverride("font_size", 9);
+                bl.AddThemeColorOverride("font_color", got ? new Color(0.76f, 1f, 0.78f) : new Color(0.54f, 0.58f, 0.66f));
+                badge.AddChild(bl);
+                hdr.AddChild(tl); hdr.AddChild(badge);
                 var dl = new Label { Text = desc, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 dl.AddThemeFontOverride("font", _fontSemi); dl.AddThemeFontSizeOverride("font_size", 11);
-                dl.AddThemeColorOverride("font_color", got ? new Color(0.92f, 0.90f, 0.82f) : new Color(0.46f, 0.48f, 0.54f));
-                vb.AddChild(tl); vb.AddChild(dl); card.AddChild(vb);
+                dl.AddThemeColorOverride("font_color", got ? new Color(0.92f, 0.90f, 0.82f) : new Color(0.50f, 0.54f, 0.62f));
+                vb.AddChild(hdr); vb.AddChild(dl); row.AddChild(vb); card.AddChild(row);
                 _medalsGrid.AddChild(card);
             }
             OpenTopModal(_medalsModal);

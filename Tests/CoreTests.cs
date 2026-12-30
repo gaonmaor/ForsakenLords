@@ -676,6 +676,7 @@ namespace ForsakenLords.Tests
             Run("v1.87.0 Wave-173: Popover hint dedup, Xeno toggle/tab chrome & responsive portrait modal titles", TestV187Wave173PopoverDedupXenoTogglesAndPortraitModalTitles);
             Run("v1.87.0 Wave-174: Xeno top-bar wells, brood supply icon & zero-ellipsis portrait tech effects", TestV187Wave174XenoTopBarWellsAndPortraitTechEffectClarity);
             Run("v1.87.0 Wave-175: Xeno tech borders, supply contrast, beveled prog bars & crisp disabled buttons", TestV187Wave175XenoTechBordersBeveledProgBarsAndDisabledButtons);
+            Run("v1.87.0 Wave-176: AAA Commander Medals badges, beveled Replay power bar & short Subgroup labels", TestV187Wave176MedalsBadgesReplayPowerBarAndShortSubgroup);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17784,6 +17785,20 @@ namespace ForsakenLords.Tests
                 && hud.Contains("if (bpBg is StyleBoxFlat bpBgF) bpBgF.SetCornerRadiusAll(4);", StringComparison.Ordinal)
                 && hud.Contains("btn.AddThemeStyleboxOverride(\"disabled\", MakePanelStyle(new Color(0.11f, 0.13f, 0.18f, 0.84f)", StringComparison.Ordinal),
                 "RtsHud must brighten Xeno supply icon, theme Xeno tech/revive borders & Brood stat chips, bevel context progress/XP bars, and style disabled buttons cleanly.");
+        }
+
+        private static void TestV187Wave176MedalsBadgesReplayPowerBarAndShortSubgroup()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("ShortSubgroupLabel(", StringComparison.Ordinal)
+                && hud.Contains("UnitType.Warden => \"Warden\"", StringComparison.Ordinal)
+                && hud.Contains("var vsFrame = new PanelContainer", StringComparison.Ordinal)
+                && hud.Contains("if (vsFb is StyleBoxFlat vsFbF) vsFbF.SetCornerRadiusAll(5);", StringComparison.Ordinal)
+                && hud.Contains("_medalsProgBar", StringComparison.Ordinal)
+                && hud.Contains("\"EARNED\"", StringComparison.Ordinal)
+                && hud.Contains("SpriteVault.IconMenuTrophy ?? SpriteVault.IconMenuMedals", StringComparison.Ordinal),
+                "RtsHud must use short Subgroup labels, frame Replay Army Power bar, and upgrade Commander Medals with trophy frames, progress bar & EARNED/LOCKED badges.");
         }
     }
 }
