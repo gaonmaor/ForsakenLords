@@ -248,7 +248,15 @@
 - [x] Regenerated, visually verified (10/10 pixel-exact animation-pair match to `unit_xeno_spore_lurker_back.png`: 6-legged crystal spider-beetle erupting amethyst-violet siege spines from twin back vents toward upper-right), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired in `SpriteVault.cs:1371` & Godot-imported `unit_xeno_spore_lurker_attack_back.png`!
 - [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave111ShrineCircleDeclutterAndLurkerAttackBack` (`CoreTests 584/584`) + live windowed Judge v6 `100/100 S-Tier` (`114.8 FPS`, `STDERR_BYTES=0`).
 
-### Wave-112 (**30th AAA Sprite Milestone!**) — Crown Caster Star-Motes, Heal Cross-Glint & Hive Leviathan North Tusk-Gore (✅)
+### Wave-112 (**30th AAA Sprite Milestone!**) — Crown Caster Star-Motes, Heal Cross-Glint & Hive Leviathan North Tusk-Gore (`b02d409` ✅)
 - [x] Added zero-alloc leading arcane star-motes (`crownCastMote`) to Iron Crown caster arcs and a sacred emerald-gold rising cross-glint starburst (`healTargetCross`) on healed allies in `WorldRenderer.cs`.
 - [x] Regenerated, visually verified (10/10 exact match to `unit_xeno_leviathan.png` & `unit_xeno_leviathan_attack.png`: colossal russet-mahogany & dark charcoal-slate carapace, blazing neon acid-green seams, 4 pillar crusher legs, serrated yellow-bone scythe-tusks sweeping with neon cleave trail), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1399` & Godot-imported `unit_xeno_leviathan_attack_back.png`!
 - [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave112CrownCastMotesHealCrossAndLeviathanAttackBack` (`CoreTests 585/585`) + live windowed Judge v6 `100/100 S-Tier` (`115.2 FPS`, `STDERR_BYTES=0`).
+
+### `v1.81.0` LIVE Release — Batched Waves 103–112 (✅)
+- [x] Bumped version `1.80.0` -> `1.81.0` (`version/code=1810`) across all 6 version files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`585/585 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`, `Tutorial 5/5`, `Survival W7 5800`, `Skirmish C=True X=True`)**, live windowed `Godot Judge v6` **`100/100 S-Tier`** (`Avg 8.68 ms / 115.2 FPS`, `P95 13.35 ms`, `P99 21.64 ms`, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.81.0_Win64.zip`, `117.65 MiB`): build `#2972330`
+  - **Android ARM64** (`dist/ForsakenLords_v1.81.0.apk`, `113.68 MiB`): build `#2972337`
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.81.0_Web_HTML5.zip`, `135.14 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2972343`
