@@ -2708,11 +2708,24 @@ namespace ForsakenLords
                 if (_world.QueueBuildingUnit(buildingId, unitType))
                 {
                     _audio.PlayUiClick();
-                    _hud.ShowToast($"Training {sp.Name}!", new Color(0.96f, 0.84f, 0.36f));
+                    _hud.ShowToast(sp.IsXeno ? $"Hatching {sp.Name}!" : $"Training {sp.Name}!",
+                        sp.IsXeno ? new Color(0.62f, 0.96f, 0.34f) : new Color(0.96f, 0.84f, 0.36f));
                 }
                 else
                 {
-                    _hud.ShowToast($"Need Keep T2+, {sp.TrainCostTimber} Timb • {sp.TrainCostOre} Ore & free Pop", new Color(1f, 0.46f, 0.36f));
+                    _audio.PlayError();
+                    if (_world.GetFaction(_localFaction).PopFree <= 0)
+                    {
+                        _audio.PlayHeraldVoice("pop_full");
+                        _hud.ShowToast(sp.IsXeno ? "Swarm Supply Full — morph a Brood Pit!" : "Population Full — build a Hovel!", new Color(1f, 0.46f, 0.36f));
+                    }
+                    else
+                    {
+                        _hud.ShowToast(sp.IsXeno
+                            ? $"Need Lair/Apex tier, {sp.TrainCostTimber} Timb • {sp.TrainCostOre} Ore & free Supply"
+                            : $"Need Stronghold/Citadel tier, {sp.TrainCostTimber} Timb • {sp.TrainCostOre} Ore & free Pop",
+                            new Color(1f, 0.46f, 0.36f));
+                    }
                 }
             };
             _hud.OnQueueCatapult += () =>
@@ -3273,7 +3286,15 @@ namespace ForsakenLords
                     }
                     SelectUnit(uid);
                 }
-                else { _audio.PlayError(); _hud.ShowToast($"Cannot ascend Hero (need {GameCatalog.HeroAscendCostOre} Ore, Altar/Lair & <3 Heroes).", new Color(1f, 0.46f, 0.36f)); }
+                else
+                {
+                    _audio.PlayError();
+                    bool isXenoAsc = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
+                    _hud.ShowToast(isXenoAsc
+                        ? $"Cannot ascend Apex Hero (need {GameCatalog.HeroAscendCostOre} Ore, Lair Overhive & <3 Heroes)."
+                        : $"Cannot ascend Hero (need {GameCatalog.HeroAscendCostOre} Ore, Altar of Lords & <3 Heroes).",
+                        new Color(1f, 0.46f, 0.36f));
+                }
             };
             _hud.OnJoinNearestSquad += uid =>
             {

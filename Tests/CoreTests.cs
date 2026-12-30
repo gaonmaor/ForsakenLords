@@ -701,6 +701,7 @@ namespace ForsakenLords.Tests
             Run("v1.90.0 Mega-Wave 198: Tactile crit/ambush/resist hit FX, heavy Xeno/Dragon death craters & synced README/Store Kit", TestV190MegaWave198CombatImpactCratersAndSyncedDocs);
             Run("v1.90.0 Mega-Wave 199: Zero-spike VFX caps, campaign raid audio stingers & 7-Mutator docs sync", TestV190MegaWave199VfxCapsRaidAudioAndMutatorSync);
             Run("v1.90.0 Mega-Wave 200 (200th Wave!): 100% bounded VFX pools, named skill cooldown toasts & synced Release Checklist", TestV190MegaWave200BoundedVfxPoolsNamedCooldownsAndChecklist);
+            Run("v1.90.0 Mega-Wave 201: Xeno-aware training/ascension toasts, bounded corpse/ruin/ping pools & clean _ExitTree teardown", TestV190MegaWave201XenoToastsBoundedPoolsAndExitTree);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18229,6 +18230,23 @@ namespace ForsakenLords.Tests
                 && !chk.Contains("v1.57.0", StringComparison.Ordinal)
                 && !chk.Contains("443 passed", StringComparison.Ordinal),
                 "RELEASE_CHECKLIST.md must stay synced with 487 voices, 95 screen states, 136 captures, and v1.89.0+.");
+        }
+
+        private static void TestV190MegaWave201XenoToastsBoundedPoolsAndExitTree()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(main.Contains("Hatching {sp.Name}!", StringComparison.Ordinal)
+                && main.Contains("Need Lair/Apex tier", StringComparison.Ordinal)
+                && main.Contains("Cannot ascend Apex Hero", StringComparison.Ordinal)
+                && !main.Contains("Need Keep T2+,", StringComparison.Ordinal),
+                "Main.cs must display faction-aware Xeno/Crown production and Hero ascension toasts.");
+            Assert(wr.Contains("private const int MaxCorpses = 24;", StringComparison.Ordinal)
+                && wr.Contains("private const int MaxRuins = 12;", StringComparison.Ordinal)
+                && wr.Contains("private const int MaxCommandPings = 16;", StringComparison.Ordinal)
+                && wr.Contains("public override void _ExitTree()", StringComparison.Ordinal),
+                "WorldRenderer must cap corpse/ruin/ping pools and cleanly clear ShaderMaterial refs in _ExitTree().");
         }
     }
 }

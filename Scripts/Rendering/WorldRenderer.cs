@@ -423,6 +423,9 @@ namespace ForsakenLords.Rendering
         private const int MaxSpellRings = 36;
         private const int MaxLightPillars = 16;
         private const int MaxLightningArcs = 24;
+        private const int MaxCorpses = 24;
+        private const int MaxRuins = 12;
+        private const int MaxCommandPings = 16;
         private float _lightningAlpha;
         private float _lightningTimer = 11f;
         private float _rainRippleTimer;
@@ -668,14 +671,14 @@ namespace ForsakenLords.Rendering
 
         private void ClearDynamicSprites()
         {
-            foreach (var sp in _unitSprites.Values) sp.QueueFree();
-            foreach (var sp in _buildingSprites.Values) sp.QueueFree();
+            foreach (var sp in _unitSprites.Values) { sp.Material = null; sp.QueueFree(); }
+            foreach (var sp in _buildingSprites.Values) { sp.Material = null; sp.QueueFree(); }
             foreach (var sp in _worldObjSprites.Values) sp.QueueFree();
             foreach (var sp in _propSprites) sp.QueueFree();
             foreach (var sp in _decorSprites) sp.QueueFree();
             foreach (var sp in _stumpSprites) sp.QueueFree();
             foreach (var ft in _fallingTrees) ft.Sprite.QueueFree();
-            foreach (var c in _corpses) c.Sprite.QueueFree();
+            foreach (var c in _corpses) { c.Sprite.Material = null; c.Sprite.QueueFree(); }
             _unitSprites.Clear();
             _unitMats.Clear();
             _unitShaderCache.Clear();
@@ -702,6 +705,17 @@ namespace ForsakenLords.Rendering
             _lastPropChunkRange = (-999, -999, -999, -999);
             _fallingTrees.Clear();
             _corpses.Clear();
+        }
+
+        public override void _ExitTree()
+        {
+            ClearDynamicSprites();
+            if (_terrainSprite != null && GodotObject.IsInstanceValid(_terrainSprite)) _terrainSprite.Material = null;
+            if (_fogSprite != null && GodotObject.IsInstanceValid(_fogSprite)) _fogSprite.Material = null;
+            _terrainMat = null;
+            _fogMat = null;
+            _world = null;
+            base._ExitTree();
         }
 
         public void SpawnFloatingText(Vector2 pos, string text, Color color, float duration = 1.05f, int fontSize = 16)
@@ -741,7 +755,16 @@ namespace ForsakenLords.Rendering
 
         public void SpawnCommandPing(Vector2 worldPos, Color color, CommandPingKind kind = CommandPingKind.Move)
         {
-            _commandPings.Add(new CommandPingFx { Pos = worldPos, Color = color, Kind = kind, Life = 0.65f, MaxLife = 0.65f });
+            var ping = new CommandPingFx { Pos = worldPos, Color = color, Kind = kind, Life = 0.65f, MaxLife = 0.65f };
+            if (_commandPings.Count < MaxCommandPings) _commandPings.Add(ping);
+            else
+            {
+                int idx = 0;
+                float minLife = _commandPings[0].Life;
+                for (int i = 1; i < _commandPings.Count; i++)
+                    if (_commandPings[i].Life < minLife) { minLife = _commandPings[i].Life; idx = i; }
+                _commandPings[idx] = ping;
+            }
             SpawnBurst(worldPos, color, 8, 56f, 2.8f, 0.42f);
         }
 
@@ -1462,14 +1485,23 @@ namespace ForsakenLords.Rendering
                             else if (parts.Length == 2 && float.TryParse(parts[0], out float wt) && float.TryParse(parts[1], out float ht))
                             { wTiles = wt; hTiles = ht; }
                             bool isXenoBld = dimText == "Bio-Creep Node" || (_world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive) || GameCatalog.IsXenoBuilding((BuildingType)(int)MathF.Round(ev.Value));
-                            _ruins.Add(new BuildingRuinAnim
+                            var ruinFx = new BuildingRuinAnim
                             {
                                 Pos = p,
                                 Size = new Vector2(wTiles * WorldMap.TileSize, hTiles * WorldMap.TileSize),
                                 IsXeno = isXenoBld,
                                 Life = 2.6f,
                                 MaxLife = 2.6f
-                            });
+                            };
+                            if (_ruins.Count < MaxRuins) _ruins.Add(ruinFx);
+                            else
+                            {
+                                int rIdx = 0;
+                                float rMinLife = _ruins[0].Life;
+                                for (int ri = 1; ri < _ruins.Count; ri++)
+                                    if (_ruins[ri].Life < rMinLife) { rMinLife = _ruins[ri].Life; rIdx = ri; }
+                                _ruins[rIdx] = ruinFx;
+                            }
                             AddScorchPatch(new ScorchPatchFx
                             {
                                 Pos = p,
@@ -1785,6 +1817,17 @@ namespace ForsakenLords.Rendering
             };
             _spriteLayer.AddChild(sp);
             CorpsesSpawned++;
+            if (_corpses.Count >= MaxCorpses)
+            {
+                int oldIdx = 0;
+                float maxAge = _corpses[0].Age;
+                for (int ci = 1; ci < _corpses.Count; ci++)
+                    if (_corpses[ci].Age > maxAge) { maxAge = _corpses[ci].Age; oldIdx = ci; }
+                var old = _corpses[oldIdx];
+                old.Sprite.Material = null;
+                old.Sprite.QueueFree();
+                _corpses.RemoveAt(oldIdx);
+            }
             _corpses.Add(new CorpseAnim
             {
                 Sprite = sp,
