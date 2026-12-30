@@ -7131,11 +7131,13 @@ namespace ForsakenLords.Rendering
                         hpEnt = (hpKey, hpTxt);
                         _bldgHpTextCache[b.Id] = hpEnt;
                     }
-                    float hpW = MathF.Max(48f, hpEnt.Text.Length * 6.8f + 10f);
+                    float hpW = MathF.Max(48f, _fontBold.GetStringSize(hpEnt.Text, HorizontalAlignment.Left, -1, 11).X + 12f);
                     Rect2 bldgHpPill = new(bar.Position.X, bar.End.Y + 2f, hpW, 15f);
-                    ci.DrawRect(bldgHpPill, new Color(0.04f, 0.05f, 0.09f, 0.84f));
-                    ci.DrawRect(bldgHpPill, new Color(borderCol.R, borderCol.G, borderCol.B, 0.72f), false, 1.0f);
-                    ci.DrawString(_fontBold, new Vector2(bldgHpPill.Position.X + 5f, bldgHpPill.Position.Y + 11.5f), hpEnt.Text, HorizontalAlignment.Left, -1, 11,
+                    ci.DrawRect(new Rect2(bldgHpPill.Position + new Vector2(1f, 1.5f), bldgHpPill.Size), new Color(0f, 0f, 0f, 0.45f));
+                    ci.DrawRect(bldgHpPill, new Color(0.04f, 0.05f, 0.09f, 0.88f));
+                    ci.DrawLine(new Vector2(bldgHpPill.Position.X + 2f, bldgHpPill.Position.Y + 1f), new Vector2(bldgHpPill.End.X - 2f, bldgHpPill.Position.Y + 1f), new Color(borderCol.R, borderCol.G, borderCol.B, 0.28f), 1.0f);
+                    ci.DrawRect(bldgHpPill, new Color(borderCol.R, borderCol.G, borderCol.B, 0.78f), false, 1.05f);
+                    ci.DrawString(_fontBold, new Vector2(bldgHpPill.Position.X + 6f, bldgHpPill.Position.Y + 11.5f), hpEnt.Text, HorizontalAlignment.Left, -1, 11,
                         new Color(0.98f, 0.96f, 0.88f, 0.96f));
                 }
             }
@@ -7319,11 +7321,14 @@ namespace ForsakenLords.Rendering
                             _lastFollowTag = $"FOLLOW {fn}";
                         }
                         rpTag = _lastFollowTag;
-                        float tw = _fontBold.GetStringSize(rpTag, HorizontalAlignment.Left, -1, 11).X + 10f;
+                        float tw = _fontBold.GetStringSize(rpTag, HorizontalAlignment.Left, -1, 11).X + 12f;
                         Vector2 pillPos = rp + new Vector2(-tw * 0.5f, followU.Spec.Radius + 10f);
-                        ci.DrawRect(new Rect2(pillPos, new Vector2(tw, 16f)), new Color(0.04f, 0.08f, 0.14f, 0.90f));
-                        ci.DrawRect(new Rect2(pillPos, new Vector2(tw, 16f)), new Color(flagCol.R, flagCol.G, flagCol.B, 0.85f), false, 1f);
-                        ci.DrawString(_fontBold, pillPos + new Vector2(5f, 12f), rpTag, HorizontalAlignment.Left, -1, 11, flagCol.Lightened(0.28f));
+                        Rect2 fRect = new(pillPos, new Vector2(tw, 16f));
+                        ci.DrawRect(new Rect2(fRect.Position + new Vector2(1f, 1.5f), fRect.Size), new Color(0f, 0f, 0f, 0.45f));
+                        ci.DrawRect(fRect, new Color(0.04f, 0.08f, 0.14f, 0.92f));
+                        ci.DrawLine(new Vector2(fRect.Position.X + 2f, fRect.Position.Y + 1f), new Vector2(fRect.End.X - 2f, fRect.Position.Y + 1f), new Color(flagCol.R, flagCol.G, flagCol.B, 0.30f), 1.0f);
+                        ci.DrawRect(fRect, new Color(flagCol.R, flagCol.G, flagCol.B, 0.85f), false, 1.05f);
+                        ci.DrawString(_fontBold, pillPos + new Vector2(6f, 12f), rpTag, HorizontalAlignment.Left, -1, 11, flagCol.Lightened(0.28f));
                     }
                     else
                     {
@@ -7428,14 +7433,17 @@ namespace ForsakenLords.Rendering
                         qEnt = (qKey, klbl);
                         _bldgPillTextCache[b.Id * 8 + 1] = qEnt;
                     }
-                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(128f, rect.Size.X), kpct, qEnt.Text, qCol, new Color(0.95f, 0.80f, 0.34f));
+                    Color trBorder = b.Spec.IsOrganic ? new Color(0.72f, 0.38f, 0.98f) : new Color(0.95f, 0.80f, 0.34f);
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(128f, rect.Size.X), kpct, qEnt.Text, qCol, trBorder);
                     for (int q = 0; q < b.TrainQueue.Count; q++)
                     {
                         Vector2 trainQueuePip = new(c.X - (b.TrainQueue.Count - 1) * 7.5f + q * 15f, pillTopY - 11f);
                         float qR = q == 0 ? 5.6f : 4.4f;
                         DrawQuad(ci, trainQueuePip + new Vector2(0, -(qR + 1.4f)), trainQueuePip + new Vector2(qR + 1.4f, 0),
                             trainQueuePip + new Vector2(0, qR + 1.4f), trainQueuePip + new Vector2(-(qR + 1.4f), 0), new Color(0.05f, 0.06f, 0.09f, 0.92f));
-                        Color pipCol = q == 0 ? new Color(1f, 0.88f, 0.30f, 0.98f) : new Color(0.64f, 0.72f, 0.84f, 0.92f);
+                        Color pipCol = q == 0
+                            ? (b.Spec.IsOrganic ? new Color(0.52f, 1f, 0.32f, 0.98f) : new Color(1f, 0.88f, 0.30f, 0.98f))
+                            : (b.Spec.IsOrganic ? new Color(0.72f, 0.44f, 0.96f, 0.92f) : new Color(0.64f, 0.72f, 0.84f, 0.92f));
                         DrawQuad(ci, trainQueuePip + new Vector2(0, -qR), trainQueuePip + new Vector2(qR, 0),
                             trainQueuePip + new Vector2(0, qR), trainQueuePip + new Vector2(-qR, 0), pipCol);
                     }
@@ -7452,7 +7460,7 @@ namespace ForsakenLords.Rendering
                         twEnt = (twKey, $"EVOLVE {tName} {twPct}%");
                         _bldgPillTextCache[b.Id * 8 + 2] = twEnt;
                     }
-                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(126f, rect.Size.X + 16f), b.TowerUpgradeRatio, twEnt.Text, new Color(0.42f, 0.92f, 1f), new Color(1f, 0.84f, 0.34f));
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(126f, rect.Size.X + 16f), b.TowerUpgradeRatio, twEnt.Text, new Color(0.42f, 0.92f, 1f), b.Spec.IsOrganic ? new Color(0.66f, 0.98f, 0.34f) : new Color(1f, 0.84f, 0.34f));
                     pillTopY -= 28f;
                 }
 
@@ -7484,7 +7492,7 @@ namespace ForsakenLords.Rendering
                         uEnt = (uKey, $"{prefix} {uname} {uPct}% • {b.UpgradeTimer,4:F1}s");
                         _bldgPillTextCache[b.Id * 8 + 3] = uEnt;
                     }
-                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(124f, rect.Size.X + 12f), fp, uEnt.Text, barCol, new Color(1f, 0.82f, 0.34f));
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(124f, rect.Size.X + 12f), fp, uEnt.Text, barCol, b.Spec.IsOrganic ? new Color(0.66f, 0.98f, 0.34f) : new Color(1f, 0.82f, 0.34f));
                     pillTopY -= 28f;
                 }
 
@@ -7529,10 +7537,13 @@ namespace ForsakenLords.Rendering
         private void DrawHouseProgressPill(CanvasItem ci, float centerX, float topY, float width, float ratio, string text, Color fillCol, Color borderCol)
         {
             if (_fontBold == null) return;
-            float w = MathF.Max(width, text.Length * 6.5f + 16f);
+            float tw = _fontBold.GetStringSize(text, HorizontalAlignment.Left, -1, 11).X;
+            float w = MathF.Max(width, tw + 18f);
             float x = centerX - w * 0.5f;
             Rect2 pill = new(x, topY, w, 24f);
+            ci.DrawRect(new Rect2(pill.Position + new Vector2(1f, 1.5f), pill.Size), new Color(0f, 0f, 0f, 0.45f));
             ci.DrawRect(pill, new Color(0.05f, 0.06f, 0.10f, 0.92f));
+            ci.DrawLine(new Vector2(pill.Position.X + 2f, pill.Position.Y + 1f), new Vector2(pill.End.X - 2f, pill.Position.Y + 1f), new Color(borderCol.R, borderCol.G, borderCol.B, 0.30f), 1.0f);
             ci.DrawRect(pill, new Color(borderCol.R, borderCol.G, borderCol.B, 0.90f), false, 1.3f);
             ci.DrawString(_fontBold, new Vector2(x + 6f, topY + 12f), text, HorizontalAlignment.Center, w - 12f, 11, new Color(0.98f, 0.94f, 0.82f));
             Rect2 barBg = new(x + 5f, topY + 16f, w - 10f, 5.5f);
@@ -8050,13 +8061,16 @@ namespace ForsakenLords.Rendering
                     FactionId foeFac = LocalFaction == FactionId.Player ? FactionId.Enemy : FactionId.Player;
                     bool exposed = _world != null && u.Faction == LocalFaction && _world.IsUnitDetected(u, foeFac);
                     string bTxt = exposed ? "EXPOSED" : "BURROW";
-                    float bw = exposed ? 68f : 62f;
+                    float bw = MathF.Max(56f, _fontBold.GetStringSize(bTxt, HorizontalAlignment.Left, -1, 11).X + 12f);
                     Vector2 pillPos = p + new Vector2(-bw * 0.5f, r + 9f);
+                    Rect2 bRect = new(pillPos, new Vector2(bw, 16f));
                     Color bBorder = exposed ? new Color(1f, 0.72f, 0.18f, 0.95f) : new Color(0.76f, 0.36f, 0.98f, isSelLurk ? 0.92f : 0.62f);
                     Color bTextCol = exposed ? new Color(1f, 0.84f, 0.34f) : new Color(0.88f, 0.68f, 1f, isSelLurk ? 1f : 0.86f);
-                    ci.DrawRect(new Rect2(pillPos, new Vector2(bw, 16f)), exposed ? new Color(0.22f, 0.10f, 0.02f, 0.94f) : new Color(0.10f, 0.05f, 0.16f, isSelLurk ? 0.92f : 0.76f));
-                    ci.DrawRect(new Rect2(pillPos, new Vector2(bw, 16f)), bBorder, false, 1.1f);
-                    ci.DrawString(_fontBold, pillPos + new Vector2(5f, 12.5f), bTxt, HorizontalAlignment.Left, -1, 11, bTextCol);
+                    ci.DrawRect(new Rect2(bRect.Position + new Vector2(1f, 1.5f), bRect.Size), new Color(0f, 0f, 0f, 0.45f));
+                    ci.DrawRect(bRect, exposed ? new Color(0.22f, 0.10f, 0.02f, 0.94f) : new Color(0.10f, 0.05f, 0.16f, isSelLurk ? 0.92f : 0.76f));
+                    ci.DrawLine(new Vector2(bRect.Position.X + 2f, bRect.Position.Y + 1f), new Vector2(bRect.End.X - 2f, bRect.Position.Y + 1f), new Color(bBorder.R, bBorder.G, bBorder.B, 0.30f), 1.0f);
+                    ci.DrawRect(bRect, bBorder, false, 1.1f);
+                    ci.DrawString(_fontBold, pillPos + new Vector2(6f, 12.5f), bTxt, HorizontalAlignment.Left, -1, 11, bTextCol);
                 }
                 else if (_fontBold != null && u.Faction != LocalFaction)
                 {

@@ -670,6 +670,7 @@ namespace ForsakenLords.Tests
             Run("v1.86.0 Wave-167: AAA cinematic letterbox/progress bar & multi-stage campaign mission cards", TestV186Wave167CinematicLetterboxAndMultiStageCampaignCards);
             Run("v1.86.0 Wave-168: Ornate War Blessing frame fix & AAA RadialCompassBackdrop medallion", TestV186Wave168RadialCompassAndBlessingFrame);
             Run("v1.87.0 Wave-169: Desktop Hero-Strip / Toast-Lane safe-zone fix & Xeno Hero Strip theming", TestV187Wave169ToastHeroSafeZoneAndXenoHeroStrip);
+            Run("v1.87.0 Wave-170 (170th Wave!): Unified AAA world progress/status pills & Xeno bio-queue badges", TestV187Wave170UnifiedWorldProgressAndStatusPills);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17700,6 +17701,19 @@ namespace ForsakenLords.Tests
                 && hud.Contains("hc.Add(isXenoHero);", StringComparison.Ordinal)
                 && hud.Contains("isXenoHero ? new Color(0.46f, 0.24f, 0.64f) : new Color(0.68f, 0.54f, 0.30f)", StringComparison.Ordinal),
                 "RtsHud must shift _toastLane clear of desktop _heroStrip and theme Hero Strip portraits/pills for Xeno Hive.");
+        }
+
+        private static void TestV187Wave170UnifiedWorldProgressAndStatusPills()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("_fontBold.GetStringSize(text, HorizontalAlignment.Left, -1, 11).X", StringComparison.Ordinal)
+                && wr.Contains("float w = MathF.Max(width, tw + 18f);", StringComparison.Ordinal)
+                && wr.Contains("b.Spec.IsOrganic ? new Color(0.72f, 0.38f, 0.98f)", StringComparison.Ordinal)
+                && wr.Contains("b.Spec.IsOrganic ? new Color(0.52f, 1f, 0.32f, 0.98f)", StringComparison.Ordinal)
+                && wr.Contains("_fontBold.GetStringSize(hpEnt.Text", StringComparison.Ordinal)
+                && wr.Contains("_fontBold.GetStringSize(bTxt", StringComparison.Ordinal),
+                "WorldRenderer must font-measure and bevel world progress/status pills and theme Xeno queue badges.");
         }
     }
 }
