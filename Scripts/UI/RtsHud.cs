@@ -4302,7 +4302,7 @@ namespace ForsakenLords.UI
             {
                 if (b.Hp < b.MaxHp && !b.Spec.IsOrganic)
                     AddQuickPopupTile("Repair", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), tooltip: "Send workers to repair damaged buildings.");
-                AddQuickPopupTile("Inspect", SpriteVault.IconCmdGuard, new Color(0.46f, 0.64f, 0.86f), () => SetContextCollapsed(false), tooltip: $"Open {b.Spec.ShortName} details panel.");
+                AddQuickPopupTile("Inspect", SpriteVault.IconCmdGuard, new Color(0.46f, 0.64f, 0.86f), () => SetContextCollapsed(false), tooltip: $"Open {b.Spec.Name} details panel.");
             }
             int cnt = _quickUnitGrid.GetChildCount();
             if (cnt == 0) return false;
@@ -8486,8 +8486,23 @@ namespace ForsakenLords.UI
             if (_portraitFrame != null)
                 _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(xeno ? new Color(0.92f, 1.0f, 0.92f, 1f) : new Color(1f, 0.94f, 0.80f, 1f), 20, 6, 6, panelTex));
             ApplyOrnateButtonTint(_drawerToggleBtn, xeno ? new Color(0.58f, 0.34f, 0.86f) : new Color(0.86f, 0.64f, 0.24f));
-            ApplyOrnateButtonTint(_toolsToggleBtn, xeno ? new Color(0.24f, 0.64f, 0.44f) : new Color(0.28f, 0.48f, 0.72f));
-            ApplyOrnateButtonTint(_compactIdleBtn, xeno ? new Color(0.46f, 0.82f, 0.34f) : new Color(0.96f, 0.70f, 0.16f));
+            ApplyOrnateButtonTint(_toolsToggleBtn, xeno ? new Color(0.46f, 0.28f, 0.78f) : new Color(0.28f, 0.48f, 0.72f));
+            ApplyOrnateButtonTint(_compactIdleBtn, xeno ? new Color(0.54f, 0.30f, 0.86f) : new Color(0.96f, 0.70f, 0.16f));
+            ApplyOrnateButtonTint(_pauseBtn, xeno ? new Color(0.44f, 0.26f, 0.74f) : new Color(0.42f, 0.48f, 0.62f));
+            ApplyOrnateButtonTint(_cycleSpeedBtn, xeno ? new Color(0.44f, 0.26f, 0.74f) : new Color(0.34f, 0.44f, 0.58f));
+            ApplyOrnateButtonTint(_campTopBtn, xeno ? new Color(0.48f, 0.28f, 0.78f) : new Color(0.24f, 0.46f, 0.72f));
+            ApplyOrnateButtonTint(_zonesBtn, xeno ? new Color(0.44f, 0.26f, 0.74f) : new Color(0.36f, 0.40f, 0.50f));
+            ApplyOrnateButtonTint(_lassoBtn, xeno ? new Color(0.46f, 0.28f, 0.76f) : new Color(0.24f, 0.48f, 0.62f));
+            ApplyOrnateButtonTint(_manualBtn, xeno ? new Color(0.52f, 0.30f, 0.84f) : new Color(0.42f, 0.28f, 0.66f));
+            ApplyOrnateButtonTint(_idleBtn, xeno ? new Color(0.54f, 0.30f, 0.86f) : new Color(0.82f, 0.54f, 0.12f));
+            if (_compactIdleBtn != null)
+                _compactIdleBtn.TooltipText = xeno ? "Find idle Drone [.]" : "Find idle Peasant [.]";
+            if (_compactIdleBtnIcon != null)
+                _compactIdleBtnIcon.Texture = xeno ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconTimber) : (SpriteVault.UnitPeasant ?? SpriteVault.IconTimber);
+            if (_idleBtn != null)
+                _idleBtn.TooltipText = xeno ? "Idle Drones — Click or press [.] to cycle idle Drones" : "Idle Peasants — Click or press [.] to cycle idle Peasants";
+            if (_idleBtnIcon != null)
+                _idleBtnIcon.Texture = xeno ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconTimber) : (SpriteVault.UnitPeasant ?? SpriteVault.IconTimber);
             var wellStyle = MakePanelStyle(
                 xeno ? new Color(0.055f, 0.042f, 0.090f, 0.92f) : new Color(0.05f, 0.06f, 0.09f, 0.90f),
                 xeno ? new Color(0.62f, 0.36f, 0.88f, 0.82f) : new Color(0.68f, 0.54f, 0.28f, 0.78f),
@@ -8540,7 +8555,7 @@ namespace ForsakenLords.UI
                     xeno ? new Color(0.07f, 0.045f, 0.11f, 0.94f) : new Color(0.08f, 0.06f, 0.04f, 0.92f),
                     xeno ? new Color(0.64f, 0.38f, 0.94f, 0.86f) : new Color(0.92f, 0.72f, 0.22f, 0.80f),
                     1, 8, 3));
-            ApplyOrnateButtonTint(_dutyFindIdleBtn, xeno ? new Color(0.46f, 0.82f, 0.34f) : new Color(0.92f, 0.68f, 0.18f));
+            ApplyOrnateButtonTint(_dutyFindIdleBtn, xeno ? new Color(0.54f, 0.30f, 0.86f) : new Color(0.92f, 0.68f, 0.18f));
             for (int di = 0; di < _dutyCardPanels.Count; di++)
             {
                 var (dc, dt) = _dutyCardPanels[di];
@@ -10659,7 +10674,7 @@ namespace ForsakenLords.UI
             int curLv = p.GetUpgradeLevel(k);
             int maxLv = GameCatalog.GetMaxUpgradeLevel(k);
             BuildingType reqBt = GameCatalog.GetUpgradeRequiredBuilding(k, p.Race);
-            string bName = GameCatalog.GetBuilding(reqBt).ShortName;
+            string bName = GameCatalog.GetBuilding(reqBt).Name;
             bool hasBldg = _world.GetBuildingOfType(LocalFaction, reqBt, true) != null;
             var activeB = _world.GetActiveUpgradeBuilding(LocalFaction, k);
             var (ut, uo) = GameCatalog.GetUpgradeCost(k, curLv);

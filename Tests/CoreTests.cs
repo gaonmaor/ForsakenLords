@@ -706,6 +706,7 @@ namespace ForsakenLords.Tests
             Run("v1.90.0 Mega-Wave 203: Complete FX pool bounds, exact tower upgrade cost & Xeno revival toasts", TestV190MegaWave203CompleteBoundsAndToasts);
             Run("v1.91.0 Mega-Wave 204: Complete VFX capping, event VFX, sky flocks, unified helpers, Relic audio & multi-repair", TestV191MegaWave204VfxHelpersAudioAndMultiRepair);
             Run("v1.91.0 Mega-Wave 205: Unambiguous tech costs, Xeno EVOLVE & Bio-Rally Spire, BONUS QUEST & clean toasts", TestV191MegaWave205TechCostXenoRallyAndCleanToasts);
+            Run("v1.91.0 Mega-Wave 206: Complete Xeno chitin button chrome, full tech building names, research pulses, mutated turret wisps & building-flavor select audio", TestV191MegaWave206XenoChromeTechNamesBuildingAudioAndUpgrades);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18388,6 +18389,34 @@ namespace ForsakenLords.Tests
                 && GameCatalog.IsXenoBuilding(BuildingType.Overhive)
                 && !GameCatalog.IsXenoBuilding(BuildingType.Keep),
                 "Canonical building catalog checks must stay intact.");
+        }
+
+        private static void TestV191MegaWave206XenoChromeTechNamesBuildingAudioAndUpgrades()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(hud.Contains("ApplyOrnateButtonTint(_toolsToggleBtn, xeno ? new Color(0.46f, 0.28f, 0.78f)", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_compactIdleBtn, xeno ? new Color(0.54f, 0.30f, 0.86f)", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_dutyFindIdleBtn, xeno ? new Color(0.54f, 0.30f, 0.86f)", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_pauseBtn, xeno ? new Color(0.44f, 0.26f, 0.74f)", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_idleBtn, xeno ? new Color(0.54f, 0.30f, 0.86f)", StringComparison.Ordinal)
+                && hud.Contains("string bName = GameCatalog.GetBuilding(reqBt).Name;", StringComparison.Ordinal)
+                && hud.Contains("Open {b.Spec.Name} details panel.", StringComparison.Ordinal),
+                "RtsHud must theme Xeno chitin utility/toggle buttons, sync Drone/Peasant idle icons, and show full building names in tech detail & inspect tooltip.");
+            Assert(wr.Contains("if (b.ActiveUpgrade != UpgradeKind.None)", StringComparison.Ordinal)
+                && wr.Contains("TowerUpgradeMode.VenomAcid", StringComparison.Ordinal)
+                && wr.Contains("TowerUpgradeMode.BioPlasma", StringComparison.Ordinal),
+                "WorldRenderer must emit active research ambient pulses and mutated Xeno turret wisps.");
+            Assert(aud.Contains("public void PlaySelectBuilding(BuildingType? type = null)", StringComparison.Ordinal)
+                && aud.Contains("sfx_build_hammer", StringComparison.Ordinal)
+                && aud.Contains("sfx_xeno_bomber_bubble", StringComparison.Ordinal)
+                && main.Contains("_audio.PlaySelectBuilding(k.Type);", StringComparison.Ordinal)
+                && main.Contains("_audio.PlaySelectBuilding(bld.Type);", StringComparison.Ordinal),
+                "RtsAudioEngine and Main.cs must play building-flavor selection accents.");
         }
     }
 }

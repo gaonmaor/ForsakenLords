@@ -2543,6 +2543,23 @@ namespace ForsakenLords.Rendering
                     continue;
                 }
 
+                // Active research/evolution visual signifier
+                if (b.ActiveUpgrade != UpgradeKind.None)
+                {
+                    _buildingSmokeTimers[b.Id] = 0.22f;
+                    if (b.Spec.IsOrganic)
+                    {
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 34f, -18f), new Color(0.32f, 0.98f, 0.78f, 0.88f), 1, 34f, 3.0f, 0.72f, rise: true, ambient: true);
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 28f, -12f), new Color(0.76f, 0.36f, 1f, 0.78f), 1, 28f, 2.8f, 0.68f, rise: true, ambient: true);
+                    }
+                    else
+                    {
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 30f, -18f), new Color(1f, 0.88f, 0.36f, 0.92f), 1, 38f, 2.8f, 0.68f, rise: true, ambient: true);
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 24f, -14f), new Color(0.52f, 0.88f, 1f, 0.78f), 1, 32f, 2.6f, 0.64f, rise: true, ambient: true);
+                    }
+                    continue;
+                }
+
                 switch (b.Type)
                 {
                     case BuildingType.Keep:
@@ -2633,8 +2650,11 @@ namespace ForsakenLords.Rendering
                         SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 36f, -18f), new Color(0.76f, 0.30f, 0.96f, 0.68f), 1, 24f, 3.2f, 0.90f, rise: true, ambient: true);
                         break;
                     case BuildingType.SpineCrawler:
-                        _buildingSmokeTimers[b.Id] = 0.50f;
-                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 24f, 12f), new Color(0.42f, 0.92f, 0.26f, 0.52f), 1, 18f, 3.6f, 0.75f, rise: true, ambient: true);
+                        _buildingSmokeTimers[b.Id] = 0.44f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 24f, 12f),
+                            b.TowerMode == TowerUpgradeMode.VenomAcid ? new Color(0.50f, 1f, 0.20f, 0.82f)
+                                : (b.TowerMode == TowerUpgradeMode.BioPlasma ? new Color(0.84f, 0.34f, 1f, 0.88f) : new Color(0.42f, 0.92f, 0.26f, 0.52f)),
+                            1, b.TowerMode != TowerUpgradeMode.None ? 28f : 18f, 3.6f, 0.75f, rise: true, ambient: true);
                         break;
                     case BuildingType.BioSpire:
                         _buildingSmokeTimers[b.Id] = 0.28f;
@@ -2645,8 +2665,11 @@ namespace ForsakenLords.Rendering
                         SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 34f, -10f), new Color(0.28f, 0.96f, 0.72f, 0.78f), 1, 26f, 2.8f, 0.80f, rise: true, ambient: true);
                         break;
                     case BuildingType.SporeCannon:
-                        _buildingSmokeTimers[b.Id] = 0.42f;
-                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 22f, -32f), new Color(0.48f, 1f, 0.34f, 0.74f), 1, 30f, 3.2f, 0.68f, rise: true, ambient: true);
+                        _buildingSmokeTimers[b.Id] = 0.38f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 22f, -32f),
+                            b.TowerMode == TowerUpgradeMode.VenomAcid ? new Color(0.50f, 1f, 0.20f, 0.82f)
+                                : (b.TowerMode == TowerUpgradeMode.BioPlasma ? new Color(0.84f, 0.34f, 1f, 0.88f) : new Color(0.48f, 1f, 0.34f, 0.74f)),
+                            1, b.TowerMode != TowerUpgradeMode.None ? 38f : 30f, 3.2f, 0.68f, rise: true, ambient: true);
                         break;
                     case BuildingType.AbyssalDen:
                         _buildingSmokeTimers[b.Id] = 0.26f;

@@ -1713,7 +1713,37 @@ namespace ForsakenLords.Audio
         }
 
         public void PlaySelectUnit() => PlayThrottled(_xenoMode ? "sfx_xeno_chitter" : "sfx_select_unit", _xenoMode ? -12.5f : -10f, 0.06f, 0.04f);
-        public void PlaySelectBuilding() => PlayThrottled(_xenoMode ? "sfx_xeno_hive_thrum" : "sfx_select_building", _xenoMode ? -12.0f : -10f, 0.06f, 0.03f);
+        public void PlaySelectBuilding(BuildingType? type = null)
+        {
+            PlayThrottled(_xenoMode ? "sfx_xeno_hive_thrum" : "sfx_select_building", _xenoMode ? -12.0f : -10f, 0.06f, 0.03f);
+            if (!type.HasValue) return;
+            switch (type.Value)
+            {
+                case BuildingType.Blacksmith:
+                case BuildingType.SiegeWorkshop:
+                    PlayThrottled("sfx_build_hammer", -16.5f, 0.18f, 0.05f);
+                    break;
+                case BuildingType.ArcaneSanctum:
+                case BuildingType.AltarOfLords:
+                    PlayThrottled("sfx_mage_shield", -17.5f, 0.18f, 0.04f);
+                    break;
+                case BuildingType.DragonRoost:
+                    PlayThrottled("sfx_dragon_fire", -18.5f, 0.22f, 0.05f);
+                    break;
+                case BuildingType.SpawningPool:
+                case BuildingType.EvoChamber:
+                case BuildingType.BroodPit:
+                    PlayThrottled("sfx_xeno_bomber_bubble", -16.0f, 0.18f, 0.06f);
+                    break;
+                case BuildingType.BioSpire:
+                case BuildingType.AbyssalDen:
+                    PlayThrottled("sfx_xeno_wing_buzz", -16.5f, 0.18f, 0.06f);
+                    break;
+                case BuildingType.Overhive:
+                    PlayThrottled("sfx_hivemind_pulse", -15.5f, 0.18f, 0.04f);
+                    break;
+            }
+        }
         public void PlayOrderMove() => PlayThrottled(_xenoMode ? "sfx_hivemind_pulse" : "sfx_order_move", _xenoMode ? -11.0f : -8f, 0.12f, 0.04f);
         public void PlayOrderAttack() => PlayThrottled(_xenoMode ? "sfx_xeno_chitter" : "sfx_order_attack", _xenoMode ? -9.0f : -7f, 0.14f, 0.04f);
         public void PlayOrderHorn() => PlayOrderMove();

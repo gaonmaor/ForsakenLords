@@ -750,7 +750,7 @@ namespace ForsakenLords
                         {
                             _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y));
                             SelectBuilding(k.Id);
-                            _audio.PlaySelectBuilding();
+                            _audio.PlaySelectBuilding(k.Type);
                         }
                         GetViewport().SetInputAsHandled();
                         break;
@@ -3475,7 +3475,7 @@ namespace ForsakenLords
             var pick = prods[idx];
             SelectBuilding(pick.Id);
             _camera.FocusWorldPosition(new Vector2(pick.Center.X, pick.Center.Y));
-            _audio.PlaySelectBuilding();
+            _audio.PlaySelectBuilding(pick.Type);
             _hud.ShowToast($"{pick.Spec.Name} ({idx + 1}/{prods.Count}) [/]", new Color(0.96f, 0.84f, 0.42f));
         }
 
@@ -5328,7 +5328,7 @@ namespace ForsakenLords
                     _prevSelSquadId = _selectedSquadId;
                     _prevSelTimeSec = Time.GetTicksMsec() * 0.001;
                 }
-                _audio.PlaySelectBuilding(); SelectBuilding(bld.Id); return;
+                _audio.PlaySelectBuilding(bld.Type); SelectBuilding(bld.Id); return;
             }
 
             // 4. Resource tile click (selected single or multiple Peasants/Drones gather ore or chop timber)
@@ -5544,7 +5544,7 @@ namespace ForsakenLords
                 {
                     _camera.FocusWorldPosition(new Vector2(b.Center.X, b.Center.Y));
                     SelectBuilding(b.Id);
-                    _audio.PlaySelectBuilding();
+                    _audio.PlaySelectBuilding(b.Type);
                 }
                 else
                 {
@@ -6202,7 +6202,7 @@ namespace ForsakenLords
             if (lpBld != null && lpBld.Faction == _localFaction)
             {
                 SelectBuilding(lpBld.Id);
-                _audio.PlaySelectBuilding();
+                _audio.PlaySelectBuilding(lpBld.Type);
                 if (!lpBld.IsConstructed)
                 {
                     _hud.SetContextCollapsed(false);
