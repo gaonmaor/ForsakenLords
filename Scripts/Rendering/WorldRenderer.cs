@@ -8075,6 +8075,10 @@ namespace ForsakenLords.Rendering
                         ci.DrawLine(pos - d * 16f, pos, new Color(0.32f, 1f, 0.68f, 0.38f), 5.2f);
                         VisualCraft.DrawSoftGlow(ci, pos, 18f * ps, new Color(0.35f, 1f, 0.68f, 0.68f));
                         ci.DrawCircle(pos, 4.4f * ps, new Color(0.82f, 1f, 0.92f));
+                        float cSz = 3.6f * ps;
+                        Vector2 healOrbCross = pos;
+                        ci.DrawLine(healOrbCross - new Vector2(cSz, 0f), healOrbCross + new Vector2(cSz, 0f), Colors.White, 1.8f);
+                        ci.DrawLine(healOrbCross - new Vector2(0f, cSz), healOrbCross + new Vector2(0f, cSz), Colors.White, 1.8f);
                         break;
                     }
                 case ProjectileKind.SiegeBolt:
@@ -8174,7 +8178,13 @@ namespace ForsakenLords.Rendering
                 case ProjectileKind.ChainLightning:
                     {
                         float ps = 0.85f + 0.22f * MathF.Sin(animTime * 24f + p.Id);
-                        ci.DrawLine(pos - d * 26f, pos, new Color(0.38f, 0.84f, 1f, 0.56f), 6.2f);
+                        Vector2 perpL = new(-d.Y, d.X);
+                        Vector2 chainTailMid = pos - d * 13f + perpL * (MathF.Sin(animTime * 52f + p.Id) * 5.2f);
+                        Vector2 chainTailEnd = pos - d * 28f + perpL * (MathF.Cos(animTime * 44f + p.Id) * 4.5f);
+                        ci.DrawLine(chainTailEnd, chainTailMid, new Color(0.38f, 0.84f, 1f, 0.54f), 4.6f);
+                        ci.DrawLine(chainTailMid, pos, new Color(0.56f, 0.94f, 1f, 0.78f), 5.2f);
+                        ci.DrawLine(chainTailEnd, chainTailMid, new Color(0.92f, 0.99f, 1f, 0.82f), 1.6f);
+                        ci.DrawLine(chainTailMid, pos, Colors.White, 2.0f);
                         VisualCraft.DrawSoftGlow(ci, pos, 24f * ps, new Color(0.45f, 0.88f, 1f, 0.86f));
                         for (int k = 0; k < 3; k++)
                         {
@@ -8247,6 +8257,12 @@ namespace ForsakenLords.Rendering
                         float ps = 0.88f + 0.16f * MathF.Sin(animTime * 22f + p.Id);
                         ci.DrawLine(pos - d * 24f, pos, new Color(0.32f, 1f, 0.62f, 0.60f), 5.5f);
                         VisualCraft.DrawSoftGlow(ci, pos, 24f * ps, new Color(0.36f, 1f, 0.56f, 0.82f));
+                        for (int bp = 0; bp < 2; bp++)
+                        {
+                            float ang = animTime * 13f + bp * MathF.PI + p.Id;
+                            Vector2 bioPlasmaOrb = pos + new Vector2(MathF.Cos(ang) * 9.5f, MathF.Sin(ang) * 7.5f);
+                            ci.DrawCircle(bioPlasmaOrb, 2.6f * ps, bp == 0 ? new Color(0.54f, 1f, 0.42f, 0.92f) : new Color(0.84f, 0.36f, 1f, 0.88f));
+                        }
                         ci.DrawCircle(pos, 5.4f * ps, new Color(0.76f, 1f, 0.58f));
                         ci.DrawCircle(pos, 2.6f * ps, Colors.White);
                         break;

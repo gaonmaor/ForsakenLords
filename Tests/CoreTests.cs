@@ -615,6 +615,7 @@ namespace ForsakenLords.Tests
             Run("v1.81.0 Wave-112: Crown caster star-motes, heal cross-glint & Leviathan north tusk-gore (30th AAA sprite!)", TestV181Wave112CrownCastMotesHealCrossAndLeviathanAttackBack);
             Run("v1.82.0 Wave-113: Raid-boss telegraph fissures & converging hazard chevrons", TestV182Wave113BossTelegraphPolishAndLeviathanBack);
             Run("v1.82.0 Wave-114: Arrow/Ballista heads, arcane/frost wakes & complete 4-pose Hive Leviathan (31st AAA sprite!)", TestV182Wave114ProjectileHeadsWakeMotesAndLeviathanBack);
+            Run("v1.82.0 Wave-115: Complete projectile suite & complete 4-pose Brood Queen (32nd AAA sprite!)", TestV182Wave115CompleteProjectilesAndBroodQueenBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16421,8 +16422,7 @@ namespace ForsakenLords.Tests
             {
                 "UnitXenoDroneBack",
                 "UnitXenoScythelingBack",
-                "UnitXenoScythelingAttackBack",
-                "UnitXenoBroodQueenBack"
+                "UnitXenoScythelingAttackBack"
             };
             for (int i = 0; i < banned.Length; i++)
             {
@@ -16756,6 +16756,21 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("UnitType.HiveLeviathan => UnitXenoLeviathanBack ?? UnitXenoHiveLeviathan,", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoLeviathanBack for Hive Leviathan north-walk.");
+        }
+
+        private static void TestV182Wave115CompleteProjectilesAndBroodQueenBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 healOrbCross =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 chainTailMid =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 bioPlasmaOrb =", StringComparison.Ordinal),
+                "WorldRenderer DrawProjectile must render HealOrb cross glint, jagged ChainLightning tail, and orbiting BioPlasma wisps.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_brood_queen_back.png")),
+                "unit_xeno_brood_queen_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitType.BroodQueen => UnitXenoBroodQueenBack ?? UnitXenoBroodQueen,", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoBroodQueenBack for Brood Queen north-walk.");
         }
     }
 }
