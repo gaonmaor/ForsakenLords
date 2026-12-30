@@ -1270,6 +1270,9 @@ namespace ForsakenLords.UI
         private Label? _medalsStatsLbl;
         private GridContainer? _medalsGrid;
         private ProgressBar? _medalsProgBar;
+        private ProgressBar? _campProgBar;
+        private PanelContainer? _dutyIdleCard;
+        private readonly List<(PanelContainer Card, Color BaseTint)> _dutyCardPanels = new();
         private Button? _pauseRestartBtn;
         private bool _compactHudMode;
         private bool _prevLargeTouchActions;
@@ -2040,7 +2043,12 @@ namespace ForsakenLords.UI
             if (_briefTitleLbl != null)
                 _briefTitleLbl.AddThemeFontSizeOverride("font_size", phone ? 18 : 22);
             if (_campBoxRef != null)
-                _campBoxRef.AddThemeConstantOverride("separation", phone ? 5 : 12);
+                _campBoxRef.AddThemeConstantOverride("separation", shortModal ? 4 : (phone ? 5 : 12));
+            if (_campProgBar != null)
+            {
+                _campProgBar.Visible = !shortModal;
+                _campProgBar.CustomMinimumSize = new Vector2(0, phone ? 7 : 9);
+            }
             for (int i = 0; i < _campTabBtns.Length; i++)
                 if (_campTabBtns[i] != null)
                 {
@@ -4927,6 +4935,11 @@ namespace ForsakenLords.UI
                 if ((profile.CompletedMissionMask & (1 << (cm.Id - 1))) != 0) clearedTotal++;
             if (_campProgressLbl != null)
                 _campProgressLbl.Text = $"{clearedTotal} / {CampaignCatalog.Missions.Length} Missions Cleared  •  Dual-Arc Storyline";
+            if (_campProgBar != null)
+            {
+                _campProgBar.MaxValue = CampaignCatalog.Missions.Length;
+                _campProgBar.Value = clearedTotal;
+            }
             if (_campTabBtns.Length == 3 && _activeCampTab != 2)
             {
                 int target = _campaignArc == "XenoHive" ? 1 : 0;
@@ -5455,6 +5468,7 @@ namespace ForsakenLords.UI
             HideCutscene();
             HideRadialWheel(restoreContext: false);
             ResetHudTooltipState();
+            ClearToasts();
             _pauseModal.Visible = false;
             if (_howToPlayModal != null) _howToPlayModal.Visible = false;
             if (_loreCodexModal != null) _loreCodexModal.Visible = false;
@@ -8411,6 +8425,20 @@ namespace ForsakenLords.UI
                     1, 10, 4));
             if (_modeBanner != null)
                 _modeBanner.AddThemeColorOverride("font_color", xeno ? new Color(0.86f, 0.98f, 0.58f) : new Color(1f, 0.92f, 0.56f));
+            if (_dutyIdleCard != null)
+                _dutyIdleCard.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                    xeno ? new Color(0.07f, 0.045f, 0.11f, 0.94f) : new Color(0.08f, 0.06f, 0.04f, 0.92f),
+                    xeno ? new Color(0.64f, 0.38f, 0.94f, 0.86f) : new Color(0.92f, 0.72f, 0.22f, 0.80f),
+                    1, 8, 3));
+            ApplyOrnateButtonTint(_dutyFindIdleBtn, xeno ? new Color(0.46f, 0.82f, 0.34f) : new Color(0.92f, 0.68f, 0.18f));
+            for (int di = 0; di < _dutyCardPanels.Count; di++)
+            {
+                var (dc, dt) = _dutyCardPanels[di];
+                dc.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                    xeno ? new Color(0.065f, 0.045f, 0.105f, 0.95f) : new Color(0.06f, 0.075f, 0.115f, 0.94f),
+                    xeno ? new Color(0.58f, 0.36f, 0.88f, 0.76f) : new Color(dt.R * 0.65f, dt.G * 0.65f, dt.B * 0.65f, 0.65f),
+                    1, 8, 6));
+            }
             if (_techDetailBar != null && _techDetailBar.GetThemeStylebox("panel") is StyleBoxFlat tdSb)
             {
                 tdSb.BgColor = xeno ? new Color(0.065f, 0.045f, 0.105f, 0.96f) : new Color(0.06f, 0.07f, 0.11f, 0.96f);
@@ -9960,6 +9988,7 @@ namespace ForsakenLords.UI
             var dutyVBox = new VBoxContainer(); dutyVBox.AddThemeConstantOverride("separation", 6);
             _drawerTabStacks.Add((dutyVBox, 3, 6));
             var idleCard = new PanelContainer();
+            _dutyIdleCard = idleCard;
             idleCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.06f, 0.04f, 0.92f), new Color(0.92f, 0.72f, 0.22f, 0.80f), 1, 8, 3));
             var idleRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             idleRow.AddThemeConstantOverride("separation", 6);
@@ -10810,6 +10839,7 @@ namespace ForsakenLords.UI
         private Label AddDutyCard(GridContainer grid, string title, WorkerDuty duty, Color tint, Texture2D? icon = null)
         {
             var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _dutyCardPanels.Add((card, tint));
             card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.075f, 0.115f, 0.94f), new Color(tint.R * 0.65f, tint.G * 0.65f, tint.B * 0.65f, 0.65f), 1, 8, 6));
             var vb = new VBoxContainer(); vb.AddThemeConstantOverride("separation", 6);
             var hdr = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; hdr.AddThemeConstantOverride("separation", 6);
@@ -13871,6 +13901,14 @@ namespace ForsakenLords.UI
             _campProgressLbl = new Label { Text = "0 / 16 Missions Cleared", HorizontalAlignment = HorizontalAlignment.Center };
             _campProgressLbl.AddThemeFontOverride("font", _fontBold); _campProgressLbl.AddThemeFontSizeOverride("font_size", 13);
             _campProgressLbl.AddThemeColorOverride("font_color", new Color(0.72f, 0.90f, 0.74f)); cBox.AddChild(_campProgressLbl);
+            _campProgBar = new ProgressBar { ShowPercentage = false, MaxValue = CampaignCatalog.Missions.Length, CustomMinimumSize = new Vector2(0, 9), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var cpBg = MakePanelStyle(new Color(0.06f, 0.07f, 0.11f, 0.96f), new Color(0.82f, 0.66f, 0.28f, 0.85f), 1, 0, 0);
+            if (cpBg is StyleBoxFlat cpBgF) cpBgF.SetCornerRadiusAll(4);
+            var cpFill = MakePanelStyle(new Color(0.36f, 0.86f, 0.56f), new Color(0.76f, 1f, 0.84f, 0.78f), 1, 0, 0);
+            if (cpFill is StyleBoxFlat cpFillF) cpFillF.SetCornerRadiusAll(3);
+            _campProgBar.AddThemeStyleboxOverride("background", cpBg);
+            _campProgBar.AddThemeStyleboxOverride("fill", cpFill);
+            cBox.AddChild(_campProgBar);
 
             cBox.AddChild(CreateSegmentedControl(CampaignTabLabels, SelectCampaignTab, out _campTabBtns, 46, 13));
 

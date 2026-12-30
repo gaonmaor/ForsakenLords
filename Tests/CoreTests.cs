@@ -678,6 +678,7 @@ namespace ForsakenLords.Tests
             Run("v1.87.0 Wave-175: Xeno tech borders, supply contrast, beveled prog bars & crisp disabled buttons", TestV187Wave175XenoTechBordersBeveledProgBarsAndDisabledButtons);
             Run("v1.87.0 Wave-176: AAA Commander Medals badges, beveled Replay power bar & short Subgroup labels", TestV187Wave176MedalsBadgesReplayPowerBarAndShortSubgroup);
             Run("v1.87.0 Wave-177 (650th CoreTest!): Xeno mission pill/banner chrome, clean BONUS tags & Editor top-bar hygiene", TestV187Wave177XenoMissionPillBannerAndEditorTopBarHygiene);
+            Run("v1.87.0 Wave-178: End-modal stale toast clear, Campaign progress bar & Xeno Duty tab chrome", TestV187Wave178EndModalClearToastsCampaignBarAndXenoDutyChrome);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17812,6 +17813,20 @@ namespace ForsakenLords.Tests
                 && hud.Contains("\"  |  BONUS CLEARED\"", StringComparison.Ordinal)
                 && hud.Contains("$\"  |  BONUS: {_world.SideQuestTitle}\"", StringComparison.Ordinal),
                 "RtsHud must hide BOX button in special modes, theme mission pill & mode banner for Xeno Hive, and drop stray asterisk BONUS prefixes.");
+        }
+
+        private static void TestV187Wave178EndModalClearToastsCampaignBarAndXenoDutyChrome()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("ResetHudTooltipState();\r\n            ClearToasts();", StringComparison.Ordinal)
+                    || hud.Contains("ResetHudTooltipState();\n            ClearToasts();", StringComparison.Ordinal),
+                "ShowEndModal must clear stale in-game toasts before revealing VICTORY/DEFEAT.");
+            Assert(hud.Contains("_campProgBar", StringComparison.Ordinal)
+                && hud.Contains("_campProgBar.Value = clearedTotal;", StringComparison.Ordinal)
+                && hud.Contains("_dutyIdleCard", StringComparison.Ordinal)
+                && hud.Contains("_dutyCardPanels", StringComparison.Ordinal),
+                "RtsHud must display Campaign mastery progress bar and faction-theme Duty tab cards.");
         }
     }
 }
