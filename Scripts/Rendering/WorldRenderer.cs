@@ -5588,6 +5588,15 @@ namespace ForsakenLords.Rendering
                         float sq = movingC ? MathF.Sin(cr.HopPhase * 2f) * 0.035f : MathF.Sin(_animTime * 1.8f + cr.Phase) * 0.015f;
                         Vector2 cp = cr.Pos + new Vector2(0, 2f - gait);
                         VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 3), 9.5f, 4.5f, 0.36f);
+                        if (cr.Fleeing && movingC)
+                        {
+                            for (int dp = 0; dp < 2; dp++)
+                            {
+                                float dt = (_animTime * 2.2f + dp * 0.5f + cr.Phase) % 1.0f;
+                                Vector2 critterDustPos = cr.Pos + new Vector2(-facing * (5f + dt * 11f), 2f - dt * 5f);
+                                DrawCircle(critterDustPos, 2.2f + dt * 1.8f, new Color(0.70f, 0.62f, 0.48f, MathF.Sin(dt * MathF.PI) * 0.42f));
+                            }
+                        }
                         if (SpriteVault.CritterSheep != null)
                         {
                             DrawSetTransform(cp, tilt * facing, new Vector2(facing * (1f + sq * 0.4f), 1f - sq));
@@ -5606,6 +5615,15 @@ namespace ForsakenLords.Rendering
                         float tilt = movingC ? MathF.Sin(cr.HopPhase) * (cr.Fleeing ? 0.07f : 0.03f) : 0f;
                         Vector2 cp = cr.Pos + new Vector2(0, 2f - gait);
                         VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 4), 10f, 5f, 0.38f);
+                        if (cr.Fleeing && movingC)
+                        {
+                            for (int dp = 0; dp < 2; dp++)
+                            {
+                                float dt = (_animTime * 2.4f + dp * 0.5f + cr.Phase) % 1.0f;
+                                Vector2 critterDustPos = cr.Pos + new Vector2(-facing * (6f + dt * 13f), 3f - dt * 6f);
+                                DrawCircle(critterDustPos, 2.4f + dt * 2.0f, new Color(0.68f, 0.58f, 0.44f, MathF.Sin(dt * MathF.PI) * 0.42f));
+                            }
+                        }
                         if (SpriteVault.CritterDeer != null)
                         {
                             bool grazing = !movingC && cr.Timer <= 2.4f && SpriteVault.CritterDeerGraze != null;
@@ -5650,6 +5668,12 @@ namespace ForsakenLords.Rendering
                         float scur = movingC ? MathF.Sin(cr.HopPhase * 1.4f) * 0.08f : 0f;
                         Vector2 cp = cr.Pos - new Vector2(0, 3f);
                         VisualCraft.DrawSoftGlow(this, cp, 12f, new Color(0.46f, 1.0f, 0.44f, 0.32f * bpulse));
+                        for (int bs = 0; bs < 2; bs++)
+                        {
+                            float st = (_animTime * 0.85f + bs * 0.5f + cr.Phase * 0.3f) % 1.0f;
+                            Vector2 beetleSporePos = cp + new Vector2(-facing * (3f + st * 8f) + MathF.Sin(_animTime * 4.2f + bs * 2.4f + cr.Phase) * 2.2f, -2f - st * 11f);
+                            DrawCircle(beetleSporePos, 1.5f * (1f - st * 0.35f), new Color(0.56f, 1.0f, 0.62f, MathF.Sin(st * MathF.PI) * 0.70f));
+                        }
                         if (SpriteVault.CritterBioBeetle != null)
                         {
                             DrawSetTransform(cp, scur, new Vector2(-facing, 1f));
