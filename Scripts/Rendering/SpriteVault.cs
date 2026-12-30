@@ -1357,7 +1357,7 @@ namespace ForsakenLords.Rendering
             if (u.Type == UnitType.Mutalisk)
             {
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
-                    return UnitXenoMutaliskAttack ?? UnitXenoMutalisk;
+                    return (facingNorth && UnitXenoMutaliskAttackBack != null) ? UnitXenoMutaliskAttackBack : (UnitXenoMutaliskAttack ?? UnitXenoMutalisk);
                 if (facingNorth)
                     return UnitXenoMutaliskBack ?? UnitXenoMutalisk;
                 return inWindupPose ? (UnitXenoMutaliskDown ?? UnitXenoMutalisk) : UnitXenoMutalisk;

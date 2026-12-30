@@ -6996,8 +6996,6 @@ namespace ForsakenLords.Rendering
                 Vector2 ac = p + new Vector2(0, 3);
                 Color allyCol = u.IsRescuable ? new Color(0.32f, 1.0f, 0.72f, 0.88f) : new Color(0.24f, 0.88f, 0.66f, 0.72f);
                 DrawArc(ac, ar, 0, Mathf.Tau, 22, allyCol, u.IsRescuable ? 2.4f : 1.7f);
-                if (u.IsRescuable && _fontBold != null)
-                    DrawString(_fontBold, p + new Vector2(-24f, -r - 22f), "RESCUE", HorizontalAlignment.Left, -1, 10, new Color(0.46f, 1.0f, 0.78f, 0.96f));
                 if (isSelected)
                     VisualCraft.DrawSoftRing(this, ac, ar + 4.0f, new Color(1f, 0.90f, 0.30f, 0.92f));
             }
@@ -7067,11 +7065,6 @@ namespace ForsakenLords.Rendering
                 if (_fontBold != null)
                     DrawString(_fontBold, p + new Vector2(-42f, tacR + 13f), "AURA +DMG/+ARM", HorizontalAlignment.Left, -1, 10, new Color(tacCol.R, tacCol.G, tacCol.B, 0.86f));
             }
-
-            if (u.IsEscortVip && _fontBold != null && !IsTitleDiorama)
-                DrawString(_fontBold, p + new Vector2(-12f, -r - 24f), "VIP", HorizontalAlignment.Left, -1, 10, new Color(1.0f, 0.92f, 0.38f, 0.98f));
-            else if (u.IsBossObjective && _fontBold != null && !IsTitleDiorama)
-                DrawString(_fontBold, p + new Vector2(-18f, -r - 26f), "TARGET", HorizontalAlignment.Left, -1, 10, new Color(1.0f, 0.42f, 0.38f, 0.98f));
 
             // Critical low-HP Hero distress brackets (<35% HP)
             if (u.Faction == LocalFaction && u.IsHero && u.HpRatio < 0.35f && !IsTitleDiorama)
@@ -7815,6 +7808,25 @@ namespace ForsakenLords.Rendering
                 }
                 if (ltCoNum > 0 && ltCoNum < _coDigits.Length && _fontBold != null)
                     ci.DrawString(_fontBold, poleTop + new Vector2(3, 10.5f), _coDigits[ltCoNum], HorizontalAlignment.Left, -1, 10, new Color(0.05f, 0.05f, 0.08f, 0.95f));
+            }
+
+            if (!IsTitleDiorama && _fontBold != null && (u.IsRescuable || u.IsEscortVip || u.IsBossObjective))
+            {
+                string objTxt = u.IsRescuable ? "RESCUE" : (u.IsEscortVip ? "VIP" : "TARGET");
+                Color objCol = u.IsRescuable
+                    ? (ColorblindMode ? new Color(0.42f, 0.98f, 0.88f) : new Color(0.40f, 1.0f, 0.72f))
+                    : (u.IsEscortVip
+                        ? new Color(1.0f, 0.92f, 0.36f)
+                        : (ColorblindMode ? new Color(1.0f, 0.68f, 0.16f) : new Color(1.0f, 0.38f, 0.32f)));
+                float objBob = MathF.Sin(_animTime * 4.6f + u.Id) * 3.0f;
+                float pillW = u.IsEscortVip ? 34f : 56f;
+                float topOffset = u.IsHero ? 86f : 54f;
+                Rect2 campaignObjPill = new(pAir.X - pillW * 0.5f, pAir.Y - r - topOffset + objBob, pillW, 16f);
+                ci.DrawRect(campaignObjPill, new Color(0.05f, 0.06f, 0.10f, 0.90f));
+                ci.DrawRect(campaignObjPill, new Color(objCol.R, objCol.G, objCol.B, 0.94f), false, 1.3f);
+                ci.DrawString(_fontBold, new Vector2(campaignObjPill.Position.X + (u.IsEscortVip ? 6f : 5f), campaignObjPill.Position.Y + 12f), objTxt, HorizontalAlignment.Left, -1, 10, objCol);
+                Vector2 objChevTip = new(pAir.X, campaignObjPill.End.Y + 6.0f);
+                DrawTri(ci, objChevTip + new Vector2(-4.5f, -5.0f), objChevTip + new Vector2(4.5f, -5.0f), objChevTip, objCol);
             }
 
             // Crisp high-contrast Company Number Crest beside every assigned player combat soldier (legible even at mobile zoom)
