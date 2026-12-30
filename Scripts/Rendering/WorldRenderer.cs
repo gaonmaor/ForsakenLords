@@ -6245,7 +6245,54 @@ namespace ForsakenLords.Rendering
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(-10f, 4f), 16f, new Color(1f, 0.76f, 0.28f, 0.36f * wg));
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(12f, 4f), 14f, new Color(1f, 0.72f, 0.24f, 0.32f * wg));
                         }
+                        for (int hs = 0; hs < 2; hs++)
+                        {
+                            float ht = (_animTime * 0.36f + hs * 0.5f + b.Id * 0.27f) % 1f;
+                            Vector2 hovelSmokePos = c + new Vector2(12f + ht * (9f + _currentWindGust * 13f) + MathF.Sin(_animTime * 2.0f + hs + b.Id) * 2f, -26f - ht * 22f);
+                            ci.DrawCircle(hovelSmokePos, 2.8f + ht * 3.4f, new Color(0.72f, 0.70f, 0.68f, MathF.Sin(ht * MathF.PI) * 0.22f));
+                        }
                         break;
+                    case BuildingType.Barracks:
+                        {
+                            float fl = MathF.Sin(_animTime * (5.9f + _currentWindGust * 4.5f) + b.Id) * (2.6f + _currentWindGust * 2.4f);
+                            Vector2 barracksFlagPos = c + new Vector2(-28f, -44f);
+                            Color fc = b.Faction == LocalFaction
+                                ? (ColorblindMode ? new Color(0.18f, 0.88f, 1f) : new Color(0.24f, 0.64f, 1f))
+                                : (ColorblindMode ? new Color(1.0f, 0.64f, 0.14f) : new Color(0.92f, 0.26f, 0.24f));
+                            ci.DrawLine(barracksFlagPos + new Vector2(0, 15), barracksFlagPos, new Color(0.92f, 0.78f, 0.40f), 2f);
+                            DrawTri(ci, barracksFlagPos, barracksFlagPos + new Vector2(16 + _currentWindGust * 3f, 3 + fl), barracksFlagPos + new Vector2(0, 10), fc);
+                            if ((bLive && b.ActiveTraineeIds.Count > 0) || (_world?.NightFactor ?? 0f) > 0.18f)
+                            {
+                                float tf = 0.72f + 0.28f * MathF.Sin(_animTime * 9.5f + b.Id);
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(22f, 6f), 20f * tf, new Color(1f, 0.66f, 0.20f, 0.44f * tf));
+                            }
+                            break;
+                        }
+                    case BuildingType.BroodPit:
+                        {
+                            float bpulse = 0.68f + 0.32f * MathF.Sin(_animTime * 3.6f + b.Id);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 2f), 22f * bpulse, new Color(0.46f, 0.94f, 0.36f, 0.24f * bpulse));
+                            for (int bm = 0; bm < 2; bm++)
+                            {
+                                float bt = (_animTime * 0.44f + bm * 0.5f + b.Id * 0.31f) % 1f;
+                                Vector2 broodPitMote = c + new Vector2(MathF.Sin(_animTime * 2.2f + bm * 2.7f + b.Id) * 11f, 2f - bt * 24f);
+                                ci.DrawCircle(broodPitMote, 2.1f * (1f - bt * 0.35f), new Color(0.58f, 1f, 0.44f, MathF.Sin(bt * MathF.PI) * 0.62f));
+                            }
+                            break;
+                        }
+                    case BuildingType.SporeNest:
+                        {
+                            bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
+                            float sp = 0.68f + 0.32f * MathF.Sin(_animTime * (ownTr ? 7.2f : 3.9f) + b.Id);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -14f), (ownTr ? 32f : 24f) * sp, new Color(0.48f, 1f, 0.26f, (ownTr ? 0.38f : 0.24f) * sp));
+                            for (int sn = 0; sn < 2; sn++)
+                            {
+                                float st = (_animTime * (ownTr ? 0.78f : 0.46f) + sn * 0.5f + b.Id * 0.23f) % 1f;
+                                Vector2 sporeNestVent = c + new Vector2(MathF.Sin(_animTime * 2.8f + sn * 3.0f + b.Id) * 13f, -12f - st * 28f);
+                                ci.DrawCircle(sporeNestVent, (ownTr ? 2.6f : 2.1f) * (1f - st * 0.35f), new Color(0.56f, 1f, 0.32f, MathF.Sin(st * MathF.PI) * (ownTr ? 0.82f : 0.60f)));
+                            }
+                            break;
+                        }
                     case BuildingType.SiegeWorkshop:
                         {
                             bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;

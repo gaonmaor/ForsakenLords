@@ -617,6 +617,7 @@ namespace ForsakenLords.Tests
             Run("v1.82.0 Wave-114: Arrow/Ballista heads, arcane/frost wakes & complete 4-pose Hive Leviathan (31st AAA sprite!)", TestV182Wave114ProjectileHeadsWakeMotesAndLeviathanBack);
             Run("v1.82.0 Wave-115: Complete projectile suite & complete 4-pose Brood Queen (32nd AAA sprite!)", TestV182Wave115CompleteProjectilesAndBroodQueenBack);
             Run("v1.82.0 Wave-116: Living ambient critter fleeing hoof-dust & bio-beetle spore micro-FX", TestV182Wave116CritterPolish);
+            Run("v1.82.0 Wave-117: 21/21 living base roster (Barracks/Hovel/BroodPit/SporeNest micro-FX)", TestV182Wave117CompleteLivingBase);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16781,6 +16782,17 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("Vector2 critterDustPos =", StringComparison.Ordinal)
                 && wr.Contains("Vector2 beetleSporePos =", StringComparison.Ordinal),
                 "WorldRenderer must render fleeing critter hoof-dust puffs and bioluminescent bio-beetle spore motes.");
+        }
+
+        private static void TestV182Wave117CompleteLivingBase()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 barracksFlagPos =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 hovelSmokePos =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 broodPitMote =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 sporeNestVent =", StringComparison.Ordinal),
+                "WorldRenderer must render living micro-FX for Barracks, Hovel, BroodPit, and SporeNest (21/21 living base roster).");
         }
     }
 }
