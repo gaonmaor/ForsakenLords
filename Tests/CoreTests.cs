@@ -608,6 +608,7 @@ namespace ForsakenLords.Tests
             Run("v1.81.0 Wave-105: Living landmark micro-FX & Xeno Brood Queen north cast (25/25 milestone)", TestV181Wave105LandmarkMicroFxAndBroodQueenCastBack);
             Run("v1.81.0 Wave-106: 4-biome living world polish (shore foam, magma bubbles, forest fireflies, bio-creep spores)", TestV181Wave106FourBiomeLivingWorldPolish);
             Run("v1.81.0 Wave-107: Hero ultimate VFX overhaul & Archmage Hero north-walk (26th AAA sprite)", TestV181Wave107HeroUltVfxOverhaul);
+            Run("v1.81.0 Wave-108: Crater/ruins aftermath VFX & Stormrider north-walk (27th AAA sprite)", TestV181Wave108CraterRuinsAftermathAndStormriderBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16476,8 +16477,10 @@ namespace ForsakenLords.Tests
                 "SpriteVault ForUnitDirectional must wire regenerated HeroArchmageBack for Archmage north-walk.");
             Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "hero_archmage_back.png")),
                 "hero_archmage_back.png must exist.");
-            Assert(!body.Contains("UnitLtStormriderBack", StringComparison.Ordinal),
-                "SpriteVault ForUnitDirectional must not route through off-model UnitLtStormriderBack.");
+            Assert(body.Contains("UnitLtStormriderBack ?? UnitLtStormrider", StringComparison.Ordinal),
+                "SpriteVault ForUnitDirectional must wire regenerated UnitLtStormriderBack for Stormrider north-walk.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_lt_stormrider_back.png")),
+                "unit_lt_stormrider_back.png must exist.");
             Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "hero_dreadlord_back.png")),
                 "hero_dreadlord_back.png must exist.");
         }
@@ -16658,6 +16661,20 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("HeroLineage.Archmage => HeroArchmageBack ?? HeroArchmage,", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated HeroArchmageBack for Archmage Hero north-walk.");
+        }
+
+        private static void TestV181Wave108CraterRuinsAftermathAndStormriderBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float craterFumeT =", StringComparison.Ordinal)
+                && wr.Contains("float ruinPlumeT =", StringComparison.Ordinal),
+                "WorldRenderer must render smoldering crater aftermath fumes and post-collapse ruins smoke plumes.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_lt_stormrider_back.png")),
+                "unit_lt_stormrider_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitLtStormriderBack ?? UnitLtStormrider ?? UnitKnightRider ?? UnitLieutenantBack", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitLtStormriderBack for Stormrider Captain north-walk.");
         }
     }
 }

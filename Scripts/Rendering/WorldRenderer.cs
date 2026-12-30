@@ -4111,6 +4111,26 @@ namespace ForsakenLords.Rendering
                     ? new Color(0.42f, 0.96f, 0.24f, a * 0.26f * pulse)
                     : new Color(1f, 0.38f, 0.06f, a * 0.24f * pulse);
                 VisualCraft.DrawSoftGlow(this, spf.Pos, spf.Radius * 0.92f, glowC);
+                // Zero-alloc smoldering crater aftermath fumes & rising embers / toxic vapors
+                for (int cf = 0; cf < 2; cf++)
+                {
+                    float craterFumeT = (_animTime * (spf.IsAcid ? 0.56f : 0.44f) + cf * 0.5f + i * 0.23f) % 1.0f;
+                    Vector2 fp = spf.Pos + new Vector2(
+                        (cf == 0 ? -1f : 1f) * spf.Radius * 0.24f + craterFumeT * (8f + _currentWindGust * 12f),
+                        -4f - craterFumeT * (spf.IsAcid ? 24f : 28f));
+                    if (spf.IsAcid)
+                    {
+                        DrawCircle(fp, 2.8f + craterFumeT * 2.6f, new Color(0.50f, 1f, 0.26f, a * MathF.Sin(craterFumeT * MathF.PI) * 0.42f));
+                    }
+                    else if (cf == 0)
+                    {
+                        DrawCircle(fp, 4.0f + craterFumeT * 4.5f, new Color(0.32f, 0.28f, 0.26f, a * MathF.Sin(craterFumeT * MathF.PI) * 0.30f));
+                    }
+                    else
+                    {
+                        DrawCircle(fp, 1.9f * (1f - craterFumeT * 0.4f), new Color(1f, 0.66f - craterFumeT * 0.28f, 0.14f, a * MathF.Sin(craterFumeT * MathF.PI) * 0.85f));
+                    }
+                }
             }
 
             // Ground-layer carpets, aura rings & drop shadows for Bio-Creep Nodes, Starwarden Relays & Shrines (Z=0 beneath units!)
@@ -4531,6 +4551,28 @@ namespace ForsakenLords.Rendering
                     ci.DrawRect(new Rect2(rn.Pos - rn.Size * 0.42f, rn.Size * 0.84f), new Color(0.22f, 0.20f, 0.18f, a * 0.72f));
                 }
                 ci.DrawArc(rn.Pos, rn.Size.X * (0.4f + (1f - a) * 0.5f), 0, Mathf.Tau, 28, new Color(rn.IsXeno ? 0.54f : 1f, rn.IsXeno ? 0.96f : 0.56f, rn.IsXeno ? 0.28f : 0.18f, a * 0.52f), 3.2f * a);
+                // Rising post-collapse aftermath smoke plumes (Crown ash/ember or Xeno bio-lime/violet mist)
+                for (int rp = 0; rp < 3; rp++)
+                {
+                    float ruinPlumeT = (_animTime * 0.42f + rp * 0.33f + i * 0.19f) % 1.0f;
+                    Vector2 mp = rn.Pos + new Vector2(
+                        (rp - 1) * rn.Size.X * 0.20f + ruinPlumeT * (10f + _currentWindGust * 14f),
+                        -6f - ruinPlumeT * 38f);
+                    float ma = a * MathF.Sin(ruinPlumeT * MathF.PI);
+                    if (rn.IsXeno)
+                    {
+                        Color mc = rp == 1 ? new Color(0.68f, 0.28f, 0.92f, ma * 0.34f) : new Color(0.46f, 0.98f, 0.28f, ma * 0.32f);
+                        ci.DrawCircle(mp, 4.4f + ruinPlumeT * 5.0f, mc);
+                    }
+                    else if (rp == 2)
+                    {
+                        ci.DrawCircle(mp, 2.0f * (1f - ruinPlumeT * 0.35f), new Color(1f, 0.68f, 0.18f, ma * 0.88f));
+                    }
+                    else
+                    {
+                        ci.DrawCircle(mp, 4.8f + ruinPlumeT * 5.6f, new Color(0.28f, 0.26f, 0.25f, ma * 0.34f));
+                    }
+                }
             }
 
             // 5b. Soaring Ambient Ravens (drawn on TopFx Z=10 above trees, buildings & ground units, gated by Fog!)

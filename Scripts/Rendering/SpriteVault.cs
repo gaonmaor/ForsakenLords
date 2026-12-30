@@ -1604,7 +1604,7 @@ namespace ForsakenLords.Rendering
                         LieutenantArchetype.VanguardCaptain => UnitLtVanguardBack ?? UnitLtVanguard ?? UnitLieutenantBack,
                         LieutenantArchetype.RunebladeMarshal => UnitLtRunebladeBack ?? UnitLtRuneblade ?? UnitLieutenantBack,
                         LieutenantArchetype.AstralRanger => UnitLtAstralBack ?? UnitLtAstral ?? UnitLieutenantBack,
-                        LieutenantArchetype.StormriderCaptain => UnitLtStormrider ?? UnitKnightRider ?? UnitLieutenantBack,
+                        LieutenantArchetype.StormriderCaptain => UnitLtStormriderBack ?? UnitLtStormrider ?? UnitKnightRider ?? UnitLieutenantBack,
                         _ => UnitLieutenantBack
                     };
                     if (ltb != null) return ltb;
