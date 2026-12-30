@@ -668,6 +668,7 @@ namespace ForsakenLords.Tests
             Run("v1.86.0 Wave-165: Battlefield event VFX (UnitTrained/SquadOrder/UnderAttack/Objective) & elemental boss death shards", TestV186Wave165BattlefieldEventVfxAndElementalShards);
             Run("v1.86.0 Wave-166: AAA War Ledger zebra/MVP rows, accolade medal pills & colorblind-safe Boss/Ward bar", TestV186Wave166WarLedgerPolishAndRaidBossBar);
             Run("v1.86.0 Wave-167: AAA cinematic letterbox/progress bar & multi-stage campaign mission cards", TestV186Wave167CinematicLetterboxAndMultiStageCampaignCards);
+            Run("v1.86.0 Wave-168: Ornate War Blessing frame fix & AAA RadialCompassBackdrop medallion", TestV186Wave168RadialCompassAndBlessingFrame);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17676,6 +17677,17 @@ namespace ForsakenLords.Tests
                 && hud.Contains("WorldMap.GetPresetMeta(m.Preset).ShortName", StringComparison.Ordinal)
                 && hud.Contains("STAGES • {baseGoal}", StringComparison.Ordinal),
                 "RtsHud must render cinematic letterbox act title, speaker hairline, auto-advance progress bar, and multi-stage map-tagged campaign cards.");
+        }
+
+        private static void TestV186Wave168RadialCompassAndBlessingFrame()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("class RadialCompassBackdrop : Control", StringComparison.Ordinal)
+                && hud.Contains("new RadialCompassBackdrop", StringComparison.Ordinal)
+                && hud.Contains("DrawArc(c, 105f,", StringComparison.Ordinal)
+                && hud.Contains("MakeOrnatePanelStyle(new Color(0.95f, 0.90f, 0.80f, 0.98f), 34, 12, 8)", StringComparison.Ordinal),
+                "RtsHud must use RadialCompassBackdrop for the radial wheel and bright gilded ornate modulate on _blessingOverlay.");
         }
     }
 }

@@ -3496,6 +3496,45 @@ namespace ForsakenLords.UI
         public void SetLongPressCharge(bool active, Vector2 screenPos, float progress, bool onEntity) =>
             _longPressRing?.SetState(active, screenPos, progress, onEntity);
 
+        private sealed partial class RadialCompassBackdrop : Control
+        {
+            private static readonly Vector2[] _spokes = BuildSpokes();
+            private static Vector2[] BuildSpokes()
+            {
+                var arr = new Vector2[7];
+                for (int i = 0; i < 7; i++)
+                {
+                    float a = -MathF.PI * 0.5f + i * (MathF.Tau / 7f);
+                    arr[i] = new Vector2(MathF.Cos(a), MathF.Sin(a));
+                }
+                return arr;
+            }
+
+            public RadialCompassBackdrop()
+            {
+                MouseFilter = MouseFilterEnum.Ignore;
+            }
+
+            public override void _Draw()
+            {
+                Vector2 c = Size * 0.5f;
+                VisualCraft.DrawSoftGlow(this, c, 134f, new Color(0.02f, 0.025f, 0.05f, 0.78f));
+                DrawCircle(c, 112f, new Color(0.035f, 0.042f, 0.078f, 0.76f));
+                VisualCraft.DrawSoftGlow(this, c, 46f, new Color(0.86f, 0.70f, 0.30f, 0.24f));
+                Color spokeCol = new(0.88f, 0.72f, 0.32f, 0.30f);
+                Color studCol = new(0.98f, 0.86f, 0.42f, 0.78f);
+                for (int i = 0; i < _spokes.Length; i++)
+                {
+                    Vector2 dir = _spokes[i];
+                    DrawLine(c + dir * 34f, c + dir * 103f, spokeCol, 1.4f);
+                    DrawCircle(c + dir * 105f, 2.2f, studCol);
+                }
+                DrawArc(c, 112f, 0f, Mathf.Tau, 64, new Color(0.95f, 0.78f, 0.30f, 0.90f), 2.2f);
+                DrawArc(c, 105f, 0f, Mathf.Tau, 64, new Color(0.88f, 0.72f, 0.32f, 0.34f), 1.1f);
+                DrawArc(c, 36f, 0f, Mathf.Tau, 32, new Color(0.92f, 0.76f, 0.34f, 0.48f), 1.4f);
+            }
+        }
+
         private sealed partial class LongPressChargeOverlay : Control
         {
             private bool _active;
@@ -6903,16 +6942,17 @@ namespace ForsakenLords.UI
             if (_blessingOverlay == null)
             {
                 _blessingOverlay = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
-                _blessingOverlay.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.10f, 0.08f, 0.16f, 0.96f), 40, 12, 8));
+                _blessingOverlay.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.95f, 0.90f, 0.80f, 0.98f), 34, 12, 8));
                 _blessingOverlay.AnchorLeft = 0.5f; _blessingOverlay.AnchorRight = 0.5f;
                 _blessingOverlay.AnchorTop = 0; _blessingOverlay.AnchorBottom = 0;
                 _blessingOverlay.OffsetLeft = -330; _blessingOverlay.OffsetRight = 330;
                 _blessingOverlay.OffsetTop = 86; _blessingOverlay.OffsetBottom = 194;
                 var vb = new VBoxContainer(); vb.AddThemeConstantOverride("separation", 6);
                 var hdr = new Label { Text = "* WAR BLESSING — CHOOSE 1 OF 3 *", HorizontalAlignment = HorizontalAlignment.Center };
-                hdr.AddThemeFontOverride("font", _fontBold); hdr.AddThemeFontSizeOverride("font_size", 12);
+                hdr.AddThemeFontOverride("font", _fontTitle); hdr.AddThemeFontSizeOverride("font_size", 13);
                 hdr.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.34f));
                 vb.AddChild(hdr);
+                vb.AddChild(new ColorRect { Color = new Color(0.96f, 0.80f, 0.34f, 0.38f), CustomMinimumSize = new Vector2(0, 1), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
                 _blessingRow = new GridContainer { Columns = IsPortraitPhoneLayout ? 1 : 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 _blessingRow.AddThemeConstantOverride("h_separation", 8);
                 _blessingRow.AddThemeConstantOverride("v_separation", 6);
@@ -9158,10 +9198,8 @@ namespace ForsakenLords.UI
             _radialOverlay.AddChild(rDismiss);
             _radialMenuHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
             _radialOverlay.AddChild(_radialMenuHost);
-            var rRing = new Panel { Position = new Vector2(-112, -112), Size = new Vector2(224, 224), MouseFilter = Control.MouseFilterEnum.Ignore };
-            var rStyle = new StyleBoxFlat { BgColor = new Color(0.04f, 0.05f, 0.09f, 0.56f), BorderColor = new Color(0.95f, 0.78f, 0.30f, 0.88f), BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2, CornerRadiusTopLeft = 112, CornerRadiusTopRight = 112, CornerRadiusBottomLeft = 112, CornerRadiusBottomRight = 112 };
-            rRing.AddThemeStyleboxOverride("panel", rStyle);
-            _radialMenuHost.AddChild(rRing);
+            var rCompass = new RadialCompassBackdrop { Position = new Vector2(-128, -128), Size = new Vector2(256, 256) };
+            _radialMenuHost.AddChild(rCompass);
             // 7-wedge outer context ring (51.4° spacing) + center Skill/Burrow button
             (string cmd, string lbl, Color col, Vector2 off)[] rItems =
             {
