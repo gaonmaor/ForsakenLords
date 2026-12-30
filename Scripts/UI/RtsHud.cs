@@ -4999,7 +4999,7 @@ namespace ForsakenLords.UI
                 bool isUnlocked = _campaignArc == "XenoHive" ? m.Id <= xenoUnlocked : m.Id <= crownUnlocked;
                 bool isDone = (profile.CompletedMissionMask & (1 << (m.Id - 1))) != 0;
                 int bestDiff = (profile.MissionBestDifficulty != null && m.Id < profile.MissionBestDifficulty.Length) ? profile.MissionBestDifficulty[m.Id] : 0;
-                string stars = bestDiff > 0 ? $" {new string('*', Math.Clamp(bestDiff, 1, 3))}" : "";
+                string stars = bestDiff == 1 ? " I" : (bestDiff == 2 ? " II" : (bestDiff >= 3 ? " III" : ""));
                 bool bonusDone = (profile.SideQuestsCompletedMask & (1 << m.Id)) != 0;
                 string badge = isDone ? $" [CLEARED{stars}]" : (isUnlocked ? " [PLAY]" : " [LOCKED]");
                 if (bonusDone) badge += " • BONUS OK";
@@ -5153,9 +5153,9 @@ namespace ForsakenLords.UI
 
         private static string FormatCampaignDiffLabel(SkirmishDifficulty d) => d switch
         {
-            SkirmishDifficulty.Squire => "STORY *",
-            SkirmishDifficulty.Forsaken => "FORSAKEN ***",
-            _ => "VETERAN **"
+            SkirmishDifficulty.Squire => "STORY I",
+            SkirmishDifficulty.Forsaken => "FORSAKEN III",
+            _ => "VETERAN II"
         };
 
         private void RefreshBriefingDifficultyRow()
@@ -5608,7 +5608,7 @@ namespace ForsakenLords.UI
                     : (world.IsSurvivalMode ? "ENDLESS"
                     : (world.IsTutorialMode ? "TUTORIAL"
                     : (world.ActiveMissionId > 0
-                        ? (world.Difficulty == SkirmishDifficulty.Squire ? "STORY *" : (world.Difficulty == SkirmishDifficulty.Forsaken ? "FORSAKEN ***" : "VETERAN **"))
+                        ? (world.Difficulty == SkirmishDifficulty.Squire ? "STORY I" : (world.Difficulty == SkirmishDifficulty.Forsaken ? "FORSAKEN III" : "VETERAN II"))
                         : (world.Difficulty == SkirmishDifficulty.Squire ? "SQUIRE" : (world.Difficulty == SkirmishDifficulty.Forsaken ? "FORSAKEN" : "LORD")))));
                 AddCell("TIME & DIFFICULTY", $"{timeStr} • {diffTxt}", new Color(0.98f, 0.88f, 0.48f));
                 var st = world != null ? world.GetFactionStats(LocalFaction) : (Timber: 0, Ore: 0, Slain: 0, Razed: 0, Trained: 0, PeakArmy: 0);
@@ -5623,7 +5623,7 @@ namespace ForsakenLords.UI
                 string sqTxt = (world != null && world.IsSurvivalMode)
                     ? $"W{world.SurvivalWave} • {world.SurvivalScore} PTS"
                     : ((world != null && world.IsTutorialMode) ? "TUTORIAL"
-                    : ((world != null && world.SideQuestActive) ? (world.SideQuestCompleted ? "* CLEARED!" : "INCOMPLETE") : "SKIRMISH"));
+                    : ((world != null && world.SideQuestActive) ? (world.SideQuestCompleted ? "CLEARED!" : "INCOMPLETE") : "SKIRMISH"));
                 AddCell(sqLabel, sqTxt, (world != null && (world.SideQuestCompleted || world.IsSurvivalMode)) ? CbPositiveCol : new Color(0.76f, 0.80f, 0.88f));
             }
             if (_endTimelineGraph != null)
@@ -5685,12 +5685,12 @@ namespace ForsakenLords.UI
                     var acc = new List<string>();
                     var accSt = world.GetFactionStats(LocalFaction);
                     var accExt = world.GetFactionAccoladeStats(LocalFaction);
-                    if (accExt.Bosses >= 1) acc.Add($"* Boss Slayer ({accExt.Bosses})");
-                    if (accExt.Relics >= 2) acc.Add($"* Relic Hunter ({accExt.Relics})");
-                    if (accExt.Beacons >= 1) acc.Add($"* Relay Warden ({accExt.Beacons})");
-                    if (accSt.Razed >= 3) acc.Add($"* Siege Breaker ({accSt.Razed})");
-                    if (accSt.Slain >= 15) acc.Add($"* Master Tactician ({accSt.Slain}K)");
-                    if (accExt.Damage >= 1500f) acc.Add($"* Warforged ({(int)accExt.Damage} DMG)");
+                    if (accExt.Bosses >= 1) acc.Add($"Boss Slayer ({accExt.Bosses})");
+                    if (accExt.Relics >= 2) acc.Add($"Relic Hunter ({accExt.Relics})");
+                    if (accExt.Beacons >= 1) acc.Add($"Relay Warden ({accExt.Beacons})");
+                    if (accSt.Razed >= 3) acc.Add($"Siege Breaker ({accSt.Razed})");
+                    if (accSt.Slain >= 15) acc.Add($"Master Tactician ({accSt.Slain}K)");
+                    if (accExt.Damage >= 1500f) acc.Add($"Warforged ({(int)accExt.Damage} DMG)");
                     if (acc.Count > 0)
                     {
                         var medalFlow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -7516,10 +7516,10 @@ namespace ForsakenLords.UI
                             s2Ready ? (isXCmdr ? new Color(0.76f, 0.38f, 0.92f) : new Color(0.92f, 0.52f, 0.28f)) : new Color(0.46f, 0.46f, 0.52f),
                             () => OnCastUnitSpecial2?.Invoke(cid), GameCatalog.GetSpecialSkill2Tooltip(lt), dimmed: !s2Ready);
                         var curDir = cmdr?.Directive ?? CommanderDirective.DefendRealm;
-                        AddCmdTile(curDir == CommanderDirective.DefendRealm ? "* Defend" : "Defend", SpriteVault.IconCmdGuard, curDir == CommanderDirective.DefendRealm ? new Color(0.58f, 0.86f, 1.0f) : new Color(0.46f, 0.72f, 0.96f), () => OnCommanderDirective?.Invoke(CommanderDirective.DefendRealm), "All squads guard camp");
-                        AddCmdTile(curDir == CommanderDirective.CreepAndLevel ? "* Creep" : "Creep", SpriteVault.IconCmdHunt, curDir == CommanderDirective.CreepAndLevel ? new Color(1.0f, 0.86f, 0.48f) : new Color(0.96f, 0.72f, 0.36f), () => OnCommanderDirective?.Invoke(CommanderDirective.CreepAndLevel), "Hunt neutral camps for relics & XP");
-                        AddCmdTile(curDir == CommanderDirective.ExpandAndFortify ? "* Expand" : "Expand", SpriteVault.IconDutyBuild, curDir == CommanderDirective.ExpandAndFortify ? new Color(0.58f, 0.96f, 0.70f) : new Color(0.46f, 0.82f, 0.58f), () => OnCommanderDirective?.Invoke(CommanderDirective.ExpandAndFortify), "Hold expansion ore veins");
-                        AddCmdTile(curDir == CommanderDirective.GrandAssault ? "* Assault" : "Assault", SpriteVault.IconCmdAttack, curDir == CommanderDirective.GrandAssault ? new Color(1.0f, 0.58f, 0.52f) : new Color(0.96f, 0.44f, 0.40f), () => OnCommanderDirective?.Invoke(CommanderDirective.GrandAssault), "Grand assault on enemy Keep");
+                        AddCmdTile(curDir == CommanderDirective.DefendRealm ? "• Defend" : "Defend", SpriteVault.IconCmdGuard, curDir == CommanderDirective.DefendRealm ? new Color(0.58f, 0.86f, 1.0f) : new Color(0.46f, 0.72f, 0.96f), () => OnCommanderDirective?.Invoke(CommanderDirective.DefendRealm), "All squads guard camp");
+                        AddCmdTile(curDir == CommanderDirective.CreepAndLevel ? "• Creep" : "Creep", SpriteVault.IconCmdHunt, curDir == CommanderDirective.CreepAndLevel ? new Color(1.0f, 0.86f, 0.48f) : new Color(0.96f, 0.72f, 0.36f), () => OnCommanderDirective?.Invoke(CommanderDirective.CreepAndLevel), "Hunt neutral camps for relics & XP");
+                        AddCmdTile(curDir == CommanderDirective.ExpandAndFortify ? "• Expand" : "Expand", SpriteVault.IconDutyBuild, curDir == CommanderDirective.ExpandAndFortify ? new Color(0.58f, 0.96f, 0.70f) : new Color(0.46f, 0.82f, 0.58f), () => OnCommanderDirective?.Invoke(CommanderDirective.ExpandAndFortify), "Hold expansion ore veins");
+                        AddCmdTile(curDir == CommanderDirective.GrandAssault ? "• Assault" : "Assault", SpriteVault.IconCmdAttack, curDir == CommanderDirective.GrandAssault ? new Color(1.0f, 0.58f, 0.52f) : new Color(0.96f, 0.44f, 0.40f), () => OnCommanderDirective?.Invoke(CommanderDirective.GrandAssault), "Grand assault on enemy Keep");
                         AddCmdTile("Assign", SpriteVault.IconCmdAssign, new Color(0.32f, 0.84f, 0.66f), () => OnBeginAssignToSquad?.Invoke(sq.Id), "Tap soldiers on map to assign");
                         AddCmdTile(sq.AutoRecruit ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.52f, 0.52f, 0.58f), () => OnToggleAutoRecruit?.Invoke(sq.Id), "Toggle balanced auto-recruit");
                         AddCmdTile("Gather", SpriteVault.IconPop, new Color(0.50f, 0.82f, 0.54f), () => OnGatherToSquad?.Invoke(sq.Id), "Gather all nearby free combat units (never workers) under this banner");
@@ -13800,17 +13800,17 @@ namespace ForsakenLords.UI
         {
             int auraUnlocked = 0, bannerUnlocked = 0;
             for (int i = 0; i < 4; i++) { if (profile.IsAuraUnlocked(i)) auraUnlocked++; if (profile.IsBannerUnlocked(i)) bannerUnlocked++; }
-            if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"* {profile.CountTotalCampaignStars()}/48 Stars  •  {profile.Wins} Wins";
+            if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"MASTERY: {profile.CountTotalCampaignStars()}/48 STARS  •  {profile.Wins} WINS";
             if (_armoryAuraBtn != null) _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)} ({auraUnlocked}/4)";
             if (_armoryBannerBtn != null) _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)} ({bannerUnlocked}/4)";
             if (_armoryHintLbl != null)
             {
-                string nextAura = !profile.IsAuraUnlocked(1) ? "Next Aura: Solar Halo (3*)"
-                    : (!profile.IsAuraUnlocked(2) ? "Next Aura: Astral Frost (10*)"
-                    : (!profile.IsAuraUnlocked(3) ? "Next Aura: Voidflame (18* or Survival W5)" : "All Hero Auras Unlocked!"));
+                string nextAura = !profile.IsAuraUnlocked(1) ? "Next Aura: Solar Halo (3 Stars)"
+                    : (!profile.IsAuraUnlocked(2) ? "Next Aura: Astral Frost (10 Stars)"
+                    : (!profile.IsAuraUnlocked(3) ? "Next Aura: Voidflame (18 Stars or Survival W5)" : "All Hero Auras Unlocked!"));
                 string nextBanner = !profile.IsBannerUnlocked(1) ? "Next Banner: Gilded Sun (2 Wins)"
                     : (!profile.IsBannerUnlocked(2) ? "Next Banner: Obsidian (5 Wins)"
-                    : (!profile.IsBannerUnlocked(3) ? "Next Banner: Starwarden (8* or Survival W3)" : "All Keep Banners Unlocked!"));
+                    : (!profile.IsBannerUnlocked(3) ? "Next Banner: Starwarden (8 Stars or Survival W3)" : "All Keep Banners Unlocked!"));
                 _armoryHintLbl.Text = $"{nextAura}  •  {nextBanner}";
             }
             ColorblindMode = profile.ColorblindMode;
@@ -14103,7 +14103,7 @@ namespace ForsakenLords.UI
             _campMissionsPanel = cMissions;
             var diffRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
             diffRow.AddThemeConstantOverride("h_separation", 8); diffRow.AddThemeConstantOverride("v_separation", 6);
-            string[] dLabels = { "STORY *", "VETERAN **", "FORSAKEN ***" };
+            string[] dLabels = { "STORY I", "VETERAN II", "FORSAKEN III" };
             for (int di = 0; di < 3; di++)
             {
                 var dv = (SkirmishDifficulty)di;
@@ -14135,7 +14135,7 @@ namespace ForsakenLords.UI
             var armCard = new PanelContainer();
             armCard.AddThemeStyleboxOverride("panel", MakeAppleGroupCardStyle(18, 16));
             var armBox = new VBoxContainer(); armBox.AddThemeConstantOverride("separation", 12);
-            _armoryStarsLbl = new Label { Text = "* 0/48 Mastery Stars", HorizontalAlignment = HorizontalAlignment.Center };
+            _armoryStarsLbl = new Label { Text = "MASTERY: 0/48 STARS", HorizontalAlignment = HorizontalAlignment.Center };
             _armoryStarsLbl.AddThemeFontOverride("font", _fontBold); _armoryStarsLbl.AddThemeFontSizeOverride("font_size", 18);
             _armoryStarsLbl.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.34f));
             armBox.AddChild(_armoryStarsLbl);
@@ -14148,7 +14148,7 @@ namespace ForsakenLords.UI
             _armoryBannerBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _armoryBannerBtn.Pressed += () => OnCycleKeepBanner?.Invoke();
             armBox.AddChild(_armoryBannerBtn);
-            _armoryHintLbl = new Label { Text = "Next Aura: Solar Halo (3*)  •  Next Banner: Gilded Sun (2 Wins)", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            _armoryHintLbl = new Label { Text = "Next Aura: Solar Halo (3 Stars)  •  Next Banner: Gilded Sun (2 Wins)", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             _armoryHintLbl.AddThemeFontOverride("font", _fontSemi); _armoryHintLbl.AddThemeFontSizeOverride("font_size", 12);
             _armoryHintLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.84f, 0.94f));
             armBox.AddChild(_armoryHintLbl);
@@ -14217,7 +14217,7 @@ namespace ForsakenLords.UI
             _briefObjLbl.AddThemeFontOverride("font", _fontBold); _briefObjLbl.AddThemeFontSizeOverride("font_size", 12);
             _briefObjLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.62f)); bBox.AddChild(_briefObjLbl);
             var bDiffRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; bDiffRow.AddThemeConstantOverride("h_separation", 8); bDiffRow.AddThemeConstantOverride("v_separation", 6);
-            string[] bdLabels = { "STORY *", "VETERAN **", "FORSAKEN ***" };
+            string[] bdLabels = { "STORY I", "VETERAN II", "FORSAKEN III" };
             for (int bdi = 0; bdi < 3; bdi++)
             {
                 SkirmishDifficulty bdv = (SkirmishDifficulty)bdi;

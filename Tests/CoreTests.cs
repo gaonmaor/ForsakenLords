@@ -694,6 +694,7 @@ namespace ForsakenLords.Tests
             Run("v1.89.0 Wave-191: Responsive 2-column Workshop grid & custom popovers on HUD/CMD toggles", TestV189Wave191ResponsiveWorkshopGridAndTogglePopovers);
             Run("v1.89.0 Wave-192 (665th CoreTest!): Purple Xeno toggles in ApplyToggleStyle & crisp action icons", TestV189Wave192XenoPurpleTogglesAndCrispActionIcons);
             Run("v1.89.0 Wave-193: True-purple Xeno toggle filter & unpinched short-modal difficulty buttons", TestV189Wave193TruePurpleFilterAndUnpinchedDiffBtns);
+            Run("v1.90.0 Wave-194: Regal Roman difficulty tiers, clean Armory/Bonus/Accolade badges & 487-voice trailer sync", TestV190Wave194RegalTypographyAndVoiceCount);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9618,7 +9619,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
             Assert(hud.Contains("key = $\"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_bur{burCount}_sg")
-                && hud.Contains("curDir == CommanderDirective.GrandAssault ? \"* Assault\" : \"Assault\"")
+                && hud.Contains("curDir == CommanderDirective.GrandAssault ? \"• Assault\" : \"Assault\"")
                 && hud.Contains("GetBuildingUnlocksSummary(card.Type)")
                 && hud.Contains("if (_hudLayer != null && hideHud) _hudLayer.Visible = false;")
                 && main.Contains("hideHud: !gentleMidTip"),
@@ -15439,8 +15440,8 @@ namespace ForsakenLords.Tests
                 "Main.cs must flush telemetry on close/exit/load/restart, avoid double-eval at match end, sync Mastery Armory, and guard Hero ascension in tutorial/spectator.");
             Assert(hud.Contains("_endRewardsBanner")
                 && hud.Contains("PROGRESSION & REWARDS:")
-                && hud.Contains("* Boss Slayer")
-                && hud.Contains("* Relic Hunter")
+                && hud.Contains("Boss Slayer")
+                && hud.Contains("Relic Hunter")
                 && hud.Contains("(_pts[i].TimeSec - t0) / tSpan"),
                 "RtsHud must render Progression & Rewards strip, Boss Slayer/Relic Hunter accolades, and time-proportional War Timeline X-axis.");
         }
@@ -18040,6 +18041,29 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_campDiffBtns[i].CustomMinimumSize = phone ? new Vector2(114, shortModal ? 40 : 44) : new Vector2(156, 44);", StringComparison.Ordinal)
                 && hud.Contains("_briefDiffBtns[i].CustomMinimumSize = phone ? new Vector2(104, shortModal ? 40 : 44) : new Vector2(132, 44);", StringComparison.Ordinal),
                 "ApplyToggleStyle must distinguish true purple from steel-blue, and short-modal difficulty buttons must be >=40px tall.");
+        }
+
+        private static void TestV190Wave194RegalTypographyAndVoiceCount()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            Assert(hud.Contains("STORY I", StringComparison.Ordinal)
+                && hud.Contains("VETERAN II", StringComparison.Ordinal)
+                && hud.Contains("FORSAKEN III", StringComparison.Ordinal)
+                && hud.Contains("• Defend", StringComparison.Ordinal)
+                && hud.Contains("MASTERY: 0/48 STARS", StringComparison.Ordinal)
+                && hud.Contains("(3 Stars)", StringComparison.Ordinal)
+                && !hud.Contains("STORY *", StringComparison.Ordinal)
+                && !hud.Contains("VETERAN **", StringComparison.Ordinal)
+                && !hud.Contains("FORSAKEN ***", StringComparison.Ordinal)
+                && !hud.Contains("* CLEARED!", StringComparison.Ordinal)
+                && !hud.Contains("* Boss Slayer", StringComparison.Ordinal)
+                && !hud.Contains("* 0/48 Mastery Stars", StringComparison.Ordinal),
+                "RtsHud must use regal Roman difficulty tiers and clean Armory/Bonus/Accolade/Directive typography with zero raw ASCII '*' placeholders.");
+            Assert(trailer.Contains("487 VOICES", StringComparison.Ordinal)
+                && !trailer.Contains("472 VOICES", StringComparison.Ordinal),
+                "TrailerDirector must report the current 487 VOICES count.");
         }
     }
 }

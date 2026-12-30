@@ -190,7 +190,7 @@ namespace ForsakenLords.Judge
             sub.AddThemeColorOverride("font_color", new Color(0.96f, 0.90f, 0.78f));
             vb.AddChild(sub);
 
-            var tag = new Label { Text = "IRON CROWN  •  XENO HIVE  •  16-MISSION CAMPAIGN  •  SURVIVAL  •  LAN PVP  •  472 VOICES", HorizontalAlignment = HorizontalAlignment.Center };
+            var tag = new Label { Text = "IRON CROWN  •  XENO HIVE  •  16-MISSION CAMPAIGN  •  SURVIVAL  •  LAN PVP  •  487 VOICES", HorizontalAlignment = HorizontalAlignment.Center };
             tag.AddThemeFontOverride("font", boldFont);
             tag.AddThemeFontSizeOverride("font_size", 24);
             tag.AddThemeColorOverride("font_color", new Color(1.0f, 0.62f, 0.28f));
