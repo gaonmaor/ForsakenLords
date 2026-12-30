@@ -3894,7 +3894,7 @@ namespace ForsakenLords
                 _camera.FocusWorldPosition(new Vector2(_world.SideQuestTargetPos.X, _world.SideQuestTargetPos.Y));
                 _hud.AddMinimapPing(_world.SideQuestTargetPos, new Color(1f, 0.86f, 0.28f));
                 var sq = CampaignCatalog.GetSideQuest(_world.ActiveMissionId);
-                string msg = sq != null ? $"* BONUS: {sq.Description} ({sq.RewardSummary})" : $"* BONUS: {_world.SideQuestTitle}";
+                string msg = sq != null ? $"BONUS: {sq.Description} ({sq.RewardSummary})" : $"BONUS: {_world.SideQuestTitle}";
                 _hud.ShowToast(msg, new Color(1f, 0.88f, 0.36f));
                 _audio.PlayUiClick();
                 return;

@@ -2349,6 +2349,7 @@ namespace ForsakenLords.UI
                 if (_zonesBtn != null) _zonesBtn.Visible = false;
                 if (_alertBtn != null) _alertBtn.Visible = false;
                 if (_idleBtn != null) _idleBtn.Visible = false;
+                if (_lassoBtn != null) _lassoBtn.Visible = false;
                 for (int ci = 0; ci < _coBtns.Length; ci++) if (_coBtns[ci] != null) _coBtns[ci].Visible = false;
                 if (_minimap != null)
                     _minimap.CustomMinimumSize = Vector2.Zero;
@@ -5064,7 +5065,7 @@ namespace ForsakenLords.UI
                 ? $"OBJECTIVE ({m.Stages.Length} STAGES): {m.Objective}"
                 : $"OBJECTIVE: {m.Objective}";
             _briefObjLbl.Text = bSq != null
-                ? $"{objLine}\n* BONUS: {bSq.Title} — {bSq.RewardSummary}"
+                ? $"{objLine}\nBONUS: {bSq.Title} — {bSq.RewardSummary}"
                 : objLine;
             OpenTopModal(_briefingModal, preservePauseReturn: false);
             if (_briefScrollRef != null) _briefScrollRef.ScrollVertical = 0;
@@ -5927,7 +5928,7 @@ namespace ForsakenLords.UI
                         string stagePrefix = _world.ActiveStageCount > 1 ? $"[S{_world.ActiveStageIndex + 1}/{_world.ActiveStageCount}] " : "";
                         string pText = $"{stagePrefix}{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
                         if (_world.SideQuestActive)
-                            pText += _world.SideQuestCompleted ? "  |  * BONUS CLEARED!" : $"  |  * {_world.SideQuestTitle}";
+                            pText += _world.SideQuestCompleted ? "  |  BONUS CLEARED" : $"  |  BONUS: {_world.SideQuestTitle}";
                         _missionPillLbl.Text = pText;
                         if (_world.IsSurvivalMode)
                         {
@@ -5953,7 +5954,7 @@ namespace ForsakenLords.UI
                         {
                             var sqSpec = CampaignCatalog.GetSideQuest(_world.ActiveMissionId);
                             string sqTip = sqSpec != null
-                                ? $"\n* BONUS ({(_world.SideQuestCompleted ? "CLEARED" : "ACTIVE")}): {sqSpec.Description}\nReward: {sqSpec.RewardSummary}"
+                                ? $"\nBONUS ({(_world.SideQuestCompleted ? "CLEARED" : "ACTIVE")}): {sqSpec.Description}\nReward: {sqSpec.RewardSummary}"
                                 : "";
                             _missionPill.TooltipText = $"Objective: {_world.ActiveMissionObjective}{sqTip}\nClick to pan camera to objective / Side Quest!";
                         }
@@ -8396,6 +8397,20 @@ namespace ForsakenLords.UI
             }
             if (_buildingProgLbl != null)
                 _buildingProgLbl.AddThemeColorOverride("font_color", xeno ? new Color(0.82f, 0.98f, 0.52f) : new Color(1f, 0.90f, 0.50f));
+            if (_missionPill != null)
+                _missionPill.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                    xeno ? new Color(0.055f, 0.040f, 0.095f, 0.92f) : new Color(0.05f, 0.06f, 0.10f, 0.90f),
+                    xeno ? new Color(0.66f, 0.40f, 0.96f, 0.86f) : new Color(0.88f, 0.72f, 0.32f, 0.78f),
+                    1, 10, 2));
+            if (_missionPillLbl != null)
+                _missionPillLbl.AddThemeColorOverride("font_color", xeno ? new Color(0.84f, 0.98f, 0.56f) : new Color(0.98f, 0.90f, 0.48f));
+            if (_bannerPanel != null)
+                _bannerPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                    xeno ? new Color(0.055f, 0.040f, 0.095f, 0.95f) : new Color(0.05f, 0.06f, 0.10f, 0.94f),
+                    xeno ? new Color(0.66f, 0.40f, 0.96f, 0.90f) : new Color(0.96f, 0.80f, 0.34f, 0.88f),
+                    1, 10, 4));
+            if (_modeBanner != null)
+                _modeBanner.AddThemeColorOverride("font_color", xeno ? new Color(0.86f, 0.98f, 0.58f) : new Color(1f, 0.92f, 0.56f));
             if (_techDetailBar != null && _techDetailBar.GetThemeStylebox("panel") is StyleBoxFlat tdSb)
             {
                 tdSb.BgColor = xeno ? new Color(0.065f, 0.045f, 0.105f, 0.96f) : new Color(0.06f, 0.07f, 0.11f, 0.96f);

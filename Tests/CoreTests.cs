@@ -677,6 +677,7 @@ namespace ForsakenLords.Tests
             Run("v1.87.0 Wave-174: Xeno top-bar wells, brood supply icon & zero-ellipsis portrait tech effects", TestV187Wave174XenoTopBarWellsAndPortraitTechEffectClarity);
             Run("v1.87.0 Wave-175: Xeno tech borders, supply contrast, beveled prog bars & crisp disabled buttons", TestV187Wave175XenoTechBordersBeveledProgBarsAndDisabledButtons);
             Run("v1.87.0 Wave-176: AAA Commander Medals badges, beveled Replay power bar & short Subgroup labels", TestV187Wave176MedalsBadgesReplayPowerBarAndShortSubgroup);
+            Run("v1.87.0 Wave-177 (650th CoreTest!): Xeno mission pill/banner chrome, clean BONUS tags & Editor top-bar hygiene", TestV187Wave177XenoMissionPillBannerAndEditorTopBarHygiene);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17799,6 +17800,18 @@ namespace ForsakenLords.Tests
                 && hud.Contains("\"EARNED\"", StringComparison.Ordinal)
                 && hud.Contains("SpriteVault.IconMenuTrophy ?? SpriteVault.IconMenuMedals", StringComparison.Ordinal),
                 "RtsHud must use short Subgroup labels, frame Replay Army Power bar, and upgrade Commander Medals with trophy frames, progress bar & EARNED/LOCKED badges.");
+        }
+
+        private static void TestV187Wave177XenoMissionPillBannerAndEditorTopBarHygiene()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("if (_lassoBtn != null) _lassoBtn.Visible = false;", StringComparison.Ordinal)
+                && hud.Contains("_missionPill.AddThemeStyleboxOverride(\"panel\", MakePanelStyle(", StringComparison.Ordinal)
+                && hud.Contains("_bannerPanel.AddThemeStyleboxOverride(\"panel\", MakePanelStyle(", StringComparison.Ordinal)
+                && hud.Contains("\"  |  BONUS CLEARED\"", StringComparison.Ordinal)
+                && hud.Contains("$\"  |  BONUS: {_world.SideQuestTitle}\"", StringComparison.Ordinal),
+                "RtsHud must hide BOX button in special modes, theme mission pill & mode banner for Xeno Hive, and drop stray asterisk BONUS prefixes.");
         }
     }
 }
