@@ -654,6 +654,7 @@ namespace ForsakenLords.Tests
             Run("v1.85.0 Wave-151: Multi-stage campaign briefing sync & Sapper north-attack pose", TestV185Wave151IronCrown100PctNorthAttacksAndCampaignBriefingSync);
             Run("v1.85.0 Wave-152: AAA War Timeline chart polish & Broodlord north-facing back sprite", TestV185Wave152BroodlordBackAndWarTimelineChart);
             Run("v1.85.0 Wave-153: Tech Tree two-pass highlight, icon backplates & zero-tofu ASCII glyph audit", TestV185Wave153TechTreePolishAndAsciiGlyphAudit);
+            Run("v1.85.0 Wave-154: Zero-GC broadcast replay scrubber, colorblind power bar & Broodlord north-attack", TestV185Wave154ZeroGcReplayScrubberAndBroodlordAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17450,6 +17451,24 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("UnitXenoBroodlordBack = LoadTex(\"res://Assets/Sprites/units/unit_xeno_broodlord_back.png\");", StringComparison.Ordinal),
                 "SpriteVault must load UnitXenoBroodlordBack directly via LoadTex.");
+        }
+
+        private static void TestV185Wave154ZeroGcReplayScrubberAndBroodlordAttackBack()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("private readonly Vector2[] _dia = new Vector2[4];", StringComparison.Ordinal)
+                && hud.Contains("_playRatio", StringComparison.Ordinal)
+                && hud.Contains("SetMarks(bookmarks, dur, startTime, cur);", StringComparison.Ordinal)
+                && hud.Contains("_replayVsPlayer.Color = _colorblindMode", StringComparison.Ordinal)
+                && hud.Contains("_replayVsEnemy.Color = _colorblindMode", StringComparison.Ordinal),
+                "ReplayBookmarkTrack must be zero-GC with _dia/_playRatio and UpdateReplayBar must sync colorblind power bar colors.");
+            string blAtkBack = System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_broodlord_attack_back.png");
+            Assert(System.IO.File.Exists(blAtkBack), "unit_xeno_broodlord_attack_back.png (47th AAA sprite) must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitXenoBroodlordAttackBack", StringComparison.Ordinal)
+                && sv.Contains("unit_xeno_broodlord_attack_back.png", StringComparison.Ordinal),
+                "SpriteVault must load and wire UnitXenoBroodlordAttackBack for Broodlord north attacks.");
         }
     }
 }

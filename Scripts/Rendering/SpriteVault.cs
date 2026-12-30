@@ -92,6 +92,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoBroodlord { get; private set; }
         public static Texture2D? UnitXenoBroodlordDown { get; private set; }
         public static Texture2D? UnitXenoBroodlordAttack { get; private set; }
+        public static Texture2D? UnitXenoBroodlordAttackBack { get; private set; }
         public static Texture2D? UnitNeutralDireWolf { get; private set; }
         public static Texture2D? UnitNeutralDireWolfBack { get; private set; }
         public static Texture2D? UnitNeutralDireWolfAttack { get; private set; }
@@ -931,6 +932,7 @@ namespace ForsakenLords.Rendering
             UnitArbalestAttackBack = ResourceLoader.Exists("res://Assets/Sprites/units/unit_arbalest_attack_back.png")
                 ? LoadTex("res://Assets/Sprites/units/unit_arbalest_attack_back.png") : null;
             UnitXenoBroodlordBack = LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord_back.png");
+            UnitXenoBroodlordAttackBack = LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord_attack_back.png");
             UnitWarlockCastBack = LoadTex("res://Assets/Sprites/units/unit_warlock_cast_back.png");
             UnitAcolyteCastBack = LoadTex("res://Assets/Sprites/units/unit_acolyte_cast_back.png");
             UnitGryphonAttackBack = LoadTex("res://Assets/Sprites/units/unit_griffin_attack_back.png");
@@ -1426,7 +1428,8 @@ namespace ForsakenLords.Rendering
             }
             if (u.Type == UnitType.Broodlord)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f) return UnitXenoBroodlordAttack ?? UnitXenoBroodlord;
+                if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f)
+                    return (facingNorth && UnitXenoBroodlordAttackBack != null) ? UnitXenoBroodlordAttackBack : (UnitXenoBroodlordAttack ?? UnitXenoBroodlord);
                 if (facingNorth && UnitXenoBroodlordBack != null) return UnitXenoBroodlordBack;
                 if (inWindupPose) return UnitXenoBroodlordDown ?? UnitXenoBroodlord;
                 return UnitXenoBroodlord;

@@ -1103,11 +1103,14 @@ namespace ForsakenLords.UI
         private sealed partial class ReplayBookmarkTrack : Control
         {
             private readonly List<(float Ratio, Color Col)> _marks = new();
+            private readonly Vector2[] _dia = new Vector2[4];
+            private float _playRatio;
 
-            public void SetMarks(IReadOnlyList<ReplayBookmark>? bookmarks, float duration, float startTime = 0f)
+            public void SetMarks(IReadOnlyList<ReplayBookmark>? bookmarks, float duration, float startTime = 0f, float currentTime = 0f)
             {
                 _marks.Clear();
                 float span = MathF.Max(0.5f, duration - startTime);
+                _playRatio = Math.Clamp((currentTime - startTime) / span, 0f, 1f);
                 if (bookmarks != null && duration > startTime + 0.1f)
                 {
                     for (int i = 0; i < bookmarks.Count; i++)
@@ -1130,14 +1133,26 @@ namespace ForsakenLords.UI
                 float w = Size.X;
                 float h = Size.Y;
                 if (w < 8f) return;
-                DrawRect(new Rect2(0, h * 0.5f - 1f, w, 2f), new Color(0.32f, 0.38f, 0.48f, 0.65f));
+                float midY = h * 0.5f;
+                float spanW = MathF.Max(1f, w - 16f);
+                float playX = 8f + _playRatio * spanW;
+                DrawRect(new Rect2(0, midY - 1.5f, w, 3f), new Color(0.24f, 0.30f, 0.40f, 0.72f));
+                if (playX > 8.5f)
+                    DrawRect(new Rect2(8f, midY - 1.5f, playX - 8f, 3f), new Color(0.96f, 0.80f, 0.34f, 0.88f));
                 for (int i = 0; i < _marks.Count; i++)
                 {
-                    float x = 8f + _marks[i].Ratio * MathF.Max(1f, w - 16f);
+                    float x = 8f + _marks[i].Ratio * spanW;
                     Color c = _marks[i].Col;
-                    Vector2[] dia = { new(x, 0), new(x + 4f, h * 0.5f), new(x, h), new(x - 4f, h * 0.5f) };
-                    DrawColoredPolygon(dia, c);
+                    DrawCircle(new Vector2(x, midY), 5.0f, new Color(c.R, c.G, c.B, 0.28f));
+                    _dia[0] = new Vector2(x, 0f);
+                    _dia[1] = new Vector2(x + 4f, midY);
+                    _dia[2] = new Vector2(x, h);
+                    _dia[3] = new Vector2(x - 4f, midY);
+                    DrawColoredPolygon(_dia, c);
+                    DrawCircle(new Vector2(x, midY), 1.2f, Colors.White);
                 }
+                DrawCircle(new Vector2(playX, midY), 3.6f, new Color(1f, 0.90f, 0.45f, 0.45f));
+                DrawCircle(new Vector2(playX, midY), 2.1f, Colors.White);
             }
         }
         private bool _syncingReplaySlider;
@@ -4520,6 +4535,8 @@ namespace ForsakenLords.UI
                     else if (u.Faction == FactionId.Enemy) eArmy += val;
                 }
                 int tot = Math.Max(1, pArmy + eArmy);
+                _replayVsPlayer.Color = _colorblindMode ? new Color(0.18f, 0.84f, 1.0f) : new Color(0.26f, 0.62f, 0.98f);
+                _replayVsEnemy.Color = _colorblindMode ? new Color(1.0f, 0.60f, 0.14f) : new Color(0.94f, 0.28f, 0.24f);
                 _replayVsPlayer.SizeFlagsStretchRatio = Math.Max(0.08f, (float)pArmy / tot);
                 _replayVsEnemy.SizeFlagsStretchRatio = Math.Max(0.08f, (float)eArmy / tot);
                 _replayVsLabel.Text = $"ARMY POWER  {pArmy}  vs  {eArmy}";
@@ -4529,7 +4546,7 @@ namespace ForsakenLords.UI
             _replaySlider.MaxValue = Math.Max(startTime + 1f, dur);
             _replaySlider.Value = Math.Clamp(cur, _replaySlider.MinValue, _replaySlider.MaxValue);
             _syncingReplaySlider = false;
-            _replayBookmarkTrack?.SetMarks(bookmarks, dur, startTime);
+            _replayBookmarkTrack?.SetMarks(bookmarks, dur, startTime, cur);
         }
 
         public void SetMapEditorMode(bool active)
