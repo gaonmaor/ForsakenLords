@@ -673,6 +673,7 @@ namespace ForsakenLords.Tests
             Run("v1.87.0 Wave-170 (170th Wave!): Unified AAA world progress/status pills & Xeno bio-queue badges", TestV187Wave170UnifiedWorldProgressAndStatusPills);
             Run("v1.87.0 Wave-171: Zero-truncation tech detail bar & AAA faction-themed codex HUD popover", TestV187Wave171TechDetailClarityAndCodexPopover);
             Run("v1.87.0 Wave-172: Faction-themed Quick Menu, concise Hero title & beveled ! Zzz idle badges", TestV187Wave172QuickMenuFactionPolishAndIdleBadge);
+            Run("v1.87.0 Wave-173: Popover hint dedup, Xeno toggle/tab chrome & responsive portrait modal titles", TestV187Wave173PopoverDedupXenoTogglesAndPortraitModalTitles);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17742,6 +17743,19 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("_fontBold.GetStringSize(txt, HorizontalAlignment.Left, -1, 12).X", StringComparison.Ordinal)
                 && wr.Contains("new Color(0.03f, 0.04f, 0.08f, za * 0.90f)", StringComparison.Ordinal),
                 "WorldRenderer must font-measure and bevel ! Zzz idle badges and shadow rising z/Z glyphs.");
+        }
+
+        private static void TestV187Wave173PopoverDedupXenoTogglesAndPortraitModalTitles()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("!displayBody.Contains(\"Tap anywhere to close\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_drawerToggleBtn,", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_toolsToggleBtn,", StringComparison.Ordinal)
+                && hud.Contains("Color bg = _hudIsXeno", StringComparison.Ordinal)
+                && hud.Contains("_modalHeaderTitles", StringComparison.Ordinal)
+                && hud.Contains("int modalTitleFs = vpW < 460f ? 19 : (vpW < 640f ? 22 : 26);", StringComparison.Ordinal),
+                "RtsHud must dedup touch popover close hints, tint Xeno toggle/tab chrome, and resize modal header titles on narrow portrait screens.");
         }
     }
 }

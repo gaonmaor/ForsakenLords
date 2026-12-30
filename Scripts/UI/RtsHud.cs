@@ -804,6 +804,7 @@ namespace ForsakenLords.UI
         private Button? _loreZoomBtn;
         private VBoxContainer? _loreBoxRef;
         private Label? _loreSubLbl;
+        private readonly List<Label> _modalHeaderTitles = new();
         private Button? _pauseResumeBtn;
         private Button? _pauseEndGameBtn;
         private float _pauseEndConfirmTimer;
@@ -1989,6 +1990,13 @@ namespace ForsakenLords.UI
             }
             if (_loreBoxRef != null)
                 _loreBoxRef.AddThemeConstantOverride("separation", phone ? 4 : 10);
+            int modalTitleFs = vpW < 460f ? 19 : (vpW < 640f ? 22 : 26);
+            for (int i = 0; i < _modalHeaderTitles.Count; i++)
+            {
+                var mt = _modalHeaderTitles[i];
+                if (mt != null && IsInstanceValid(mt))
+                    mt.AddThemeFontSizeOverride("font_size", modalTitleFs);
+            }
             if (_loreSubLbl != null)
                 _loreSubLbl.Visible = vpH >= 480f;
             bool shortModal = vpH < 480f;
@@ -8283,6 +8291,14 @@ namespace ForsakenLords.UI
 
         private static bool _hudIsXeno;
 
+        private static void ApplyOrnateButtonTint(Button? btn, Color bg)
+        {
+            if (btn == null) return;
+            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(bg, false, false, 8, 5));
+            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(bg, true, false, 8, 5));
+            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(bg, false, true, 8, 5));
+        }
+
         private void ApplyFactionHudChrome(RaceId race)
         {
             _hudChromeRace = race;
@@ -8302,6 +8318,9 @@ namespace ForsakenLords.UI
                 _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, isNarrowPortChrome ? 8 : 12, 8, panelTex));
             if (_portraitFrame != null)
                 _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(xeno ? new Color(0.92f, 1.0f, 0.92f, 1f) : new Color(1f, 0.94f, 0.80f, 1f), 20, 6, 6, panelTex));
+            ApplyOrnateButtonTint(_drawerToggleBtn, xeno ? new Color(0.58f, 0.34f, 0.86f) : new Color(0.86f, 0.64f, 0.24f));
+            ApplyOrnateButtonTint(_toolsToggleBtn, xeno ? new Color(0.24f, 0.64f, 0.44f) : new Color(0.28f, 0.48f, 0.72f));
+            ApplyOrnateButtonTint(_compactIdleBtn, xeno ? new Color(0.46f, 0.82f, 0.34f) : new Color(0.96f, 0.70f, 0.16f));
             float fVpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
             ApplyDrawerCompactSizing(_compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || fVpW < 1040f);
             SwitchDrawerTab(_activeTab);
@@ -10118,12 +10137,21 @@ namespace ForsakenLords.UI
             _hudInfoOwnerBtn = anchor;
             _hudInfoPinnedByTouch = fromTouch;
             _hudInfoAutoHideTimer = fromTouch ? 6.5f : 0f;
+            string displayBody = body ?? "";
+            if (fromTouch)
+            {
+                string trimmedBody = displayBody.TrimEnd();
+                if (trimmedBody.EndsWith("\nTap anywhere to close.", StringComparison.OrdinalIgnoreCase))
+                    displayBody = trimmedBody[..^"\nTap anywhere to close.".Length].TrimEnd();
+                else if (trimmedBody.EndsWith("\nTap anywhere to close", StringComparison.OrdinalIgnoreCase))
+                    displayBody = trimmedBody[..^"\nTap anywhere to close".Length].TrimEnd();
+            }
             _hudInfoTitle.Text = title;
-            _hudInfoBody.Text = body;
+            _hudInfoBody.Text = displayBody;
             _hudInfoIcon.Texture = icon;
             _hudInfoIcon.Visible = icon != null;
             if (_hudInfoIconFrame != null) _hudInfoIconFrame.Visible = icon != null;
-            _hudInfoHint.Visible = fromTouch;
+            _hudInfoHint.Visible = fromTouch && !displayBody.Contains("Tap anywhere to close", StringComparison.OrdinalIgnoreCase);
 
             bool isXenoPop = _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
             if (_hudInfoLastXeno != isXenoPop)
@@ -10755,10 +10783,14 @@ namespace ForsakenLords.UI
 
         private static void ApplyTabStyle(Button btn, bool active)
         {
-            Color bg = active ? new Color(0.86f, 0.68f, 0.28f) : new Color(0.28f, 0.32f, 0.42f);
+            Color bg = _hudIsXeno
+                ? (active ? new Color(0.56f, 0.34f, 0.86f) : new Color(0.24f, 0.20f, 0.34f))
+                : (active ? new Color(0.86f, 0.68f, 0.28f) : new Color(0.28f, 0.32f, 0.42f));
             btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(bg, active, false, 6, 4));
             btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(bg, true, false, 6, 4));
-            btn.Modulate = active ? new Color(1.06f, 1.0f, 0.88f) : new Color(0.82f, 0.84f, 0.90f);
+            btn.Modulate = _hudIsXeno
+                ? (active ? new Color(0.96f, 1.04f, 0.94f) : new Color(0.84f, 0.80f, 0.92f))
+                : (active ? new Color(1.06f, 1.0f, 0.88f) : new Color(0.82f, 0.84f, 0.90f));
         }
 
         private static StyleBox MakeAppleSheetStyle(int padH = 24, int padV = 20)
@@ -11199,6 +11231,7 @@ namespace ForsakenLords.UI
             t.AddThemeFontSizeOverride("font_size", 26);
             t.AddThemeColorOverride("font_color", accent);
             box.AddChild(t);
+            _modalHeaderTitles.Add(t);
             Label? s = null;
             if (!string.IsNullOrEmpty(subtitle))
             {
