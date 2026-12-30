@@ -2124,7 +2124,19 @@ namespace ForsakenLords.Rendering
                 if (!b.IsConstructed)
                 {
                     _buildingSmokeTimers[b.Id] = 0.42f;
-                    SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 44f, 8f), new Color(0.82f, 0.74f, 0.58f, 0.55f), 2, 28f, 4.2f, 0.65f, rise: true);
+                    if (!b.IsMorphing && b.BuildProgress <= 0.01f) continue;
+                    Vector2 bp = c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 44f, 8f);
+                    if (b.Spec.IsOrganic)
+                    {
+                        Color sporeCol = _fxRng.Next(2) == 0 ? new Color(0.50f, 0.98f, 0.28f, 0.72f) : new Color(0.76f, 0.34f, 0.98f, 0.66f);
+                        SpawnBurst(bp, sporeCol, 2, 26f, 3.4f, 0.72f, rise: true);
+                    }
+                    else
+                    {
+                        SpawnBurst(bp, new Color(0.82f, 0.74f, 0.58f, 0.55f), 2, 28f, 4.2f, 0.65f, rise: true);
+                        if (_fxRng.NextDouble() < 0.45)
+                            SpawnBurst(bp + new Vector2(0f, -6f), new Color(1.0f, 0.86f, 0.40f, 0.90f), 1, 46f, 2.4f, 0.42f, rise: true);
+                    }
                     continue;
                 }
 
@@ -6421,20 +6433,23 @@ namespace ForsakenLords.Rendering
                 }
                 else
                 {
+                    float scaffoldFade = shownBuildRatio <= 0.01f
+                        ? 0.62f
+                        : (shownBuildRatio > 0.78f ? Math.Clamp(1f - (shownBuildRatio - 0.78f) / 0.22f, 0f, 1f) : 1f);
                     if (SpriteVault.BldScaffoldCrown != null)
                     {
-                        ci.DrawTextureRect(SpriteVault.BldScaffoldCrown, new Rect2(rect.Position - new Vector2(6, 12), rect.Size + new Vector2(12, 16)), false, new Color(1f, 1f, 1f, 0.92f));
+                        ci.DrawTextureRect(SpriteVault.BldScaffoldCrown, new Rect2(rect.Position - new Vector2(6, 12), rect.Size + new Vector2(12, 16)), false, new Color(1f, 1f, 1f, 0.92f * scaffoldFade));
                     }
                     else
                     {
-                        Color timberDark = new(0.32f, 0.20f, 0.10f, 0.90f);
-                        Color timberLight = new(0.76f, 0.54f, 0.26f, 0.96f);
+                        Color timberDark = new(0.32f, 0.20f, 0.10f, 0.90f * scaffoldFade);
+                        Color timberLight = new(0.76f, 0.54f, 0.26f, 0.96f * scaffoldFade);
                         ci.DrawRect(rect, timberDark, false, 3.8f);
                         ci.DrawRect(rect, timberLight, false, 1.6f);
                     }
                     Vector2 lanternPos = new(rect.End.X - 4f, tl.Y - 4f + MathF.Sin(_animTime * 4.5f + b.Id) * 1.6f);
-                    VisualCraft.DrawSoftGlow(ci, lanternPos, 24f + (_world?.NightFactor ?? 0f) * 18f, new Color(1f, 0.72f, 0.24f, 0.50f));
-                    ci.DrawCircle(lanternPos, 2.6f, new Color(1f, 0.92f, 0.56f));
+                    VisualCraft.DrawSoftGlow(ci, lanternPos, 24f + (_world?.NightFactor ?? 0f) * 18f, new Color(1f, 0.72f, 0.24f, 0.50f * scaffoldFade));
+                    ci.DrawCircle(lanternPos, 2.6f, new Color(1f, 0.92f, 0.56f, scaffoldFade));
                     if (shownBuildRatio > 0.01f)
                     {
                         for (int cd = 0; cd < 2; cd++)

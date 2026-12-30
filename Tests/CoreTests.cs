@@ -656,6 +656,7 @@ namespace ForsakenLords.Tests
             Run("v1.85.0 Wave-153: Tech Tree two-pass highlight, icon backplates & zero-tofu ASCII glyph audit", TestV185Wave153TechTreePolishAndAsciiGlyphAudit);
             Run("v1.85.0 Wave-154: Zero-GC broadcast replay scrubber, colorblind power bar & Broodlord north-attack", TestV185Wave154ZeroGcReplayScrubberAndBroodlordAttackBack);
             Run("v1.85.0 Wave-155: AAA touch long-press charge reticle & Void Stinger north-attack", TestV185Wave155VoidStingerAttackBackAndTouchReticle);
+            Run("v1.85.0 Wave-156: Faction-accurate build/morph FX & smooth Crown scaffold fade-out", TestV185Wave156ConstructionMorphFxAndScaffoldFade);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17481,6 +17482,23 @@ namespace ForsakenLords.Tests
                 && hud.Contains("\"BOX SELECT\"", StringComparison.Ordinal)
                 && hud.Contains("\"ACTIONS\"", StringComparison.Ordinal),
                 "LongPressChargeOverlay must draw volumetric glow, compass ticks, leading pip, and ACTIONS/BOX SELECT hint pill.");
+        }
+
+        private static void TestV185Wave156ConstructionMorphFxAndScaffoldFade()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("if (!b.IsMorphing && b.BuildProgress <= 0.01f) continue;", StringComparison.Ordinal)
+                && wr.Contains("Color sporeCol =", StringComparison.Ordinal)
+                && wr.Contains("float scaffoldFade =", StringComparison.Ordinal)
+                && wr.Contains("0.92f * scaffoldFade", StringComparison.Ordinal),
+                "WorldRenderer must gate idle site dust, emit Xeno morph spores vs Crown hammer sparks, and smoothly fade BldScaffoldCrown.");
+            string vsAtkBack = System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_void_stinger_attack_back.png");
+            Assert(System.IO.File.Exists(vsAtkBack), "unit_xeno_void_stinger_attack_back.png (48th AAA sprite) must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitXenoVoidStingerAttackBack", StringComparison.Ordinal)
+                && sv.Contains("unit_xeno_void_stinger_attack_back.png", StringComparison.Ordinal),
+                "SpriteVault must load and wire UnitXenoVoidStingerAttackBack for VoidStinger north attacks.");
         }
     }
 }

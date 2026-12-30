@@ -110,6 +110,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoVoidStinger { get; private set; }
         public static Texture2D? UnitXenoVoidStingerBack { get; private set; }
         public static Texture2D? UnitXenoVoidStingerAttack { get; private set; }
+        public static Texture2D? UnitXenoVoidStingerAttackBack { get; private set; }
         public static Texture2D? UnitXenoBroodQueenCast { get; private set; }
         public static Texture2D? UnitXenoLeviathanAttack { get; private set; }
         public static Texture2D? UnitXenoDroneBack { get; private set; }
@@ -613,6 +614,7 @@ namespace ForsakenLords.Rendering
             UnitXenoVoidStinger = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger.png");
             UnitXenoVoidStingerBack = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger_back.png");
             UnitXenoVoidStingerAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger_attack.png");
+            UnitXenoVoidStingerAttackBack = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger_attack_back.png");
             UnitXenoBroodQueenCast = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_cast.png");
             UnitXenoLeviathanAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan_attack.png");
             UnitXenoDroneBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_back.png");
@@ -1443,7 +1445,8 @@ namespace ForsakenLords.Rendering
             }
             if (u.Type == UnitType.VoidStinger)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitXenoVoidStingerAttack ?? UnitXenoVoidStinger;
+                if (inActionPose || u.AttackAnimTimer > 0.04f)
+                    return (facingNorth && UnitXenoVoidStingerAttackBack != null) ? UnitXenoVoidStingerAttackBack : (UnitXenoVoidStingerAttack ?? UnitXenoVoidStinger);
                 if (facingNorth && UnitXenoVoidStingerBack != null) return UnitXenoVoidStingerBack;
                 return UnitXenoVoidStinger;
             }
