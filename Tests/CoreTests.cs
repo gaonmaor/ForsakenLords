@@ -632,6 +632,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-129: Animated Shift-queued waypoint paths, numbered diamond nodes & Dojo evolution path", TestV183Wave129WaypointQueuePolish);
             Run("v1.83.0 Wave-130: Tactical zone compass ticks, animated rally preview & Map Editor objective diamond stamps", TestV183Wave130TacticalRallyZoneAndEditorStamps);
             Run("v1.83.0 Wave-131: Company zone clarity, minimap quest diamond/camera corners & Bone Colossus back sprite (37th AAA sprite!)", TestV183Wave131CompanyZoneClarityMinimapAndBoneColossusBack);
+            Run("v1.83.0 Wave-132: Volumetric Watchtower searchlights, Raid-Boss diamond pips & rotating tactical aura pill", TestV183Wave132SearchlightBossPipsAndAuraPill);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16978,6 +16979,16 @@ namespace ForsakenLords.Tests
                 "unit_neutral_bone_colossus_back.png must exist.");
             Assert(sv.Contains("if (facingNorth && UnitNeutralBoneColossusBack != null) return UnitNeutralBoneColossusBack;", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitNeutralBoneColossusBack for Bone Colossus north-walk.");
+        }
+
+        private static void TestV183Wave132SearchlightBossPipsAndAuraPill()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 towerBeamTip =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 bossRingPip =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 auraLabelPos =", StringComparison.Ordinal),
+                "WorldRenderer must draw volumetric Watchtower searchlights, orbiting Raid-Boss diamond pips, and dark-backed rotating tactical aura pills.");
         }
     }
 }

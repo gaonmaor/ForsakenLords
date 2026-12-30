@@ -5997,11 +5997,17 @@ namespace ForsakenLords.Rendering
                 if (nf > 0.25f)
                 {
                     float sw = _animTime * 0.7f + b.Id;
-                    Vector2 beam = c + new Vector2(MathF.Cos(sw), MathF.Sin(sw)) * 135f;
+                    Vector2 bDir = new(MathF.Cos(sw), MathF.Sin(sw));
+                    Vector2 bPerp = new(-bDir.Y, bDir.X);
+                    Vector2 src = c + new Vector2(0, -18);
+                    Vector2 towerBeamTip = c + bDir * 140f;
                     Color beamCol = b.TowerMode == TowerUpgradeMode.ArcaneFrost
-                        ? new Color(0.46f, 0.92f, 1f, nf * 0.30f)
-                        : new Color(1f, 0.88f, 0.56f, nf * 0.30f);
-                    DrawLine(c + new Vector2(0, -18), beam, beamCol, 32f);
+                        ? new Color(0.46f, 0.92f, 1f, nf * 0.22f)
+                        : new Color(1f, 0.88f, 0.56f, nf * 0.22f);
+                    Color beamCore = new(beamCol.R, beamCol.G, beamCol.B, nf * 0.14f);
+                    DrawTri(this, src, towerBeamTip + bPerp * 30f, towerBeamTip - bPerp * 30f, beamCol);
+                    DrawTri(this, src, towerBeamTip + bPerp * 12f, towerBeamTip - bPerp * 12f, beamCore);
+                    VisualCraft.DrawSoftGlow(this, towerBeamTip, 38f, new Color(beamCol.R, beamCol.G, beamCol.B, nf * 0.28f));
                 }
             }
             else if (b.Type is BuildingType.Keep or BuildingType.Overhive && b.IsConstructed)
@@ -7131,6 +7137,13 @@ namespace ForsakenLords.Rendering
                 {
                     VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), nr, new Color(0.86f, 0.34f, 1.0f, 0.86f));
                     DrawArc(p + new Vector2(0, 3), nr + 1.5f, 0, Mathf.Tau, 28, new Color(1.0f, 0.44f, 0.92f, 0.72f), 2.2f);
+                    for (int bp = 0; bp < 4; bp++)
+                    {
+                        float ba = _animTime * 0.95f + bp * MathF.PI * 0.5f;
+                        Vector2 bossRingPip = p + new Vector2(0, 3) + new Vector2(MathF.Cos(ba), MathF.Sin(ba)) * (nr + 2.5f);
+                        DrawQuad(this, bossRingPip + new Vector2(0, -3.8f), bossRingPip + new Vector2(3.8f, 0),
+                            bossRingPip + new Vector2(0, 3.8f), bossRingPip + new Vector2(-3.8f, 0), new Color(1.0f, 0.62f, 0.98f, 0.92f));
+                    }
                 }
                 else
                 {
@@ -7165,11 +7178,19 @@ namespace ForsakenLords.Rendering
             {
                 float tacR = u.IsHero ? 210f : 190f;
                 Color tacCol = u.Spec.IsXeno ? new Color(0.56f, 0.96f, 0.36f, 0.32f) : new Color(1f, 0.86f, 0.36f, 0.32f);
+                float auraRot = _animTime * 0.28f;
                 const int dSegs = 24;
                 for (int si = 0; si < dSegs; si += 2)
-                    DrawArc(p, tacR, si * (Mathf.Tau / dSegs), (si + 1) * (Mathf.Tau / dSegs), 4, tacCol, 1.6f);
+                    DrawArc(p, tacR, auraRot + si * (Mathf.Tau / dSegs), auraRot + (si + 1) * (Mathf.Tau / dSegs), 4, tacCol, 1.6f);
                 if (_fontBold != null)
-                    DrawString(_fontBold, p + new Vector2(-42f, tacR + 13f), "AURA +DMG/+ARM", HorizontalAlignment.Left, -1, 10, new Color(tacCol.R, tacCol.G, tacCol.B, 0.86f));
+                {
+                    string auraTxt = "AURA +DMG/+ARM";
+                    float pw = auraTxt.Length * 6.4f + 12f;
+                    Vector2 auraLabelPos = p + new Vector2(-pw * 0.5f, tacR + 13f);
+                    DrawRect(new Rect2(auraLabelPos.X, auraLabelPos.Y - 11f, pw, 15f), new Color(0.04f, 0.05f, 0.09f, 0.84f));
+                    DrawRect(new Rect2(auraLabelPos.X, auraLabelPos.Y - 11f, pw, 15f), new Color(tacCol.R, tacCol.G, tacCol.B, 0.72f), false, 1.0f);
+                    DrawString(_fontBold, auraLabelPos + new Vector2(6f, 0.5f), auraTxt, HorizontalAlignment.Left, -1, 10, new Color(tacCol.R, tacCol.G, tacCol.B, 0.94f));
+                }
             }
 
             // Critical low-HP Hero distress brackets (<35% HP)
