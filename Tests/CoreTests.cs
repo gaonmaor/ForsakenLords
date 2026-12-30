@@ -619,6 +619,7 @@ namespace ForsakenLords.Tests
             Run("v1.82.0 Wave-116: Living ambient critter fleeing hoof-dust & bio-beetle spore micro-FX", TestV182Wave116CritterPolish);
             Run("v1.82.0 Wave-117: 21/21 living base roster (Barracks/Hovel/BroodPit/SporeNest micro-FX)", TestV182Wave117CompleteLivingBase);
             Run("v1.82.0 Wave-118: Arcane Ward Dome rune nodes & Ward Pylon spire beams", TestV182Wave118WardDomeAndPylonSpire);
+            Run("v1.82.0 Wave-119: 11/11 biome weather (CalderaRing/CrownBasin) & storm sky-lightning bolts", TestV182Wave119BiomeWeatherAndStormBolts);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16803,6 +16804,16 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("Vector2 wardRunePt =", StringComparison.Ordinal)
                 && wr.Contains("Vector2 pylonSpireTop =", StringComparison.Ordinal),
                 "WorldRenderer must render rotating Ward Dome rune nodes and vertical Ward Pylon spire beams.");
+        }
+
+        private static void TestV182Wave119BiomeWeatherAndStormBolts()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("MapPreset.ObsidianCaldera or MapPreset.CalderaRing", StringComparison.Ordinal)
+                && wr.Contains("Vector2 crownPollenPos =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 stormBoltMid =", StringComparison.Ordinal),
+                "WorldRenderer must render CalderaRing ash/embers, CrownBasin meadow pollen, and storm sky-lightning bolts.");
         }
     }
 }

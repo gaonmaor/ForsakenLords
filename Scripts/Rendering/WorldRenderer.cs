@@ -4938,7 +4938,7 @@ namespace ForsakenLords.Rendering
             float wi = _world.WeatherIntensity;
             float nf = _world.NightFactor;
 
-            if (_world.Preset == MapPreset.ObsidianCaldera)
+            if (_world.Preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing)
             {
                 for (int i = 0; i < 28; i++)
                 {
@@ -5028,6 +5028,19 @@ namespace ForsakenLords.Rendering
                     WeatherParticlesRendered++;
                 }
             }
+            else if (_world.Preset == MapPreset.CrownBasin && w == WeatherKind.Clear)
+            {
+                // Warm drifting golden meadow pollen & sunlit breeze motes across the Crown heartland
+                for (int i = 0; i < 14; i++)
+                {
+                    var wp = _weatherPool[(i + 54) % _weatherPool.Length];
+                    float cx = ((wp.Offset.X + _animTime * 17f + i * 87f) % boxW + boxW) % boxW - halfBoxW;
+                    float cy = ((wp.Offset.Y + _animTime * 8f + MathF.Sin(_animTime * 2.1f + i) * 9f + i * 53f) % boxH + boxH) % boxH - halfBoxH;
+                    Vector2 crownPollenPos = camPos + new Vector2(cx, cy);
+                    ci.DrawCircle(crownPollenPos, 1.8f + (i % 2) * 0.5f, new Color(1.0f, 0.93f, 0.62f, 0.44f));
+                    WeatherParticlesRendered++;
+                }
+            }
             if ((w == WeatherKind.Rain || w == WeatherKind.Storm) && wi > 0.05f)
             {
                 int count = w == WeatherKind.Storm ? 115 : 88;
@@ -5052,8 +5065,23 @@ namespace ForsakenLords.Rendering
                     ci.DrawArc(rr.Pos, r, 0, Mathf.Tau, 14, new Color(0.78f, 0.90f, 1.0f, (1f - t) * 0.38f * wi), 1.3f);
                 }
                 if (_lightningAlpha > 0.01f)
+                {
                     ci.DrawRect(new Rect2(camPos - new Vector2(halfBoxW, halfBoxH), new Vector2(boxW, boxH)),
                         new Color(0.88f, 0.95f, 1.0f, _lightningAlpha * 0.14f));
+                    if (_lightningAlpha > 0.25f)
+                    {
+                        float bx = (((int)(_animTime * 3.7f) * 197) % 640) - 320f;
+                        Vector2 boltTop = camPos + new Vector2(bx, -halfBoxH + 8f);
+                        Vector2 stormBoltMid = boltTop + new Vector2(28f * MathF.Sin(_animTime * 19f), 92f);
+                        Vector2 boltEnd = stormBoltMid + new Vector2(-22f, 88f);
+                        Color bGlow = new(0.68f, 0.88f, 1.0f, _lightningAlpha * 0.42f);
+                        Color bCore = new(0.95f, 0.98f, 1.0f, _lightningAlpha * 0.88f);
+                        ci.DrawLine(boltTop, stormBoltMid, bGlow, 6.5f);
+                        ci.DrawLine(stormBoltMid, boltEnd, bGlow, 5.0f);
+                        ci.DrawLine(boltTop, stormBoltMid, bCore, 2.2f);
+                        ci.DrawLine(stormBoltMid, boltEnd, bCore, 1.8f);
+                    }
+                }
             }
             else if (w == WeatherKind.Misty && wi > 0.05f)
             {
