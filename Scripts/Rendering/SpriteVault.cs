@@ -1232,7 +1232,7 @@ namespace ForsakenLords.Rendering
                     UnitType.GryphonRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitGryphonAttackBack != null) ? UnitGryphonAttackBack : (UnitGryphonAttack ?? UnitGryphonRider))
                         : (facingNorth ? (UnitGryphonBack ?? UnitGryphonRider) : (inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider)),
                     UnitType.KnightRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitSunlanceAttackBack != null) ? UnitSunlanceAttackBack : (UnitSunlanceAttack ?? UnitKnightRider)) : (facingNorth ? (UnitSunlanceBack ?? UnitKnightRider) : UnitKnightRider),
-                    UnitType.PaladinRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? (UnitDawnstriderAttack ?? UnitPaladinRider) : (facingNorth ? (UnitDawnstriderBack ?? UnitPaladinRider) : UnitPaladinRider),
+                    UnitType.PaladinRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitDawnstriderAttackBack != null) ? UnitDawnstriderAttackBack : (UnitDawnstriderAttack ?? UnitPaladinRider)) : (facingNorth ? (UnitDawnstriderBack ?? UnitPaladinRider) : UnitPaladinRider),
                     UnitType.HorseArcher => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitWindstriderAttackBack != null) ? UnitWindstriderAttackBack : (UnitWindstriderAttack ?? UnitHorseArcher)) : (facingNorth ? (UnitWindstriderBack ?? UnitHorseArcher) : UnitHorseArcher),
                     UnitType.RoyalGuard => (inActionPose || u.AttackAnimTimer > 0.04f) ? (UnitRoyalGuardAttack ?? UnitRoyalGuard) : (facingNorth ? (UnitRoyalGuardBack ?? UnitRoyalGuard) : UnitRoyalGuard),
                     _ => ForUnitType(u.Type)
@@ -1571,7 +1571,7 @@ namespace ForsakenLords.Rendering
                         UnitType.Footman when !u.IsHero && !u.IsLieutenant => UnitFootmanAttackBack,
                         UnitType.Archer when !u.IsHero => UnitArcherAttackBack,
                         UnitType.KnightRider when !u.IsHero => UnitSunlanceAttackBack,
-                        UnitType.PaladinRider when !u.IsHero => UnitDawnstriderAttack ?? UnitDawnstriderBack ?? UnitPaladinRider,
+                        UnitType.PaladinRider when !u.IsHero => UnitDawnstriderAttackBack ?? UnitDawnstriderAttack ?? UnitDawnstriderBack ?? UnitPaladinRider,
                         UnitType.HorseArcher when !u.IsHero => UnitWindstriderAttackBack,
                         UnitType.Warden when !u.IsHero && !u.IsLieutenant => UnitWardenAttackBack ?? UnitWardenAttack ?? UnitWardenBack ?? UnitWarden,
                         UnitType.Templar when !u.IsHero && !u.IsLieutenant => UnitTemplarAttackBack ?? UnitTemplarAttack ?? UnitTemplarBack ?? UnitTemplar,

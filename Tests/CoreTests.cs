@@ -587,7 +587,7 @@ namespace ForsakenLords.Tests
             Run("v1.78.0 Wave-84: Ward Dome tethers, beach plank fix, Griffin guard & campaign encounter density", TestV178Wave84WardTethersBeachesGriffinGuardAndEncounters);
             Run("v1.78.0 Wave-85: Comprehensive zero-morph roster audit (13 off-model sprites guarded)", TestV178Wave85ZeroMorphRosterAudit);
             Run("v1.78.0 Wave-86: Flagship Iron Crown zero-morph audit (Pyromancer/Dragon guards)", TestV178Wave86FlagshipIronCrownZeroMorph);
-            Run("v1.78.0 Wave-87: 100% Zero-Morph Guarantee (Warden/Templar/Dawnstrider guards)", TestV178Wave87CompleteZeroMorphGuarantee);
+            Run("v1.78.0 Wave-87: 100% Zero-Morph Guarantee (Warden/Templar/Dawnstrider regenerated back poses)", TestV178Wave87CompleteZeroMorphGuarantee);
             Run("v1.78.0 Wave-88: Organic sculpted highland plateaus (no wireframe stair-steps)", TestV178Wave88OrganicHighlandPlateaus);
             Run("v1.78.0 Wave-89: Biome-unique clear-day atmosphere across all 11 maps", TestV178Wave89BiomeClearDayAtmosphere);
             Run("v1.79.0 Wave-90: 100% multi-stage campaign radio banter & lore map-name parity", TestV179Wave90CompleteMultiStageBanterAndLoreParity);
@@ -602,6 +602,7 @@ namespace ForsakenLords.Tests
             Run("v1.80.0 Wave-99: Construction/morph micro-FX & complete 4-pose Sunpriest suite", TestV180Wave99ConstructionMorphFxAndAcolyteCastBack);
             Run("v1.80.0 Wave-100: Damaged building flame/rupture VFX & complete 4-pose Bladewarden suite", TestV180Wave100DamagedBuildingVfxAndWardenAttackBack);
             Run("v1.80.0 Wave-101: Starwarden Relay energy spires & complete 4-pose Dawnblade Templar suite", TestV180Wave101RelaySpireVfxAndTemplarAttackBack);
+            Run("v1.80.0 Wave-102: Wind-coupled rally pennant VFX & Dawnstrider north warhammer attack", TestV180Wave102RallyPennantAndDawnstriderAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16323,16 +16324,16 @@ namespace ForsakenLords.Tests
         {
             string root = FindRepoRoot()!;
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
-            int idx = sv.IndexOf("public static Texture2D? ForUnit(", StringComparison.Ordinal);
-            Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
-            int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
-            string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            string[] banned = { "UnitDawnstriderAttackBack" };
-            for (int i = 0; i < banned.Length; i++)
+            string[] regenerated = { "unit_warden_attack_back.png", "unit_templar_attack_back.png", "unit_dawnstrider_attack_back.png" };
+            for (int i = 0; i < regenerated.Length; i++)
             {
-                Assert(!body.Contains(banned[i], StringComparison.Ordinal),
-                    $"SpriteVault ForUnit must not route through off-model dojo/cavalry sprite '{banned[i]}'.");
+                Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", regenerated[i])),
+                    $"Regenerated zero-morph back pose '{regenerated[i]}' must exist.");
             }
+            Assert(sv.Contains("UnitWardenAttackBack ?? UnitWardenAttack", StringComparison.Ordinal)
+                && sv.Contains("UnitTemplarAttackBack ?? UnitTemplarAttack", StringComparison.Ordinal)
+                && sv.Contains("UnitDawnstriderAttackBack ?? UnitDawnstriderAttack", StringComparison.Ordinal),
+                "SpriteVault must wire all three regenerated Wave-87 iron crown attack-back poses.");
         }
 
         private static void TestV178Wave88OrganicHighlandPlateaus()
@@ -16566,6 +16567,22 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("UnitTemplarAttackBack ?? UnitTemplarAttack", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitTemplarAttackBack for north warhammer smite attacks.");
+        }
+
+        private static void TestV180Wave102RallyPennantAndDawnstriderAttackBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 finialTip = rp + new Vector2(0, -38f);", StringComparison.Ordinal)
+                && wr.Contains("float fl2 = MathF.Sin(_animTime * 6.8f - 1.35f) * 3.9f;", StringComparison.Ordinal)
+                && wr.Contains("var topHemCol = new Color(0.98f, 0.87f, 0.46f, 0.94f);", StringComparison.Ordinal),
+                "WorldRenderer must render the 2-segment wind-coupled rally pennant with gold finial and top hem.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_dawnstrider_attack_back.png")),
+                "unit_dawnstrider_attack_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("(facingNorth && UnitDawnstriderAttackBack != null) ? UnitDawnstriderAttackBack : (UnitDawnstriderAttack ?? UnitPaladinRider)", StringComparison.Ordinal)
+                && sv.Contains("UnitDawnstriderAttackBack ?? UnitDawnstriderAttack ?? UnitDawnstriderBack ?? UnitPaladinRider", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitDawnstriderAttackBack for both Hero and Unit north warhammer attacks.");
         }
     }
 }

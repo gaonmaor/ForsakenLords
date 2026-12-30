@@ -6269,10 +6269,33 @@ namespace ForsakenLords.Rendering
                 ci.DrawArc(rp, (followU != null ? 20f : 10f) + rpPulse * 4f, 0, Mathf.Tau, 20, new Color(flagCol.R, flagCol.G, flagCol.B, (followU != null ? 0.82f : 0.42f) * rpPulse), followU != null ? 2.4f : 1.8f);
                 if (followU == null)
                 {
-                    ci.DrawCircle(rp, isResRally ? 7f : 5.5f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.55f));
-                    ci.DrawLine(rp, rp + new Vector2(0, -30), new Color(0.94f, 0.82f, 0.46f), 2.6f);
-                    float fl = MathF.Sin(_animTime * 7f) * 2.8f;
-                    DrawTri(ci, rp + new Vector2(0, -30), rp + new Vector2(22, -22 + fl), rp + new Vector2(0, -14), flagCol);
+                    float glowR = isResRally ? 11.5f : 9.5f;
+                    ci.DrawCircle(rp, glowR, new Color(flagCol.R, flagCol.G, flagCol.B, 0.22f * rpPulse));
+                    ci.DrawCircle(rp + new Vector2(1.5f, 1.5f), 4.5f, new Color(0f, 0f, 0f, 0.35f));
+                    ci.DrawCircle(rp, isResRally ? 6.2f : 4.8f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.68f));
+                    // Brass-and-gold flagpole with subtle shadow shaft and spearhead finial
+                    ci.DrawLine(rp + new Vector2(-1f, 0), rp + new Vector2(-1f, -32f), new Color(0.28f, 0.20f, 0.10f, 0.85f), 2.2f);
+                    ci.DrawLine(rp, rp + new Vector2(0, -32f), new Color(0.95f, 0.83f, 0.45f), 2.4f);
+                    Vector2 finialTip = rp + new Vector2(0, -38f);
+                    DrawTri(ci, finialTip, rp + new Vector2(-3.2f, -32.2f), rp + new Vector2(3.2f, -32.2f), new Color(0.98f, 0.88f, 0.48f));
+                    // Wind-coupled 2-segment fluttering banner with lagging tail wave
+                    float fl1 = MathF.Sin(_animTime * 6.8f) * 2.1f;
+                    float fl2 = MathF.Sin(_animTime * 6.8f - 1.35f) * 3.9f;
+                    Vector2 t0 = rp + new Vector2(0.5f, -31f);
+                    Vector2 b0 = rp + new Vector2(0.5f, -16.5f);
+                    Vector2 t1 = rp + new Vector2(13f, -29.5f + fl1);
+                    Vector2 b1 = rp + new Vector2(13f, -18.2f + fl1 * 0.9f);
+                    Vector2 tip = rp + new Vector2(26f, -24.2f + fl2);
+                    DrawTri(ci, t0, t1, b0, flagCol);
+                    DrawTri(ci, t1, b1, b0, flagCol.Lightened(0.08f));
+                    DrawTri(ci, t1, tip, b1, flagCol.Darkened(0.14f));
+                    // Gold top-edge hem and subtle lower trim for AAA pennant readability
+                    var topHemCol = new Color(0.98f, 0.87f, 0.46f, 0.94f);
+                    var botHemCol = new Color(0.86f, 0.72f, 0.34f, 0.68f);
+                    ci.DrawLine(t0, t1, topHemCol, 1.7f);
+                    ci.DrawLine(t1, tip, topHemCol, 1.5f);
+                    ci.DrawLine(b0, b1, botHemCol, 1.1f);
+                    ci.DrawLine(b1, tip, botHemCol, 1.0f);
                 }
                 if (_fontBold != null)
                 {

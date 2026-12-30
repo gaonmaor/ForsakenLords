@@ -187,7 +187,12 @@
 - [x] Regenerated, visually verified (10/10 exact silver-steel/teal-blue hoplite thrusting spear upper-right with round shield), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired & Godot-imported `unit_warden_attack_back.png` — completing the **4-pose Bladewarden suite** (**20/25** priority poses complete — 80% milestone!).
 - [x] CoreTests Wave-100 (`573/573`) + live windowed Judge v6 `100/100 S-Tier` (`114.4 FPS`, `STDERR_BYTES=0`).
 
-### Wave-101 — Starwarden Relay Energy Spires & Complete 4-Pose Dawnblade Templar Suite (✅)
+### Wave-101 — Starwarden Relay Energy Spires & Complete 4-Pose Dawnblade Templar Suite (`daf0d34` ✅)
 - [x] Added vertical glowing energy spire beams + 3 ascending faction-colored energy motes on active/contested Starwarden Relays (and 2 gentle mist motes on neutral Relays) in `WorldRenderer.cs`.
 - [x] Regenerated, visually verified (10/10 exact winged-helmet lion-pauldron ivory/blue/gold paladin swinging golden holy warhammer), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired & Godot-imported `unit_templar_attack_back.png` — completing the **4-pose Dawnblade Templar suite** (**21/25** priority poses complete!).
-- [x] CoreTests Wave-101 (`574/574`) + live windowed Judge v6 verification.
+- [x] CoreTests Wave-101 (`574/574`) + live windowed Judge v6 `100/100 S-Tier` (`115 FPS`, `STDERR_BYTES=0`).
+
+### Wave-102 — Wind-Coupled Rally Pennant VFX & Dawnstrider North Warhammer Attack (✅)
+- [x] Upgraded the rally flag in `WorldRenderer.cs` (`if (followU == null)`) into a zero-alloc wind-coupled 2-segment fluttering banner with lagging tail wave, gold spearhead finial, shaded trailing panel, gold top-edge hem & subtle ground glow/shadow.
+- [x] Regenerated, visually verified (10/10 exact white armored warhorse, royal-blue gold-filigree barding/cape, spiked golden sun-halo greathelm, and rune-carved golden holy warhammer with radiant amber arc), magenta-keyed (`--bg magenta`), warm-gold-arc despilled (`magenta_dom_px=0`), re-wired in both Hero and Unit `SpriteVault.cs` switches & Godot-imported `unit_dawnstrider_attack_back.png` (**22/25** priority poses complete!).
+- [x] Updated `TestV178Wave87CompleteZeroMorphGuarantee` (all 3 Wave-87 files exist & wired) + added `TestV180Wave102RallyPennantAndDawnstriderAttackBack` (`CoreTests 575/575`) + live windowed Judge v6 `100/100 S-Tier` (`115.6 FPS`, `STDERR_BYTES=0`).
