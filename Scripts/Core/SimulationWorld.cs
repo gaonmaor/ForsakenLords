@@ -8,9 +8,16 @@ namespace ForsakenLords.Core
     {
         private static readonly string[] OfficerNames =
         {
-            "Aldric", "Maren", "Garrick", "Sera", "Torin", "Lyra", "Bram", "Valen",
-            "Vesper", "Orin", "Daria", "Halden", "Thane", "Riven", "Isolde", "Corvus"
+            "Aldric", "Garrick", "Torin", "Bram", "Valen", "Orin", "Halden", "Thane", "Corvus", "Kaelen"
         };
+
+        private static readonly string[] FemaleOfficerNames =
+        {
+            "Maren", "Sera", "Lyra", "Daria", "Isolde", "Vesper", "Riven", "Brynn", "Caelia", "Talia"
+        };
+
+        private static bool UsesFemaleCrownPortrait(UnitType t) =>
+            t is UnitType.Warden or UnitType.Acolyte or UnitType.Spellbow;
 
         private static readonly string[] XenoOfficerNames =
         {
@@ -3165,9 +3172,9 @@ namespace ForsakenLords.Core
             }
         }
 
-        private string NextOfficerName(bool isXeno = false)
+        private string NextOfficerName(bool isXeno = false, bool isFemale = false)
         {
-            var pool = isXeno ? XenoOfficerNames : OfficerNames;
+            var pool = isXeno ? XenoOfficerNames : (isFemale ? FemaleOfficerNames : OfficerNames);
             string name = pool[_nameCursor % pool.Length];
             _nameCursor++;
             return name;
@@ -4362,7 +4369,7 @@ namespace ForsakenLords.Core
             u.HoldManualPosition = false;
             u.Rank = OfficerRank.Lieutenant;
             u.LtArchetype = GameCatalog.ResolveLieutenantArchetype(u);
-            if (string.IsNullOrEmpty(u.Name)) u.Name = NextOfficerName(u.Spec.IsXeno);
+            if (string.IsNullOrEmpty(u.Name)) u.Name = NextOfficerName(u.Spec.IsXeno, !u.Spec.IsXeno && UsesFemaleCrownPortrait(u.Type));
             float hpPct = u.HpRatio;
             u.MaxHp *= GameCatalog.LieutenantHpMult;
             u.Hp = u.MaxHp * Math.Max(0.75f, hpPct);
@@ -4528,7 +4535,7 @@ namespace ForsakenLords.Core
                         UnitType.Cerebrate => "Elder Synapse",
                         _ => "Hive Alpha"
                     })
-                    : NextOfficerName();
+                    : NextOfficerName(isXeno: false, isFemale: false);
             }
 
             RecalculateHeroStats(u, fullHeal: true);
@@ -8012,7 +8019,7 @@ namespace ForsakenLords.Core
                             sq.MemberIds.RemoveAt(pickIdx);
                             successor.Rank = OfficerRank.Lieutenant;
                             successor.LtArchetype = GameCatalog.ResolveLieutenantArchetype(successor);
-                            if (string.IsNullOrEmpty(successor.Name)) successor.Name = NextOfficerName(successor.Spec.IsXeno);
+                            if (string.IsNullOrEmpty(successor.Name)) successor.Name = NextOfficerName(successor.Spec.IsXeno, !successor.Spec.IsXeno && UsesFemaleCrownPortrait(successor.Type));
                             successor.MaxHp *= GameCatalog.LieutenantHpMult;
                             successor.Hp = Math.Min(successor.MaxHp, successor.Hp * GameCatalog.LieutenantHpMult);
                             successor.AttackDamage *= GameCatalog.LieutenantDamageMult;

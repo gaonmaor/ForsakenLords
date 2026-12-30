@@ -690,6 +690,7 @@ namespace ForsakenLords.Tests
             Run("v1.88.0 Wave-187 (660th CoreTest!): Hero TAL diagonal placement, clean War Blessing header & portrait Survival pill", TestV188Wave187HeroTalBottomRightCleanBlessingAndPortraitSurvivalPill);
             Run("v1.89.0 Wave-188: Zero-ellipsis Keep Tier text, clean Hero relic tag, Title Best guard & How-To-Play fit", TestV189Wave188ZeroEllipsisKeepTierCleanHeroRelicTagAndTitleBest);
             Run("v1.89.0 Wave-189: Immediate faction chrome sync in BindWorld & single-row desktop Emberwyrm Co. tiles", TestV189Wave189BindWorldFactionChromeSyncAndSingleRowCoTiles);
+            Run("v1.89.0 Wave-190 (190th Wave!): Portrait-matched male/female Iron Crown officer & Hero name pools", TestV189Wave190PortraitMatchedOfficerAndHeroNamePools);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17977,6 +17978,33 @@ namespace ForsakenLords.Tests
                 && hud.Contains("if (_drawerPanel != null) ApplyFactionHudChrome(bindRace);", StringComparison.Ordinal)
                 && hud.Contains("if (!large && label.StartsWith(\"->Co.\", StringComparison.Ordinal)) tileW = 56;", StringComparison.Ordinal),
                 "BindWorld must immediately sync _hudIsXeno/ApplyFactionHudChrome and AddCmdTile must size desktop ->Co. tiles to fit Emberwyrm on 1 row.");
+        }
+
+        private static void TestV189Wave190PortraitMatchedOfficerAndHeroNamePools()
+        {
+            var w = new SimulationWorld(1900, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            w.Player.Ore = 2000;
+            w.Player.Timber = 2000;
+            var keep = w.GetKeep(FactionId.Player)!;
+            var pos = keep.Center + new Vec2(90f, 0f);
+            var warden = w.SpawnUnit(FactionId.Player, UnitType.Warden, pos);
+            var templar = w.SpawnUnit(FactionId.Player, UnitType.Templar, pos + new Vec2(28f, 0f));
+            var spellbow = w.SpawnUnit(FactionId.Player, UnitType.Spellbow, pos + new Vec2(56f, 0f));
+            w.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y), constructed: true);
+            Assert(w.PromoteToLieutenant(warden.Id, out _), "Warden must promote to Lieutenant.");
+            Assert(w.PromoteToLieutenant(templar.Id, out _), "Templar must promote to Lieutenant.");
+            Assert(w.PromoteToLieutenant(spellbow.Id, out _), "Spellbow must promote to Lieutenant.");
+            var femaleNames = new System.Collections.Generic.HashSet<string> { "Maren", "Sera", "Lyra", "Daria", "Isolde", "Vesper", "Riven", "Brynn", "Caelia", "Talia" };
+            var maleNames = new System.Collections.Generic.HashSet<string> { "Aldric", "Garrick", "Torin", "Bram", "Valen", "Orin", "Halden", "Thane", "Corvus", "Kaelen" };
+            Assert(femaleNames.Contains(warden.Name), $"Warden lieutenant '{warden.Name}' must come from female portrait pool.");
+            Assert(femaleNames.Contains(spellbow.Name), $"Spellbow lieutenant '{spellbow.Name}' must come from female portrait pool.");
+            Assert(maleNames.Contains(templar.Name), $"Templar lieutenant '{templar.Name}' must come from male portrait pool.");
+            var heroSrc = w.SpawnUnit(FactionId.Player, UnitType.Berserker, pos + new Vec2(112f, 0f));
+            Assert(w.AscendToHero(heroSrc.Id), "Berserker must ascend to Hero.");
+            Assert(maleNames.Contains(heroSrc.Name), $"Iron Crown Hero '{heroSrc.Name}' must come from male portrait pool matching lineage portrait.");
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("t is UnitType.Warden or UnitType.Acolyte or UnitType.Spellbow;", StringComparison.Ordinal),
+                "UsesFemaleCrownPortrait must include Warden, Acolyte, and Spellbow.");
         }
     }
 }
