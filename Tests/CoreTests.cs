@@ -612,6 +612,7 @@ namespace ForsakenLords.Tests
             Run("v1.81.0 Wave-109: Combat status VFX & Xeno Cerebrate north psionic cast (28th AAA sprite)", TestV181Wave109CombatStatusVfxAndCerebrateCastBack);
             Run("v1.81.0 Wave-110: Burrowed Lurker subterranean spore VFX & ring de-clutter", TestV181Wave110BurrowSporeVfxAndLurkerAttackBack);
             Run("v1.81.0 Wave-111: Neutral shrine circle de-clutter & Spore Lurker north spine-volley (29th AAA sprite)", TestV181Wave111ShrineCircleDeclutterAndLurkerAttackBack);
+            Run("v1.81.0 Wave-112: Crown caster star-motes, heal cross-glint & Leviathan north tusk-gore (30th AAA sprite!)", TestV181Wave112CrownCastMotesHealCrossAndLeviathanAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16297,8 +16298,7 @@ namespace ForsakenLords.Tests
                 "UnitGryphonFlyDownBack",
                 "UnitXenoMutaliskAttackBack",
                 "UnitXenoMutaliskDownBack",
-                "UnitXenoMutaliskBack",
-                "UnitXenoLeviathanAttackBack"
+                "UnitXenoMutaliskBack"
             };
             for (int i = 0; i < banned.Length; i++)
             {
@@ -16716,6 +16716,20 @@ namespace ForsakenLords.Tests
             string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
             Assert(sv.Contains("(facingNorth && UnitXenoSporeLurkerAttackBack != null) ? UnitXenoSporeLurkerAttackBack : (UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker)", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoSporeLurkerAttackBack for Spore Lurker north spine-volley attacks.");
+        }
+
+        private static void TestV181Wave112CrownCastMotesHealCrossAndLeviathanAttackBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 crownCastMote =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 healTargetCross =", StringComparison.Ordinal),
+                "WorldRenderer must render Iron Crown caster star-motes and heal-target cross-glint starburst.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_leviathan_attack_back.png")),
+                "unit_xeno_leviathan_attack_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("(facingNorth && UnitXenoLeviathanAttackBack != null) ? UnitXenoLeviathanAttackBack : (UnitXenoLeviathanAttack ?? UnitXenoHiveLeviathan)", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoLeviathanAttackBack for Hive Leviathan north tusk-gore attacks.");
         }
     }
 }

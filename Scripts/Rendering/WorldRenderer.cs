@@ -7411,8 +7411,16 @@ namespace ForsakenLords.Rendering
                 else
                 {
                     Color rc = u.CanHeal ? new Color(0.36f, 1f, 0.72f, ct * 0.82f) : (u.IsHero ? new Color(1f, 0.86f, 0.30f, ct * 0.85f) : new Color(0.42f, 0.90f, 1f, ct * 0.82f));
-                    ci.DrawArc(pAir + new Vector2(0, 4), r + 14f, _animTime * 4f, _animTime * 4f + 1.8f, 12, rc, 2.4f);
-                    ci.DrawArc(pAir + new Vector2(0, 4), r + 14f, _animTime * 4f + MathF.PI, _animTime * 4f + MathF.PI + 1.8f, 12, rc, 2.4f);
+                    float arcR = r + 14f;
+                    float arcA = _animTime * 4f;
+                    ci.DrawArc(pAir + new Vector2(0, 4), arcR, arcA, arcA + 1.8f, 12, rc, 2.4f);
+                    ci.DrawArc(pAir + new Vector2(0, 4), arcR, arcA + MathF.PI, arcA + MathF.PI + 1.8f, 12, rc, 2.4f);
+                    for (int cm = 0; cm < 2; cm++)
+                    {
+                        float ma = arcA + 1.8f + cm * MathF.PI;
+                        Vector2 crownCastMote = pAir + new Vector2(0, 4) + new Vector2(MathF.Cos(ma), MathF.Sin(ma)) * arcR;
+                        ci.DrawCircle(crownCastMote, 2.7f * ct + 0.8f, new Color(1f, 0.99f, 0.90f, ct * 0.94f));
+                    }
                 }
                 if (u.CanHeal && u.LastHealTargetId >= 0 && _world != null)
                 {
@@ -7444,6 +7452,13 @@ namespace ForsakenLords.Rendering
                             VisualCraft.DrawSoftGlow(ci, bp, 10f * ct + 3f, new Color(0.45f, 1f, 0.78f, ct * 0.78f));
                             ci.DrawCircle(bp, 2.8f * ct + 0.8f, Colors.White);
                         }
+                        // Sacred emerald-gold healing target cross-glint starburst
+                        VisualCraft.DrawSoftGlow(ci, targetP, 18f * ct + 6f, new Color(0.44f, 1f, 0.76f, ct * 0.44f));
+                        float hSz = 5.5f * ct + 2.0f;
+                        Vector2 healTargetCross = targetP + new Vector2(0f, -6f - (1f - ct) * 10f);
+                        var hc = new Color(0.92f, 1f, 0.84f, ct * 0.92f);
+                        ci.DrawLine(healTargetCross - new Vector2(hSz, 0f), healTargetCross + new Vector2(hSz, 0f), hc, 2.2f);
+                        ci.DrawLine(healTargetCross - new Vector2(0f, hSz), healTargetCross + new Vector2(0f, hSz), hc, 2.2f);
                     }
                 }
             }

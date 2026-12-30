@@ -243,7 +243,12 @@
 - [x] De-cluttered the burrowed Spore Lurker `DrawArc` stealth ring to selected-only (`if (isSelLurk)`) and added 3 zero-alloc pulsing subterranean violet spore wisps (`burrowSporeT`) plus attack earth-rumble flecks in `WorldRenderer.cs` (`unit_xeno_spore_lurker_attack_back.png` deferred due to Nano Banana HTTP 503).
 - [x] Added `TestV181Wave110BurrowSporeVfxAndLurkerAttackBack` (`CoreTests 583/583`) + live windowed Judge v6 `100/100 S-Tier` (`116.3 FPS`, `STDERR_BYTES=0`).
 
-### Wave-111 — Neutral Shrine Circle De-Clutter & Xeno Spore Lurker North Spine-Volley (Bonus **29th** AAA Sprite! ✅)
+### Wave-111 — Neutral Shrine Circle De-Clutter & Xeno Spore Lurker North Spine-Volley (`4eb6f4c` ✅)
 - [x] Removed permanent pulsing hoops (`ci.DrawArc(sp, 14f + pulse * 18f, ...)`) from `HealingFountain` and `ShrineOfFury` in `WorldRenderer.cs`, replacing them with a crisp aqua cross-sparkle basin glint (`fountainGlint`) and a flickering layered crimson-gold brazier flame tongue (`furyFlameH`).
 - [x] Regenerated, visually verified (10/10 pixel-exact animation-pair match to `unit_xeno_spore_lurker_back.png`: 6-legged crystal spider-beetle erupting amethyst-violet siege spines from twin back vents toward upper-right), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired in `SpriteVault.cs:1371` & Godot-imported `unit_xeno_spore_lurker_attack_back.png`!
 - [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave111ShrineCircleDeclutterAndLurkerAttackBack` (`CoreTests 584/584`) + live windowed Judge v6 `100/100 S-Tier` (`114.8 FPS`, `STDERR_BYTES=0`).
+
+### Wave-112 (**30th AAA Sprite Milestone!**) — Crown Caster Star-Motes, Heal Cross-Glint & Hive Leviathan North Tusk-Gore (✅)
+- [x] Added zero-alloc leading arcane star-motes (`crownCastMote`) to Iron Crown caster arcs and a sacred emerald-gold rising cross-glint starburst (`healTargetCross`) on healed allies in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified (10/10 exact match to `unit_xeno_leviathan.png` & `unit_xeno_leviathan_attack.png`: colossal russet-mahogany & dark charcoal-slate carapace, blazing neon acid-green seams, 4 pillar crusher legs, serrated yellow-bone scythe-tusks sweeping with neon cleave trail), magenta-keyed (`--bg magenta`), despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1399` & Godot-imported `unit_xeno_leviathan_attack_back.png`!
+- [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave112CrownCastMotesHealCrossAndLeviathanAttackBack` (`CoreTests 585/585`) + live windowed Judge v6 `100/100 S-Tier` (`115.2 FPS`, `STDERR_BYTES=0`).
