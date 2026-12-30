@@ -5054,9 +5054,13 @@ namespace ForsakenLords.Rendering
                         lp.Y += (lp.Y - 34f < visTopY) ? 20f : -20f;
                     }
                     placedLabels.Add(lp);
-                    ci.DrawRect(new Rect2(lp.X - 6f, lp.Y - 14f, pillW, 19f), new Color(0.05f, 0.06f, 0.09f, isSel ? 0.80f : 0.62f));
+                    Rect2 sqHeaderRect = new(lp.X - 8f, lp.Y - 14f, pillW + 4f, 19f);
+                    ci.DrawRect(sqHeaderRect, new Color(0.05f, 0.06f, 0.09f, isSel ? 0.86f : 0.70f));
+                    ci.DrawRect(sqHeaderRect, new Color(col.R, col.G, col.B, isSel ? 0.88f : 0.48f), false, 1.1f);
+                    Rect2 sqHeaderAccent = new(sqHeaderRect.Position.X, sqHeaderRect.Position.Y, 3.0f, sqHeaderRect.Size.Y);
+                    ci.DrawRect(sqHeaderAccent, new Color(col.R, col.G, col.B, isSel ? 0.98f : 0.72f));
                     ci.DrawString(_fontBold, lp + new Vector2(1f, 1f), glyph, HorizontalAlignment.Left, -1, 13, new Color(0f, 0f, 0f, 0.80f));
-                    ci.DrawString(_fontBold, lp, glyph, HorizontalAlignment.Left, -1, 13, new Color(col.R, col.G, col.B, isSel ? 1f : 0.86f));
+                    ci.DrawString(_fontBold, lp, glyph, HorizontalAlignment.Left, -1, 13, new Color(col.R, col.G, col.B, isSel ? 1f : 0.88f));
                 }
             }
 
@@ -5066,10 +5070,16 @@ namespace ForsakenLords.Rendering
                 for (int i = 0; i < _floats.Count; i++)
                 {
                     var ft = _floats[i];
-                    float a = Math.Clamp(ft.Life / Math.Max(0.1f, ft.MaxLife), 0f, 1f);
-                    float halfW = _fontBold.GetStringSize(ft.Text, HorizontalAlignment.Left, -1, ft.FontSize).X * 0.5f;
-                    ci.DrawString(_fontBold, ft.Position + new Vector2(-halfW + 1f, 1f), ft.Text, HorizontalAlignment.Left, -1, ft.FontSize, new Color(0f, 0f, 0f, a * 0.85f));
-                    ci.DrawString(_fontBold, ft.Position + new Vector2(-halfW, 0f), ft.Text, HorizontalAlignment.Left, -1, ft.FontSize, new Color(ft.Color.R, ft.Color.G, ft.Color.B, a));
+                    float maxL = Math.Max(0.1f, ft.MaxLife);
+                    float a = Math.Clamp(ft.Life / maxL, 0f, 1f);
+                    float age = maxL - ft.Life;
+                    int floatPopSize = ft.FontSize + (age < 0.14f ? (int)MathF.Round((1f - age / 0.14f) * 3f) : 0);
+                    float halfW = _fontBold.GetStringSize(ft.Text, HorizontalAlignment.Left, -1, floatPopSize).X * 0.5f;
+                    Color floatShadowCol = new(0.03f, 0.03f, 0.05f, a * 0.90f);
+                    ci.DrawString(_fontBold, ft.Position + new Vector2(-halfW - 1f, 0f), ft.Text, HorizontalAlignment.Left, -1, floatPopSize, floatShadowCol);
+                    ci.DrawString(_fontBold, ft.Position + new Vector2(-halfW + 1f, 1f), ft.Text, HorizontalAlignment.Left, -1, floatPopSize, floatShadowCol);
+                    ci.DrawString(_fontBold, ft.Position + new Vector2(-halfW, 1.5f), ft.Text, HorizontalAlignment.Left, -1, floatPopSize, floatShadowCol);
+                    ci.DrawString(_fontBold, ft.Position + new Vector2(-halfW, 0f), ft.Text, HorizontalAlignment.Left, -1, floatPopSize, new Color(ft.Color.R, ft.Color.G, ft.Color.B, a));
                 }
             }
         }
@@ -6913,7 +6923,7 @@ namespace ForsakenLords.Rendering
                     else
                     {
                         rpTag = isResRally ? (isOre ? "ORE" : "TIMBER") : "RALLY";
-                        ci.DrawString(_fontBold, rp + new Vector2(-18f, -36f), rpTag, HorizontalAlignment.Left, -1, 12, flagCol.Lightened(0.28f));
+                        DrawWorldLabelPill(ci, rp + new Vector2(0f, -44f), rpTag, flagCol.Lightened(0.24f), 10);
                     }
                 }
             }

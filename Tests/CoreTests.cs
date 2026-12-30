@@ -638,6 +638,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-135: Bombardment compass ticks, focus-fire target-lock chevrons & crisp unit HP bar shine", TestV184Wave135TargetLockBombardAndUnitHpPolish);
             Run("v1.84.0 Wave-136: Building HP shine/ticks/readout pill & 2-segment fluttering Officer war banners", TestV184Wave136BuildingHpPillAndOfficerBanner);
             Run("v1.84.0 Wave-137: Tower range compass/pill, Warded/Pylon/Keep-Critical pills & Xeno Drone back sprite (39th AAA sprite!)", TestV184Wave137TowerRangeCompassWardedPillsAndXenoDroneBack);
+            Run("v1.84.0 Wave-138 (40th AAA Sprite!): Company header accents, punch-in combat text, Rally pill & Scytheling back sprite", TestV184Wave138CompanyHeaderPunchTextRallyPillAndScythelingBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16438,7 +16439,6 @@ namespace ForsakenLords.Tests
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
             string[] banned =
             {
-                "UnitXenoScythelingBack",
                 "UnitXenoScythelingAttackBack"
             };
             for (int i = 0; i < banned.Length; i++)
@@ -17057,6 +17057,22 @@ namespace ForsakenLords.Tests
                 "unit_xeno_drone_back.png must exist.");
             Assert(sv.Contains("UnitType.Drone => UnitXenoDroneBack ?? UnitXenoDrone,", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoDroneBack for Xeno Drone north-walk.");
+        }
+
+        private static void TestV184Wave138CompanyHeaderPunchTextRallyPillAndScythelingBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(wr.Contains("Rect2 sqHeaderAccent =", StringComparison.Ordinal)
+                && wr.Contains("int floatPopSize =", StringComparison.Ordinal)
+                && wr.Contains("Color floatShadowCol =", StringComparison.Ordinal)
+                && wr.Contains("DrawWorldLabelPill(ci, rp + new Vector2(0f, -44f), rpTag", StringComparison.Ordinal),
+                "WorldRenderer must draw accented company headers, punch-in outlined floating texts, and bordered Rally flag pills.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_scytheling_back.png")),
+                "unit_xeno_scytheling_back.png must exist.");
+            Assert(sv.Contains("UnitType.Scytheling => UnitXenoScythelingBack ?? UnitXenoScytheling,", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoScythelingBack for Scytheling north-walk.");
         }
     }
 }
