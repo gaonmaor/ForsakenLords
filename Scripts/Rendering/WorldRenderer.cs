@@ -426,6 +426,9 @@ namespace ForsakenLords.Rendering
         private const int MaxCorpses = 24;
         private const int MaxRuins = 12;
         private const int MaxCommandPings = 16;
+        private const int MaxSkyBeams = 24;
+        private const int MaxHurricanes = 12;
+        private const int MaxFallingTrees = 20;
         private float _lightningAlpha;
         private float _lightningTimer = 11f;
         private float _rainRippleTimer;
@@ -806,6 +809,26 @@ namespace ForsakenLords.Rendering
             for (int i = 1; i < _lightningArcs.Count; i++)
                 if (_lightningArcs[i].Life < minLife) { minLife = _lightningArcs[i].Life; idx = i; }
             _lightningArcs[idx] = fx;
+        }
+
+        private void AddSkyBeam(in SkyBeamFx fx)
+        {
+            if (_skyBeams.Count < MaxSkyBeams) { _skyBeams.Add(fx); return; }
+            int idx = 0;
+            float minLife = _skyBeams[0].Life;
+            for (int i = 1; i < _skyBeams.Count; i++)
+                if (_skyBeams[i].Life < minLife) { minLife = _skyBeams[i].Life; idx = i; }
+            _skyBeams[idx] = fx;
+        }
+
+        private void AddHurricane(in BladeHurricaneFx fx)
+        {
+            if (_hurricanes.Count < MaxHurricanes) { _hurricanes.Add(fx); return; }
+            int idx = 0;
+            float minLife = _hurricanes[0].Life;
+            for (int i = 1; i < _hurricanes.Count; i++)
+                if (_hurricanes[i].Life < minLife) { minLife = _hurricanes[i].Life; idx = i; }
+            _hurricanes[idx] = fx;
         }
 
         private void SpawnBurst(Vector2 pos, Color col, int count, float speed, float size, float life, bool rise = false, bool ambient = false)
@@ -1321,7 +1344,7 @@ namespace ForsakenLords.Rendering
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(136f, ev.Value * 1.45f), Color = ultSecCol, Life = 0.92f, MaxLife = 0.92f });
                         if (ev.Text.Contains("APEX FRENZY"))
                         {
-                            _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = 110f, Color = new Color(0.58f, 1f, 0.30f), Life = 0.92f, MaxLife = 0.92f });
+                            AddHurricane(new BladeHurricaneFx { Pos = p, Radius = 110f, Color = new Color(0.58f, 1f, 0.30f), Life = 0.92f, MaxLife = 0.92f });
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 155f, Color = new Color(0.76f, 0.28f, 0.98f), Life = 0.72f, MaxLife = 0.72f });
                         }
                         else if (ev.Text.Contains("PLAGUE CLOUD"))
@@ -1354,13 +1377,13 @@ namespace ForsakenLords.Rendering
                             for (int k = 0; k < 5; k++)
                             {
                                 float ang = k * Mathf.Tau / 5f;
-                                _skyBeams.Add(new SkyBeamFx { Pos = p + new Vector2(MathF.Cos(ang) * 78f, MathF.Sin(ang) * 56f), Color = new Color(0.52f, 0.92f, 1f), Delay = k * 0.08f, Life = 0.52f, MaxLife = 0.52f });
+                                AddSkyBeam(new SkyBeamFx { Pos = p + new Vector2(MathF.Cos(ang) * 78f, MathF.Sin(ang) * 56f), Color = new Color(0.52f, 0.92f, 1f), Delay = k * 0.08f, Life = 0.52f, MaxLife = 0.52f });
                             }
                         }
                         else if (ev.Text.Contains("ARCHON_SLAM"))
                         {
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value * 1.15f), Color = new Color(0.48f, 0.86f, 1f), Life = 0.58f, MaxLife = 0.58f });
-                            _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = Math.Max(84f, ev.Value * 0.78f), Color = new Color(0.48f, 0.90f, 1f), Life = 0.55f, MaxLife = 0.55f });
+                            AddHurricane(new BladeHurricaneFx { Pos = p, Radius = Math.Max(84f, ev.Value * 0.78f), Color = new Color(0.48f, 0.90f, 1f), Life = 0.55f, MaxLife = 0.55f });
                         }
                         else if (ev.Text.Contains("HOLY_SMITE"))
                         {
@@ -1369,7 +1392,7 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text.Contains("METEOR"))
                         {
-                            _skyBeams.Add(new SkyBeamFx { Pos = p, Color = new Color(1f, 0.46f, 0.12f), Delay = 0f, Life = 0.42f, MaxLife = 0.42f });
+                            AddSkyBeam(new SkyBeamFx { Pos = p, Color = new Color(1f, 0.46f, 0.12f), Delay = 0f, Life = 0.42f, MaxLife = 0.42f });
                             AddScorchPatch(new ScorchPatchFx { Pos = p, Radius = Math.Max(52f, ev.Value * 0.65f), Life = 3.2f, MaxLife = 3.2f });
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(88f, ev.Value), Color = new Color(1f, 0.48f, 0.10f), Life = 0.58f, MaxLife = 0.58f });
                             SpawnBurst(p, new Color(1f, 0.52f, 0.12f), 22, 132f, 4.4f, 0.60f);
@@ -1399,7 +1422,7 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text.Contains("TOWN_PORTAL"))
                         {
-                            _skyBeams.Add(new SkyBeamFx { Pos = p, Color = new Color(0.42f, 0.88f, 1f), Delay = 0f, Life = 0.72f, MaxLife = 0.72f });
+                            AddSkyBeam(new SkyBeamFx { Pos = p, Color = new Color(0.42f, 0.88f, 1f), Delay = 0f, Life = 0.72f, MaxLife = 0.72f });
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(1f, 0.88f, 0.34f), Life = 0.76f, MaxLife = 0.76f });
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 68f, Color = new Color(0.36f, 0.88f, 1f), Life = 0.58f, MaxLife = 0.58f });
                             SpawnBurst(p, new Color(0.58f, 0.94f, 1f), 22, 108f, 3.6f, 0.72f, rise: true);
@@ -1411,7 +1434,7 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text.Contains("CLEAVE") || ev.Text.Contains("AVATAR"))
                         {
-                            _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = Math.Max(90f, ev.Value * 0.85f), Color = new Color(1f, 0.86f, 0.32f), Life = ev.Text.Contains("AVATAR") ? 0.95f : 0.55f, MaxLife = ev.Text.Contains("AVATAR") ? 0.95f : 0.55f });
+                            AddHurricane(new BladeHurricaneFx { Pos = p, Radius = Math.Max(90f, ev.Value * 0.85f), Color = new Color(1f, 0.86f, 0.32f), Life = ev.Text.Contains("AVATAR") ? 0.95f : 0.55f, MaxLife = ev.Text.Contains("AVATAR") ? 0.95f : 0.55f });
                         }
                         else if (ev.Text.Contains("ACID_VOLLEY"))
                         {
@@ -1446,7 +1469,7 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text.Contains("GLAIVE_STORM"))
                         {
-                            _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = Math.Max(96f, ev.Value * 0.90f), Color = new Color(0.56f, 1f, 0.32f), Life = 0.80f, MaxLife = 0.80f });
+                            AddHurricane(new BladeHurricaneFx { Pos = p, Radius = Math.Max(96f, ev.Value * 0.90f), Color = new Color(0.56f, 1f, 0.32f), Life = 0.80f, MaxLife = 0.80f });
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(0.76f, 0.30f, 0.98f), Life = 0.64f, MaxLife = 0.64f });
                         }
                         else if (ev.Text.Contains("RALLY") || ev.Text.Contains("WARD_SCROLL"))
@@ -4273,6 +4296,11 @@ namespace ForsakenLords.Rendering
                     {
                         _propSpritesByTile.Remove((dt.X, dt.Y));
                         _propSprites.Remove(entry.Sprite);
+                        if (_fallingTrees.Count >= MaxFallingTrees)
+                        {
+                            _fallingTrees[0].Sprite.QueueFree();
+                            _fallingTrees.RemoveAt(0);
+                        }
                         _fallingTrees.Add(new FallingTreeAnim
                         {
                             Sprite = entry.Sprite,

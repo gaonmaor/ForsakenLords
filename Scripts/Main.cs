@@ -1902,7 +1902,7 @@ namespace ForsakenLords
                     _audio.PlayOrderMove();
                     _hud.ShowToast($"Hired {SimulationWorld.GetMercenarySpec(kind).Name}!", new Color(1f, 0.84f, 0.34f));
                 }
-                else _hud.ShowToast("Need more Ore, Pop, or Mercenary stock", new Color(0.94f, 0.62f, 0.38f));
+                else _hud.ShowToast(_world.GetFaction(_localFaction).Race == RaceId.XenoHive ? "Need more Ore, Supply, or Mercenary stock" : "Need more Ore, Pop, or Mercenary stock", new Color(0.94f, 0.62f, 0.38f));
             };
             _hud.OnUseHeroConsumable += (hid, slot) =>
             {
@@ -2855,7 +2855,8 @@ namespace ForsakenLords
                 else
                 {
                     _audio.PlayError();
-                    _hud.ShowToast("Need more resources!", new Color(1f, 0.44f, 0.36f));
+                    var (tt, to) = GameCatalog.GetTowerUpgradeCost(mode);
+                    _hud.ShowToast($"Need {tt} Timb • {to} Ore for {GameCatalog.GetTowerUpgradeName(mode)}!", new Color(1f, 0.44f, 0.36f));
                 }
             };
             _hud.OnReviveHero += idx =>
@@ -2865,7 +2866,9 @@ namespace ForsakenLords
                 if (_world.ReviveFallenHero(_localFaction, idx))
                 {
                     _audio.PlayUiClick();
-                    _hud.ShowToast("Fallen Hero revived!", new Color(1f, 0.86f, 0.34f));
+                    bool isXenoRev = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
+                    _hud.ShowToast(isXenoRev ? "Apex Hero reborn at Overhive!" : "Fallen Hero revived!",
+                        isXenoRev ? new Color(0.62f, 0.96f, 0.36f) : new Color(1f, 0.86f, 0.34f));
                 }
                 else
                 {

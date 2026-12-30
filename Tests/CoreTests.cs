@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.89.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.90.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.89.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.90.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -703,6 +703,7 @@ namespace ForsakenLords.Tests
             Run("v1.90.0 Mega-Wave 200 (200th Wave!): 100% bounded VFX pools, named skill cooldown toasts & synced Release Checklist", TestV190MegaWave200BoundedVfxPoolsNamedCooldownsAndChecklist);
             Run("v1.90.0 Mega-Wave 201: Xeno-aware training/ascension toasts, bounded corpse/ruin/ping pools & clean _ExitTree teardown", TestV190MegaWave201XenoToastsBoundedPoolsAndExitTree);
             Run("v1.90.0 Mega-Wave 202 (675th CoreTest!): Leak-free audio _ExitTree, signature VoidStinger/Bulwark/Ironbreaker slashes & Xeno research/mutation toasts", TestV190MegaWave202AudioTeardownSignatureSlashesAndXenoToasts);
+            Run("v1.90.0 Mega-Wave 203: Complete FX pool bounds, exact tower upgrade cost & Xeno revival toasts", TestV190MegaWave203CompleteBoundsAndToasts);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5143,7 +5144,7 @@ namespace ForsakenLords.Tests
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
                 && bqm.Contains("int maxBCols = Math.Clamp(")
-                && trailer.Contains("v1.89.0") && !trailer.Contains("v1.14.0")
+                && trailer.Contains("v1.90.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
@@ -18271,6 +18272,23 @@ namespace ForsakenLords.Tests
                 && main.Contains("Mutating -> ", StringComparison.Ordinal)
                 && main.Contains("Hatching canceled (100% refunded)", StringComparison.Ordinal),
                 "Main.cs must display Xeno-aware research, missing-building, tower-mutation, and cancel toasts.");
+        }
+
+        private static void TestV190MegaWave203CompleteBoundsAndToasts()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(wr.Contains("private const int MaxSkyBeams = 24;", StringComparison.Ordinal)
+                && wr.Contains("private const int MaxHurricanes = 12;", StringComparison.Ordinal)
+                && wr.Contains("private const int MaxFallingTrees = 20;", StringComparison.Ordinal)
+                && wr.Contains("private void AddSkyBeam(", StringComparison.Ordinal)
+                && wr.Contains("private void AddHurricane(", StringComparison.Ordinal),
+                "WorldRenderer must bound SkyBeams, Hurricanes, and FallingTrees pools.");
+            Assert(main.Contains("GameCatalog.GetTowerUpgradeCost(mode)", StringComparison.Ordinal)
+                && main.Contains("Apex Hero reborn at Overhive!", StringComparison.Ordinal)
+                && main.Contains("Need more Ore, Supply, or Mercenary stock", StringComparison.Ordinal),
+                "Main.cs must show exact tower upgrade costs, Xeno revival copy, and Xeno mercenary supply copy.");
         }
     }
 }
