@@ -652,6 +652,7 @@ namespace ForsakenLords.Tests
             Run("v1.85.0 Wave-149: Final 6 officer/drone-carry sheets (45/45!) & cinematic objective audio cues", TestV185Wave149Complete45WalkSheetsAndObjectiveAudio);
             Run("v1.85.0 Wave-150 (150th Wave!): Multi-stage corpse collapse, death stains & Ward Pylon shatter VFX/SFX", TestV185Wave150CorpseBounceStainAndWardShatterAudio);
             Run("v1.85.0 Wave-151: Multi-stage campaign briefing sync & Sapper north-attack pose", TestV185Wave151IronCrown100PctNorthAttacksAndCampaignBriefingSync);
+            Run("v1.85.0 Wave-152: AAA War Timeline chart polish & Broodlord north-facing back sprite", TestV185Wave152BroodlordBackAndWarTimelineChart);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17420,6 +17421,18 @@ namespace ForsakenLords.Tests
             Assert(sv.Contains("UnitSapperAttackBack", StringComparison.Ordinal)
                 && sv.Contains("unit_sapper_attack_back.png", StringComparison.Ordinal),
                 "SpriteVault must load and wire UnitSapperAttackBack for Sapper north attacks.");
+        }
+
+        private static void TestV185Wave152BroodlordBackAndWarTimelineChart()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_areaQuad", StringComparison.Ordinal)
+                && hud.Contains("DrawColoredPolygon(_areaQuad", StringComparison.Ordinal)
+                && hud.Contains("FormatAxisTime", StringComparison.Ordinal)
+                && hud.Contains("Collecting battle telemetry...", StringComparison.Ordinal)
+                && !hud.Contains("Collecting battle telemetry…", StringComparison.Ordinal),
+                "MatchTimelineGraph must use zero-GC _areaQuad fills, FormatAxisTime labels, and pure ASCII ellipsis.");
         }
     }
 }

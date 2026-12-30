@@ -11825,6 +11825,7 @@ namespace ForsakenLords.UI
         private sealed partial class MatchTimelineGraph : Control
         {
             private readonly List<MatchTimelinePoint> _pts = new();
+            private readonly Vector2[] _areaQuad = new Vector2[4];
             private Font? _font;
             private FactionId _localFaction = FactionId.Player;
             private bool _colorblindMode;
@@ -11846,6 +11847,12 @@ namespace ForsakenLords.UI
                 QueueRedraw();
             }
 
+            private static string FormatAxisTime(float sec)
+            {
+                int s = Math.Max(0, (int)sec);
+                return $"{s / 60:D2}:{s % 60:D2}";
+            }
+
             public override void _Draw()
             {
                 float w = Size.X, h = Size.Y;
@@ -11853,8 +11860,9 @@ namespace ForsakenLords.UI
                 DrawRect(new Rect2(0, 0, w, h), new Color(0.045f, 0.056f, 0.095f, 0.94f));
                 DrawRect(new Rect2(0, 0, w, h), new Color(0.76f, 0.62f, 0.30f, 0.45f), false, 1.0f);
                 bool compactLegend = w < 365f;
-                float padL = 10f, padR = 10f, padT = compactLegend ? 32f : 22f, padB = 10f;
+                float padL = 10f, padR = 10f, padT = compactLegend ? 32f : 22f, padB = 16f;
                 float pw = w - padL - padR, ph = MathF.Max(12f, h - padT - padB);
+                float baseY = padT + ph;
                 Color youArmyCol = _colorblindMode ? new Color(0.18f, 0.90f, 1.0f, 0.98f) : new Color(0.98f, 0.84f, 0.32f, 0.98f);
                 Color youEcoCol = _colorblindMode ? new Color(0.62f, 0.96f, 1.0f, 0.72f) : new Color(0.36f, 0.88f, 0.96f, 0.70f);
                 Color foeArmyCol = _colorblindMode ? new Color(1.0f, 0.62f, 0.14f, 0.98f) : new Color(0.98f, 0.36f, 0.34f, 0.98f);
@@ -11863,7 +11871,10 @@ namespace ForsakenLords.UI
                 {
                     float gy = padT + ph * (g / 4f);
                     DrawLine(new Vector2(padL, gy), new Vector2(w - padR, gy), new Color(0.32f, 0.38f, 0.50f, 0.25f), 1f);
+                    float gx = padL + pw * (g / 4f);
+                    DrawLine(new Vector2(gx, padT), new Vector2(gx, baseY), new Color(0.32f, 0.38f, 0.50f, 0.16f), 1f);
                 }
+                DrawLine(new Vector2(padL, baseY), new Vector2(w - padR, baseY), new Color(0.76f, 0.62f, 0.30f, 0.32f), 1f);
                 if (_font != null)
                 {
                     DrawString(_font, new Vector2(10f, 14f), "WAR TIMELINE", HorizontalAlignment.Left, -1, compactLegend ? 9 : 10, new Color(0.92f, 0.84f, 0.58f));
@@ -11885,7 +11896,7 @@ namespace ForsakenLords.UI
                 }
                 if (_pts.Count < 2)
                 {
-                    if (_font != null) DrawString(_font, new Vector2(w * 0.5f - 62f, padT + ph * 0.55f), "Collecting battle telemetry…", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.72f, 0.82f));
+                    if (_font != null) DrawString(_font, new Vector2(w * 0.5f - 62f, padT + ph * 0.55f), "Collecting battle telemetry...", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.72f, 0.82f));
                     return;
                 }
                 // Normalize Army and Eco on independent scales so live Army power isn't squashed under lifetime Eco!
@@ -11901,7 +11912,25 @@ namespace ForsakenLords.UI
                 }
                 bool flip = _localFaction == FactionId.Enemy;
                 float t0 = _pts[0].TimeSec;
-                float tSpan = MathF.Max(1f, _pts[_pts.Count - 1].TimeSec - t0);
+                float tEnd = _pts[_pts.Count - 1].TimeSec;
+                float tSpan = MathF.Max(1f, tEnd - t0);
+                void DrawAreaFill(Func<MatchTimelinePoint, int> getter, float maxScale, Color fillCol)
+                {
+                    for (int i = 0; i < _pts.Count - 1; i++)
+                    {
+                        float x0 = padL + Math.Clamp((_pts[i].TimeSec - t0) / tSpan, 0f, 1f) * pw;
+                        float x1 = padL + Math.Clamp((_pts[i + 1].TimeSec - t0) / tSpan, 0f, 1f) * pw;
+                        if (x1 - x0 < 0.25f) continue;
+                        float y0 = padT + ph * (1f - Math.Clamp(getter(_pts[i]) / maxScale, 0f, 1f));
+                        float y1 = padT + ph * (1f - Math.Clamp(getter(_pts[i + 1]) / maxScale, 0f, 1f));
+                        if (MathF.Abs(baseY - y0) < 0.25f && MathF.Abs(baseY - y1) < 0.25f) continue;
+                        _areaQuad[0] = new Vector2(x0, baseY);
+                        _areaQuad[1] = new Vector2(x0, y0);
+                        _areaQuad[2] = new Vector2(x1, y1);
+                        _areaQuad[3] = new Vector2(x1, baseY);
+                        DrawColoredPolygon(_areaQuad, fillCol);
+                    }
+                }
                 void DrawCurve(Func<MatchTimelinePoint, int> getter, float maxScale, Color col, float width)
                 {
                     for (int i = 0; i < _pts.Count - 1; i++)
@@ -11913,10 +11942,45 @@ namespace ForsakenLords.UI
                         DrawLine(new Vector2(x0, y0), new Vector2(x1, y1), col, width, true);
                     }
                 }
+                void DrawEndpointDot(Func<MatchTimelinePoint, int> getter, float maxScale, Color col, bool glow)
+                {
+                    var last = _pts[_pts.Count - 1];
+                    Vector2 ep = new(padL + Math.Clamp((last.TimeSec - t0) / tSpan, 0f, 1f) * pw,
+                        padT + ph * (1f - Math.Clamp(getter(last) / maxScale, 0f, 1f)));
+                    if (glow)
+                    {
+                        DrawCircle(ep, 4.2f, new Color(col.R, col.G, col.B, 0.35f));
+                        DrawCircle(ep, 2.4f, col);
+                        DrawCircle(ep, 1.1f, Colors.White);
+                    }
+                    else
+                    {
+                        DrawCircle(ep, 2.0f, col);
+                    }
+                }
+                DrawAreaFill(p => flip ? p.EnemyArmy : p.PlayerArmy, maxArmy, new Color(youArmyCol.R, youArmyCol.G, youArmyCol.B, 0.16f));
+                DrawAreaFill(p => flip ? p.PlayerArmy : p.EnemyArmy, maxArmy, new Color(foeArmyCol.R, foeArmyCol.G, foeArmyCol.B, 0.10f));
                 DrawCurve(p => flip ? p.EnemyEco : p.PlayerEco, maxEco, youEcoCol, 1.7f);
                 DrawCurve(p => flip ? p.PlayerEco : p.EnemyEco, maxEco, foeEcoCol, 1.7f);
                 DrawCurve(p => flip ? p.EnemyArmy : p.PlayerArmy, maxArmy, youArmyCol, 2.4f);
                 DrawCurve(p => flip ? p.PlayerArmy : p.EnemyArmy, maxArmy, foeArmyCol, 2.4f);
+                DrawEndpointDot(p => flip ? p.EnemyEco : p.PlayerEco, maxEco, youEcoCol, false);
+                DrawEndpointDot(p => flip ? p.PlayerEco : p.EnemyEco, maxEco, foeEcoCol, false);
+                DrawEndpointDot(p => flip ? p.EnemyArmy : p.PlayerArmy, maxArmy, youArmyCol, true);
+                DrawEndpointDot(p => flip ? p.PlayerArmy : p.EnemyArmy, maxArmy, foeArmyCol, true);
+                if (_font != null)
+                {
+                    Color axisCol = new(0.68f, 0.72f, 0.80f, 0.78f);
+                    float axisY = h - 4f;
+                    DrawString(_font, new Vector2(padL, axisY), FormatAxisTime(t0), HorizontalAlignment.Left, -1, 9, axisCol);
+                    if (!compactLegend || w >= 280f)
+                    {
+                        string midStr = FormatAxisTime(t0 + (tEnd - t0) * 0.5f);
+                        DrawString(_font, new Vector2(padL + pw * 0.5f - 14f, axisY), midStr, HorizontalAlignment.Left, -1, 9, axisCol);
+                    }
+                    string endStr = FormatAxisTime(tEnd);
+                    DrawString(_font, new Vector2(w - padR - 28f, axisY), endStr, HorizontalAlignment.Right, 28f, 9, axisCol);
+                }
             }
         }
 
