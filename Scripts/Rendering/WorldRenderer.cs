@@ -421,6 +421,8 @@ namespace ForsakenLords.Rendering
         private float _lastCritFxTime;
         private const int MaxScorchPatches = 28;
         private const int MaxSpellRings = 36;
+        private const int MaxLightPillars = 16;
+        private const int MaxLightningArcs = 24;
         private float _lightningAlpha;
         private float _lightningTimer = 11f;
         private float _rainRippleTimer;
@@ -763,6 +765,26 @@ namespace ForsakenLords.Rendering
             _spellRings[idx] = fx;
         }
 
+        private void AddLightPillar(in LightPillarFx fx)
+        {
+            if (_pillars.Count < MaxLightPillars) { _pillars.Add(fx); return; }
+            int idx = 0;
+            float minLife = _pillars[0].Life;
+            for (int i = 1; i < _pillars.Count; i++)
+                if (_pillars[i].Life < minLife) { minLife = _pillars[i].Life; idx = i; }
+            _pillars[idx] = fx;
+        }
+
+        private void AddLightningArc(in LightningArcFx fx)
+        {
+            if (_lightningArcs.Count < MaxLightningArcs) { _lightningArcs.Add(fx); return; }
+            int idx = 0;
+            float minLife = _lightningArcs[0].Life;
+            for (int i = 1; i < _lightningArcs.Count; i++)
+                if (_lightningArcs[i].Life < minLife) { minLife = _lightningArcs[i].Life; idx = i; }
+            _lightningArcs[idx] = fx;
+        }
+
         private void SpawnBurst(Vector2 pos, Color col, int count, float speed, float size, float life, bool rise = false, bool ambient = false)
         {
             if (ambient && _particles.Count >= (MaxParticles * 3) / 4) return;
@@ -889,7 +911,7 @@ namespace ForsakenLords.Rendering
                             SpawnBurst(p + new Vector2(0, -6f), new Color(0.56f, 0.38f, 0.20f), 10, 128f, 3.6f, 0.56f);
                             SpawnBurst(p + new Vector2(0, -6f), new Color(0.76f, 0.74f, 0.70f, 0.85f), 8, 92f, 4.8f, 0.72f, rise: true);
                             SpawnBurst(p + new Vector2(0, -8f), new Color(1f, 0.78f, 0.30f), 9, 138f, 2.8f, 0.34f);
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = ev.Value > 1.2f ? 62f : 42f, Color = new Color(1f, 0.72f, 0.28f), Life = 0.36f, MaxLife = 0.36f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = ev.Value > 1.2f ? 62f : 42f, Color = new Color(1f, 0.72f, 0.28f), Life = 0.36f, MaxLife = 0.36f });
                         }
                         else if (ev.Text == "TREBUCHET")
                         {
@@ -900,9 +922,9 @@ namespace ForsakenLords.Rendering
                         else if (ev.Text == "BOULDER_HIT")
                         {
                             // Trebuchet boulder crater: scorch patch, dust plume, rock shards & dual impact shockwaves!
-                            _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = 44f, Life = 3.0f, MaxLife = 3.0f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 86f, Color = new Color(1f, 0.78f, 0.36f), Life = 0.46f, MaxLife = 0.46f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 48f, Color = new Color(0.84f, 0.74f, 0.58f), Life = 0.32f, MaxLife = 0.32f });
+                            AddScorchPatch(new ScorchPatchFx { Pos = p, Radius = 44f, Life = 3.0f, MaxLife = 3.0f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 86f, Color = new Color(1f, 0.78f, 0.36f), Life = 0.46f, MaxLife = 0.46f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 48f, Color = new Color(0.84f, 0.74f, 0.58f), Life = 0.32f, MaxLife = 0.32f });
                             SpawnBurst(p + new Vector2(0, -6f), new Color(0.52f, 0.46f, 0.38f), 14, 148f, 4.4f, 0.62f);
                             SpawnBurst(p + new Vector2(0, -4f), new Color(0.76f, 0.72f, 0.64f, 0.82f), 10, 88f, 6.2f, 0.90f, rise: true);
                             SpawnBurst(p + new Vector2(0, -8f), new Color(1f, 0.64f, 0.20f), 10, 128f, 3.2f, 0.36f);
@@ -943,15 +965,15 @@ namespace ForsakenLords.Rendering
                                     Life = 0.62f,
                                     MaxLife = 0.62f
                                 });
-                                _spellRings.Add(new SpellRingFx { Pos = targetPos, MaxRadius = 64f, Color = new Color(1f, 0.54f, 0.14f), Life = 0.44f, MaxLife = 0.44f });
+                                AddSpellRing(new SpellRingFx { Pos = targetPos, MaxRadius = 64f, Color = new Color(1f, 0.54f, 0.14f), Life = 0.44f, MaxLife = 0.44f });
                                 SpawnBurst(p + new Vector2(0, -32f), new Color(1f, 0.72f, 0.22f), 14, 118f, 4.6f, 0.50f);
                                 SpawnBurst(p + new Vector2(0, -34f), new Color(0.18f, 0.14f, 0.12f, 0.68f), 6, 48f, 5.2f, 0.85f, rise: true);
                             }
                             else
                             {
                                 // Ground magma/fire impact (e.g. MagmaBehemoth) — avoid floating mid-air dragon breath cone
-                                _scorchPatches.Add(new ScorchPatchFx { Pos = targetPos, Radius = 44f, Life = 2.8f, MaxLife = 2.8f });
-                                _spellRings.Add(new SpellRingFx { Pos = targetPos, MaxRadius = 68f, Color = new Color(1f, 0.46f, 0.10f), Life = 0.48f, MaxLife = 0.48f });
+                                AddScorchPatch(new ScorchPatchFx { Pos = targetPos, Radius = 44f, Life = 2.8f, MaxLife = 2.8f });
+                                AddSpellRing(new SpellRingFx { Pos = targetPos, MaxRadius = 68f, Color = new Color(1f, 0.46f, 0.10f), Life = 0.48f, MaxLife = 0.48f });
                                 SpawnBurst(targetPos + new Vector2(0, -6f), new Color(1f, 0.62f, 0.16f), 14, 112f, 4.4f, 0.52f);
                                 SpawnBurst(targetPos + new Vector2(0, -4f), new Color(0.22f, 0.16f, 0.14f, 0.68f), 6, 46f, 5.0f, 0.80f, rise: true);
                             }
@@ -969,7 +991,7 @@ namespace ForsakenLords.Rendering
                                 && float.TryParse(lp[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float lx2)
                                 && float.TryParse(lp[4], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float ly2))
                             {
-                                _lightningArcs.Add(new LightningArcFx { A = new Vector2(lx1, ly1 - 12f), B = new Vector2(lx2, ly2 - 12f), CoreColor = new Color(0.88f, 0.98f, 1f), GlowColor = new Color(0.32f, 0.80f, 1f), Life = 0.28f, MaxLife = 0.28f });
+                                AddLightningArc(new LightningArcFx { A = new Vector2(lx1, ly1 - 12f), B = new Vector2(lx2, ly2 - 12f), CoreColor = new Color(0.88f, 0.98f, 1f), GlowColor = new Color(0.32f, 0.80f, 1f), Life = 0.28f, MaxLife = 0.28f });
                                 SpawnBurst(new Vector2(lx2, ly2 - 10f), new Color(0.58f, 0.92f, 1f), 8, 92f, 3.2f, 0.34f);
                             }
                         }
@@ -982,7 +1004,7 @@ namespace ForsakenLords.Rendering
                                 && float.TryParse(bp[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float bx2)
                                 && float.TryParse(bp[4], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float by2))
                             {
-                                _lightningArcs.Add(new LightningArcFx { A = new Vector2(bx1, by1 - 12f), B = new Vector2(bx2, by2 - 12f), CoreColor = new Color(0.56f, 1f, 0.34f), GlowColor = new Color(0.68f, 0.24f, 0.96f), Life = 0.24f, MaxLife = 0.24f });
+                                AddLightningArc(new LightningArcFx { A = new Vector2(bx1, by1 - 12f), B = new Vector2(bx2, by2 - 12f), CoreColor = new Color(0.56f, 1f, 0.34f), GlowColor = new Color(0.68f, 0.24f, 0.96f), Life = 0.24f, MaxLife = 0.24f });
                                 SpawnBurst(new Vector2(bx2, by2 - 10f), new Color(0.54f, 1f, 0.28f), 7, 84f, 3.0f, 0.30f);
                             }
                         }
@@ -990,11 +1012,11 @@ namespace ForsakenLords.Rendering
                         {
                             SpawnBurst(p + new Vector2(0, -8f), new Color(0.42f, 0.98f, 0.28f), 8, 68f, 3.2f, 0.42f);
                             if (ev.Text == "ACID_HIT" && ev.Value > 12f)
-                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = ev.Value, Color = new Color(0.46f, 0.98f, 0.26f), Life = 0.34f, MaxLife = 0.34f });
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = ev.Value, Color = new Color(0.46f, 0.98f, 0.26f), Life = 0.34f, MaxLife = 0.34f });
                         }
                         else if (ev.Text == "FROST_HIT")
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 26f, Color = new Color(0.52f, 0.92f, 1f), Life = 0.28f, MaxLife = 0.28f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 26f, Color = new Color(0.52f, 0.92f, 1f), Life = 0.28f, MaxLife = 0.28f });
                             SpawnBurst(p + new Vector2(0, -8f), new Color(0.62f, 0.96f, 1f), 7, 62f, 2.8f, 0.34f);
                         }
                         else if (ev.Text == "ARCANE_HIT")
@@ -1003,19 +1025,19 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text == "CLEAVE_HIT")
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(42f, ev.Value), Color = new Color(1f, 0.84f, 0.28f), Life = 0.28f, MaxLife = 0.28f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(42f, ev.Value), Color = new Color(1f, 0.84f, 0.28f), Life = 0.28f, MaxLife = 0.28f });
                             SpawnBurst(p + new Vector2(0, -8f), new Color(1f, 0.88f, 0.36f), 7, 72f, 2.8f, 0.30f);
                         }
                         else if (ev.Text == "BILE_BURST")
                         {
-                            _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = 40f, IsAcid = true, Life = 3.2f, MaxLife = 3.2f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 96f, Color = new Color(0.46f, 1f, 0.22f), Life = 0.52f, MaxLife = 0.52f });
+                            AddScorchPatch(new ScorchPatchFx { Pos = p, Radius = 40f, IsAcid = true, Life = 3.2f, MaxLife = 3.2f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 96f, Color = new Color(0.46f, 1f, 0.22f), Life = 0.52f, MaxLife = 0.52f });
                             SpawnBurst(p + new Vector2(0, -10f), new Color(0.50f, 1f, 0.20f), 18, 128f, 4.4f, 0.58f);
                             SpawnBurst(p + new Vector2(0, -6f), new Color(0.42f, 0.16f, 0.56f, 0.90f), 10, 86f, 3.8f, 0.65f, rise: true);
                         }
                         else if (ev.Text == "CEREBRATE")
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 92f, Color = new Color(0.84f, 0.32f, 0.96f), Life = 0.50f, MaxLife = 0.50f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 92f, Color = new Color(0.84f, 0.32f, 0.96f), Life = 0.50f, MaxLife = 0.50f });
                             SpawnBurst(p + new Vector2(0, -10f), new Color(0.88f, 0.36f, 1f), 14, 92f, 3.6f, 0.55f);
                         }
                         else if (ev.Text == "LIGHTNING")
@@ -1024,7 +1046,7 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text == "WARD")
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(140f, ev.Value), Color = new Color(0.42f, 0.92f, 1f), Life = 0.60f, MaxLife = 0.60f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(140f, ev.Value), Color = new Color(0.42f, 0.92f, 1f), Life = 0.60f, MaxLife = 0.60f });
                             SpawnBurst(p + new Vector2(0, -8f), new Color(0.62f, 0.96f, 1f), 16, 72f, 3.2f, 0.68f, rise: true);
                         }
                         else
@@ -1056,7 +1078,7 @@ namespace ForsakenLords.Rendering
                     case SimEventKind.BuildHammer:
                         if (ev.Text == "XENO_MORPH")
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 64f, Color = new Color(0.58f, 0.96f, 0.34f), Life = 0.55f, MaxLife = 0.55f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 64f, Color = new Color(0.58f, 0.96f, 0.34f), Life = 0.55f, MaxLife = 0.55f });
                             SpawnBurst(p, new Color(0.46f, 0.92f, 0.36f, 0.85f), 14, 72f, 4.2f, 0.65f, rise: true);
                         }
                         else SpawnBurst(p + new Vector2(0, -8), new Color(0.98f, 0.84f, 0.44f), 4, 62f, 2.6f, 0.34f);
@@ -1074,7 +1096,7 @@ namespace ForsakenLords.Rendering
                             if (string.Equals(oTxt, "BOSS_TELEGRAPH_WARN", StringComparison.Ordinal))
                             {
                                 if (_world == null || _world.Map.GetFog(_world.Map.WorldToTile(ev.Position).X, _world.Map.WorldToTile(ev.Position).Y) == FogState.Visible)
-                                    _spellRings.Add(new SpellRingFx
+                                    AddSpellRing(new SpellRingFx
                                     {
                                         Pos = p,
                                         MaxRadius = ev.Value > 10f ? ev.Value : 86f,
@@ -1087,7 +1109,7 @@ namespace ForsakenLords.Rendering
                             if (oTxt is "XENO_BURROW" or "XENO_UNBURROW")
                             {
                                 bool isUnburrow = oTxt == "XENO_UNBURROW";
-                                _spellRings.Add(new SpellRingFx
+                                AddSpellRing(new SpellRingFx
                                 {
                                     Pos = p,
                                     MaxRadius = isUnburrow ? 46f : 38f,
@@ -1190,8 +1212,8 @@ namespace ForsakenLords.Rendering
                                     || ev.Text.Contains("Apex", StringComparison.OrdinalIgnoreCase));
                             if (isTierUp)
                             {
-                                _pillars.Add(new LightPillarFx { Pos = p, Color = priCol, Width = 64f, Life = 1.15f, MaxLife = 1.15f });
-                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 155f, Color = priCol, Life = 0.82f, MaxLife = 0.82f });
+                                AddLightPillar(new LightPillarFx { Pos = p, Color = priCol, Width = 64f, Life = 1.15f, MaxLife = 1.15f });
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 155f, Color = priCol, Life = 0.82f, MaxLife = 0.82f });
                                 SpawnBurst(p + new Vector2(0, -14), priCol, 20, 118f, 4.2f, 0.88f, rise: true);
                                 SpawnBurst(p + new Vector2(0, -10), secCol, 12, 134f, 3.8f, 0.72f);
                                 SpawnFloatingText(p + new Vector2(0, -68f), GetCachedUpperLabel(ev.Text), priCol, 1.55f, 18);
@@ -1201,7 +1223,7 @@ namespace ForsakenLords.Rendering
                                 SpawnBurst(p + new Vector2(0, -10), priCol, 14, 88f, 3.8f, 0.68f);
                                 if (isXenoFx || ev.Kind == SimEventKind.BuildingComplete)
                                     SpawnBurst(p + new Vector2(0, -6), secCol, 6, 72f, 3.0f, 0.62f, rise: true);
-                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = ev.Kind == SimEventKind.BuildingComplete ? 110f : 72f, Color = priCol, Life = 0.56f, MaxLife = 0.56f });
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = ev.Kind == SimEventKind.BuildingComplete ? 110f : 72f, Color = priCol, Life = 0.56f, MaxLife = 0.56f });
                             }
                             break;
                         }
@@ -1214,7 +1236,7 @@ namespace ForsakenLords.Rendering
                             SpawnBurst(p + new Vector2(0, -10), prPri, 14, 88f, 3.8f, 0.68f);
                             if (isXenoEv)
                                 SpawnBurst(p + new Vector2(0, -8), new Color(0.78f, 0.34f, 1f), 6, 72f, 3.2f, 0.62f, rise: true);
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 78f, Color = prPri, Life = 0.56f, MaxLife = 0.56f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 78f, Color = prPri, Life = 0.56f, MaxLife = 0.56f });
                             break;
                         }
                     case SimEventKind.HeroAscended:
@@ -1228,22 +1250,22 @@ namespace ForsakenLords.Rendering
                             Color hPillarCol = isEnemyHero ? new Color(1f, 0.28f, 0.26f) : (isXenoEv ? new Color(0.78f, 0.34f, 1f) : new Color(1f, 0.88f, 0.36f));
                             SpawnFloatingText(p + new Vector2(0, -60), ev.Kind == SimEventKind.HeroLevelUp ? ev.Text : "ASCENDED!", hTxtCol, 1.45f, 17);
                             SpawnBurst(p + new Vector2(0, -12), hBurstCol, 22, 115f, 4.4f, 0.85f);
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 120f, Color = hRingCol, Life = 0.70f, MaxLife = 0.70f });
-                            _pillars.Add(new LightPillarFx { Pos = p, Color = hPillarCol, Width = 48f, Life = 1.0f, MaxLife = 1.0f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 120f, Color = hRingCol, Life = 0.70f, MaxLife = 0.70f });
+                            AddLightPillar(new LightPillarFx { Pos = p, Color = hPillarCol, Width = 48f, Life = 1.0f, MaxLife = 1.0f });
                             break;
                         }
                     case SimEventKind.HeroAbilityCast:
                         if (ev.Text == "FIREBREATH" || ev.Text == "SUNFIRE_HIT")
                         {
                             bool isSunfire = ev.Text == "SUNFIRE_HIT";
-                            _scorchPatches.Add(new ScorchPatchFx
+                            AddScorchPatch(new ScorchPatchFx
                             {
                                 Pos = p,
                                 Radius = Math.Max(isSunfire ? 34f : 48f, ev.Value),
                                 Life = isSunfire ? 2.4f : 4.2f,
                                 MaxLife = isSunfire ? 2.4f : 4.2f
                             });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(54f, ev.Value * 1.25f), Color = isSunfire ? new Color(1f, 0.72f, 0.18f) : new Color(1f, 0.44f, 0.08f), Life = 0.52f, MaxLife = 0.52f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(54f, ev.Value * 1.25f), Color = isSunfire ? new Color(1f, 0.72f, 0.18f) : new Color(1f, 0.44f, 0.08f), Life = 0.52f, MaxLife = 0.52f });
                             SpawnBurst(p, new Color(1f, 0.58f, 0.12f), 20, 128f, 4.8f, 0.62f);
                             SpawnBurst(p, new Color(0.18f, 0.14f, 0.12f, 0.76f), 12, 68f, 6.8f, 1.15f, rise: true);
                             break;
@@ -1258,51 +1280,51 @@ namespace ForsakenLords.Rendering
                         string? floatLbl = FormatFloatingAbilityText(ev.Text);
                         if (!string.IsNullOrEmpty(floatLbl))
                             SpawnFloatingText(p + new Vector2(0, -36), floatLbl, isUlt ? ultCol : new Color(0.75f, 0.94f, 1f), isUlt ? 1.65f : 1.35f, isUlt ? 20 : 16);
-                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(80f, ev.Value), Color = isUlt ? ultCol : (isXenoCast ? new Color(0.56f, 0.96f, 0.34f) : new Color(0.45f, 0.88f, 1f)), Life = isUlt ? 0.75f : 0.55f, MaxLife = isUlt ? 0.75f : 0.55f });
+                        AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(80f, ev.Value), Color = isUlt ? ultCol : (isXenoCast ? new Color(0.56f, 0.96f, 0.34f) : new Color(0.45f, 0.88f, 1f)), Life = isUlt ? 0.75f : 0.55f, MaxLife = isUlt ? 0.75f : 0.55f });
                         SpawnBurst(p, isUlt ? ultCol : (isXenoCast ? new Color(0.68f, 0.36f, 0.96f) : new Color(0.55f, 0.92f, 1f)), isUlt ? 26 : 14, isUlt ? 150f : 120f, isUlt ? 4.4f : 3.6f, 0.62f);
                         if (ev.Text.Contains("CHITIN_SLAM"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 135f, Color = new Color(0.54f, 0.98f, 0.26f), Life = 0.60f, MaxLife = 0.60f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 135f, Color = new Color(0.54f, 0.98f, 0.26f), Life = 0.60f, MaxLife = 0.60f });
                             SpawnBurst(p, new Color(0.68f, 0.28f, 0.94f), 16, 132f, 4.2f, 0.58f);
                         }
                         else if (ev.Text.Contains("PSIONIC_BILE"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 160f, Color = new Color(0.84f, 0.32f, 0.98f), Life = 0.64f, MaxLife = 0.64f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 160f, Color = new Color(0.84f, 0.32f, 0.98f), Life = 0.64f, MaxLife = 0.64f });
                             SpawnBurst(p, new Color(0.52f, 1f, 0.26f), 18, 128f, 4.0f, 0.60f);
                         }
                         if (isUlt || ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER") || ev.Text.Contains("HIVE_CALL") || ev.Text.Contains("HIVE_PULSE"))
-                            _pillars.Add(new LightPillarFx { Pos = p, Color = isXenoCast ? new Color(0.64f, 0.98f, 0.32f) : new Color(1f, 0.82f, 0.32f), Width = (ev.Text.Contains("WARHORN") || ev.Text.Contains("HIVE_PULSE")) ? 54f : 62f, Life = 0.88f, MaxLife = 0.88f });
+                            AddLightPillar(new LightPillarFx { Pos = p, Color = isXenoCast ? new Color(0.64f, 0.98f, 0.32f) : new Color(1f, 0.82f, 0.32f), Width = (ev.Text.Contains("WARHORN") || ev.Text.Contains("HIVE_PULSE")) ? 54f : 62f, Life = 0.88f, MaxLife = 0.88f });
                         if (isUlt)
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(136f, ev.Value * 1.45f), Color = ultSecCol, Life = 0.92f, MaxLife = 0.92f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(136f, ev.Value * 1.45f), Color = ultSecCol, Life = 0.92f, MaxLife = 0.92f });
                         if (ev.Text.Contains("APEX FRENZY"))
                         {
                             _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = 110f, Color = new Color(0.58f, 1f, 0.30f), Life = 0.92f, MaxLife = 0.92f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 155f, Color = new Color(0.76f, 0.28f, 0.98f), Life = 0.72f, MaxLife = 0.72f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 155f, Color = new Color(0.76f, 0.28f, 0.98f), Life = 0.72f, MaxLife = 0.72f });
                         }
                         else if (ev.Text.Contains("PLAGUE CLOUD"))
                         {
                             for (int pi = 0; pi < 3; pi++)
                             {
                                 float pa = pi * Mathf.Tau / 3f;
-                                _scorchPatches.Add(new ScorchPatchFx { Pos = p + new Vector2(MathF.Cos(pa) * 44f, MathF.Sin(pa) * 32f), Radius = 48f, IsAcid = true, Life = 4.2f, MaxLife = 4.2f });
+                                AddScorchPatch(new ScorchPatchFx { Pos = p + new Vector2(MathF.Cos(pa) * 44f, MathF.Sin(pa) * 32f), Radius = 48f, IsAcid = true, Life = 4.2f, MaxLife = 4.2f });
                             }
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 200f, Color = new Color(0.46f, 1f, 0.24f), Life = 0.86f, MaxLife = 0.86f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 200f, Color = new Color(0.46f, 1f, 0.24f), Life = 0.86f, MaxLife = 0.86f });
                             SpawnBurst(p, new Color(0.56f, 1f, 0.28f), 26, 132f, 4.4f, 0.72f, rise: true);
                         }
                         else if (ev.Text.Contains("BROOD SURGE"))
                         {
                             _arrowFans.Add(new ArrowFanFx { Pos = p, BaseAngle = (float)(_fxRng.NextDouble() * Math.PI * 2.0), Color = new Color(0.46f, 1f, 0.34f), Life = 0.65f, MaxLife = 0.65f });
-                            _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(0.76f, 0.32f, 0.98f), Width = 44f, Life = 0.75f, MaxLife = 0.75f });
+                            AddLightPillar(new LightPillarFx { Pos = p, Color = new Color(0.76f, 0.32f, 0.98f), Width = 44f, Life = 0.75f, MaxLife = 0.75f });
                         }
                         else if (ev.Text.Contains("SWARM CALL"))
                         {
                             for (int si = 0; si < 4; si++)
-                                _spellRings.Add(new SpellRingFx { Pos = p + new Vector2((si - 1.5f) * 28f, 22f), MaxRadius = 46f, Color = new Color(0.68f, 0.34f, 0.98f), Life = 0.62f, MaxLife = 0.62f });
+                                AddSpellRing(new SpellRingFx { Pos = p + new Vector2((si - 1.5f) * 28f, 22f), MaxRadius = 46f, Color = new Color(0.68f, 0.34f, 0.98f), Life = 0.62f, MaxLife = 0.62f });
                         }
                         else if (ev.Text.Contains("CALL BANNER"))
                         {
                             for (int bi = 0; bi < 3; bi++)
-                                _pillars.Add(new LightPillarFx { Pos = p + new Vector2((bi - 1) * 32f, 24f), Color = new Color(1f, 0.86f, 0.32f), Width = 28f, Life = 0.82f, MaxLife = 0.82f });
+                                AddLightPillar(new LightPillarFx { Pos = p + new Vector2((bi - 1) * 32f, 24f), Color = new Color(1f, 0.86f, 0.32f), Width = 28f, Life = 0.82f, MaxLife = 0.82f });
                         }
                         else if (ev.Text.Contains("STARFALL") || ev.Text.Contains("ASTRAL_STORM"))
                         {
@@ -1314,54 +1336,54 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text.Contains("ARCHON_SLAM"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value * 1.15f), Color = new Color(0.48f, 0.86f, 1f), Life = 0.58f, MaxLife = 0.58f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value * 1.15f), Color = new Color(0.48f, 0.86f, 1f), Life = 0.58f, MaxLife = 0.58f });
                             _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = Math.Max(84f, ev.Value * 0.78f), Color = new Color(0.48f, 0.90f, 1f), Life = 0.55f, MaxLife = 0.55f });
                         }
                         else if (ev.Text.Contains("HOLY_SMITE"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(108f, ev.Value), Color = new Color(1f, 0.92f, 0.44f), Life = 0.56f, MaxLife = 0.56f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(108f, ev.Value), Color = new Color(1f, 0.92f, 0.44f), Life = 0.56f, MaxLife = 0.56f });
                             SpawnBurst(p, new Color(1f, 0.95f, 0.54f), 18, 98f, 3.8f, 0.62f, rise: true);
                         }
                         else if (ev.Text.Contains("METEOR"))
                         {
                             _skyBeams.Add(new SkyBeamFx { Pos = p, Color = new Color(1f, 0.46f, 0.12f), Delay = 0f, Life = 0.42f, MaxLife = 0.42f });
-                            _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = Math.Max(52f, ev.Value * 0.65f), Life = 3.2f, MaxLife = 3.2f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(88f, ev.Value), Color = new Color(1f, 0.48f, 0.10f), Life = 0.58f, MaxLife = 0.58f });
+                            AddScorchPatch(new ScorchPatchFx { Pos = p, Radius = Math.Max(52f, ev.Value * 0.65f), Life = 3.2f, MaxLife = 3.2f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(88f, ev.Value), Color = new Color(1f, 0.48f, 0.10f), Life = 0.58f, MaxLife = 0.58f });
                             SpawnBurst(p, new Color(1f, 0.52f, 0.12f), 22, 132f, 4.4f, 0.60f);
                         }
                         else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("BROODLINGS"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(96f, ev.Value), Color = new Color(0.46f, 0.96f, 0.28f), Life = 0.60f, MaxLife = 0.60f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(96f, ev.Value), Color = new Color(0.46f, 0.96f, 0.28f), Life = 0.60f, MaxLife = 0.60f });
                             SpawnBurst(p, new Color(0.68f, 0.32f, 0.94f), 18, 120f, 4.0f, 0.58f);
                         }
                         else if (ev.Text.Contains("TECTONIC_GORE"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(0.92f, 0.38f, 0.16f), Life = 0.62f, MaxLife = 0.62f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(68f, ev.Value * 0.56f), Color = new Color(1f, 0.82f, 0.28f), Life = 0.40f, MaxLife = 0.40f });
-                            _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = 58f, Life = 2.8f, MaxLife = 2.8f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(0.92f, 0.38f, 0.16f), Life = 0.62f, MaxLife = 0.62f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(68f, ev.Value * 0.56f), Color = new Color(1f, 0.82f, 0.28f), Life = 0.40f, MaxLife = 0.40f });
+                            AddScorchPatch(new ScorchPatchFx { Pos = p, Radius = 58f, Life = 2.8f, MaxLife = 2.8f });
                             SpawnBurst(p, new Color(0.86f, 0.94f, 0.26f), 22, 138f, 4.4f, 0.58f);
                         }
                         else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(78f, ev.Value), Color = new Color(0.36f, 1f, 0.52f), Life = 0.58f, MaxLife = 0.58f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(78f, ev.Value), Color = new Color(0.36f, 1f, 0.52f), Life = 0.58f, MaxLife = 0.58f });
                             SpawnBurst(p, new Color(0.46f, 1f, 0.42f), 16, 86f, 3.6f, 0.64f, rise: true);
                         }
                         else if (ev.Text.Contains("TOWN_PORTAL_DEPART"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(96f, ev.Value), Color = new Color(0.32f, 0.84f, 1f), Life = 0.72f, MaxLife = 0.72f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 56f, Color = new Color(1f, 0.88f, 0.36f), Life = 0.56f, MaxLife = 0.56f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(96f, ev.Value), Color = new Color(0.32f, 0.84f, 1f), Life = 0.72f, MaxLife = 0.72f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 56f, Color = new Color(1f, 0.88f, 0.36f), Life = 0.56f, MaxLife = 0.56f });
                             SpawnBurst(p, new Color(0.46f, 0.90f, 1f), 18, 92f, 3.6f, 0.70f, rise: true);
                         }
                         else if (ev.Text.Contains("TOWN_PORTAL"))
                         {
                             _skyBeams.Add(new SkyBeamFx { Pos = p, Color = new Color(0.42f, 0.88f, 1f), Delay = 0f, Life = 0.72f, MaxLife = 0.72f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(1f, 0.88f, 0.34f), Life = 0.76f, MaxLife = 0.76f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 68f, Color = new Color(0.36f, 0.88f, 1f), Life = 0.58f, MaxLife = 0.58f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(1f, 0.88f, 0.34f), Life = 0.76f, MaxLife = 0.76f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 68f, Color = new Color(0.36f, 0.88f, 1f), Life = 0.58f, MaxLife = 0.58f });
                             SpawnBurst(p, new Color(0.58f, 0.94f, 1f), 22, 108f, 3.6f, 0.72f, rise: true);
                         }
                         else if (ev.Text.Contains("IGNITE"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(1f, 0.38f, 0.08f), Life = 0.62f, MaxLife = 0.62f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(1f, 0.38f, 0.08f), Life = 0.62f, MaxLife = 0.62f });
                             SpawnBurst(p, new Color(1f, 0.64f, 0.16f), 24, 148f, 4.2f, 0.58f);
                         }
                         else if (ev.Text.Contains("CLEAVE") || ev.Text.Contains("AVATAR"))
@@ -1370,7 +1392,7 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text.Contains("ACID_VOLLEY"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(95f, ev.Value), Color = new Color(0.46f, 0.96f, 0.24f), Life = 0.52f, MaxLife = 0.52f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(95f, ev.Value), Color = new Color(0.46f, 0.96f, 0.24f), Life = 0.52f, MaxLife = 0.52f });
                             SpawnBurst(p, new Color(0.56f, 0.98f, 0.26f), 16, 128f, 3.8f, 0.48f);
                         }
                         else if (ev.Text.Contains("VOLLEY") || ev.Text.Contains("BARRAGE"))
@@ -1380,54 +1402,54 @@ namespace ForsakenLords.Rendering
                         else if (ev.Text.Contains("MOLTEN_SLAM"))
                         {
                             float sr = Math.Max(110f, ev.Value);
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = sr, Color = new Color(1f, 0.38f, 0.08f), Life = 0.66f, MaxLife = 0.66f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = sr * 0.62f, Color = new Color(1f, 0.86f, 0.28f), Life = 0.44f, MaxLife = 0.44f });
-                            _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = Math.Max(56f, sr * 0.55f), Life = 3.8f, MaxLife = 3.8f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = sr, Color = new Color(1f, 0.38f, 0.08f), Life = 0.66f, MaxLife = 0.66f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = sr * 0.62f, Color = new Color(1f, 0.86f, 0.28f), Life = 0.44f, MaxLife = 0.44f });
+                            AddScorchPatch(new ScorchPatchFx { Pos = p, Radius = Math.Max(56f, sr * 0.55f), Life = 3.8f, MaxLife = 3.8f });
                             SpawnBurst(p, new Color(1f, 0.54f, 0.12f), 24, 146f, 4.6f, 0.62f, rise: true);
                         }
                         else if (ev.Text.Contains("QUAKE_SLAM"))
                         {
                             float qr = Math.Max(104f, ev.Value);
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = qr, Color = new Color(0.76f, 0.58f, 0.34f), Life = 0.62f, MaxLife = 0.62f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = qr * 0.58f, Color = new Color(0.92f, 0.78f, 0.48f), Life = 0.40f, MaxLife = 0.40f });
-                            _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = Math.Max(48f, qr * 0.48f), Life = 3.2f, MaxLife = 3.2f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = qr, Color = new Color(0.76f, 0.58f, 0.34f), Life = 0.62f, MaxLife = 0.62f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = qr * 0.58f, Color = new Color(0.92f, 0.78f, 0.48f), Life = 0.40f, MaxLife = 0.40f });
+                            AddScorchPatch(new ScorchPatchFx { Pos = p, Radius = Math.Max(48f, qr * 0.48f), Life = 3.2f, MaxLife = 3.2f });
                             SpawnBurst(p, new Color(0.68f, 0.54f, 0.36f), 20, 134f, 4.4f, 0.58f);
                         }
                         else if (ev.Text.Contains("PHASE_STRIKE"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(92f, ev.Value), Color = new Color(0.78f, 0.30f, 1f), Life = 0.58f, MaxLife = 0.58f });
-                            _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(0.72f, 0.28f, 1f), Width = 44f, Life = 0.72f, MaxLife = 0.72f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(92f, ev.Value), Color = new Color(0.78f, 0.30f, 1f), Life = 0.58f, MaxLife = 0.58f });
+                            AddLightPillar(new LightPillarFx { Pos = p, Color = new Color(0.72f, 0.28f, 1f), Width = 44f, Life = 0.72f, MaxLife = 0.72f });
                             SpawnBurst(p, new Color(0.86f, 0.46f, 1f), 18, 128f, 3.8f, 0.54f);
                         }
                         else if (ev.Text.Contains("GLAIVE_STORM"))
                         {
                             _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = Math.Max(96f, ev.Value * 0.90f), Color = new Color(0.56f, 1f, 0.32f), Life = 0.80f, MaxLife = 0.80f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(0.76f, 0.30f, 0.98f), Life = 0.64f, MaxLife = 0.64f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(0.76f, 0.30f, 0.98f), Life = 0.64f, MaxLife = 0.64f });
                         }
                         else if (ev.Text.Contains("RALLY") || ev.Text.Contains("WARD_SCROLL"))
                         {
                             bool isWard = ev.Text.Contains("WARD_SCROLL");
                             Color bwCol = isWard ? new Color(0.36f, 0.90f, 1f) : new Color(1f, 0.86f, 0.30f);
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(136f, ev.Value), Color = bwCol, Life = 0.68f, MaxLife = 0.68f });
-                            _pillars.Add(new LightPillarFx { Pos = p, Color = bwCol, Width = 46f, Life = 0.78f, MaxLife = 0.78f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(136f, ev.Value), Color = bwCol, Life = 0.68f, MaxLife = 0.68f });
+                            AddLightPillar(new LightPillarFx { Pos = p, Color = bwCol, Width = 46f, Life = 0.78f, MaxLife = 0.78f });
                             SpawnBurst(p, bwCol, 18, 86f, 3.6f, 0.68f, rise: true);
                         }
                         else if (ev.Text.Contains("MAGMA_NOVA"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value * 1.15f), Color = new Color(1f, 0.44f, 0.10f), Life = 0.65f, MaxLife = 0.65f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value * 1.15f), Color = new Color(1f, 0.44f, 0.10f), Life = 0.65f, MaxLife = 0.65f });
                             SpawnBurst(p, new Color(1f, 0.56f, 0.14f), 20, 140f, 4.2f, 0.58f, rise: true);
                         }
                         else if (ev.Text.Contains("NOVA"))
                         {
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(110f, ev.Value * 1.15f), Color = new Color(0.68f, 0.96f, 1f), Life = 0.65f, MaxLife = 0.65f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(110f, ev.Value * 1.15f), Color = new Color(0.68f, 0.96f, 1f), Life = 0.65f, MaxLife = 0.65f });
                         }
                         break;
                     case SimEventKind.RelicCollected:
                         SpawnFloatingText(p + new Vector2(0, -34), ev.Text, new Color(1f, 0.84f, 0.28f), 1.75f, 17);
                         SpawnBurst(p, new Color(1f, 0.88f, 0.36f), 16, 95f, 3.8f, 0.72f);
-                        _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(1f, 0.88f, 0.30f), Width = 32f, Life = 0.65f, MaxLife = 0.65f });
+                        AddLightPillar(new LightPillarFx { Pos = p, Color = new Color(1f, 0.88f, 0.30f), Width = 32f, Life = 0.65f, MaxLife = 0.65f });
                         var relicClaimRing = new SpellRingFx { Pos = p, MaxRadius = 92f, Color = new Color(1f, 0.88f, 0.34f), Life = 0.58f, MaxLife = 0.58f };
-                        _spellRings.Add(relicClaimRing);
+                        AddSpellRing(relicClaimRing);
                         break;
                     case SimEventKind.BuildingDestroyed:
                         {
@@ -1458,21 +1480,21 @@ namespace ForsakenLords.Rendering
                             });
                             if (isWardPylon)
                             {
-                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 145f, Color = new Color(0.36f, 0.94f, 1f), Life = 0.78f, MaxLife = 0.78f });
-                                _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(0.45f, 0.94f, 1f), Width = 54f, Life = 0.95f, MaxLife = 0.95f });
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 145f, Color = new Color(0.36f, 0.94f, 1f), Life = 0.78f, MaxLife = 0.78f });
+                                AddLightPillar(new LightPillarFx { Pos = p, Color = new Color(0.45f, 0.94f, 1f), Width = 54f, Life = 0.95f, MaxLife = 0.95f });
                                 SpawnBurst(p, new Color(0.48f, 0.96f, 1f), 22, 165f, 4.4f, 0.78f);
                                 SpawnBurst(p, new Color(1f, 0.88f, 0.36f), 14, 130f, 3.8f, 0.72f, rise: true);
                                 SpawnFloatingText(p + new Vector2(0, -44f), "WARD SHATTERED!", new Color(0.45f, 0.96f, 1f), 1.45f, 18);
                             }
                             else if (isXenoBld)
                             {
-                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(82f, wTiles * 34f), Color = new Color(0.50f, 0.98f, 0.28f), Life = 0.64f, MaxLife = 0.64f });
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(82f, wTiles * 34f), Color = new Color(0.50f, 0.98f, 0.28f), Life = 0.64f, MaxLife = 0.64f });
                                 SpawnBurst(p, new Color(0.44f, 0.14f, 0.56f, 0.92f), 22, 118f, 7.8f, 1.15f, rise: true);
                                 SpawnBurst(p, new Color(0.50f, 0.98f, 0.24f), 18, 140f, 4.6f, 0.72f);
                             }
                             else
                             {
-                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(82f, wTiles * 34f), Color = new Color(0.92f, 0.58f, 0.26f), Life = 0.64f, MaxLife = 0.64f });
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = Math.Max(82f, wTiles * 34f), Color = new Color(0.92f, 0.58f, 0.26f), Life = 0.64f, MaxLife = 0.64f });
                                 SpawnBurst(p, new Color(0.28f, 0.25f, 0.22f, 0.92f), 26, 120f, 8.5f, 1.25f, rise: true);
                                 SpawnBurst(p, new Color(0.56f, 0.44f, 0.32f), 16, 148f, 4.6f, 0.72f);
                                 SpawnBurst(p, new Color(1f, 0.52f, 0.16f), 18, 135f, 4.8f, 0.65f);
@@ -1563,14 +1585,14 @@ namespace ForsakenLords.Rendering
                                 bool foeHero = ev.Faction != LocalFaction;
                                 Color soulCol = foeHero ? new Color(0.94f, 0.30f, 0.48f) : new Color(1f, 0.90f, 0.44f);
                                 var heroDeathPillar = new LightPillarFx { Pos = p, Color = soulCol, Width = 44f, Life = 0.95f, MaxLife = 0.95f };
-                                _pillars.Add(heroDeathPillar);
-                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 115f, Color = soulCol, Life = 0.68f, MaxLife = 0.68f });
+                                AddLightPillar(heroDeathPillar);
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 115f, Color = soulCol, Life = 0.68f, MaxLife = 0.68f });
                                 SpawnBurst(p + new Vector2(0, -10), soulCol, 18, 92f, 3.8f, 0.85f, rise: true);
                             }
                             if (SimulationWorld.IsNeutralBoss(dut))
                             {
                                 var bossDeathRing = new SpellRingFx { Pos = p, MaxRadius = 148f, Color = new Color(1f, 0.78f, 0.24f), Life = 0.78f, MaxLife = 0.78f };
-                                _spellRings.Add(bossDeathRing);
+                                AddSpellRing(bossDeathRing);
                                 SpawnBurst(p + new Vector2(0, -10), new Color(1f, 0.84f, 0.32f), 22, 138f, 4.6f, 0.76f);
                                 SpawnBurst(p + new Vector2(0, -10), new Color(0.32f, 0.28f, 0.26f, 0.86f), 14, 72f, 6.2f, 1.05f, rise: true);
                             }
@@ -1583,7 +1605,7 @@ namespace ForsakenLords.Rendering
                                 || (_world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive);
                             Color trRingCol = isXenoSpawn ? new Color(0.50f, 0.98f, 0.30f, 0.80f) : new Color(1f, 0.88f, 0.38f, 0.78f);
                             Color trSparkCol = isXenoSpawn ? new Color(0.76f, 0.34f, 1f, 0.86f) : new Color(0.52f, 0.90f, 1f, 0.84f);
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = isXenoSpawn ? 42f : 38f, Color = trRingCol, Life = 0.42f, MaxLife = 0.42f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = isXenoSpawn ? 42f : 38f, Color = trRingCol, Life = 0.42f, MaxLife = 0.42f });
                             SpawnBurst(p + new Vector2(0, -6), trRingCol, 6, 56f, 2.8f, 0.44f, rise: true);
                             SpawnBurst(p + new Vector2(0, -8), trSparkCol, 4, 48f, 2.4f, 0.40f, rise: true);
                             break;
@@ -1599,7 +1621,7 @@ namespace ForsakenLords.Rendering
                                     : (sqTxt.Contains("Hold", StringComparison.OrdinalIgnoreCase) || sqTxt.Contains("Gather", StringComparison.OrdinalIgnoreCase)
                                         ? new Color(0.34f, 0.88f, 1f, 0.88f)
                                         : new Color(1f, 0.86f, 0.36f, 0.88f)));
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 52f, Color = sqCol, Life = 0.48f, MaxLife = 0.48f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 52f, Color = sqCol, Life = 0.48f, MaxLife = 0.48f });
                             SpawnBurst(p + new Vector2(0, -6), sqCol, 6, 62f, 2.8f, 0.42f);
                             break;
                         }
@@ -1608,9 +1630,9 @@ namespace ForsakenLords.Rendering
                             if (ev.Faction != LocalFaction) break;
                             bool isHighAlert = ev.Text is "KEEP" or "HERO" or "WORKERS";
                             Color uaCol = ColorblindMode ? new Color(1f, 0.66f, 0.14f, 0.92f) : new Color(1f, 0.26f, 0.20f, 0.90f);
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = isHighAlert ? 92f : 64f, Color = uaCol, Life = 0.64f, MaxLife = 0.64f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = isHighAlert ? 92f : 64f, Color = uaCol, Life = 0.64f, MaxLife = 0.64f });
                             if (isHighAlert)
-                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 50f, Color = uaCol, Life = 0.44f, MaxLife = 0.44f });
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 50f, Color = uaCol, Life = 0.44f, MaxLife = 0.44f });
                             break;
                         }
                     case SimEventKind.ObjectiveUpdated:
@@ -1618,7 +1640,7 @@ namespace ForsakenLords.Rendering
                             if (ev.Position.X <= 16f && ev.Position.Y <= 16f) break;
                             bool isXenoObj = _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
                             Color objCol = isXenoObj ? new Color(0.52f, 0.98f, 0.34f) : new Color(1f, 0.88f, 0.34f);
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 115f, Color = objCol, Life = 0.78f, MaxLife = 0.78f });
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 115f, Color = objCol, Life = 0.78f, MaxLife = 0.78f });
                             SpawnBurst(p + new Vector2(0, -10), objCol, 14, 108f, 3.8f, 0.72f, rise: true);
                             break;
                         }
@@ -1832,7 +1854,7 @@ namespace ForsakenLords.Rendering
                 if (!sb.ImpactFired && sb.Life <= sb.MaxLife * 0.25f)
                 {
                     sb.ImpactFired = true;
-                    _spellRings.Add(new SpellRingFx { Pos = sb.Pos, MaxRadius = 56f, Color = sb.Color, Life = 0.42f, MaxLife = 0.42f });
+                    AddSpellRing(new SpellRingFx { Pos = sb.Pos, MaxRadius = 56f, Color = sb.Color, Life = 0.42f, MaxLife = 0.42f });
                     SpawnBurst(sb.Pos, sb.Color, 10, 110f, 3.6f, 0.45f);
                 }
                 if (sb.Life <= 0f) _skyBeams.RemoveAt(i);
@@ -2059,7 +2081,7 @@ namespace ForsakenLords.Rendering
                             float by = Math.Clamp(_world.Map.WorldHeight * 0.20f + (float)_fxRng.NextDouble() * _world.Map.WorldHeight * 0.6f, 120f, _world.Map.WorldHeight - 120f);
                             Int2 ltTile = _world.Map.WorldToTile(new Vec2(bx, by));
                             if (_world.Map.GetFog(ltTile.X, ltTile.Y) == FogState.Visible)
-                                _lightningArcs.Add(new LightningArcFx { A = new Vector2(bx - 36f, by - 360f), B = new Vector2(bx, by), Life = 0.26f, MaxLife = 0.26f });
+                                AddLightningArc(new LightningArcFx { A = new Vector2(bx - 36f, by - 360f), B = new Vector2(bx, by), Life = 0.26f, MaxLife = 0.26f });
                         }
                     }
                     if (_lightningAlpha > 0.01f)

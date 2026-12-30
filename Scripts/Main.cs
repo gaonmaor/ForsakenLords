@@ -958,7 +958,7 @@ namespace ForsakenLords
                             var selU = readyCaster ?? cdCaster!;
                             if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = selU.Id, IntArg = 0 }); PlaySpecialVoice(selU, 1); }
                             else if (_world.CastUnitSpecial1(selU.Id)) PlaySpecialVoice(selU, 1);
-                            else _hud.ShowToast(selU.SpecialSkill1Cooldown > 0.05f ? $"Skill ready in {MathF.Ceiling(selU.SpecialSkill1Cooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
+                            else _hud.ShowToast(selU.SpecialSkill1Cooldown > 0.05f ? $"{GameCatalog.GetSpecialSkill1Name(selU)} ready in {MathF.Ceiling(selU.SpecialSkill1Cooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
                         }
                         else
                         {
@@ -1004,14 +1004,14 @@ namespace ForsakenLords
                             if (hero.HeroLevel < 6) _hud.ShowToast($"Ultimate unlocks at Lv.6 ({hero.DisplayName} is Lv.{hero.HeroLevel})", new Color(1f, 0.72f, 0.36f));
                             else if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 3 }); if (hero.HeroUltCooldown <= 0.05f) _audio.PlayOrderAttack(); }
                             else if (_world.CastHeroUltimate(hero.Id)) _audio.PlayOrderAttack();
-                            else _hud.ShowToast(hero.HeroUltCooldown > 0.05f ? $"Ultimate ready in {MathF.Ceiling(hero.HeroUltCooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
+                            else _hud.ShowToast(hero.HeroUltCooldown > 0.05f ? $"{GameCatalog.GetHeroUltName(hero.HeroLineage)} ready in {MathF.Ceiling(hero.HeroUltCooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
                         }
                         else if (readyCaster != null || cdCaster != null)
                         {
                             var selU = readyCaster ?? cdCaster!;
                             if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = selU.Id, IntArg = 1 }); PlaySpecialVoice(selU, 2); }
                             else if (_world.CastUnitSpecial2(selU.Id)) PlaySpecialVoice(selU, 2);
-                            else _hud.ShowToast(selU.SpecialSkill2Cooldown > 0.05f ? $"Skill ready in {MathF.Ceiling(selU.SpecialSkill2Cooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
+                            else _hud.ShowToast(selU.SpecialSkill2Cooldown > 0.05f ? $"{GameCatalog.GetSpecialSkill2Name(selU)} ready in {MathF.Ceiling(selU.SpecialSkill2Cooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
                         }
                         else
                         {
@@ -1021,7 +1021,7 @@ namespace ForsakenLords
                                 if (hero.HeroLevel < 6) _hud.ShowToast($"Ultimate unlocks at Lv.6 ({hero.DisplayName} is Lv.{hero.HeroLevel})", new Color(1f, 0.72f, 0.36f));
                                 else if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 3 }); if (hero.HeroUltCooldown <= 0.05f) _audio.PlayOrderAttack(); }
                                 else if (_world.CastHeroUltimate(hero.Id)) _audio.PlayOrderAttack();
-                                else _hud.ShowToast(hero.HeroUltCooldown > 0.05f ? $"Ultimate ready in {MathF.Ceiling(hero.HeroUltCooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
+                                else _hud.ShowToast(hero.HeroUltCooldown > 0.05f ? $"{GameCatalog.GetHeroUltName(hero.HeroLineage)} ready in {MathF.Ceiling(hero.HeroUltCooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
                             }
                         }
                         GetViewport().SetInputAsHandled();

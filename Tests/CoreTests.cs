@@ -700,6 +700,7 @@ namespace ForsakenLords.Tests
             Run("v1.90.0 Mega-Wave 197: Organic lava crusts, wooden bridge abutments, 11-map Judge sync & Veteran/Forsaken counter-raids", TestV190MegaWave197TerrainJudgeAndCampaignCounterRaids);
             Run("v1.90.0 Mega-Wave 198: Tactile crit/ambush/resist hit FX, heavy Xeno/Dragon death craters & synced README/Store Kit", TestV190MegaWave198CombatImpactCratersAndSyncedDocs);
             Run("v1.90.0 Mega-Wave 199: Zero-spike VFX caps, campaign raid audio stingers & 7-Mutator docs sync", TestV190MegaWave199VfxCapsRaidAudioAndMutatorSync);
+            Run("v1.90.0 Mega-Wave 200 (200th Wave!): 100% bounded VFX pools, named skill cooldown toasts & synced Release Checklist", TestV190MegaWave200BoundedVfxPoolsNamedCooldownsAndChecklist);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18197,6 +18198,37 @@ namespace ForsakenLords.Tests
                 && store.Contains("Bounty Frenzy", StringComparison.Ordinal)
                 && !store.Contains("5 Skirmish Battle Mutators", StringComparison.Ordinal),
                 "README.md and ITCH_STORE_PAGE.md must accurately list all 7 Battle Mutators.");
+        }
+
+        private static void TestV190MegaWave200BoundedVfxPoolsNamedCooldownsAndChecklist()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string chk = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "store_kit", "RELEASE_CHECKLIST.md"));
+            static int CountOcc(string s, string needle)
+            {
+                int count = 0, idx = 0;
+                while ((idx = s.IndexOf(needle, idx, StringComparison.Ordinal)) >= 0) { count++; idx += needle.Length; }
+                return count;
+            }
+            Assert(wr.Contains("private const int MaxLightPillars = 16;", StringComparison.Ordinal)
+                && wr.Contains("private const int MaxLightningArcs = 24;", StringComparison.Ordinal)
+                && CountOcc(wr, "_spellRings.Add(") == 1
+                && CountOcc(wr, "_scorchPatches.Add(") == 1
+                && CountOcc(wr, "_pillars.Add(") == 1
+                && CountOcc(wr, "_lightningArcs.Add(") == 1,
+                "WorldRenderer must route 100% of SpellRing, ScorchPatch, LightPillar, and LightningArc insertions through bounded zero-GC Add* helpers.");
+            Assert(main.Contains("GameCatalog.GetHeroUltName(hero.HeroLineage)", StringComparison.Ordinal)
+                && main.Contains("GameCatalog.GetSpecialSkill1Name(selU)", StringComparison.Ordinal)
+                && main.Contains("GameCatalog.GetSpecialSkill2Name(selU)", StringComparison.Ordinal),
+                "Main.cs must display exact named Hero Ultimate and Special Skill names in cooldown toasts.");
+            Assert(chk.Contains("487", StringComparison.Ordinal)
+                && chk.Contains("95", StringComparison.Ordinal)
+                && chk.Contains("136", StringComparison.Ordinal)
+                && !chk.Contains("v1.57.0", StringComparison.Ordinal)
+                && !chk.Contains("443 passed", StringComparison.Ordinal),
+                "RELEASE_CHECKLIST.md must stay synced with 487 voices, 95 screen states, 136 captures, and v1.89.0+.");
         }
     }
 }
