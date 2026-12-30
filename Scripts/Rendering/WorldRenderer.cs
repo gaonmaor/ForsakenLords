@@ -5694,6 +5694,25 @@ namespace ForsakenLords.Rendering
                                 }
                             }
                         }
+                        bool shoreN = map.GetTile(tx, ty - 1) is TileKind.Grass or TileKind.Dirt or TileKind.Stone or TileKind.Cliff;
+                        bool shoreS = map.GetTile(tx, ty + 1) is TileKind.Grass or TileKind.Dirt or TileKind.Stone or TileKind.Cliff;
+                        bool shoreW = map.GetTile(tx - 1, ty) is TileKind.Grass or TileKind.Dirt or TileKind.Stone or TileKind.Cliff;
+                        bool shoreE = map.GetTile(tx + 1, ty) is TileKind.Grass or TileKind.Dirt or TileKind.Stone or TileKind.Cliff;
+                        if (shoreN || shoreS || shoreW || shoreE)
+                        {
+                            float crustPulse = 0.55f + 0.45f * MathF.Sin(_animTime * 3.1f + tx * 0.8f + ty * 1.1f);
+                            Color lavaCrustEdge = new(1.0f, 0.56f, 0.14f, 0.28f + crustPulse * 0.24f);
+                            if (shoreN) DrawLine(new Vector2(tx * ts + 2f, ty * ts + 2f), new Vector2((tx + 1) * ts - 2f, ty * ts + 2f), lavaCrustEdge, 2.6f);
+                            if (shoreS) DrawLine(new Vector2(tx * ts + 2f, (ty + 1) * ts - 2f), new Vector2((tx + 1) * ts - 2f, (ty + 1) * ts - 2f), lavaCrustEdge, 2.6f);
+                            if (shoreW) DrawLine(new Vector2(tx * ts + 2f, ty * ts + 2f), new Vector2(tx * ts + 2f, (ty + 1) * ts - 2f), lavaCrustEdge, 2.6f);
+                            if (shoreE) DrawLine(new Vector2((tx + 1) * ts - 2f, ty * ts + 2f), new Vector2((tx + 1) * ts - 2f, (ty + 1) * ts - 2f), lavaCrustEdge, 2.6f);
+                        }
+                        if (((tx * 37 + ty * 13) & 15) == 9)
+                        {
+                            float et = (_animTime * 0.52f + tx * 0.27f + ty * 0.41f) % 1.0f;
+                            Vector2 lavaEmberPos = c + new Vector2(MathF.Sin(_animTime * 2.8f + tx + ty) * 7f + et * (_currentWindGust * 14f), 6f - et * 30f);
+                            DrawCircle(lavaEmberPos, 1.9f * (1f - et * 0.45f), new Color(1f, 0.78f - et * 0.30f, 0.18f, MathF.Sin(et * MathF.PI) * 0.88f));
+                        }
                     }
                 }
 

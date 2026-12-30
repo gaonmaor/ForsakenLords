@@ -642,6 +642,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-139 (41st AAA Sprite — 100% Xeno Zero-Morph!): Militia kite-shield crest, Hero regalia glow, sleep shadow & Scytheling north slash", TestV184Wave139MilitiaCrestHeroRegaliaSleepAndScythelingAttackBack);
             Run("v1.84.0 Wave-140: 360-degree shoreline surf, rich Ore crystal sparkle & zero-GC stone causeway palettes", TestV184Wave140ShorelineSurfOreSparkAndZeroGcCauseway);
             Run("v1.84.0 Wave-141 (42nd AAA Sprite — 100% Neutral North-Walk!): Polygon guards, zero-GC HUD buffers & Void Stalker back sprite", TestV184Wave141PolygonGuardsZeroGcHudAndVoidStalkerBack);
+            Run("v1.84.0 Wave-142: Molten Lava shoreline crust glow & wind-drifted rising magma embers", TestV184Wave142LavaCrustAndEmbers);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17114,6 +17115,15 @@ namespace ForsakenLords.Tests
                 "unit_neutral_void_stalker_back.png must exist.");
             Assert(sv.Contains("if (facingNorth && UnitNeutralVoidStalkerBack != null) return UnitNeutralVoidStalkerBack;", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitNeutralVoidStalkerBack for Void Stalker north-walk.");
+        }
+
+        private static void TestV184Wave142LavaCrustAndEmbers()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Color lavaCrustEdge =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 lavaEmberPos =", StringComparison.Ordinal),
+                "WorldRenderer must render pulsing molten Lava shoreline crust glow and rising volcanic embers.");
         }
     }
 }
