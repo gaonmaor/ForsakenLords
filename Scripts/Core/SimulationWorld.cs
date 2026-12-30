@@ -10316,7 +10316,8 @@ namespace ForsakenLords.Core
                 target.TowerUpgradeTimer = 0f;
                 target.TowerUpgradeTotalTime = 0f;
                 RefreshPopulation();
-                Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, target.Center, target.Faction, (float)target.Type, $"{target.WidthTiles}x{target.HeightTiles}"));
+                string bldMeta = target.IsWardPylon ? $"{target.WidthTiles}x{target.HeightTiles}|WARD_PYLON" : $"{target.WidthTiles}x{target.HeightTiles}";
+                Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, target.Center, target.Faction, (float)target.Type, bldMeta));
                 if (attackerFaction == FactionId.Enemy && target.Faction == FactionId.Player)
                 {
                     EnemyBuildingsRazedCount++;

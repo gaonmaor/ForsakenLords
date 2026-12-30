@@ -66,8 +66,11 @@ namespace ForsakenLords.Rendering
         public float FallSign;
         public float BaseScale;
         public float DropFromAir;
+        public bool IsXeno;
+        public bool IsHeavyOrHero;
+        public bool HitGround;
         public float Age;
-        public const float Duration = 1.15f;
+        public const float Duration = 1.35f;
     }
 
     public struct SkyBeamFx
@@ -157,6 +160,15 @@ namespace ForsakenLords.Rendering
         public Vector2 Pos;
         public float Radius;
         public bool IsAcid;
+        public float Life;
+        public float MaxLife;
+    }
+
+    public struct DeathStainFx
+    {
+        public Vector2 Pos;
+        public float Radius;
+        public byte Kind; // 0=Crown crimson-earth, 1=Xeno bio-ichor, 2=Hero/Boss arcane-gold ash
         public float Life;
         public float MaxLife;
     }
@@ -378,6 +390,7 @@ namespace ForsakenLords.Rendering
         private readonly List<BuildingRuinAnim> _ruins = new();
         private readonly List<DragonBreathFx> _dragonBreaths = new();
         private readonly List<ScorchPatchFx> _scorchPatches = new();
+        private readonly List<DeathStainFx> _deathStains = new();
         private readonly Dictionary<int, Sprite2D> _worldObjSprites = new();
         private readonly HashSet<int> _worldObjSeen = new();
         private readonly HashSet<int> _selectedUnitSet = new();
@@ -594,6 +607,7 @@ namespace ForsakenLords.Rendering
             _ruins.Clear();
             _dragonBreaths.Clear();
             _scorchPatches.Clear();
+            _deathStains.Clear();
             ActionPoseFramesRendered = 0;
             WalkSheetFramesRendered = 0;
             IdleMarkersRendered = 0;
@@ -634,6 +648,7 @@ namespace ForsakenLords.Rendering
             _ruins.Clear();
             _dragonBreaths.Clear();
             _scorchPatches.Clear();
+            _deathStains.Clear();
             foreach (var ft in _fallingTrees) ft.Sprite.QueueFree();
             foreach (var c in _corpses) c.Sprite.QueueFree();
             _fallingTrees.Clear();
@@ -1344,11 +1359,14 @@ namespace ForsakenLords.Rendering
                     case SimEventKind.BuildingDestroyed:
                         {
                             float wTiles = 2f, hTiles = 2f;
-                            var parts = ev.Text.Split('x');
-                            if (ev.Text == "Bio-Creep Node") { wTiles = 1f; hTiles = 1f; }
+                            string rawText = ev.Text ?? "";
+                            bool isWardPylon = rawText.Contains("|WARD_PYLON", StringComparison.Ordinal);
+                            string dimText = isWardPylon ? rawText.Substring(0, rawText.IndexOf('|')) : rawText;
+                            var parts = dimText.Split('x');
+                            if (dimText == "Bio-Creep Node") { wTiles = 1f; hTiles = 1f; }
                             else if (parts.Length == 2 && float.TryParse(parts[0], out float wt) && float.TryParse(parts[1], out float ht))
                             { wTiles = wt; hTiles = ht; }
-                            bool isXenoBld = ev.Text == "Bio-Creep Node" || (_world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive) || GameCatalog.IsXenoBuilding((BuildingType)(int)MathF.Round(ev.Value));
+                            bool isXenoBld = dimText == "Bio-Creep Node" || (_world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive) || GameCatalog.IsXenoBuilding((BuildingType)(int)MathF.Round(ev.Value));
                             _ruins.Add(new BuildingRuinAnim
                             {
                                 Pos = p,
@@ -1357,7 +1375,15 @@ namespace ForsakenLords.Rendering
                                 Life = 2.6f,
                                 MaxLife = 2.6f
                             });
-                            if (isXenoBld)
+                            if (isWardPylon)
+                            {
+                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 145f, Color = new Color(0.36f, 0.94f, 1f), Life = 0.78f, MaxLife = 0.78f });
+                                _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(0.45f, 0.94f, 1f), Width = 54f, Life = 0.95f, MaxLife = 0.95f });
+                                SpawnBurst(p, new Color(0.48f, 0.96f, 1f), 22, 165f, 4.4f, 0.78f);
+                                SpawnBurst(p, new Color(1f, 0.88f, 0.36f), 14, 130f, 3.8f, 0.72f, rise: true);
+                                SpawnFloatingText(p + new Vector2(0, -44f), "WARD SHATTERED!", new Color(0.45f, 0.96f, 1f), 1.45f, 18);
+                            }
+                            else if (isXenoBld)
                             {
                                 _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(82f, wTiles * 34f), Color = new Color(0.50f, 0.98f, 0.28f), Life = 0.64f, MaxLife = 0.64f });
                                 SpawnBurst(p, new Color(0.44f, 0.14f, 0.56f, 0.92f), 22, 118f, 7.8f, 1.15f, rise: true);
@@ -1547,6 +1573,7 @@ namespace ForsakenLords.Rendering
                 mat.SetShaderParameter(SnBreathAmp, 0f);
                 mat.SetShaderParameter(SnHitFlash, 0.55f);
                 mat.SetShaderParameter(SnDissolve, 0f);
+                mat.SetShaderParameter(SnUvRect, new Vector4(0f, 0f, 1f, 1f));
                 mat.SetShaderParameter(SnDissolveCol, spec.IsXeno ? new Color(0.46f, 0.96f, 0.24f, 1f) : new Color(0.95f, 0.42f, 0.14f, 1f));
                 ApplyFactionShaderParams(mat, faction, LocalFaction, false, Colors.White, ColorblindMode);
             }
@@ -1577,7 +1604,9 @@ namespace ForsakenLords.Rendering
                 KnockDir = new Vector2(-MathF.Cos(facing), -MathF.Sin(facing)) * 18f,
                 FallSign = fallSign,
                 BaseScale = baseScale,
-                DropFromAir = airDrop
+                DropFromAir = airDrop,
+                IsXeno = spec.IsXeno,
+                IsHeavyOrHero = lineage != HeroLineage.None || spec.MaxHp >= 220f || spec.IsMounted || spec.IsSiege
             });
         }
 
@@ -1689,6 +1718,15 @@ namespace ForsakenLords.Rendering
                 _scorchPatches[i] = spf;
             }
 
+            while (_deathStains.Count > 36) _deathStains.RemoveAt(0);
+            for (int i = _deathStains.Count - 1; i >= 0; i--)
+            {
+                var ds = _deathStains[i];
+                ds.Life -= dt;
+                if (ds.Life <= 0f) _deathStains.RemoveAt(i);
+                else _deathStains[i] = ds;
+            }
+
             // Targeted pine-tree chop shudder & ore vein glint shake
             _staleProps.Clear();
             foreach (var kv in _propShakeTimers)
@@ -1736,15 +1774,68 @@ namespace ForsakenLords.Rendering
                     continue;
                 }
                 float t = c.Age / CorpseAnim.Duration;
-                float fallT = Math.Clamp(t / 0.42f, 0f, 1f);
-                float easeFall = 1f - MathF.Pow(1f - fallT, 3f);
-                c.Sprite.Position = c.StartPos + c.KnockDir * easeFall + new Vector2(0, easeFall * (6f + c.DropFromAir));
-                c.Sprite.Rotation = c.FallSign * easeFall * 1.36f; // ~78 deg collapse
-                c.Sprite.Scale = new Vector2(c.BaseScale * (1f + easeFall * 0.08f), c.BaseScale * (1f - easeFall * 0.24f));
+                if (t < 0.14f)
+                {
+                    // Stage 1: dramatic hit-stagger recoil
+                    float st = t / 0.14f;
+                    float arc = MathF.Sin(st * MathF.PI);
+                    c.Sprite.Position = c.StartPos + c.KnockDir * (st * 0.22f) + new Vector2(0, -3.2f * arc);
+                    c.Sprite.Rotation = -c.FallSign * 0.18f * arc;
+                    c.Sprite.Scale = new Vector2(c.BaseScale * (1f + 0.06f * st), c.BaseScale * (1f - 0.06f * st));
+                }
+                else if (t < 0.44f)
+                {
+                    // Stage 2: accelerating gravity topple
+                    float ft = (t - 0.14f) / 0.30f;
+                    float easeFall = ft * ft * (3f - 2f * ft);
+                    c.Sprite.Position = c.StartPos + c.KnockDir * (0.22f + easeFall * 0.78f) + new Vector2(0, easeFall * (6.5f + c.DropFromAir));
+                    c.Sprite.Rotation = c.FallSign * easeFall * 1.38f;
+                    c.Sprite.Scale = new Vector2(c.BaseScale * (1f + easeFall * 0.09f), c.BaseScale * (1f - easeFall * 0.24f));
+                }
+                else
+                {
+                    // Stage 3: ground impact, aftermath stain & micro-bounce settle
+                    Vector2 impactPos = c.StartPos + c.KnockDir + new Vector2(0, 6.5f + c.DropFromAir);
+                    if (!c.HitGround)
+                    {
+                        c.HitGround = true;
+                        byte kind = c.IsHeavyOrHero ? (byte)2 : (c.IsXeno ? (byte)1 : (byte)0);
+                        _deathStains.Add(new DeathStainFx
+                        {
+                            Pos = impactPos,
+                            Radius = c.IsHeavyOrHero ? 26f : 17f,
+                            Kind = kind,
+                            Life = 5.5f,
+                            MaxLife = 5.5f
+                        });
+                        if (c.IsXeno)
+                            SpawnBurst(impactPos, new Color(0.46f, 0.94f, 0.22f, 0.90f), 7, 68f, 3.0f, 0.48f);
+                        else if (c.IsHeavyOrHero)
+                        {
+                            SpawnBurst(impactPos, new Color(1f, 0.80f, 0.30f, 0.92f), 9, 64f, 3.1f, 0.72f, rise: true);
+                            SpawnBurst(impactPos, new Color(0.68f, 0.58f, 0.44f, 0.75f), 6, 78f, 3.4f, 0.50f);
+                        }
+                        else
+                            SpawnBurst(impactPos, new Color(0.72f, 0.62f, 0.48f, 0.78f), 5, 58f, 2.8f, 0.44f);
+                    }
+                    if (t < 0.62f)
+                    {
+                        float bt = (t - 0.44f) / 0.18f;
+                        float bounce = MathF.Sin(bt * MathF.PI) * (1f - bt);
+                        c.Sprite.Position = impactPos + new Vector2(0, -3.8f * bounce);
+                        c.Sprite.Rotation = c.FallSign * (1.38f - 0.09f * bounce);
+                    }
+                    else
+                    {
+                        c.Sprite.Position = impactPos;
+                        c.Sprite.Rotation = c.FallSign * 1.38f;
+                    }
+                    c.Sprite.Scale = new Vector2(c.BaseScale * 1.09f, c.BaseScale * 0.76f);
+                }
                 if (c.Mat != null)
                 {
-                    c.Mat.SetShaderParameter(SnHitFlash, Math.Max(0f, 0.55f - t * 2.2f));
-                    float dissolve = t > 0.48f ? Math.Clamp((t - 0.48f) / 0.52f, 0f, 1f) : 0f;
+                    c.Mat.SetShaderParameter(SnHitFlash, Math.Max(0f, 0.55f - t * 2.4f));
+                    float dissolve = t > 0.56f ? Math.Clamp((t - 0.56f) / 0.44f, 0f, 1f) : 0f;
                     c.Mat.SetShaderParameter(SnDissolve, dissolve);
                 }
             }
@@ -4373,6 +4464,28 @@ namespace ForsakenLords.Rendering
                     {
                         DrawCircle(fp, 1.9f * (1f - craterFumeT * 0.4f), new Color(1f, 0.66f - craterFumeT * 0.28f, 0.14f, a * MathF.Sin(craterFumeT * MathF.PI) * 0.85f));
                     }
+                }
+            }
+
+            // Ground aftermath stains beneath fallen units (crimson-earth, Xeno bio-ichor, Hero/Boss golden ash)
+            for (int i = 0; i < _deathStains.Count; i++)
+            {
+                var ds = _deathStains[i];
+                float a = Math.Clamp(ds.Life / ds.MaxLife, 0f, 1f);
+                if (ds.Kind == 1)
+                {
+                    VisualCraft.DrawSoftGlow(this, ds.Pos, ds.Radius * 1.35f, new Color(0.34f, 0.88f, 0.20f, a * 0.30f));
+                    DrawTextureRect(VisualCraft.SoftGlowTex, new Rect2(ds.Pos - new Vector2(ds.Radius * 1.08f, ds.Radius * 0.62f), new Vector2(ds.Radius * 2.16f, ds.Radius * 1.24f)), false, new Color(0.14f, 0.36f, 0.10f, a * 0.44f));
+                }
+                else if (ds.Kind == 2)
+                {
+                    VisualCraft.DrawSoftGlow(this, ds.Pos, ds.Radius * 1.40f, new Color(0.96f, 0.66f, 0.22f, a * 0.26f));
+                    DrawTextureRect(VisualCraft.SoftGlowTex, new Rect2(ds.Pos - new Vector2(ds.Radius * 1.12f, ds.Radius * 0.66f), new Vector2(ds.Radius * 2.24f, ds.Radius * 1.32f)), false, new Color(0.18f, 0.14f, 0.12f, a * 0.44f));
+                }
+                else
+                {
+                    DrawTextureRect(VisualCraft.SoftGlowTex, new Rect2(ds.Pos - new Vector2(ds.Radius * 1.05f, ds.Radius * 0.58f), new Vector2(ds.Radius * 2.10f, ds.Radius * 1.16f)), false, new Color(0.32f, 0.06f, 0.06f, a * 0.42f));
+                    DrawTextureRect(VisualCraft.SoftGlowTex, new Rect2(ds.Pos + new Vector2(3f, 1f) - new Vector2(ds.Radius * 0.68f, ds.Radius * 0.42f), new Vector2(ds.Radius * 1.36f, ds.Radius * 0.84f)), false, new Color(0.46f, 0.08f, 0.08f, a * 0.30f));
                 }
             }
 

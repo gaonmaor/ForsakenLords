@@ -650,6 +650,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-147: Complete 15 Iron Crown infantry/caster/officer/hero 4x2 walk sheets (22/39 total!)", TestV184Wave147IronCrownWalkSheets);
             Run("v1.84.0 Wave-148: Complete ALL 39/39 Warcraft-2 walk sprite sheets (Xeno Hive + Neutral Bosses + Cavalry!)", TestV184Wave148Complete39WalkSheets);
             Run("v1.85.0 Wave-149: Final 6 officer/drone-carry sheets (45/45!) & cinematic objective audio cues", TestV185Wave149Complete45WalkSheetsAndObjectiveAudio);
+            Run("v1.85.0 Wave-150 (150th Wave!): Multi-stage corpse collapse, death stains & Ward Pylon shatter VFX/SFX", TestV185Wave150CorpseBounceStainAndWardShatterAudio);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17362,6 +17363,36 @@ namespace ForsakenLords.Tests
                 && aud.Contains("sfx_mage_shield", StringComparison.Ordinal)
                 && aud.Contains("sfx_relay_capture", StringComparison.Ordinal),
                 "RtsAudioEngine must play distinct cinematic SFX cues for SimEventKind.ObjectiveUpdated.");
+        }
+
+        private static void TestV185Wave150CorpseBounceStainAndWardShatterAudio()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("public struct DeathStainFx", StringComparison.Ordinal)
+                && wr.Contains("_deathStains.Clear();", StringComparison.Ordinal)
+                && wr.Contains("public bool HitGround;", StringComparison.Ordinal)
+                && wr.Contains("mat.SetShaderParameter(SnUvRect, new Vector4(0f, 0f, 1f, 1f));", StringComparison.Ordinal)
+                && wr.Contains("WARD SHATTERED!", StringComparison.Ordinal)
+                && wr.Contains("|WARD_PYLON", StringComparison.Ordinal),
+                "WorldRenderer must implement DeathStainFx, multi-stage HitGround corpse physics, SnUvRect init, and Ward Pylon shatter VFX.");
+
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("|WARD_PYLON", StringComparison.Ordinal),
+                "SimulationWorld must tag |WARD_PYLON on BuildingDestroyed for Ward Pylons.");
+
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(aud.Contains("WARD_PYLON", StringComparison.Ordinal)
+                && aud.Contains("sfx_lightning_bolt", StringComparison.Ordinal)
+                && aud.Contains("sfx_relay_capture", StringComparison.Ordinal),
+                "RtsAudioEngine must play layered lightning + relay shatter audio for Ward Pylon destruction.");
+
+            string rgAtkBack = System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_royal_guard_attack_back.png");
+            Assert(System.IO.File.Exists(rgAtkBack), "unit_royal_guard_attack_back.png (44th AAA sprite) must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitRoyalGuardAttackBack", StringComparison.Ordinal)
+                && sv.Contains("unit_royal_guard_attack_back.png", StringComparison.Ordinal),
+                "SpriteVault must load and wire UnitRoyalGuardAttackBack for RoyalGuard north attacks.");
         }
     }
 }

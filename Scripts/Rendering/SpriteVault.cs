@@ -104,6 +104,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitRoyalGuard { get; private set; }
         public static Texture2D? UnitRoyalGuardBack { get; private set; }
         public static Texture2D? UnitRoyalGuardAttack { get; private set; }
+        public static Texture2D? UnitRoyalGuardAttackBack { get; private set; }
         public static Texture2D? UnitXenoVoidStinger { get; private set; }
         public static Texture2D? UnitXenoVoidStingerBack { get; private set; }
         public static Texture2D? UnitXenoVoidStingerAttack { get; private set; }
@@ -605,6 +606,7 @@ namespace ForsakenLords.Rendering
             UnitRoyalGuard = LoadTex("res://Assets/Sprites/units/unit_royal_guard.png");
             UnitRoyalGuardBack = LoadTex("res://Assets/Sprites/units/unit_royal_guard_back.png");
             UnitRoyalGuardAttack = LoadTex("res://Assets/Sprites/units/unit_royal_guard_attack.png");
+            UnitRoyalGuardAttackBack = LoadTex("res://Assets/Sprites/units/unit_royal_guard_attack_back.png");
             UnitXenoVoidStinger = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger.png");
             UnitXenoVoidStingerBack = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger_back.png");
             UnitXenoVoidStingerAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger_attack.png");
@@ -1356,7 +1358,7 @@ namespace ForsakenLords.Rendering
                     UnitType.KnightRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitSunlanceAttackBack != null) ? UnitSunlanceAttackBack : (UnitSunlanceAttack ?? UnitKnightRider)) : (facingNorth ? (UnitSunlanceBack ?? UnitKnightRider) : UnitKnightRider),
                     UnitType.PaladinRider => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitDawnstriderAttackBack != null) ? UnitDawnstriderAttackBack : (UnitDawnstriderAttack ?? UnitPaladinRider)) : (facingNorth ? (UnitDawnstriderBack ?? UnitPaladinRider) : UnitPaladinRider),
                     UnitType.HorseArcher => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitWindstriderAttackBack != null) ? UnitWindstriderAttackBack : (UnitWindstriderAttack ?? UnitHorseArcher)) : (facingNorth ? (UnitWindstriderBack ?? UnitHorseArcher) : UnitHorseArcher),
-                    UnitType.RoyalGuard => (inActionPose || u.AttackAnimTimer > 0.04f) ? (UnitRoyalGuardAttack ?? UnitRoyalGuard) : (facingNorth ? (UnitRoyalGuardBack ?? UnitRoyalGuard) : UnitRoyalGuard),
+                    UnitType.RoyalGuard => (inActionPose || u.AttackAnimTimer > 0.04f) ? ((facingNorth && UnitRoyalGuardAttackBack != null) ? UnitRoyalGuardAttackBack : (UnitRoyalGuardAttack ?? UnitRoyalGuard)) : (facingNorth ? (UnitRoyalGuardBack ?? UnitRoyalGuard) : UnitRoyalGuard),
                     _ => ForUnitType(u.Type)
                 };
                 if (baseH != null) return baseH;
@@ -1429,7 +1431,8 @@ namespace ForsakenLords.Rendering
             }
             if (u.Type == UnitType.RoyalGuard && !u.IsHero)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitRoyalGuardAttack ?? UnitRoyalGuard;
+                if (inActionPose || u.AttackAnimTimer > 0.04f)
+                    return (facingNorth && UnitRoyalGuardAttackBack != null) ? UnitRoyalGuardAttackBack : (UnitRoyalGuardAttack ?? UnitRoyalGuard);
                 if (facingNorth && UnitRoyalGuardBack != null) return UnitRoyalGuardBack;
                 return UnitRoyalGuard;
             }

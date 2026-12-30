@@ -1053,8 +1053,15 @@ namespace ForsakenLords.Audio
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (culled && ev.Faction != LocalFaction) break;
                             float bDb = ev.Faction == LocalFaction ? 0f : spDb;
+                            bool isWardPylon = !string.IsNullOrEmpty(ev.Text) && ev.Text.Contains("WARD_PYLON", StringComparison.Ordinal);
                             var dbt = (BuildingType)(int)MathF.Round(ev.Value);
-                            if (GameCatalog.IsXenoBuilding(dbt) || ev.Text == "Bio-Creep Node")
+                            if (isWardPylon)
+                            {
+                                PlayThrottled("sfx_lightning_bolt", -4.0f + bDb, 0.25f, 0.05f);
+                                PlayThrottled("sfx_relay_capture", -4.5f + bDb, 0.25f, 0.04f);
+                                PlayThrottled("sfx_building_destroy", -5.5f + bDb, 0.22f, 0.06f);
+                            }
+                            else if (GameCatalog.IsXenoBuilding(dbt) || ev.Text == "Bio-Creep Node")
                             {
                                 PlayThrottled("sfx_bile_explode", -4.5f + bDb, 0.22f, 0.06f);
                                 PlayThrottled("sfx_xeno_bleed", -6.5f + bDb, 0.24f, 0.08f);
