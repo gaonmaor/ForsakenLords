@@ -174,8 +174,8 @@ def segment_legs(im: Image.Image, hip_frac: float, leg_halfw: float, mode: str,
         foot_lx, foot_rx = override_feet
         split_x = int(round((foot_lx + foot_rx) * 0.5))
     else:
-        # Find minimum-alpha vertical split gap near torso_cx (for beasts, search wider across whole lower body!)
-        search_hw = int(round(bw * (0.30 if mode == "beast" else 0.24)))
+        # Find minimum-alpha vertical split gap near torso_cx (for beasts/quadrupeds, search wider across whole lower body!)
+        search_hw = int(round(bw * (0.30 if mode in ("beast", "quadruped") else 0.24)))
         s_lo = max(x0 + 8, exclude_left_x + 4, int(round(torso_cx - search_hw)))
         s_hi = min(x1 - 8, exclude_right_x - 4, int(round(torso_cx + search_hw)))
         col_sums = []
@@ -192,10 +192,10 @@ def segment_legs(im: Image.Image, hip_frac: float, leg_halfw: float, mode: str,
         foot_lx = float(statistics.median(lxs)) if lxs else max(x0 + 8, torso_cx - bw * 0.16)
         foot_rx = float(statistics.median(rxs)) if rxs else min(x1 - 8, torso_cx + bw * 0.16)
 
-    # For wide crouching beasts (like Xeno Scytheling), anchor hips straighter above each leg
-    if mode == "beast":
-        hip_lx = foot_lx * 0.72 + (torso_cx - bw * 0.08) * 0.28
-        hip_rx = foot_rx * 0.72 + (torso_cx + bw * 0.08) * 0.28
+    # For wide crouching beasts & quadrupeds, anchor hips straighter above each leg cluster
+    if mode in ("beast", "quadruped"):
+        hip_lx = foot_lx * 0.72 + (torso_cx - bw * 0.12) * 0.28
+        hip_rx = foot_rx * 0.72 + (torso_cx + bw * 0.12) * 0.28
     else:
         hip_lx = torso_cx - max(10.0, bw * 0.085)
         hip_rx = torso_cx + max(10.0, bw * 0.085)
@@ -319,6 +319,33 @@ def bake_row(sprite_path: Path, hip_frac: float, stride_deg: float, lift_px: flo
     if strip_white:
         im = strip_white_pockets(im)
     w, h = im.size
+    if mode == "serpent":
+        # Zero-tear slithering cobra/serpent cycle: smooth horizontal coil wave + subtle torso bob!
+        x0, y0, x1, y1, torso_cx = measure_bounds(im)
+        base_dy = 242 - y1
+        print(f"[Row {sprite_path.name}] mode=serpent y1={y1} torso_cx={torso_cx:.1f}")
+        cells = []
+        for fi in range(4):
+            phase = fi * (math.pi * 0.5)
+            frame = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            src_px = im.load()
+            dst_px = frame.load()
+            bob_y = math.sin(phase * 2.0) * 1.6
+            for y in range(h):
+                t = clamp01((y - (y0 + (y1 - y0) * 0.42)) / max(1.0, (y1 - y0) * 0.58))
+                wave_x = math.sin(phase + t * math.pi * 1.8) * (7.5 * t * t)
+                sy = int(round(y - bob_y))
+                if 0 <= sy < h:
+                    for x in range(w):
+                        sx = int(round(x - wave_x))
+                        if 0 <= sx < w:
+                            p = src_px[sx, sy]
+                            if p[3] > 0:
+                                dst_px[x, y] = p
+            cell = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+            cell.alpha_composite(frame, (0, int(round(base_dy))))
+            cells.append(cell)
+        return cells
     body, leg_l, leg_r, m = segment_legs(im, hip_frac, leg_halfw, mode,
                                          override_feet=override_feet, exclude_left_x=exclude_left_x, exclude_right_x=exclude_right_x)
     print(f"[Row {sprite_path.name}] mode={mode} hip_y={m['hip_y']} knee_y={m['knee_y']} "
@@ -332,12 +359,21 @@ def bake_row(sprite_path: Path, hip_frac: float, stride_deg: float, lift_px: flo
     sh = 6.0 if facing_back else 8.0
 
     # (name, (L_thigh, L_shin, L_lift, L_shift), (R_thigh, R_shin, R_lift, R_shift), body_y, body_rot, front_leg)
-    poses = [
-        ("ContactL", (+s, -4.0, 0.0, +sh), (-s, +14.0, -4.0, -sh), +1.0, -2.0, "L"),
-        ("PassL",    (+2.0, 0.0, 0.0, +1.0), (+10.0, -32.0, -lp, +3.0), -3.0, 0.0, "L"),
-        ("ContactR", (-s, +14.0, -4.0, -sh), (+s, -4.0, 0.0, +sh), +1.0, +2.0, "R"),
-        ("PassR",    (+10.0, -32.0, -lp, +3.0), (+2.0, 0.0, 0.0, +1.0), -3.0, 0.0, "R"),
-    ]
+    if mode == "quadruped":
+        # Authentic 4-frame horse/beast gallop: Left = rear/hind legs, Right = front/forelegs
+        poses = [
+            ("Extend", (-s, +10.0, -3.0, -sh), (+s, -6.0, -2.0, +sh), 0.0, -1.8, "R"),
+            ("Land",   (+s * 0.65, -24.0, -lp, +4.0), (+2.0, 0.0, 0.0, +1.0), +1.0, +1.5, "R"),
+            ("Gather", (-2.0, 0.0, 0.0, -1.0), (-s * 0.65, -26.0, -lp, -4.0), -2.5, +1.2, "L"),
+            ("Reach",  (-s * 0.85, +12.0, -2.0, -sh * 0.7), (+s * 0.75, -16.0, -lp * 0.55, +sh * 0.6), -1.0, -1.4, "R"),
+        ]
+    else:
+        poses = [
+            ("ContactL", (+s, -4.0, 0.0, +sh), (-s, +14.0, -4.0, -sh), +1.0, -2.0, "L"),
+            ("PassL",    (+2.0, 0.0, 0.0, +1.0), (+10.0, -32.0, -lp, +3.0), -3.0, 0.0, "L"),
+            ("ContactR", (-s, +14.0, -4.0, -sh), (+s, -4.0, 0.0, +sh), +1.0, +2.0, "R"),
+            ("PassR",    (+10.0, -32.0, -lp, +3.0), (+2.0, 0.0, 0.0, +1.0), -3.0, 0.0, "R"),
+        ]
 
     # Measure original baseline foot Y for locking all frames smoothly to y=242
     orig_foot_y = m["y1"]
@@ -402,8 +438,8 @@ def main() -> None:
     ap.add_argument("--stride-deg", type=float, default=16.0)
     ap.add_argument("--lift-px", type=float, default=12.0)
     ap.add_argument("--leg-halfw", type=float, default=0.17)
-    ap.add_argument("--front-mode", choices=["biped", "beast"], default="biped")
-    ap.add_argument("--back-mode", choices=["biped", "beast"], default="biped")
+    ap.add_argument("--front-mode", choices=["biped", "beast", "quadruped", "serpent"], default="biped")
+    ap.add_argument("--back-mode", choices=["biped", "beast", "quadruped", "serpent"], default="biped")
     ap.add_argument("--front-feet", default="", help="Override xL,xR boot centers for front row")
     ap.add_argument("--back-feet", default="", help="Override xL,xR boot centers for back row")
     ap.add_argument("--front-excl-left", type=int, default=-1)
