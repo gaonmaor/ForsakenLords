@@ -3319,7 +3319,12 @@ namespace ForsakenLords.UI
             float estW = MathF.Min(maxLblW, MathF.Max(140f, measuredTextW + 22f));
             bool wrapToast = measuredTextW + 22f > maxLblW;
             var pc = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
-            pc.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(accentColor.Lerp(new Color(0.58f, 0.56f, 0.64f), 0.58f), 14, 14, 6));
+            bool xenoToast = _hudIsXeno && _world != null && _hudLayer.Visible;
+            Texture2D? toastTex = xenoToast ? SpriteVault.UiPanelXeno : null;
+            Color toastTint = xenoToast
+                ? accentColor.Lerp(new Color(0.76f, 0.54f, 0.96f), 0.52f)
+                : accentColor.Lerp(new Color(0.58f, 0.56f, 0.64f), 0.58f);
+            pc.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(toastTint, 14, 14, 6, toastTex));
             var lbl = new Label
             {
                 Text = text,
@@ -8171,7 +8176,10 @@ namespace ForsakenLords.UI
         {
             bool large = IsLargeTouchActionMode;
             var chip = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop, TooltipText = tooltip };
-            chip.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.075f, 0.115f, 0.92f), new Color(0.72f, 0.58f, 0.30f, 0.72f), 1, large ? 8 : 6, large ? 3 : 2));
+            chip.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                _hudIsXeno ? new Color(0.065f, 0.045f, 0.105f, 0.94f) : new Color(0.06f, 0.075f, 0.115f, 0.92f),
+                _hudIsXeno ? new Color(0.60f, 0.38f, 0.90f, 0.78f) : new Color(0.72f, 0.58f, 0.30f, 0.72f),
+                1, large ? 8 : 6, large ? 3 : 2));
             var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
             row.AddThemeConstantOverride("separation", large ? 5 : 4);
             if (icon != null)
@@ -8427,6 +8435,17 @@ namespace ForsakenLords.UI
             }
             if (_buildingProgLbl != null)
                 _buildingProgLbl.AddThemeColorOverride("font_color", xeno ? new Color(0.82f, 0.98f, 0.52f) : new Color(1f, 0.90f, 0.50f));
+            if (_heroXpBar != null)
+            {
+                var xBg = MakePanelStyle(xeno ? new Color(0.06f, 0.04f, 0.10f, 0.96f) : new Color(0.08f, 0.08f, 0.13f, 0.96f), xeno ? new Color(0.66f, 0.38f, 0.94f, 0.90f) : new Color(0.68f, 0.54f, 0.22f, 0.86f), 1, 0, 0);
+                if (xBg is StyleBoxFlat xBgF) xBgF.SetCornerRadiusAll(4);
+                var xFill = MakePanelStyle(xeno ? new Color(0.36f, 0.92f, 0.66f) : new Color(0.38f, 0.76f, 1.0f), xeno ? new Color(0.76f, 1f, 0.86f, 0.74f) : new Color(0.74f, 0.92f, 1.0f, 0.72f), 1, 0, 0);
+                if (xFill is StyleBoxFlat xFillF) xFillF.SetCornerRadiusAll(3);
+                _heroXpBar.AddThemeStyleboxOverride("background", xBg);
+                _heroXpBar.AddThemeStyleboxOverride("fill", xFill);
+            }
+            if (_heroXpLabel != null)
+                _heroXpLabel.AddThemeColorOverride("font_color", xeno ? new Color(0.76f, 0.98f, 0.64f) : new Color(0.62f, 0.88f, 1.0f));
             if (_missionPill != null)
                 _missionPill.AddThemeStyleboxOverride("panel", MakePanelStyle(
                     xeno ? new Color(0.055f, 0.040f, 0.095f, 0.92f) : new Color(0.05f, 0.06f, 0.10f, 0.90f),

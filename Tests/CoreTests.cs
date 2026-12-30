@@ -681,6 +681,7 @@ namespace ForsakenLords.Tests
             Run("v1.87.0 Wave-178: End-modal stale toast clear, Campaign progress bar & Xeno Duty tab chrome", TestV187Wave178EndModalClearToastsCampaignBarAndXenoDutyChrome);
             Run("v1.88.0 Wave-179: Exact Context Dock auto-fit for building progress, Hero XP & wrapped rows", TestV188Wave179ExactContextDockAutoFitForProgressAndWrappedRows);
             Run("v1.88.0 Wave-180 (180th Wave!): Accented subtitles, Merchant 2-row clearance, Xeno relic sockets & Roman veterancy", TestV188Wave180AccentedSubtitlesMerchantClearanceAndRomanVeterancy);
+            Run("v1.88.0 Wave-181: Complete Xeno Hive HUD chrome (Hero XP bar, chitin stat chips & toast plaques)", TestV188Wave181CompleteXenoHudCohesionXpChipsAndToasts);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17854,6 +17855,16 @@ namespace ForsakenLords.Tests
                 && sim.Contains("\"VETERAN II\"", StringComparison.Ordinal)
                 && sim.Contains("\"VETERAN III\"", StringComparison.Ordinal),
                 "Wave-180 must add severity/faction-accented subtitles, Xeno relic sockets, Hero-at-Merchant 2-row clearance, and Roman numeral veterancy tags.");
+        }
+
+        private static void TestV188Wave181CompleteXenoHudCohesionXpChipsAndToasts()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("bool xenoToast = _hudIsXeno && _world != null && _hudLayer.Visible;", StringComparison.Ordinal)
+                && hud.Contains("_hudIsXeno ? new Color(0.60f, 0.38f, 0.90f, 0.78f)", StringComparison.Ordinal)
+                && hud.Contains("if (xBg is StyleBoxFlat xBgF) xBgF.SetCornerRadiusAll(4);", StringComparison.Ordinal),
+                "RtsHud must theme Xeno Hive toast plaques, stat chips, and Hero XP bar end-to-end.");
         }
     }
 }
