@@ -7468,6 +7468,13 @@ namespace ForsakenLords.Rendering
                     {
                         ci.DrawArc(imp, 12f + (1f - t) * 14f, 0, Mathf.Tau, 14, new Color(1f, 0.84f, 0.30f, t * 0.88f), 2.8f * t + 0.8f);
                         ci.DrawCircle(imp, 4.2f * t + 1f, new Color(1f, 0.96f, 0.72f, t));
+                        float hTravel = (1f - t) * 10f;
+                        for (int hs = -1; hs <= 1; hs++)
+                        {
+                            float ha = visFacing + hs * 0.78f + MathF.PI;
+                            Vector2 hammerSparkDir = new(MathF.Cos(ha), MathF.Sin(ha));
+                            ci.DrawLine(imp + hammerSparkDir * (2f + hTravel), imp + hammerSparkDir * (9f + hTravel), new Color(1f, 0.92f, 0.56f, t * 0.94f), 2.0f * t + 0.6f);
+                        }
                     }
                     else if (u.TargetTile.HasValue && _world != null && _world.Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) == TileKind.OreVein)
                     {
@@ -7483,6 +7490,14 @@ namespace ForsakenLords.Rendering
                     else
                     {
                         DrawTaperedSlashRibbon(ci, p, r + 15f, visFacing - 1.15f, visFacing + 0.90f, 8.5f * t + 1.5f, new Color(0.84f, 0.92f, 1.0f, t * 0.82f), new Color(1f, 1f, 1f, t * 0.92f));
+                        float wTravel = (1f - t) * 11f;
+                        for (int wc = -1; wc <= 1; wc++)
+                        {
+                            float wa = visFacing + wc * 0.72f + MathF.PI;
+                            Vector2 woodChipDir = new(MathF.Cos(wa), MathF.Sin(wa));
+                            Vector2 chipP = imp + woodChipDir * (3f + wTravel);
+                            ci.DrawLine(chipP, chipP + woodChipDir * 5.5f, new Color(0.76f, 0.54f, 0.28f, t * 0.92f), 2.4f * t + 0.8f);
+                        }
                     }
                 }
                 else if (u.Spec.IsMounted && !u.IsHero && !u.Spec.IsRanged)
@@ -7496,6 +7511,10 @@ namespace ForsakenLords.Rendering
                     Color coneCol = u.Type == UnitType.PaladinRider ? new Color(1f, 0.90f, 0.38f, t * 0.68f) : new Color(0.55f, 0.86f, 1f, t * 0.62f);
                     DrawTri(ci, baseP + side * (11f * t), tipP, baseP - side * (11f * t), coneCol);
                     ci.DrawLine(baseP, tipP, new Color(1f, 0.99f, 0.90f, t * 0.95f), 3.6f * t + 1f);
+                    float lanceTipBurst = 9.5f * t + 2.5f;
+                    Color tipCol = new(1f, 0.98f, 0.84f, t * 0.95f);
+                    ci.DrawLine(tipP - side * lanceTipBurst, tipP + side * lanceTipBurst, tipCol, 2.2f * t + 0.8f);
+                    ci.DrawLine(tipP - fwd * (lanceTipBurst * 0.75f), tipP + fwd * (lanceTipBurst * 0.75f), tipCol, 2.2f * t + 0.8f);
                     ci.DrawLine(baseP + side * 12f, baseP + fwd * 28f + side * 12f, new Color(1f, 1f, 1f, t * 0.45f), 1.8f);
                     ci.DrawLine(baseP - side * 12f, baseP + fwd * 28f - side * 12f, new Color(1f, 1f, 1f, t * 0.45f), 1.8f);
                 }

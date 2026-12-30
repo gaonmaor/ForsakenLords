@@ -622,6 +622,7 @@ namespace ForsakenLords.Tests
             Run("v1.82.0 Wave-119: 11/11 biome weather (CalderaRing/CrownBasin) & storm sky-lightning bolts", TestV182Wave119BiomeWeatherAndStormBolts);
             Run("v1.82.0 Wave-120: Hero soul pillar, Boss slain shockwave, Griffin/Void deaths & Relic claim ring", TestV182Wave120HeroBossElementalDeathAndRelicFx);
             Run("v1.82.0 Wave-121: Objective beacon circle de-clutter (Relic shafts, Bonus crystals & Target brackets)", TestV182Wave121ObjectiveBeaconDeclutter);
+            Run("v1.82.0 Wave-122: Tactile wood-chip/hammer sparks & cavalry lance sunburst", TestV182Wave122TactileWorkerAndLancePolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16842,6 +16843,16 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 bonusQuestMote =", StringComparison.Ordinal)
                 && wr.Contains("float missionTgtBracket =", StringComparison.Ordinal),
                 "WorldRenderer must replace objective beacon mystery DrawArc circles with Relic shafts, Bonus crystals, and Target brackets.");
+        }
+
+        private static void TestV182Wave122TactileWorkerAndLancePolish()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 hammerSparkDir =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 woodChipDir =", StringComparison.Ordinal)
+                && wr.Contains("float lanceTipBurst =", StringComparison.Ordinal),
+                "WorldRenderer must render hammering sparks, timber wood-chip splinters, and cavalry couched lance sunburst.");
         }
     }
 }
