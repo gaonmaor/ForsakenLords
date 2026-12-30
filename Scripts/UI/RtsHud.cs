@@ -3726,7 +3726,13 @@ namespace ForsakenLords.UI
             bool largeTouch = IsLargeTouchActionMode;
             float tileW = hasBothCosts ? 70f : (hasAnyCost ? 60f : (largeTouch ? 56f : 52f));
             float tileH = hasAnyCost ? 54f : (largeTouch ? 50f : 46f);
-            if (label.Contains('\n')) { tileW = Math.Max(tileW, 82f); tileH = Math.Max(tileH, 62f); }
+            if (label.Contains('\n'))
+            {
+                int nlIdx = label.IndexOf('\n');
+                int maxLineLen = Math.Max(nlIdx, label.Length - nlIdx - 1);
+                tileW = Math.Max(tileW, maxLineLen >= 14 ? 124f : 84f);
+                tileH = Math.Max(tileH, 62f);
+            }
             Color effTint = effDimmed ? new Color(tint.R * 0.55f, tint.G * 0.55f, tint.B * 0.55f, 0.90f) : tint;
             var btn = new Button
             {
@@ -7048,13 +7054,13 @@ namespace ForsakenLords.UI
             _quickUnitTitle.Text = $"{h.Name.ToUpperInvariant()} — {(p1 ? "LV.3" : "LV.6")} TALENT";
             if (p1)
             {
-                AddQuickPopupTile("Vanguard\nMight", SpriteVault.IconUpgWeapon, new Color(0.88f, 0.44f, 0.24f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.VanguardMight), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.VanguardMight));
-                AddQuickPopupTile("Arcane\nSwiftness", SpriteVault.IconCmdMove, new Color(0.32f, 0.78f, 0.96f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.ArcaneSwiftness), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.ArcaneSwiftness));
+                AddQuickPopupTile("Vanguard Might\n+18% DMG • +2 Arm", SpriteVault.IconUpgWeapon, new Color(0.88f, 0.44f, 0.24f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.VanguardMight), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.VanguardMight));
+                AddQuickPopupTile("Arcane Swiftness\n-22% CD • +15% Spd", SpriteVault.IconCmdMove, new Color(0.32f, 0.78f, 0.96f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.ArcaneSwiftness), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.ArcaneSwiftness));
             }
             else
             {
-                AddQuickPopupTile("Titan\nResilience", SpriteVault.IconStatArmor, new Color(0.44f, 0.80f, 0.42f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.TitanResilience), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.TitanResilience));
-                AddQuickPopupTile("Warcaller\nAura", SpriteVault.IconCmdCrown, new Color(0.96f, 0.74f, 0.24f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.WarcallerAura), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.WarcallerAura));
+                AddQuickPopupTile("Titan Resilience\n+160 HP • +4 HP/s", SpriteVault.IconStatArmor, new Color(0.44f, 0.80f, 0.42f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.TitanResilience), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.TitanResilience));
+                AddQuickPopupTile("Warcaller Aura\n+14% DMG • +10% Spd", SpriteVault.IconCmdCrown, new Color(0.96f, 0.74f, 0.24f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.WarcallerAura), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.WarcallerAura));
             }
             _quickUnitGrid.Columns = 2;
             PositionQuickPopupNextTo(screenPos);
@@ -11298,8 +11304,6 @@ namespace ForsakenLords.UI
                 return SpriteVault.UiBtnCrownEmerald ?? SpriteVault.UiBtnCrownGold;
             if (isArcane)
                 return (_hudIsXeno && SpriteVault.UiBtnXenoChitin != null) ? SpriteVault.UiBtnXenoChitin : (SpriteVault.UiBtnCrownArcane ?? SpriteVault.UiBtnCrownSteel);
-            if (_hudIsXeno && SpriteVault.UiBtnXenoChitin != null)
-                return SpriteVault.UiBtnXenoChitin;
             return SpriteVault.UiBtnCrownSteel ?? SpriteVault.UiBtnCrownGold;
         }
 
@@ -13277,7 +13281,7 @@ namespace ForsakenLords.UI
                 {
                     ("Healing Fountain", "Gentle silver spring restoring +9 HP/s to any friendly or rival unit standing inside its ring.", new Color(0.32f, 0.86f, 1f)),
                     ("Wayfarer Merchant", "Sells 3 wares: Healing Salve & Town Portal (carried consumables, [C]/[N]) plus Orb of Venom (poison splash). Also hires Mercenaries (Sellsword, Outrider, Powder Sapper; restocks every 90s).", new Color(1f, 0.82f, 0.30f)),
-                    ("Shrine of Fury", "Crimson-gold war brazier empowering nearby units with boosted combat fury & ferocious strike cadence.", new Color(1f, 0.40f, 0.20f))
+                    ("Shrine of Fury", "Crimson-gold war brazier empowering nearby units with +35% DMG, +20% attack speed, +18% move speed & +3 Armor.", new Color(1f, 0.40f, 0.20f))
                 };
                 foreach (var (sn, sd, sc) in shrines)
                 {

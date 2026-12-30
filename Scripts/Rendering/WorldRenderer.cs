@@ -3383,6 +3383,20 @@ namespace ForsakenLords.Rendering
                     bool bSeenConstructed = (bLive || !hadBState) ? b.IsConstructed : prevB.SeenConstructed;
                     int bSeenKeepTier = (bLive || !hadBState) ? bKeepTier : prevB.SeenKeepTier;
                     TowerUpgradeMode bSeenTowerMode = (bLive || !hadBState) ? b.TowerMode : prevB.SeenTowerMode;
+                    if (hadBState && prevB.SeenTowerMode == TowerUpgradeMode.None && bSeenTowerMode != TowerUpgradeMode.None && (b.Faction == LocalFaction || bLive))
+                    {
+                        Color twCol = bSeenTowerMode switch
+                        {
+                            TowerUpgradeMode.ArcaneFrost => new Color(0.38f, 0.92f, 1f),
+                            TowerUpgradeMode.HeavyCannon => new Color(1f, 0.62f, 0.18f),
+                            TowerUpgradeMode.VenomAcid => new Color(0.50f, 1f, 0.22f),
+                            TowerUpgradeMode.BioPlasma => new Color(0.84f, 0.36f, 1f),
+                            _ => new Color(1f, 0.86f, 0.36f)
+                        };
+                        Vector2 twPos = new(b.Center.X, b.Center.Y);
+                        AddSpellRing(new SpellRingFx { Pos = twPos, MaxRadius = 86f, Color = twCol, Life = 0.58f, MaxLife = 0.58f });
+                        SpawnBurst(twPos + new Vector2(0f, -14f), twCol, 16, 98f, 3.6f, 0.62f, rise: true);
+                    }
                     float bDmg = (bLive || !hadBState) ? (b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f) : prevB.Damage;
                     float bWind = _currentWindGust * 0.35f;
                     if (!hadBState || MathF.Abs(prevB.BreathAmp - bBreath) > 0.0005f) bm.SetShaderParameter(SnBreathAmp, bBreath);

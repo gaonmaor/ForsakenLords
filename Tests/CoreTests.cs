@@ -709,6 +709,7 @@ namespace ForsakenLords.Tests
             Run("v1.91.0 Mega-Wave 206: Complete Xeno chitin button chrome, full tech building names, research pulses, mutated turret wisps & building-flavor select audio", TestV191MegaWave206XenoChromeTechNamesBuildingAudioAndUpgrades);
             Run("v1.91.0 Mega-Wave 207 (680th CoreTest!): Xeno chitin control-group pins, Alt hotkey tooltips, Apex Hive, clean Xeno ShortNames, shield ward brackets & 487-clip Judge sync", TestV191MegaWave207XenoPinsShieldBracketsShortNamesAndShortcuts);
             Run("v1.91.0 Mega-Wave 208: Bioluminescent Xeno idle pulse, cohesive Xeno chitin Quick/CMD tiles, Hero level-up sky beam, tower upgrade motes & numeric Shield hover pill", TestV191MegaWave208XenoIdlePulseChitinTilesShieldHoverAndLevelBeam);
+            Run("v1.91.0 Mega-Wave 209: Clean steel system modal buttons, stat-rich Hero Talent tiles, exact Shrine of Fury Codex copy & tower upgrade completion burst", TestV191MegaWave209SystemModalButtonsHeroTalentsShrineCopyAndTowerBurst);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18466,6 +18467,25 @@ namespace ForsakenLords.Tests
                 && wr.Contains("AddSkyBeam(new SkyBeamFx { Pos = p, Color = hTxtCol", StringComparison.Ordinal)
                 && wr.Contains("Shld)", StringComparison.Ordinal),
                 "WorldRenderer must render HeroLevelUp sky beam, pending tower upgrade motes, and numeric shield hover readout.");
+        }
+
+        private static void TestV191MegaWave209SystemModalButtonsHeroTalentsShrineCopyAndTowerBurst()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(!hud.Contains("if (_hudIsXeno && SpriteVault.UiBtnXenoChitin != null)\r\n                return SpriteVault.UiBtnXenoChitin;", StringComparison.Ordinal)
+                && !hud.Contains("if (_hudIsXeno && SpriteVault.UiBtnXenoChitin != null)\n                return SpriteVault.UiBtnXenoChitin;", StringComparison.Ordinal)
+                && hud.Contains("maxLineLen >= 14 ? 124f : 84f", StringComparison.Ordinal)
+                && hud.Contains("+18% DMG • +2 Arm", StringComparison.Ordinal)
+                && hud.Contains("-22% CD • +15% Spd", StringComparison.Ordinal)
+                && hud.Contains("+160 HP • +4 HP/s", StringComparison.Ordinal)
+                && hud.Contains("+14% DMG • +10% Spd", StringComparison.Ordinal)
+                && hud.Contains("+35% DMG, +20% attack speed, +18% move speed & +3 Armor.", StringComparison.Ordinal),
+                "RtsHud must keep neutral steel system modal buttons, show stat-rich Hero Talent tiles, and state exact Shrine of Fury numbers.");
+            Assert(wr.Contains("prevB.SeenTowerMode == TowerUpgradeMode.None && bSeenTowerMode != TowerUpgradeMode.None", StringComparison.Ordinal),
+                "WorldRenderer must trigger an elemental burst when a tower upgrade/mutation finishes.");
         }
     }
 }
