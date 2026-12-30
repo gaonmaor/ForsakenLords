@@ -543,3 +543,38 @@
   - **Windows Win64** (`dist/ForsakenLords_v1.87.0_Win64.zip`, `133.82 MiB`): build `#2982939` (`√ 1.87.0`)
   - **Android ARM64** (`dist/ForsakenLords_v1.87.0.apk`, `129.89 MiB`): build `#2982944` (`√ 1.87.0`)
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.87.0_Web_HTML5.zip`, `151.36 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2982955` (`√ 1.87.0`)
+
+### Wave-179 — Exact Context Dock Auto-Fit for Progress, Hero XP & Wrapped Rows (`413fb9f` ✅)
+- [x] Upgraded `AutoFitContextDockHeight()` to measure exact wrapped action button rows from children's `CustomMinimumSize.X`, reserve height for `_buildingProgRow` (`hasProg`) & `_heroXpBar` (`hasXp`), and re-fit dynamically inside `RefreshBuildingProgressBar`; `CoreTests 652/652`, uncapped Judge v6 **`100/100 S-Tier`** (`212 FPS`, `STDERR_BYTES=0`).
+
+### Wave-180 (180th Wave!) — Accented Subtitles, Merchant Clearance, Xeno Relic Sockets & Roman Veterancy (`3dc4a58` ✅)
+- [x] Added 4-way zero-GC severity/faction-accented subtitle plaques with text shadow, `+12px` Hero-at-Merchant 2-row cost tile clearance, rounded Xeno Hero relic sockets, and Roman numeral veterancy tags (`VETERAN I`/`II`/`III`); `CoreTests 653/653`, uncapped Judge v6 **`100/100 S-Tier`** (`213.1 FPS`, `STDERR_BYTES=0`).
+
+### Wave-181 — Complete Xeno Hive HUD Chrome (`b002130` ✅)
+- [x] Completed 100% end-to-end Xeno Hive HUD chrome: chitin toast plaques (`UiPanelXeno`), bio-violet stat chips, and rounded bio-violet/emerald Hero XP bar; `CoreTests 654/654`, uncapped Judge v6 **`100/100 S-Tier`** (`185.4 FPS`, `STDERR_BYTES=0`).
+
+### Wave-182 — Faction-Accented Briefing Cards & Wide Cost Command Tiles (`40f7710` ✅)
+- [x] Faction-accented Xeno/Crown Campaign Briefing cards (`_briefPortFrame`, `_briefRule`, `_briefStoryCard`, `_briefLaunchBtn`) and widened priced/8+-char single-line command tiles (`wideLabel`); `CoreTests 655/655`, uncapped Judge v6 **`100/100 S-Tier`** (`203.5 FPS`, `STDERR_BYTES=0`).
+
+### Wave-183 — Phone Landscape Context Clearance & Zero-Leak Campaign/Title Chrome (`d1f0574` ✅)
+- [x] Fixed phone landscape (`vpH < 520f`) Context Dock clipping on single-row (`ALTAR OF LORDS`) and 2-row (`EVO CHAMBER`) buildings, reset `_hudIsXeno = false;` in `ShowTitleScreen()`, and scoped `_hudIsXeno` to active campaign arc inside `PopulateCampaignList()`; `CoreTests 656/656`, uncapped Judge v6 **`100/100 S-Tier`** (`218.5 FPS`, `STDERR_BYTES=0`).
+
+### Wave-184 — Phone Landscape Hero Unclip & Portrait Minimap-Safe Toast Lane (`bd28b6b` ✅)
+- [x] Compacted empty Hero relic sockets on short landscape phones (`38->26px`), raised single-row Hero dock clearance, and clamped portrait `_toastLane` left of `_minimapFrame`; `CoreTests 657/657`, uncapped Judge v6 **`100/100 S-Tier`** (`206.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-185 — Phone Landscape Keep Single-Row Fit, Rounded Lasso Badge & Native Tooltip Dedup (`ca04a2d` ✅)
+- [x] Fitted all 8 Keep action tiles on 1 single row on `915×412` (`shortLandTile`, `78px`), expanded `hasProg` clearance to eliminate the vertical scrollbar, upgraded Lasso badge to font-measured rounded pill (`SetCornerRadiusAll(4)`), and suppressed duplicate native Godot tooltips + leading title-echo lines while `_hudInfoPopover` is visible; `CoreTests 658/658`, uncapped Judge v6 **`100/100 S-Tier`** (`213.8 FPS`, `Boot 0.7 ms`, `STDERR_BYTES=0`).
+
+### Wave-186 — Map Editor Pinned-Tool Alignment, Hero `L`/`TAL` Pills & End Subtitle Clear (`01678d9` ✅)
+- [x] Explicitly clipped `edRow1Scroll`, aligned `edPinnedTools` with `ShrinkBegin`, added a 1px gold divider between brushes and pinned tools, backed compact Hero `L`/`TAL` badges with rounded pills, and cleared stale `[MATCH]` subtitles in `ShowEndModal`; `CoreTests 659/659`, uncapped Judge v6 **`100/100 S-Tier`** (`212.1 FPS`, `Boot 0.7 ms`, `STDERR_BYTES=0`).
+
+### Wave-187 (660th CoreTest!) — Diagonal Hero `TAL` Pill, Clean War Blessing Header & Portrait Survival Pill (`3d2d00c` ✅)
+- [x] Anchored compact Hero `TAL` pill to bottom-right right above HP bar for crisp diagonal separation from `L#`, dropped raw ASCII asterisks from `"WAR BLESSING — CHOOSE 1 OF 3"`, and shortened portrait Survival mission pill so countdown seconds never truncate; `CoreTests 660/660`, uncapped Judge v6 **`100/100 S-Tier`** (`212.5 FPS`, `Boot 0.7 ms`, `STDERR_BYTES=0`).
+
+### `v1.88.0` LIVE Release — Batched Waves 179–187 (✅)
+- [x] Bumped version `1.87.0` -> `1.88.0` (`version/code=1880`) across all 6 version files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`660/660 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`, `Tutorial 5/5`, `Survival W7 5800`, `Skirmish C=True X=True`, `Archive 539.9 KB / 10 MB`, `94.5% saved`)**, uncapped live windowed `Godot Judge v6` **`100/100 S-Tier`** (**`212.5 FPS`**, `Avg 4.71 ms`, `P95 11.26 ms`, `P99 20.19 ms`, `Boot 0.7 ms`, `Walk Sheet Frames 10913`, `Action Pose Frames 5808`, `54` distinct SFX, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.88.0_Win64.zip`, `133.82 MiB`): build `#2984980` (`√ 1.88.0`)
+  - **Android ARM64** (`dist/ForsakenLords_v1.88.0.apk`, `129.9 MiB`): build `#2984982` (`√ 1.88.0`)
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.88.0_Web_HTML5.zip`, `151.36 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2984985` (`√ 1.88.0`)
