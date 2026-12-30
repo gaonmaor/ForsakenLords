@@ -3005,9 +3005,17 @@ namespace ForsakenLords.UI
             }
             if (_techDetailIcon != null)
                 _techDetailIcon.CustomMinimumSize = phoneMode ? new Vector2(28, 28) : new Vector2(36, 36);
+            if (_techDetailTitle != null)
+                _techDetailTitle.AddThemeFontSizeOverride("font_size", narrowPortrait ? 10 : 11);
+            if (_techDetailEffect != null)
+            {
+                _techDetailEffect.AddThemeFontSizeOverride("font_size", narrowPortrait ? 9 : 10);
+                _techDetailEffect.AddThemeConstantOverride("line_spacing", narrowPortrait ? -1 : 0);
+                _techDetailEffect.MaxLinesVisible = narrowPortrait ? 3 : 2;
+            }
             if (_techDetailActionBtn != null)
             {
-                _techDetailActionBtn.CustomMinimumSize = phoneMode ? new Vector2(96, 34) : new Vector2(114, 42);
+                _techDetailActionBtn.CustomMinimumSize = narrowPortrait ? new Vector2(82, 34) : (phoneMode ? new Vector2(96, 34) : new Vector2(114, 42));
                 _techDetailActionBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 9 : 10);
             }
             if (_autoTrainBtn != null)
@@ -8321,6 +8329,21 @@ namespace ForsakenLords.UI
             ApplyOrnateButtonTint(_drawerToggleBtn, xeno ? new Color(0.58f, 0.34f, 0.86f) : new Color(0.86f, 0.64f, 0.24f));
             ApplyOrnateButtonTint(_toolsToggleBtn, xeno ? new Color(0.24f, 0.64f, 0.44f) : new Color(0.28f, 0.48f, 0.72f));
             ApplyOrnateButtonTint(_compactIdleBtn, xeno ? new Color(0.46f, 0.82f, 0.34f) : new Color(0.96f, 0.70f, 0.16f));
+            var wellStyle = MakePanelStyle(
+                xeno ? new Color(0.055f, 0.042f, 0.090f, 0.92f) : new Color(0.05f, 0.06f, 0.09f, 0.90f),
+                xeno ? new Color(0.62f, 0.36f, 0.88f, 0.82f) : new Color(0.68f, 0.54f, 0.28f, 0.78f),
+                1, 7, 3);
+            foreach (var well in new[] { _timberWell, _oreWell, _popWell, _dayNightWell, _timerWell })
+                well?.AddThemeStyleboxOverride("panel", wellStyle);
+            if (_popWellIcon != null)
+                _popWellIcon.Texture = xeno ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconPop) : SpriteVault.IconPop;
+            if (_techDetailBar != null && _techDetailBar.GetThemeStylebox("panel") is StyleBoxFlat tdSb)
+            {
+                tdSb.BgColor = xeno ? new Color(0.065f, 0.045f, 0.105f, 0.96f) : new Color(0.06f, 0.07f, 0.11f, 0.96f);
+                tdSb.BorderColor = xeno ? new Color(0.64f, 0.38f, 0.92f, 0.86f) : new Color(0.76f, 0.62f, 0.30f, 0.80f);
+            }
+            if (_techDetailTitle != null)
+                _techDetailTitle.AddThemeColorOverride("font_color", xeno ? new Color(0.84f, 0.98f, 0.56f) : new Color(1f, 0.88f, 0.46f));
             float fVpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
             ApplyDrawerCompactSizing(_compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || fVpW < 1040f);
             SwitchDrawerTab(_activeTab);
@@ -9003,7 +9026,7 @@ namespace ForsakenLords.UI
             _popWell = MakeStatWell(SpriteVault.IconPop, "8/11 (+3)", new Color(0.90f, 0.94f, 1f), out _resPop, out _popWellIcon, 90);
             ApplyTabularFont(_resPop);
             _popWell.MouseFilter = Control.MouseFilterEnum.Stop;
-            AttachHudTooltipInspector(_popWell, () => ("Population Supply", string.IsNullOrEmpty(_popWell.TooltipText) ? "Current Army / Supply Cap (+Free Slots). Build Hovels or Brood Pits to expand." : _popWell.TooltipText, _popWellIcon?.Texture));
+            AttachHudTooltipInspector(_popWell, () => (_world?.GetFaction(LocalFaction).Race == RaceId.XenoHive ? "Brood Supply" : "Population Supply", string.IsNullOrEmpty(_popWell.TooltipText) ? "Current Army / Supply Cap (+Free Slots). Build Hovels or Brood Pits to expand." : _popWell.TooltipText, _popWellIcon?.Texture));
             topRow.AddChild(_popWell);
             _dayNightWell = MakeStatWell(SpriteVault.IconSun, "DAY • CLEAR", new Color(1f, 0.90f, 0.50f), out _dayNightLbl, out _dayNightIcon, 82);
             topRow.AddChild(_dayNightWell);

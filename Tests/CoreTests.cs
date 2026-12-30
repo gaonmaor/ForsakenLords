@@ -674,6 +674,7 @@ namespace ForsakenLords.Tests
             Run("v1.87.0 Wave-171: Zero-truncation tech detail bar & AAA faction-themed codex HUD popover", TestV187Wave171TechDetailClarityAndCodexPopover);
             Run("v1.87.0 Wave-172: Faction-themed Quick Menu, concise Hero title & beveled ! Zzz idle badges", TestV187Wave172QuickMenuFactionPolishAndIdleBadge);
             Run("v1.87.0 Wave-173: Popover hint dedup, Xeno toggle/tab chrome & responsive portrait modal titles", TestV187Wave173PopoverDedupXenoTogglesAndPortraitModalTitles);
+            Run("v1.87.0 Wave-174: Xeno top-bar wells, brood supply icon & zero-ellipsis portrait tech effects", TestV187Wave174XenoTopBarWellsAndPortraitTechEffectClarity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17756,6 +17757,19 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_modalHeaderTitles", StringComparison.Ordinal)
                 && hud.Contains("int modalTitleFs = vpW < 460f ? 19 : (vpW < 640f ? 22 : 26);", StringComparison.Ordinal),
                 "RtsHud must dedup touch popover close hints, tint Xeno toggle/tab chrome, and resize modal header titles on narrow portrait screens.");
+        }
+
+        private static void TestV187Wave174XenoTopBarWellsAndPortraitTechEffectClarity()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("foreach (var well in new[] { _timberWell, _oreWell, _popWell, _dayNightWell, _timerWell })", StringComparison.Ordinal)
+                && hud.Contains("_popWellIcon.Texture = xeno ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconPop) : SpriteVault.IconPop;", StringComparison.Ordinal)
+                && hud.Contains("_techDetailBar.GetThemeStylebox(\"panel\") is StyleBoxFlat tdSb", StringComparison.Ordinal)
+                && hud.Contains("_techDetailEffect.MaxLinesVisible = narrowPortrait ? 3 : 2;", StringComparison.Ordinal)
+                && hud.Contains("narrowPortrait ? new Vector2(82, 34) :", StringComparison.Ordinal)
+                && hud.Contains("\"Brood Supply\"", StringComparison.Ordinal),
+                "RtsHud must theme Xeno top-bar wells, swap brood supply icon, faction-theme tech detail bar, and avoid portrait tech effect ellipsis.");
         }
     }
 }
