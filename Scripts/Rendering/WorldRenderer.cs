@@ -3988,8 +3988,19 @@ namespace ForsakenLords.Rendering
                     _ => new Color(0.95f, 0.85f, 0.38f, 0.85f)
                 };
                 float p = 1f + MathF.Sin(_animTime * 6f) * 0.03f;
-                ci.DrawArc(CursorWorldPos, 220f * p, 0, Mathf.Tau, 48, new Color(c.R, c.G, c.B, 0.50f), 2.8f);
-                ci.DrawCircle(CursorWorldPos, 10f, c);
+                float zRad = 220f * p;
+                ci.DrawArc(CursorWorldPos, zRad, 0, Mathf.Tau, 48, new Color(c.R, c.G, c.B, 0.50f), 2.8f);
+                for (int zt = 0; zt < 4; zt++)
+                {
+                    float ang = zt * MathF.PI * 0.5f;
+                    Vector2 zDir = new(MathF.Cos(ang), MathF.Sin(ang));
+                    Vector2 zoneCompassTick = CursorWorldPos + zDir * zRad;
+                    ci.DrawLine(zoneCompassTick - zDir * 14f, zoneCompassTick + zDir * 6f, new Color(c.R, c.G, c.B, 0.86f), 2.4f);
+                }
+                DrawQuad(ci, CursorWorldPos + new Vector2(0, -10.5f), CursorWorldPos + new Vector2(10.5f, 0),
+                    CursorWorldPos + new Vector2(0, 10.5f), CursorWorldPos + new Vector2(-10.5f, 0), new Color(0.04f, 0.05f, 0.09f, 0.82f));
+                DrawQuad(ci, CursorWorldPos + new Vector2(0, -8f), CursorWorldPos + new Vector2(8f, 0),
+                    CursorWorldPos + new Vector2(0, 8f), CursorWorldPos + new Vector2(-8f, 0), c);
                 string zTag = PendingZoneOrder.Value switch
                 {
                     SquadOrderType.HoldZone => "HOLD ZONE",
@@ -4087,16 +4098,37 @@ namespace ForsakenLords.Rendering
                     if (total > 16f)
                     {
                         Vector2 dir = delta / total;
-                        for (float d = 16f; d < total - 10f; d += 18f)
-                            ci.DrawLine(bc + dir * d, bc + dir * MathF.Min(d + 9f, total - 10f), rpLineCol, 2.4f);
+                        Vector2 perp = new(-dir.Y, dir.X);
+                        float rallyPreviewFlow = (_animTime * 46f) % 18f;
+                        for (float d = 16f + rallyPreviewFlow; d < total - 10f; d += 18f)
+                            ci.DrawLine(bc + dir * d, bc + dir * MathF.Min(d + 9f, total - 10f), rpLineCol, 2.5f);
+                        if (total > 44f)
+                        {
+                            float chevD = 24f + ((_animTime * 76f) % MathF.Max(34f, total - 34f));
+                            if (chevD < total - 12f)
+                            {
+                                Vector2 rallyPreviewChev = bc + dir * chevD;
+                                ci.DrawLine(rallyPreviewChev - dir * 8f + perp * 6f, rallyPreviewChev, rpLineCol, 2.4f);
+                                ci.DrawLine(rallyPreviewChev - dir * 8f - perp * 6f, rallyPreviewChev, rpLineCol, 2.4f);
+                            }
+                        }
                     }
                     if (hovLeader != null)
                         ci.DrawArc(destPt, 24f + MathF.Sin(_animTime * 7f) * 3f, 0, Mathf.Tau, 24, rpFlagCol, 2.6f);
-                    ci.DrawLine(destPt, destPt + new Vector2(0, -28), new Color(1f, 0.88f, 0.42f), 2.6f);
-                    float fl = MathF.Sin(_animTime * 7f) * 2.5f;
-                    DrawTri(ci, destPt + new Vector2(0, -28), destPt + new Vector2(18, -22 + fl), destPt + new Vector2(0, -14), rpFlagCol);
-                    if ((hovLeader != null || hovOre || hovWood) && _fontBold != null)
-                        DrawReticlePill(destPt + new Vector2(-34f, -34f), hovLeader != null ? $"FOLLOW {hovLeader.DisplayName}" : (hovOre ? "MINE ORE" : "CHOP TIMBER"), rpFlagCol);
+                    else
+                        ci.DrawCircle(destPt, 4.8f, new Color(rpFlagCol.R, rpFlagCol.G, rpFlagCol.B, 0.72f));
+                    ci.DrawLine(destPt + new Vector2(-1f, 0), destPt + new Vector2(-1f, -31f), new Color(0.24f, 0.17f, 0.08f, 0.85f), 2.0f);
+                    ci.DrawLine(destPt, destPt + new Vector2(0, -31f), new Color(1f, 0.88f, 0.44f), 2.5f);
+                    Vector2 rallyFinialTip = destPt + new Vector2(0, -36.5f);
+                    DrawTri(ci, rallyFinialTip, destPt + new Vector2(-3.0f, -31f), destPt + new Vector2(3.0f, -31f), new Color(1f, 0.90f, 0.50f));
+                    float fl1 = MathF.Sin(_animTime * 7.2f) * 2.0f;
+                    float fl2 = MathF.Sin(_animTime * 7.2f - 1.3f) * 3.6f;
+                    DrawQuad(ci, destPt + new Vector2(0.5f, -30f), destPt + new Vector2(11.5f, -28.5f + fl1),
+                        destPt + new Vector2(11.5f, -16.5f + fl1), destPt + new Vector2(0.5f, -16f), rpFlagCol);
+                    DrawTri(ci, destPt + new Vector2(11.5f, -28.5f + fl1), destPt + new Vector2(21f, -22.5f + fl2),
+                        destPt + new Vector2(11.5f, -16.5f + fl1), new Color(rpFlagCol.R * 0.84f, rpFlagCol.G * 0.84f, rpFlagCol.B * 0.84f, 0.95f));
+                    if (_fontBold != null)
+                        DrawReticlePill(destPt + new Vector2(-34f, -44f), hovLeader != null ? $"FOLLOW {hovLeader.DisplayName}" : (hovOre ? "MINE ORE" : (hovWood ? "CHOP TIMBER" : "SET RALLY")), rpFlagCol);
                 }
             }
         }
@@ -4529,11 +4561,30 @@ namespace ForsakenLords.Rendering
                 float opPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 3.6f + oi);
                 Color oCol = okind == 0 ? new Color(0.32f, 0.90f, 1f) : (okind == 1 ? new Color(1f, 0.84f, 0.30f) : new Color(0.76f, 0.44f, 1f));
                 VisualCraft.DrawSoftGlow(ci, op, 54f + opPulse * 10f, new Color(oCol.R, oCol.G, oCol.B, 0.28f));
-                ci.DrawArc(op, 28f + opPulse * 6f, 0, Mathf.Tau, 24, oCol, 2.4f);
+                float br = 24f + opPulse * 3f;
+                float arm = 8f;
+                ci.DrawLine(op + new Vector2(-br, -br), op + new Vector2(-br + arm, -br), oCol, 2.2f);
+                ci.DrawLine(op + new Vector2(-br, -br), op + new Vector2(-br, -br + arm), oCol, 2.2f);
+                ci.DrawLine(op + new Vector2(br, -br), op + new Vector2(br - arm, -br), oCol, 2.2f);
+                ci.DrawLine(op + new Vector2(br, -br), op + new Vector2(br, -br + arm), oCol, 2.2f);
+                ci.DrawLine(op + new Vector2(-br, br), op + new Vector2(-br + arm, br), oCol, 2.2f);
+                ci.DrawLine(op + new Vector2(-br, br), op + new Vector2(-br, br - arm), oCol, 2.2f);
+                ci.DrawLine(op + new Vector2(br, br), op + new Vector2(br - arm, br), oCol, 2.2f);
+                ci.DrawLine(op + new Vector2(br, br), op + new Vector2(br, br - arm), oCol, 2.2f);
+                float od = 11f + opPulse * 2.2f;
+                Vector2 customObjDiamond = op;
+                DrawQuad(ci, customObjDiamond + new Vector2(0, -(od + 1.8f)), customObjDiamond + new Vector2(od + 1.8f, 0),
+                    customObjDiamond + new Vector2(0, od + 1.8f), customObjDiamond + new Vector2(-(od + 1.8f), 0), new Color(0.04f, 0.05f, 0.09f, 0.84f));
+                DrawQuad(ci, customObjDiamond + new Vector2(0, -od), customObjDiamond + new Vector2(od, 0),
+                    customObjDiamond + new Vector2(0, od), customObjDiamond + new Vector2(-od, 0), oCol);
                 if (_fontBold != null)
                 {
                     string oLbl = okind == 0 ? "+FOUNTAIN" : (okind == 1 ? "+MERCHANT" : "+RELAY");
-                    ci.DrawString(_fontBold, op + new Vector2(-34f, -34f), oLbl, HorizontalAlignment.Left, -1, 11, oCol);
+                    float pw = MathF.Max(64f, oLbl.Length * 7.0f + 12f);
+                    Vector2 lp = op + new Vector2(-pw * 0.5f, -38f);
+                    ci.DrawRect(new Rect2(lp.X, lp.Y - 12f, pw, 16f), new Color(0.04f, 0.05f, 0.09f, 0.86f));
+                    ci.DrawRect(new Rect2(lp.X, lp.Y - 12f, pw, 16f), new Color(oCol.R, oCol.G, oCol.B, 0.72f), false, 1.1f);
+                    ci.DrawString(_fontBold, lp + new Vector2(6f, 0f), oLbl, HorizontalAlignment.Left, -1, 11, oCol);
                 }
             }
             if (_world.SideQuestActive && !_world.SideQuestCompleted)

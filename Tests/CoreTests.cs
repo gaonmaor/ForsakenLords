@@ -630,6 +630,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-127 (600th Test!): Tactical cursor reticle polish & Mutalisk north wingbeat downstroke (35th AAA sprite!)", TestV183Wave127TacticalCursorsAndMutaliskDownBack);
             Run("v1.83.0 Wave-128: Animated marching order path chevrons & Skyclaw Griffin north wingbeat downstroke (36th AAA sprite!)", TestV183Wave128AnimatedOrderPathsAndGryphonDownBack);
             Run("v1.83.0 Wave-129: Animated Shift-queued waypoint paths, numbered diamond nodes & Dojo evolution path", TestV183Wave129WaypointQueuePolish);
+            Run("v1.83.0 Wave-130: Tactical zone compass ticks, animated rally preview & Map Editor objective diamond stamps", TestV183Wave130TacticalRallyZoneAndEditorStamps);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16947,6 +16948,17 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 wpNodePos =", StringComparison.Ordinal)
                 && wr.Contains("float dojoFlowPhase =", StringComparison.Ordinal),
                 "WorldRenderer must animate Shift-queued waypoint dashes, faceted numbered diamond nodes, and the Dojo evolution path.");
+        }
+
+        private static void TestV183Wave130TacticalRallyZoneAndEditorStamps()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 zoneCompassTick =", StringComparison.Ordinal)
+                && wr.Contains("float rallyPreviewFlow =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 rallyFinialTip =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 customObjDiamond =", StringComparison.Ordinal),
+                "WorldRenderer must render zone compass ticks, animated rally preview flag/chevron, and Map Editor diamond objective stamps.");
         }
     }
 }
