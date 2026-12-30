@@ -1258,6 +1258,7 @@ namespace ForsakenLords.UI
         private Label? _hudInfoBody;
         private Label? _hudInfoHint;
         private Control? _hudInfoOwnerBtn;
+        private string _hudInfoSuppressedTip = "";
         private Control? _hudHoldBtn;
         private int _hudHoldFinger = -1;
         private Vector2 _hudHoldStartPos;
@@ -1464,7 +1465,9 @@ namespace ForsakenLords.UI
             if (_lassoBadge != null)
             {
                 _lassoBadge.AddThemeColorOverride("font_color", _colorblindMode ? new Color(0.86f, 0.98f, 1f, 0.98f) : new Color(0.84f, 1f, 0.90f, 0.98f));
-                _lassoBadge.AddThemeStyleboxOverride("normal", MakePanelStyle(_colorblindMode ? new Color(0.03f, 0.10f, 0.16f, 0.88f) : new Color(0.03f, 0.14f, 0.08f, 0.86f), _colorblindMode ? new Color(0.32f, 0.92f, 1f, 0.78f) : new Color(0.42f, 1f, 0.62f, 0.72f), 1, 4, 2));
+                var lbStyle = MakePanelStyle(_colorblindMode ? new Color(0.03f, 0.10f, 0.16f, 0.88f) : new Color(0.03f, 0.14f, 0.08f, 0.86f), _colorblindMode ? new Color(0.32f, 0.92f, 1f, 0.78f) : new Color(0.42f, 1f, 0.62f, 0.72f), 1, 4, 2);
+                if (lbStyle is StyleBoxFlat lbFlat) lbFlat.SetCornerRadiusAll(4);
+                _lassoBadge.AddThemeStyleboxOverride("normal", lbStyle);
             }
         }
         private (float Top, float Bottom, float Left, float Right) GetSafeInsetsLogical()
@@ -3203,10 +3206,18 @@ namespace ForsakenLords.UI
             {
                 if (_hudInfoOwnerBtn != null && (!IsInstanceValid(_hudInfoOwnerBtn) || !_hudInfoOwnerBtn.IsVisibleInTree()))
                     HideHudInfoPopover();
-                else if (_hudInfoPinnedByTouch)
+                else
                 {
-                    _hudInfoAutoHideTimer -= (float)delta;
-                    if (_hudInfoAutoHideTimer <= 0f) HideHudInfoPopover();
+                    if (_hudInfoOwnerBtn != null && !string.IsNullOrEmpty(_hudInfoOwnerBtn.TooltipText))
+                    {
+                        _hudInfoSuppressedTip = _hudInfoOwnerBtn.TooltipText;
+                        _hudInfoOwnerBtn.TooltipText = "";
+                    }
+                    if (_hudInfoPinnedByTouch)
+                    {
+                        _hudInfoAutoHideTimer -= (float)delta;
+                        if (_hudInfoAutoHideTimer <= 0f) HideHudInfoPopover();
+                    }
                 }
             }
             // Subtle animated bob on active build menu card icon & context portrait
@@ -3505,7 +3516,8 @@ namespace ForsakenLords.UI
                 _lassoBadge.Text = string.IsNullOrEmpty(badgeText) ? "BOX SELECT" : badgeText;
                 _lassoBadge.Visible = r.Size.X >= 28f && r.Size.Y >= 20f;
                 float vpW = GetViewport()?.GetVisibleRect().Size.X ?? 1280f;
-                float badgeW = Math.Max(96f, _lassoBadge.Text.Length * 7.2f + 18f);
+                float measuredW = _fontBold != null ? _fontBold.GetStringSize(_lassoBadge.Text, HorizontalAlignment.Left, -1, 11).X + 16f : (_lassoBadge.Text.Length * 7.2f + 18f);
+                float badgeW = Math.Max(96f, measuredW);
                 float bx = Math.Clamp(r.Position.Y >= 78f ? 0f : 5f, -r.Position.X + 8f, Math.Max(-r.Position.X + 8f, vpW - badgeW - r.Position.X - 8f));
                 _lassoBadge.Position = r.Position.Y >= 78f ? new Vector2(bx, -22f) : new Vector2(bx, 4f);
             }
@@ -8167,7 +8179,7 @@ namespace ForsakenLords.UI
                 top = hasRelics ? (twoRows ? -236 : -154) : (twoRows ? -214 : -132);
                 if (large && !twoRows) top -= hasRelics ? 56 : 28;
                 else if (large && twoRows && !hasRelics) top -= 14;
-                if (!twoRows && hasProg) top -= hasRelics ? 14 : 24;
+                if (hasProg) top -= twoRows ? 34 : (hasRelics ? 22 : 34);
             }
             else if (narrowPortCtx)
             {
@@ -8564,9 +8576,10 @@ namespace ForsakenLords.UI
         private void AddCmdTile(string label, Texture2D? icon, Color tint, Action onPress, string tooltip = "", int costTimber = 0, int costOre = 0, bool dimmed = false)
         {
             bool large = IsLargeTouchActionMode;
+            bool shortLandTile = large && (GetViewport()?.GetVisibleRect().Size.Y ?? 720f) < 520f;
             bool multiLine = label.Contains('\n');
             bool wideLabel = multiLine || costTimber > 0 || costOre > 0 || label.Length >= 8;
-            int tileW = large ? (wideLabel ? 84 : 78) : (wideLabel ? 74 : 66);
+            int tileW = large ? ((wideLabel && !shortLandTile) ? 84 : 78) : (wideLabel ? 74 : 66);
             int tileH = large ? (multiLine ? 66 : 62) : (multiLine ? 56 : 52);
             int iconSz = large ? (multiLine ? 18 : 24) : (multiLine ? 16 : 20);
             int fontSz = large ? 11 : 10;
@@ -9481,6 +9494,8 @@ namespace ForsakenLords.UI
             _lassoBadge.AddThemeFontOverride("font", _fontBold);
             _lassoBadge.AddThemeFontSizeOverride("font_size", 11);
             _lassoBadge.AddThemeColorOverride("font_color", new Color(0.84f, 1f, 0.90f, 0.98f));
+            _lassoBadge.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.90f));
+            _lassoBadge.AddThemeConstantOverride("shadow_offset_y", 1);
             _lassoBadge.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.03f, 0.14f, 0.08f, 0.86f), new Color(0.42f, 1f, 0.62f, 0.72f), 1, 4, 2));
             _lassoVisual.AddChild(_lassoBadge);
             SyncLassoColorblindVisuals();
@@ -10282,8 +10297,16 @@ namespace ForsakenLords.UI
             return false;
         }
 
+        private void RestoreSuppressedNativeTooltip()
+        {
+            if (_hudInfoOwnerBtn != null && IsInstanceValid(_hudInfoOwnerBtn) && string.IsNullOrEmpty(_hudInfoOwnerBtn.TooltipText) && !string.IsNullOrEmpty(_hudInfoSuppressedTip))
+                _hudInfoOwnerBtn.TooltipText = _hudInfoSuppressedTip;
+            _hudInfoSuppressedTip = "";
+        }
+
         public void HideHudInfoPopover()
         {
+            RestoreSuppressedNativeTooltip();
             if (_hudInfoPopover != null) _hudInfoPopover.Visible = false;
             _hudInfoOwnerBtn = null;
             _hudInfoPinnedByTouch = false;
@@ -10368,7 +10391,13 @@ namespace ForsakenLords.UI
         {
             if (_hudInfoPopover == null || _hudInfoTitle == null || _hudInfoBody == null || _hudInfoIcon == null || _hudInfoHint == null) return;
             if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(body)) return;
+            RestoreSuppressedNativeTooltip();
             _hudInfoOwnerBtn = anchor;
+            if (_hudInfoOwnerBtn != null && IsInstanceValid(_hudInfoOwnerBtn) && !string.IsNullOrEmpty(_hudInfoOwnerBtn.TooltipText))
+            {
+                _hudInfoSuppressedTip = _hudInfoOwnerBtn.TooltipText;
+                _hudInfoOwnerBtn.TooltipText = "";
+            }
             _hudInfoPinnedByTouch = fromTouch;
             _hudInfoAutoHideTimer = fromTouch ? 6.5f : 0f;
             string displayBody = body ?? "";
@@ -10379,6 +10408,14 @@ namespace ForsakenLords.UI
                     displayBody = trimmedBody[..^"\nTap anywhere to close.".Length].TrimEnd();
                 else if (trimmedBody.EndsWith("\nTap anywhere to close", StringComparison.OrdinalIgnoreCase))
                     displayBody = trimmedBody[..^"\nTap anywhere to close".Length].TrimEnd();
+            }
+            int nlIdx = displayBody.IndexOf('\n');
+            if (nlIdx > 0 && !string.IsNullOrWhiteSpace(title))
+            {
+                string firstLine = displayBody[..nlIdx].Trim();
+                if (firstLine.Equals(title.Trim(), StringComparison.OrdinalIgnoreCase)
+                    || title.Trim().StartsWith(firstLine + " (", StringComparison.OrdinalIgnoreCase))
+                    displayBody = displayBody[(nlIdx + 1)..].TrimStart('\r', '\n');
             }
             _hudInfoTitle.Text = title;
             _hudInfoBody.Text = displayBody;

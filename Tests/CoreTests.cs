@@ -685,6 +685,7 @@ namespace ForsakenLords.Tests
             Run("v1.88.0 Wave-182: Faction-accented Xeno/Crown briefing cards & wide cost command tiles", TestV188Wave182FactionAccentedBriefingAndWideCostCmdTiles);
             Run("v1.88.0 Wave-183: Phone landscape Context Dock clearance & zero-leak Campaign/Title chrome", TestV188Wave183PhoneLandContextClearanceAndCampaignChromeIsolation);
             Run("v1.88.0 Wave-184: Phone landscape Hero command unclip & portrait minimap-safe toast lane", TestV188Wave184PhoneLandHeroCmdUnclipAndPortraitMinimapSafeToast);
+            Run("v1.88.0 Wave-185: Phone landscape Keep single-row fit, 2-row progress clearance & rounded Lasso badge", TestV188Wave185PhoneLandKeepSingleRowAndLassoBadgePolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -15952,7 +15953,8 @@ namespace ForsakenLords.Tests
                 "Main.cs must wire SyncMapEditorUndoRedoUi, MapEditor PlayError/click polish, ResolveSlotSquad Shift+1-4, additive/flying box-select, and flyer/siege lead toast.");
             Assert(hud.Contains("Requires Tier 2 Overhive + Spawning Pool")
                 && hud.Contains("!(_lassoVisual != null && _lassoVisual.Visible) && !IsRadialOrQuickMenuOpen")
-                && hud.Contains("float badgeW = Math.Max(96f, _lassoBadge.Text.Length * 7.2f + 18f);")
+                && hud.Contains("float badgeW = Math.Max(96f, measuredW);")
+                && hud.Contains("vpW - badgeW - r.Position.X - 8f")
                 && (hud.Contains("HideRadialWheel(restoreContext: false);\r\n            SetLassoRect(null);") || hud.Contains("HideRadialWheel(restoreContext: false);\n            SetLassoRect(null);")),
                 "RtsHud must fix Xeno Tech Tree prerequisites, guard touch-scroll during lasso/quick-menu, clamp _lassoBadge, and clear quick-menu/lasso on modals.");
             Assert(cam.Contains("(_holdDragLasso || _lassoActive || _touchLongPressFired || _activeTouches.Count >= 1)")
@@ -17908,6 +17910,21 @@ namespace ForsakenLords.Tests
                 && hud.Contains("bool shortLandRelic = !portRelic && GetViewport().GetVisibleRect().Size.Y < 520f;", StringComparison.Ordinal)
                 && hud.Contains("if (large && !twoRows) top -= hasRelics ? 56 : 28;", StringComparison.Ordinal),
                 "RtsHud must keep portrait toasts clear of the minimap, compact empty relic sockets on short landscape, and unclip Hero commands.");
+        }
+
+        private static void TestV188Wave185PhoneLandKeepSingleRowAndLassoBadgePolish()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("bool shortLandTile = large && (GetViewport()?.GetVisibleRect().Size.Y ?? 720f) < 520f;", StringComparison.Ordinal)
+                && hud.Contains("int tileW = large ? ((wideLabel && !shortLandTile) ? 84 : 78) : (wideLabel ? 74 : 66);", StringComparison.Ordinal)
+                && hud.Contains("if (hasProg) top -= twoRows ? 34 : (hasRelics ? 22 : 34);", StringComparison.Ordinal)
+                && hud.Contains("_fontBold.GetStringSize(_lassoBadge.Text", StringComparison.Ordinal)
+                && hud.Contains("if (lbStyle is StyleBoxFlat lbFlat) lbFlat.SetCornerRadiusAll(4);", StringComparison.Ordinal)
+                && hud.Contains("RestoreSuppressedNativeTooltip()", StringComparison.Ordinal)
+                && hud.Contains("_hudInfoSuppressedTip", StringComparison.Ordinal)
+                && hud.Contains("title.Trim().StartsWith(firstLine + \" (\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+                "RtsHud must fit 8 Keep tiles cleanly with no scrollbar, measure/round Lasso badge, suppress duplicate native tooltips, and strip redundant popover title echoes.");
         }
     }
 }
