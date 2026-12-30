@@ -4482,7 +4482,17 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(sp, 27f, new Color(0.14f, 0.58f, 0.88f));
                         ci.DrawCircle(sp, 6f, new Color(0.84f, 0.98f, 1f));
                     }
-                    ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(0.76f, 0.96f, 1f, 0.52f * (1f - pulse * 0.5f)), 2.0f);
+                    // Crisp aqua water-cross sparkle glint on basin (permanent pulsing hoop removed!)
+                    float fountainGlint = MathF.Max(0f, MathF.Sin(_animTime * 3.4f + sh.Id * 1.7f));
+                    if (fountainGlint > 0.25f)
+                    {
+                        float gs = 5.5f + fountainGlint * 5.5f;
+                        Vector2 gp = sp + new Vector2(-4f, -8f);
+                        var gc = new Color(0.84f, 0.99f, 1f, fountainGlint * 0.88f);
+                        ci.DrawLine(gp - new Vector2(gs, 0f), gp + new Vector2(gs, 0f), gc, 1.8f);
+                        ci.DrawLine(gp - new Vector2(0f, gs), gp + new Vector2(0f, gs), gc, 1.8f);
+                        ci.DrawCircle(gp, 2.0f, Colors.White);
+                    }
                     for (int fm = 0; fm < 3; fm++)
                     {
                         float ft = (_animTime * 0.55f + fm * 0.33f + sh.Id * 0.21f) % 1f;
@@ -4501,7 +4511,12 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(sp, 24f, new Color(0.86f, 0.22f, 0.10f));
                         DrawTri(ci, sp + new Vector2(-10, 6), sp + new Vector2(0, -28f - pulse * 6f), sp + new Vector2(10, 6), new Color(1f, 0.84f, 0.26f, 0.92f));
                     }
-                    ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(1f, 0.72f, 0.20f, 0.55f * (1f - pulse * 0.4f)), 2.2f);
+                    // Flickering layered crimson-gold brazier flame tongue (permanent pulsing hoop removed!)
+                    float furyFlameH = 18f + MathF.Sin(_animTime * 11.2f + sh.Id) * 4.5f;
+                    float fSway = MathF.Sin(_animTime * 7.8f + sh.Id * 2.1f) * 3.6f;
+                    Vector2 fb = sp + new Vector2(0f, -2f);
+                    DrawTri(ci, fb + new Vector2(-7.5f, 0f), fb + new Vector2(fSway, -furyFlameH), fb + new Vector2(7.5f, 0f), new Color(1f, 0.34f, 0.08f, 0.86f));
+                    DrawTri(ci, fb + new Vector2(-3.8f, 0f), fb + new Vector2(fSway * 0.55f, -furyFlameH * 0.64f), fb + new Vector2(3.8f, 0f), new Color(1f, 0.90f, 0.40f, 0.94f));
                     for (int fe = 0; fe < 3; fe++)
                     {
                         float ft = (_animTime * 0.72f + fe * 0.33f + sh.Id * 0.19f) % 1f;

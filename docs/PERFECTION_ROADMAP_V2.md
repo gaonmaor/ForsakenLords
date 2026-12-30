@@ -239,6 +239,11 @@
 - [x] Regenerated, visually verified (10/10 exact animation-pair match to `unit_xeno_cerebrate_back.png`: hovering lavender-pink brain-shell, dark obsidian carapace, pale-bone horns, tentacles & clawed legs, blazing cyan/violet psionic lightning), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired in `SpriteVault.cs:1395` & Godot-imported `unit_xeno_cerebrate_cast_back.png`!
 - [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave109CombatStatusVfxAndCerebrateCastBack` (`CoreTests 582/582`) + live windowed Judge v6 `100/100 S-Tier` (`116.5 FPS`, `STDERR_BYTES=0`).
 
-### Wave-110 — Burrowed Lurker Subterranean Spore VFX & Ring De-Clutter (✅)
+### Wave-110 — Burrowed Lurker Subterranean Spore VFX & Ring De-Clutter (`7346a9b` ✅)
 - [x] De-cluttered the burrowed Spore Lurker `DrawArc` stealth ring to selected-only (`if (isSelLurk)`) and added 3 zero-alloc pulsing subterranean violet spore wisps (`burrowSporeT`) plus attack earth-rumble flecks in `WorldRenderer.cs` (`unit_xeno_spore_lurker_attack_back.png` deferred due to Nano Banana HTTP 503).
 - [x] Added `TestV181Wave110BurrowSporeVfxAndLurkerAttackBack` (`CoreTests 583/583`) + live windowed Judge v6 `100/100 S-Tier` (`116.3 FPS`, `STDERR_BYTES=0`).
+
+### Wave-111 — Neutral Shrine Circle De-Clutter & Xeno Spore Lurker North Spine-Volley (Bonus **29th** AAA Sprite! ✅)
+- [x] Removed permanent pulsing hoops (`ci.DrawArc(sp, 14f + pulse * 18f, ...)`) from `HealingFountain` and `ShrineOfFury` in `WorldRenderer.cs`, replacing them with a crisp aqua cross-sparkle basin glint (`fountainGlint`) and a flickering layered crimson-gold brazier flame tongue (`furyFlameH`).
+- [x] Regenerated, visually verified (10/10 pixel-exact animation-pair match to `unit_xeno_spore_lurker_back.png`: 6-legged crystal spider-beetle erupting amethyst-violet siege spines from twin back vents toward upper-right), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired in `SpriteVault.cs:1371` & Godot-imported `unit_xeno_spore_lurker_attack_back.png`!
+- [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave111ShrineCircleDeclutterAndLurkerAttackBack` (`CoreTests 584/584`) + live windowed Judge v6 `100/100 S-Tier` (`114.8 FPS`, `STDERR_BYTES=0`).

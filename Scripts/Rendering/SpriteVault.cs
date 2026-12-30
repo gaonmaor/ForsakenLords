@@ -1368,7 +1368,7 @@ namespace ForsakenLords.Rendering
                 if (u.Type == UnitType.SporeLurker && u.IsBurrowed)
                     return UnitXenoSporeLurkerBurrowed ?? UnitXenoSporeLurker;
                 if (u.Type == UnitType.SporeLurker && (inActionPose || u.AttackAnimTimer > 0.04f))
-                    return UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker;
+                    return (facingNorth && UnitXenoSporeLurkerAttackBack != null) ? UnitXenoSporeLurkerAttackBack : (UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker);
                 if (u.Type == UnitType.BileBomber && (inActionPose || u.AttackAnimTimer > 0.04f))
                     return UnitXenoBileBomberAttack ?? UnitXenoBileBomber;
                 if (u.Type == UnitType.Drone && isCarrying)

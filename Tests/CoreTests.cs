@@ -611,6 +611,7 @@ namespace ForsakenLords.Tests
             Run("v1.81.0 Wave-108: Crater/ruins aftermath VFX & Stormrider north-walk (27th AAA sprite)", TestV181Wave108CraterRuinsAftermathAndStormriderBack);
             Run("v1.81.0 Wave-109: Combat status VFX & Xeno Cerebrate north psionic cast (28th AAA sprite)", TestV181Wave109CombatStatusVfxAndCerebrateCastBack);
             Run("v1.81.0 Wave-110: Burrowed Lurker subterranean spore VFX & ring de-clutter", TestV181Wave110BurrowSporeVfxAndLurkerAttackBack);
+            Run("v1.81.0 Wave-111: Neutral shrine circle de-clutter & Spore Lurker north spine-volley (29th AAA sprite)", TestV181Wave111ShrineCircleDeclutterAndLurkerAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16297,7 +16298,6 @@ namespace ForsakenLords.Tests
                 "UnitXenoMutaliskAttackBack",
                 "UnitXenoMutaliskDownBack",
                 "UnitXenoMutaliskBack",
-                "UnitXenoSporeLurkerAttackBack",
                 "UnitXenoLeviathanAttackBack"
             };
             for (int i = 0; i < banned.Length; i++)
@@ -16701,6 +16701,21 @@ namespace ForsakenLords.Tests
                 && (wr.Contains("if (isSelLurk)\r\n                    ci.DrawArc(p + new Vector2(0, 2), r + 14f", StringComparison.Ordinal)
                     || wr.Contains("if (isSelLurk)\n                    ci.DrawArc(p + new Vector2(0, 2), r + 14f", StringComparison.Ordinal)),
                 "WorldRenderer must render burrowed Lurker subterranean spore wisps and gate the burrow DrawArc on isSelLurk.");
+        }
+
+        private static void TestV181Wave111ShrineCircleDeclutterAndLurkerAttackBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(!wr.Contains("ci.DrawArc(sp, 14f + pulse * 18f", StringComparison.Ordinal)
+                && wr.Contains("float fountainGlint =", StringComparison.Ordinal)
+                && wr.Contains("float furyFlameH =", StringComparison.Ordinal),
+                "WorldRenderer must remove permanent shrine pulsing hoops and render fountainGlint and furyFlameH.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_spore_lurker_attack_back.png")),
+                "unit_xeno_spore_lurker_attack_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("(facingNorth && UnitXenoSporeLurkerAttackBack != null) ? UnitXenoSporeLurkerAttackBack : (UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker)", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoSporeLurkerAttackBack for Spore Lurker north spine-volley attacks.");
         }
     }
 }
