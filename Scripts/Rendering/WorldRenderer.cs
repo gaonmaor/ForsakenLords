@@ -5665,6 +5665,17 @@ namespace ForsakenLords.Rendering
                     {
                         ci.DrawCircle(c, rect.Size.X * 0.38f * pulse, new Color(0.32f, 0.10f, 0.38f, 0.92f * cocoonFade));
                     }
+                    if ((b.IsMorphing || shownBuildRatio > 0.01f) && cocoonFade > 0.1f)
+                    {
+                        for (int ms = 0; ms < 3; ms++)
+                        {
+                            float mt = (_animTime * 0.62f + ms * 0.33f + b.Id * 0.19f) % 1f;
+                            Vector2 mp = c + new Vector2(MathF.Sin(_animTime * 2.6f + ms * 2.1f + b.Id) * (rect.Size.X * 0.28f), 4f - mt * 32f);
+                            Color mc = (ms & 1) == 0 ? new Color(0.52f, 1f, 0.30f, MathF.Sin(mt * MathF.PI) * 0.68f * cocoonFade)
+                                                     : new Color(0.84f, 0.42f, 1f, MathF.Sin(mt * MathF.PI) * 0.62f * cocoonFade);
+                            ci.DrawCircle(mp, 2.2f + mt * 1.3f, mc);
+                        }
+                    }
                 }
                 else
                 {
@@ -5682,6 +5693,15 @@ namespace ForsakenLords.Rendering
                     Vector2 lanternPos = new(rect.End.X - 4f, tl.Y - 4f + MathF.Sin(_animTime * 4.5f + b.Id) * 1.6f);
                     VisualCraft.DrawSoftGlow(ci, lanternPos, 24f + (_world?.NightFactor ?? 0f) * 18f, new Color(1f, 0.72f, 0.24f, 0.50f));
                     ci.DrawCircle(lanternPos, 2.6f, new Color(1f, 0.92f, 0.56f));
+                    if (shownBuildRatio > 0.01f)
+                    {
+                        for (int cd = 0; cd < 2; cd++)
+                        {
+                            float dt = (_animTime * 0.50f + cd * 0.5f + b.Id * 0.23f) % 1f;
+                            Vector2 dp = c + new Vector2((cd == 0 ? -14f : 12f) + dt * (6f + _currentWindGust * 8f), 10f - dt * 22f);
+                            ci.DrawCircle(dp, 3.2f + dt * 3.8f, new Color(0.82f, 0.76f, 0.64f, MathF.Sin(dt * MathF.PI) * 0.26f));
+                        }
+                    }
                 }
             }
             else

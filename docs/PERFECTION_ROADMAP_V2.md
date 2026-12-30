@@ -171,9 +171,13 @@
 - [x] Regenerated, visually verified (10/10 frame-by-frame animation pair with `unit_dragon_back.png`), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired & Godot-imported `unit_dragon_breath_back.png` — completing the **5-pose Emberwyrm Dragon suite** (**17/25** priority poses complete!).
 - [x] CoreTests Wave-97 (`570/570`) + live windowed Judge v6 `100/100 S-Tier` (`115.9 FPS`, `STDERR_BYTES=0`).
 
-### Wave-98 — Living Neutral Shrine Micro-FX & Complete 4-Pose Pyromancer Suite (✅)
+### Wave-98 — Living Neutral Shrine Micro-FX & Complete 4-Pose Pyromancer Suite (`288f8d6` ✅)
 - [x] Added zero-alloc ambient micro-FX on all 3 Neutral Shrines in `WorldRenderer.cs`: `HealingFountain` aqua mist bubbles, `ShrineOfFury` fiery crimson-amber embers, and `MerchantCamp` flickering lantern flame + wind-drifted hearth smoke wisps.
-- [x] Regenerated, visually verified (10/10 exact royal-blue/crimson/gold robes & fiery orange gem staff match), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired & Godot-imported `unit_pyromancer_back.png` — completing the **4-pose Pyromancer suite** (**18/25** priority poses complete!).
-- [x] All 4 Wave-86 Iron Crown flagship sprites (`ironbreaker_back`, `dragon_back`, `dragon_breath_back`, `pyromancer_back`) are now 100% regenerated!
-- [x] Fixed `RtsHud.cs` pinned touch-popover hover-hijack bug (ROG Ally X / Windows touchscreen: stray `MouseEntered` can no longer overwrite or dismiss a pinned long-press tooltip).
-- [x] CoreTests Wave-98 (`571/571`) + live windowed Judge v6 verification.
+- [x] Regenerated, visually verified (10/10 exact royal-blue/crimson/gold robes & fiery orange gem staff match), green-screen keyed (`--bg green`), despilled + flame-fringe-cleaned (`green_dom_px=0`), re-wired & Godot-imported `unit_pyromancer_back.png` (**18/25** priority poses complete!).
+- [x] Fixed `RtsHud.cs` pinned touch-popover hover-hijack bug (ROG Ally X / Windows touchscreen).
+- [x] CoreTests Wave-98 (`571/571`) + live windowed Judge v6 `100/100 S-Tier` (`116.1 FPS`, `STDERR_BYTES=0`).
+
+### Wave-99 — Living Construction/Morph Micro-FX & Complete 4-Pose Sunpriest Suite (✅)
+- [x] Added zero-alloc rising bio-lime & violet organic morph spores on Xeno Hive Bio-Cocoons and warm wind-drifted masonry/sawdust puffs on Iron Crown construction scaffolding in `WorldRenderer.cs`.
+- [x] Regenerated, visually verified (10/10 exact hooded royal-purple/sapphire/gold priest raising glowing ice-blue crystal staff & floating runes), green-screen keyed (`--bg green`), despilled (`green_dom_px=0`), re-wired & Godot-imported `unit_acolyte_cast_back.png` — completing the **4-pose Sunpriest suite** (**19/25** priority poses complete!).
+- [x] CoreTests Wave-99 (`572/572`) + live windowed Judge v6 verification.

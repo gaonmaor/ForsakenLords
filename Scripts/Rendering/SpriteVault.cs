@@ -1579,7 +1579,7 @@ namespace ForsakenLords.Rendering
                         UnitType.Berserker when !u.IsHero => UnitIronbreakerAttackBack ?? UnitIronbreakerAttack,
                         UnitType.Crossbowman when !u.IsHero => UnitArbalestAttackBack ?? UnitArbalestBack ?? UnitArbalestAttack,
                         UnitType.Warlock when !u.IsHero => UnitWarlockCastBack,
-                        UnitType.Acolyte when !u.IsHero => UnitAcolyteCast ?? UnitAcolyteBack ?? UnitAcolyte,
+                        UnitType.Acolyte when !u.IsHero => UnitAcolyteCastBack ?? UnitAcolyteCast ?? UnitAcolyteBack ?? UnitAcolyte,
                         UnitType.Champion when !u.IsHero => UnitChampionAttackBack ?? UnitChampionBack ?? UnitChampionAttack,
                         _ => null
                     };

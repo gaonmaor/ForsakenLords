@@ -599,6 +599,7 @@ namespace ForsakenLords.Tests
             Run("v1.80.0 Wave-96: Living base micro-animations (smoke, embers, arcane motes, bio-spores) & Dragon north wingbeat", TestV180Wave96LivingBaseMicroAnimsAndDragonBack);
             Run("v1.80.0 Wave-97: Ore mineral glints, Relic treasure sparkles & complete 5-pose Emberwyrm Dragon suite", TestV180Wave97OreGlintsRelicSparklesAndDragonSuite);
             Run("v1.80.0 Wave-98: Living neutral shrine micro-FX & complete 4-pose Pyromancer suite", TestV180Wave98ShrineMicroFxAndPyromancerBack);
+            Run("v1.80.0 Wave-99: Construction/morph micro-FX & complete 4-pose Sunpriest suite", TestV180Wave99ConstructionMorphFxAndAcolyteCastBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16280,7 +16281,6 @@ namespace ForsakenLords.Tests
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
             string[] banned =
             {
-                "UnitAcolyteCastBack",
                 "UnitLtStormriderAttackBack",
                 "UnitNeutralVoidStalkerAttackBack",
                 "UnitGryphonFlyDownBack",
@@ -16522,6 +16522,20 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("if (_hudHoldBtn != null || _hudInfoPinnedByTouch) return;", StringComparison.Ordinal),
                 "RtsHud MouseEntered must not hijack a pinned touch tooltip popover.");
+        }
+
+        private static void TestV180Wave99ConstructionMorphFxAndAcolyteCastBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("if ((b.IsMorphing || shownBuildRatio > 0.01f) && cocoonFade > 0.1f)", StringComparison.Ordinal)
+                && wr.Contains("10f - dt * 22f", StringComparison.Ordinal),
+                "WorldRenderer must render Xeno Bio-Cocoon morph spores and Iron Crown construction masonry/sawdust puffs.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_acolyte_cast_back.png")),
+                "unit_acolyte_cast_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitAcolyteCastBack ?? UnitAcolyteCast", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitAcolyteCastBack for north arcane casts.");
         }
     }
 }
