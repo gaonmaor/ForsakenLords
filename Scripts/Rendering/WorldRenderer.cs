@@ -7540,14 +7540,20 @@ namespace ForsakenLords.Rendering
             {
                 float zOff = (_animTime * 12f + u.Id * 7f) % 18f;
                 float za = 0.88f - (zOff / 18f) * 0.55f;
-                ci.DrawString(_fontBold, p + new Vector2(r * 0.5f, -r - 12f - zOff), "Zzz", HorizontalAlignment.Left, -1, 11, new Color(0.72f, 0.88f, 1f, za));
+                Vector2 sleepShadowPos = p + new Vector2(r * 0.5f, -r - 12f - zOff);
+                ci.DrawString(_fontBold, sleepShadowPos + new Vector2(1f, 1f), "Zzz", HorizontalAlignment.Left, -1, 11, new Color(0.03f, 0.04f, 0.08f, za * 0.90f));
+                ci.DrawString(_fontBold, sleepShadowPos, "Zzz", HorizontalAlignment.Left, -1, 11, new Color(0.76f, 0.90f, 1f, za));
             }
             if (u.IsMilitia)
             {
-                // Crisp shield badge only (no redundant pulsing ground hoop!)
                 Vector2 sh = pAir + new Vector2(r * 0.65f, -r * 0.15f);
-                ci.DrawCircle(sh, 5.4f, new Color(0.88f, 0.66f, 0.18f, 0.95f));
-                ci.DrawCircle(sh, 3.4f, new Color(0.24f, 0.56f, 0.96f, 0.95f));
+                Vector2 militiaShieldTip = sh + new Vector2(0f, 7.2f);
+                DrawQuad(ci, sh + new Vector2(-5.4f, -4.8f), sh + new Vector2(5.4f, -4.8f), sh + new Vector2(4.4f, 1.5f), sh + new Vector2(-4.4f, 1.5f), new Color(0.94f, 0.74f, 0.22f, 0.96f));
+                DrawTri(ci, sh + new Vector2(-4.4f, 1.5f), sh + new Vector2(4.4f, 1.5f), militiaShieldTip, new Color(0.94f, 0.74f, 0.22f, 0.96f));
+                DrawQuad(ci, sh + new Vector2(-3.8f, -3.4f), sh + new Vector2(3.8f, -3.4f), sh + new Vector2(3.0f, 1.0f), sh + new Vector2(-3.0f, 1.0f), new Color(0.20f, 0.54f, 0.96f, 0.98f));
+                DrawTri(ci, sh + new Vector2(-3.0f, 1.0f), sh + new Vector2(3.0f, 1.0f), new Vector2(sh.X, sh.Y + 5.4f), new Color(0.20f, 0.54f, 0.96f, 0.98f));
+                ci.DrawLine(sh + new Vector2(0f, -2.4f), sh + new Vector2(0f, 3.2f), new Color(1f, 0.96f, 0.80f, 0.92f), 1.2f);
+                ci.DrawLine(sh + new Vector2(-2.2f, -0.4f), sh + new Vector2(2.2f, -0.4f), new Color(1f, 0.96f, 0.80f, 0.92f), 1.2f);
             }
             // Telegraphed Neutral Boss ground danger ring (dodgeable! Exact hit radius + Colorblind high-contrast hazard ring)
             if (u.BossTelegraphTimer > 0f)
@@ -7567,7 +7573,10 @@ namespace ForsakenLords.Rendering
                     _ => new Color(1f, 0.88f, 0.32f)
                 };
                 Vector2 cpTop = pAir + new Vector2(0, -u.Spec.Radius - 30f - (u.IsShielded ? 4f : 0f) - (u.IsLieutenant ? 6f : 0f));
+                float heroRegaliaGlow = 0.68f + 0.32f * MathF.Sin(_animTime * 4.2f + u.Id);
+                VisualCraft.DrawSoftGlow(ci, cpTop + new Vector2(0f, -2f), 14f + heroRegaliaGlow * 4f, new Color(crestCol.R, crestCol.G, crestCol.B, 0.24f * heroRegaliaGlow));
                 DrawCrown(ci, cpTop, 8f, 6f, -2f, -5f, crestCol, outlineCol: new Color(0.12f, 0.08f, 0.04f, 0.90f));
+                ci.DrawCircle(cpTop + new Vector2(0f, -5.2f), 1.3f, new Color(1f, 1f, 1f, 0.86f * heroRegaliaGlow));
             }
 
             // Burrowed Spore Lurker ambush mound: subterranean spore wisps + selected-only ring + BURROW / EXPOSED / DETECTED badge

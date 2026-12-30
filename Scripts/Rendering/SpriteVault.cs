@@ -1387,7 +1387,7 @@ namespace ForsakenLords.Rendering
                 if (u.Type == UnitType.Drone && (inActionPose || inWindupPose))
                     return UnitXenoDroneGather ?? UnitXenoDrone;
                 if (u.Type == UnitType.Scytheling && inActionPose)
-                    return UnitXenoScythelingAttack ?? UnitXenoScytheling;
+                    return (facingNorth && UnitXenoScythelingAttackBack != null) ? UnitXenoScythelingAttackBack : (UnitXenoScythelingAttack ?? UnitXenoScytheling);
                 if (u.Type == UnitType.AcidSpitter && (inActionPose || u.CastAnimTimer > 0.04f))
                     return (facingNorth && UnitXenoSpitterAttackBack != null) ? UnitXenoSpitterAttackBack : (UnitXenoSpitterAttack ?? UnitXenoSpitter);
                 if (u.Type == UnitType.Ravager && inActionPose)

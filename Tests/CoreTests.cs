@@ -639,6 +639,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-136: Building HP shine/ticks/readout pill & 2-segment fluttering Officer war banners", TestV184Wave136BuildingHpPillAndOfficerBanner);
             Run("v1.84.0 Wave-137: Tower range compass/pill, Warded/Pylon/Keep-Critical pills & Xeno Drone back sprite (39th AAA sprite!)", TestV184Wave137TowerRangeCompassWardedPillsAndXenoDroneBack);
             Run("v1.84.0 Wave-138 (40th AAA Sprite!): Company header accents, punch-in combat text, Rally pill & Scytheling back sprite", TestV184Wave138CompanyHeaderPunchTextRallyPillAndScythelingBack);
+            Run("v1.84.0 Wave-139 (41st AAA Sprite — 100% Xeno Zero-Morph!): Militia kite-shield crest, Hero regalia glow, sleep shadow & Scytheling north slash", TestV184Wave139MilitiaCrestHeroRegaliaSleepAndScythelingAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16437,10 +16438,7 @@ namespace ForsakenLords.Tests
             Assert(idx > 0, "Could not locate ForUnitDirectional in SpriteVault.cs");
             int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            string[] banned =
-            {
-                "UnitXenoScythelingAttackBack"
-            };
+            string[] banned = Array.Empty<string>();
             for (int i = 0; i < banned.Length; i++)
             {
                 Assert(!body.Contains(banned[i], StringComparison.Ordinal),
@@ -17073,6 +17071,21 @@ namespace ForsakenLords.Tests
                 "unit_xeno_scytheling_back.png must exist.");
             Assert(sv.Contains("UnitType.Scytheling => UnitXenoScythelingBack ?? UnitXenoScytheling,", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoScythelingBack for Scytheling north-walk.");
+        }
+
+        private static void TestV184Wave139MilitiaCrestHeroRegaliaSleepAndScythelingAttackBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(wr.Contains("Vector2 sleepShadowPos =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 militiaShieldTip =", StringComparison.Ordinal)
+                && wr.Contains("float heroRegaliaGlow =", StringComparison.Ordinal),
+                "WorldRenderer must draw sleep Zzz shadows, heraldic Militia kite-shield crests, and Campaign Hero regalia glow.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_scytheling_attack_back.png")),
+                "unit_xeno_scytheling_attack_back.png must exist.");
+            Assert(sv.Contains("(facingNorth && UnitXenoScythelingAttackBack != null) ? UnitXenoScythelingAttackBack : (UnitXenoScythelingAttack ?? UnitXenoScytheling)", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoScythelingAttackBack for Scytheling north slash attack.");
         }
     }
 }
