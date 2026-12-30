@@ -634,6 +634,7 @@ namespace ForsakenLords.Tests
             Run("v1.83.0 Wave-131: Company zone clarity, minimap quest diamond/camera corners & Bone Colossus back sprite (37th AAA sprite!)", TestV183Wave131CompanyZoneClarityMinimapAndBoneColossusBack);
             Run("v1.83.0 Wave-132: Volumetric Watchtower searchlights, Raid-Boss diamond pips & rotating tactical aura pill", TestV183Wave132SearchlightBossPipsAndAuraPill);
             Run("v1.83.0 Wave-133: Unified high-contrast world POI label pills & Forest Golem north ground-slam attack (38th AAA sprite!)", TestV183Wave133WorldPoiLabelPillsAndForestGolemAttackBack);
+            Run("v1.83.0 Wave-134: Faceted train-queue diamond pips, progress pill specular shine & rotating RNG pill", TestV183Wave134RangePillQueueGemsAndProgressShine);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17007,6 +17008,16 @@ namespace ForsakenLords.Tests
                 "unit_neutral_forest_golem_attack_back.png must exist.");
             Assert(sv.Contains("(facingNorth && UnitNeutralForestGolemAttackBack != null) ? UnitNeutralForestGolemAttackBack : (UnitNeutralForestGolemAttack ?? UnitNeutralForestGolem)", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitNeutralForestGolemAttackBack for Forest Golem north ground-slam attack.");
+        }
+
+        private static void TestV183Wave134RangePillQueueGemsAndProgressShine()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("Vector2 trainQueuePip =", StringComparison.Ordinal)
+                && wr.Contains("Color pillFillGlow =", StringComparison.Ordinal)
+                && wr.Contains("float rngRot =", StringComparison.Ordinal),
+                "WorldRenderer must draw faceted train-queue diamond pips, progress pill specular shine, and rotating dashed range rings with RNG pill.");
         }
     }
 }

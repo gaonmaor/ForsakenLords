@@ -6980,9 +6980,13 @@ namespace ForsakenLords.Rendering
                     DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(128f, rect.Size.X), kpct, qEnt.Text, qCol, new Color(0.95f, 0.80f, 0.34f));
                     for (int q = 0; q < b.TrainQueue.Count; q++)
                     {
-                        Vector2 qp = new(c.X - (b.TrainQueue.Count - 1) * 8f + q * 16f, pillTopY - 12f);
-                        ci.DrawCircle(qp, 5.5f, new Color(0.08f, 0.08f, 0.1f, 0.88f));
-                        ci.DrawCircle(qp, 3.8f, q == 0 ? new Color(1f, 0.88f, 0.32f) : new Color(0.62f, 0.66f, 0.74f));
+                        Vector2 trainQueuePip = new(c.X - (b.TrainQueue.Count - 1) * 7.5f + q * 15f, pillTopY - 11f);
+                        float qR = q == 0 ? 5.6f : 4.4f;
+                        DrawQuad(ci, trainQueuePip + new Vector2(0, -(qR + 1.4f)), trainQueuePip + new Vector2(qR + 1.4f, 0),
+                            trainQueuePip + new Vector2(0, qR + 1.4f), trainQueuePip + new Vector2(-(qR + 1.4f), 0), new Color(0.05f, 0.06f, 0.09f, 0.92f));
+                        Color pipCol = q == 0 ? new Color(1f, 0.88f, 0.30f, 0.98f) : new Color(0.64f, 0.72f, 0.84f, 0.92f);
+                        DrawQuad(ci, trainQueuePip + new Vector2(0, -qR), trainQueuePip + new Vector2(qR, 0),
+                            trainQueuePip + new Vector2(0, qR), trainQueuePip + new Vector2(-qR, 0), pipCol);
                     }
                     pillTopY -= 30f;
                 }
@@ -7083,7 +7087,12 @@ namespace ForsakenLords.Rendering
             Rect2 barBg = new(x + 5f, topY + 16f, w - 10f, 5.5f);
             ci.DrawRect(barBg, new Color(0.12f, 0.14f, 0.18f, 0.95f));
             if (ratio > 0.01f)
-                ci.DrawRect(new Rect2(barBg.Position, new Vector2(barBg.Size.X * Math.Clamp(ratio, 0f, 1f), 5.5f)), fillCol);
+            {
+                float fillW = barBg.Size.X * Math.Clamp(ratio, 0f, 1f);
+                ci.DrawRect(new Rect2(barBg.Position, new Vector2(fillW, 5.5f)), fillCol);
+                Color pillFillGlow = new(MathF.Min(1f, fillCol.R + 0.32f), MathF.Min(1f, fillCol.G + 0.32f), MathF.Min(1f, fillCol.B + 0.32f), 0.70f);
+                ci.DrawRect(new Rect2(barBg.Position, new Vector2(fillW, 1.6f)), pillFillGlow);
+            }
         }
 
         private void DrawUnitBase(UnitEntity u, int selUnitSquadId = -1)
@@ -7099,11 +7108,12 @@ namespace ForsakenLords.Rendering
                 {
                     Color urCol = u.IsBurrowed ? new Color(0.76f, 0.42f, 0.96f)
                         : (u.Spec.IsSiege ? new Color(1.0f, 0.64f, 0.24f) : new Color(0.46f, 0.88f, 0.96f));
+                    float rngRot = _animTime * 0.22f;
                     const int rSegs = 28;
                     for (int ri = 0; ri < rSegs; ri += 2)
-                        DrawArc(p, uRange, ri * (Mathf.Tau / rSegs), (ri + 1) * (Mathf.Tau / rSegs), 4, new Color(urCol.R, urCol.G, urCol.B, 0.36f), 1.4f);
+                        DrawArc(p, uRange, rngRot + ri * (Mathf.Tau / rSegs), rngRot + (ri + 1) * (Mathf.Tau / rSegs), 4, new Color(urCol.R, urCol.G, urCol.B, 0.36f), 1.4f);
                     if (_fontBold != null)
-                        DrawString(_fontBold, p + new Vector2(-22f, -uRange - 5f), $"RNG {(int)uRange}", HorizontalAlignment.Left, -1, 10, new Color(urCol.R, urCol.G, urCol.B, 0.82f));
+                        DrawWorldLabelPill(this, p + new Vector2(0f, -uRange - 11f), $"RNG {(int)uRange}", new Color(urCol.R, urCol.G, urCol.B, 0.94f), 10);
                 }
             }
 
