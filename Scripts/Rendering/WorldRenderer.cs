@@ -203,6 +203,20 @@ namespace ForsakenLords.Rendering
     /// </summary>
     public partial class WorldRenderer : Node2D
     {
+        private static readonly Color[] _volcanicStonePalette =
+        {
+            new(0.34f, 0.29f, 0.30f),
+            new(0.28f, 0.24f, 0.25f),
+            new(0.31f, 0.26f, 0.28f),
+            new(0.25f, 0.22f, 0.23f)
+        };
+        private static readonly Color[] _ashlarStonePalette =
+        {
+            new(0.51f, 0.49f, 0.44f),
+            new(0.45f, 0.43f, 0.39f),
+            new(0.48f, 0.47f, 0.43f),
+            new(0.42f, 0.41f, 0.38f)
+        };
         private SimulationWorld? _world;
         private Image? _terrainImage;
         private ImageTexture? _terrainTex;
@@ -5418,6 +5432,13 @@ namespace ForsakenLords.Rendering
                             Color gc = new(1f, 0.96f, 0.68f, ga * 0.92f);
                             DrawLine(gp - new Vector2(gs, 0f), gp + new Vector2(gs, 0f), gc, 1.4f);
                             DrawLine(gp - new Vector2(0f, gs), gp + new Vector2(0f, gs), gc, 1.4f);
+                            if (map.GetResource(tx, ty) >= 240 && ga > 0.12f)
+                            {
+                                Vector2 oreCrystalSpark = gp;
+                                float d = MathF.Max(0.8f, 1.9f * ga);
+                                DrawQuad(this, oreCrystalSpark + new Vector2(0, -d), oreCrystalSpark + new Vector2(d, 0),
+                                    oreCrystalSpark + new Vector2(0, d), oreCrystalSpark + new Vector2(-d, 0), new Color(1f, 0.99f, 0.88f, ga * 0.96f));
+                            }
                         }
                     }
                     else if (kind == TileKind.Water)
@@ -5458,7 +5479,9 @@ namespace ForsakenLords.Rendering
                         // Animated shoreline lapping wave foam along North/South land edges
                         bool landN = map.GetTile(tx, ty - 1) is TileKind.Grass or TileKind.Dirt or TileKind.Forest;
                         bool landS = map.GetTile(tx, ty + 1) is TileKind.Grass or TileKind.Dirt or TileKind.Forest;
-                        if (landN || landS)
+                        bool landW = map.GetTile(tx - 1, ty) is TileKind.Grass or TileKind.Dirt or TileKind.Forest;
+                        bool landE = map.GetTile(tx + 1, ty) is TileKind.Grass or TileKind.Dirt or TileKind.Forest;
+                        if (landN || landS || landW || landE)
                         {
                             float shoreWave = MathF.Sin(_animTime * 2.2f + tx * 0.9f + ty * 0.7f);
                             float foamAlpha = 0.24f + 0.16f * (0.5f + 0.5f * shoreWave);
@@ -5472,6 +5495,16 @@ namespace ForsakenLords.Rendering
                             {
                                 float fy = c.Y + ts * 0.36f - shoreWave * 2.2f;
                                 DrawLine(new Vector2(c.X - ts * 0.36f, fy), new Vector2(c.X + ts * 0.36f, fy), foamCol, 2.0f);
+                            }
+                            if (landW)
+                            {
+                                float shoreWaveWE = c.X - ts * 0.36f + shoreWave * 2.2f;
+                                DrawLine(new Vector2(shoreWaveWE, c.Y - ts * 0.36f), new Vector2(shoreWaveWE, c.Y + ts * 0.36f), foamCol, 2.0f);
+                            }
+                            if (landE)
+                            {
+                                float shoreWaveE = c.X + ts * 0.36f - shoreWave * 2.2f;
+                                DrawLine(new Vector2(shoreWaveE, c.Y - ts * 0.36f), new Vector2(shoreWaveE, c.Y + ts * 0.36f), foamCol, 2.0f);
                             }
                         }
                     }
@@ -5487,21 +5520,7 @@ namespace ForsakenLords.Rendering
                             // Monumental carved stone causeway masonry with 4-tone weathered ashlar, moss flecks & balustrade posts
                             bool volcanicStone = map.Preset == MapPreset.CalderaRing;
                             int ch = ((tx * 19 + ty * 37) & 0x7FFFFFFF);
-                            Color[] stonePalette = volcanicStone
-                                ? new[]
-                                {
-                                    new Color(0.34f, 0.29f, 0.30f),
-                                    new Color(0.28f, 0.24f, 0.25f),
-                                    new Color(0.31f, 0.26f, 0.28f),
-                                    new Color(0.25f, 0.22f, 0.23f)
-                                }
-                                : new[]
-                                {
-                                    new Color(0.51f, 0.49f, 0.44f),
-                                    new Color(0.45f, 0.43f, 0.39f),
-                                    new Color(0.48f, 0.47f, 0.43f),
-                                    new Color(0.42f, 0.41f, 0.38f)
-                                };
+                            Color[] stonePalette = volcanicStone ? _volcanicStonePalette : _ashlarStonePalette;
                             Color mortarCol = new Color(0.13f, 0.12f, 0.11f, 0.72f);
                             Color bevelHi = volcanicStone ? new Color(0.62f, 0.50f, 0.42f, 0.22f) : new Color(0.95f, 0.92f, 0.82f, 0.20f);
                             Color railTop = volcanicStone ? new Color(0.56f, 0.45f, 0.38f) : new Color(0.73f, 0.70f, 0.62f);

@@ -640,6 +640,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-137: Tower range compass/pill, Warded/Pylon/Keep-Critical pills & Xeno Drone back sprite (39th AAA sprite!)", TestV184Wave137TowerRangeCompassWardedPillsAndXenoDroneBack);
             Run("v1.84.0 Wave-138 (40th AAA Sprite!): Company header accents, punch-in combat text, Rally pill & Scytheling back sprite", TestV184Wave138CompanyHeaderPunchTextRallyPillAndScythelingBack);
             Run("v1.84.0 Wave-139 (41st AAA Sprite — 100% Xeno Zero-Morph!): Militia kite-shield crest, Hero regalia glow, sleep shadow & Scytheling north slash", TestV184Wave139MilitiaCrestHeroRegaliaSleepAndScythelingAttackBack);
+            Run("v1.84.0 Wave-140: 360-degree shoreline surf, rich Ore crystal sparkle & zero-GC stone causeway palettes", TestV184Wave140ShorelineSurfOreSparkAndZeroGcCauseway);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17086,6 +17087,17 @@ namespace ForsakenLords.Tests
                 "unit_xeno_scytheling_attack_back.png must exist.");
             Assert(sv.Contains("(facingNorth && UnitXenoScythelingAttackBack != null) ? UnitXenoScythelingAttackBack : (UnitXenoScythelingAttack ?? UnitXenoScytheling)", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitXenoScythelingAttackBack for Scytheling north slash attack.");
+        }
+
+        private static void TestV184Wave140ShorelineSurfOreSparkAndZeroGcCauseway()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("_volcanicStonePalette", StringComparison.Ordinal)
+                && wr.Contains("_ashlarStonePalette", StringComparison.Ordinal)
+                && wr.Contains("Vector2 oreCrystalSpark =", StringComparison.Ordinal)
+                && wr.Contains("float shoreWaveWE =", StringComparison.Ordinal),
+                "WorldRenderer must cache static causeway stone palettes and render rich Ore crystal sparkles plus 360-degree shoreline surf.");
         }
     }
 }
