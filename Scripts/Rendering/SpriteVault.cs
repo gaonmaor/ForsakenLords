@@ -506,6 +506,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitNeutralBoneColossusAttackBack { get; private set; }
         public static Texture2D? UnitNeutralCrystalBasiliskAttackBack { get; private set; }
         public static Texture2D? UnitNeutralMagmaBehemothAttackBack { get; private set; }
+        public static Texture2D? UnitNeutralDireWolfAttackBack { get; private set; }
         public static Texture2D? UnitDragonBreathBack { get; private set; }
         public static Texture2D? IconRelicFrost { get; private set; }
         public static Texture2D? IconRelicChalice { get; private set; }
@@ -963,6 +964,7 @@ namespace ForsakenLords.Rendering
             UnitNeutralBoneColossusAttackBack = LoadTex("res://Assets/Sprites/units/unit_neutral_bone_colossus_attack_back.png");
             UnitNeutralCrystalBasiliskAttackBack = LoadTex("res://Assets/Sprites/units/unit_neutral_crystal_basilisk_attack_back.png");
             UnitNeutralMagmaBehemothAttackBack = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth_attack_back.png");
+            UnitNeutralDireWolfAttackBack = LoadTex("res://Assets/Sprites/units/unit_neutral_dire_wolf_attack_back.png");
             UnitDragonBreathBack = LoadTex("res://Assets/Sprites/units/unit_dragon_breath_back.png");
             IconRelicFrost = LoadTex("res://Assets/Sprites/ui/icon_relic_frost.png");
             IconRelicChalice = LoadTex("res://Assets/Sprites/ui/icon_relic_chalice.png");
@@ -1425,7 +1427,8 @@ namespace ForsakenLords.Rendering
             }
             if (u.Type == UnitType.DireWolf)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralDireWolfAttack ?? UnitNeutralDireWolf;
+                if (inActionPose || u.AttackAnimTimer > 0.04f)
+                    return (facingNorth && UnitNeutralDireWolfAttackBack != null) ? UnitNeutralDireWolfAttackBack : (UnitNeutralDireWolfAttack ?? UnitNeutralDireWolf);
                 if (facingNorth && UnitNeutralDireWolfBack != null) return UnitNeutralDireWolfBack;
                 return UnitNeutralDireWolf;
             }

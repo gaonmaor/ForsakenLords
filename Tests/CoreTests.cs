@@ -664,6 +664,7 @@ namespace ForsakenLords.Tests
             Run("v1.86.0 Wave-161: Silky volumetric title glows, forked storm lightning & Xeno Hero/Promo FX", TestV186Wave161TitleVolumetricGlowAndXenoHeroPromoFx);
             Run("v1.86.0 Wave-162 (50th AAA Sprite!): Crystal Basilisk north-attack, frost tower audio & category death foley", TestV186Wave162FrostTowerAudioAndCategoryDeathFoley);
             Run("v1.86.0 Wave-163 (51st AAA Sprite!): Magma Behemoth north-attack, complete hover affordances & font-measured pills", TestV186Wave163WorldHoverAffordances);
+            Run("v1.86.0 Wave-164 (52nd AAA Sprite — 100% Roster!): Dire Wolf north-attack, world label/reticle pills & font-measured toasts", TestV186Wave164WorldLabelPillsAndToastSizing);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17613,6 +17614,26 @@ namespace ForsakenLords.Tests
             Assert(sv.Contains("UnitNeutralMagmaBehemothAttackBack", StringComparison.Ordinal)
                 && sv.Contains("unit_neutral_magma_behemoth_attack_back.png", StringComparison.Ordinal),
                 "SpriteVault must load and wire UnitNeutralMagmaBehemothAttackBack for MagmaBehemoth north attacks.");
+        }
+
+        private static void TestV186Wave164WorldLabelPillsAndToastSizing()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("_fontBold.GetStringSize(text, HorizontalAlignment.Left, -1, fontSize).X", StringComparison.Ordinal)
+                && wr.Contains("_fontBold.GetStringSize(text, HorizontalAlignment.Left, -1, 11).X", StringComparison.Ordinal)
+                && wr.Contains("DrawWorldLabelPill(ci, op + new Vector2(0f, -42f), oLbl, oCol)", StringComparison.Ordinal),
+                "WorldRenderer must measure DrawWorldLabelPill/DrawReticlePill with font metrics and reuse DrawWorldLabelPill for map-editor objective pills.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("float measuredTextW = _fontBold != null ? _fontBold.GetStringSize(text", StringComparison.Ordinal)
+                && hud.Contains("bool wrapToast =", StringComparison.Ordinal),
+                "RtsHud.ShowToast must measure toast widths with _fontBold.GetStringSize.");
+            string dwAtkBack = System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_neutral_dire_wolf_attack_back.png");
+            Assert(System.IO.File.Exists(dwAtkBack), "unit_neutral_dire_wolf_attack_back.png (52nd AAA sprite) must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitNeutralDireWolfAttackBack", StringComparison.Ordinal)
+                && sv.Contains("unit_neutral_dire_wolf_attack_back.png", StringComparison.Ordinal),
+                "SpriteVault must load and wire UnitNeutralDireWolfAttackBack for DireWolf north attacks.");
         }
     }
 }

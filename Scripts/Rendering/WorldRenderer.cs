@@ -4252,12 +4252,14 @@ namespace ForsakenLords.Rendering
         private void DrawWorldLabelPill(CanvasItem ci, Vector2 center, string text, Color col, int fontSize = 11)
         {
             if (_fontBold == null || string.IsNullOrEmpty(text)) return;
-            float textW = text.Length * (fontSize * 0.58f);
+            float textW = _fontBold.GetStringSize(text, HorizontalAlignment.Left, -1, fontSize).X;
             float pw = MathF.Max(46f, textW + 14f);
             float ph = fontSize + 6f;
             Rect2 pr = new(center.X - pw * 0.5f, center.Y - ph * 0.5f, pw, ph);
-            ci.DrawRect(pr, new Color(0.04f, 0.05f, 0.09f, 0.84f));
-            ci.DrawRect(pr, new Color(col.R, col.G, col.B, 0.72f), false, 1.1f);
+            ci.DrawRect(new Rect2(pr.Position + new Vector2(1f, 1.5f), pr.Size), new Color(0f, 0f, 0f, 0.45f));
+            ci.DrawRect(pr, new Color(0.04f, 0.05f, 0.09f, 0.88f));
+            ci.DrawLine(new Vector2(pr.Position.X + 2f, pr.Position.Y + 1f), new Vector2(pr.End.X - 2f, pr.Position.Y + 1f), new Color(col.R, col.G, col.B, 0.30f), 1.0f);
+            ci.DrawRect(pr, new Color(col.R, col.G, col.B, 0.76f), false, 1.15f);
             ci.DrawString(_fontBold, new Vector2(center.X - textW * 0.5f, center.Y + fontSize * 0.34f), text, HorizontalAlignment.Left, -1, fontSize, col);
         }
 
@@ -4267,11 +4269,14 @@ namespace ForsakenLords.Rendering
             void DrawReticlePill(Vector2 pos, string text, Color col)
             {
                 if (_fontBold == null) return;
-                float pw = MathF.Max(52f, text.Length * 7.0f + 12f);
+                float textW = _fontBold.GetStringSize(text, HorizontalAlignment.Left, -1, 11).X;
+                float pw = MathF.Max(52f, textW + 14f);
                 Rect2 pr = new(pos.X - 5f, pos.Y - 12f, pw, 16f);
-                ci.DrawRect(pr, new Color(0.04f, 0.05f, 0.09f, 0.86f));
-                ci.DrawRect(pr, new Color(col.R, col.G, col.B, 0.72f), false, 1.1f);
-                ci.DrawString(_fontBold, pos, text, HorizontalAlignment.Left, -1, 11, col);
+                ci.DrawRect(new Rect2(pr.Position + new Vector2(1f, 1.5f), pr.Size), new Color(0f, 0f, 0f, 0.45f));
+                ci.DrawRect(pr, new Color(0.04f, 0.05f, 0.09f, 0.88f));
+                ci.DrawLine(new Vector2(pr.Position.X + 2f, pr.Position.Y + 1f), new Vector2(pr.End.X - 2f, pr.Position.Y + 1f), new Color(col.R, col.G, col.B, 0.30f), 1.0f);
+                ci.DrawRect(pr, new Color(col.R, col.G, col.B, 0.76f), false, 1.15f);
+                ci.DrawString(_fontBold, new Vector2(pos.X + 2f, pos.Y), text, HorizontalAlignment.Left, -1, 11, col);
             }
             if (PendingZoneOrder.HasValue)
             {
@@ -4896,11 +4901,7 @@ namespace ForsakenLords.Rendering
                 if (_fontBold != null)
                 {
                     string oLbl = okind == 0 ? "+FOUNTAIN" : (okind == 1 ? "+MERCHANT" : "+RELAY");
-                    float pw = MathF.Max(64f, oLbl.Length * 7.0f + 12f);
-                    Vector2 lp = op + new Vector2(-pw * 0.5f, -38f);
-                    ci.DrawRect(new Rect2(lp.X, lp.Y - 12f, pw, 16f), new Color(0.04f, 0.05f, 0.09f, 0.86f));
-                    ci.DrawRect(new Rect2(lp.X, lp.Y - 12f, pw, 16f), new Color(oCol.R, oCol.G, oCol.B, 0.72f), false, 1.1f);
-                    ci.DrawString(_fontBold, lp + new Vector2(6f, 0f), oLbl, HorizontalAlignment.Left, -1, 11, oCol);
+                    DrawWorldLabelPill(ci, op + new Vector2(0f, -42f), oLbl, oCol);
                 }
             }
             if (_world.SideQuestActive && !_world.SideQuestCompleted)

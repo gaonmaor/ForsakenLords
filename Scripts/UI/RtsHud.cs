@@ -3248,15 +3248,17 @@ namespace ForsakenLords.UI
             }
             float laneW = _toastLane.Size.X > 80f ? _toastLane.Size.X : MathF.Max(260f, _toastLane.OffsetRight - _toastLane.OffsetLeft);
             float maxLblW = MathF.Max(140f, laneW - 34f);
-            float estW = MathF.Min(maxLblW, MathF.Max(140f, text.Length * 7.8f + 16f));
+            float measuredTextW = _fontBold != null ? _fontBold.GetStringSize(text, HorizontalAlignment.Left, -1, 14).X : text.Length * 7.8f;
+            float estW = MathF.Min(maxLblW, MathF.Max(140f, measuredTextW + 22f));
+            bool wrapToast = measuredTextW + 22f > maxLblW;
             var pc = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
             pc.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(accentColor.Lerp(new Color(0.58f, 0.56f, 0.64f), 0.58f), 14, 14, 6));
             var lbl = new Label
             {
                 Text = text,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                AutowrapMode = text.Length * 7.8f > maxLblW ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
-                CustomMinimumSize = text.Length * 7.8f > maxLblW ? new Vector2(maxLblW, 0f) : new Vector2(estW, 0f),
+                AutowrapMode = wrapToast ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
+                CustomMinimumSize = wrapToast ? new Vector2(maxLblW, 0f) : new Vector2(estW, 0f),
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             lbl.AddThemeFontOverride("font", _fontBold);
