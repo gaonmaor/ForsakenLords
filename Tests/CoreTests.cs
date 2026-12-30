@@ -702,6 +702,7 @@ namespace ForsakenLords.Tests
             Run("v1.90.0 Mega-Wave 199: Zero-spike VFX caps, campaign raid audio stingers & 7-Mutator docs sync", TestV190MegaWave199VfxCapsRaidAudioAndMutatorSync);
             Run("v1.90.0 Mega-Wave 200 (200th Wave!): 100% bounded VFX pools, named skill cooldown toasts & synced Release Checklist", TestV190MegaWave200BoundedVfxPoolsNamedCooldownsAndChecklist);
             Run("v1.90.0 Mega-Wave 201: Xeno-aware training/ascension toasts, bounded corpse/ruin/ping pools & clean _ExitTree teardown", TestV190MegaWave201XenoToastsBoundedPoolsAndExitTree);
+            Run("v1.90.0 Mega-Wave 202 (675th CoreTest!): Leak-free audio _ExitTree, signature VoidStinger/Bulwark/Ironbreaker slashes & Xeno research/mutation toasts", TestV190MegaWave202AudioTeardownSignatureSlashesAndXenoToasts);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18247,6 +18248,29 @@ namespace ForsakenLords.Tests
                 && wr.Contains("private const int MaxCommandPings = 16;", StringComparison.Ordinal)
                 && wr.Contains("public override void _ExitTree()", StringComparison.Ordinal),
                 "WorldRenderer must cap corpse/ruin/ping pools and cleanly clear ShaderMaterial refs in _ExitTree().");
+        }
+
+        private static void TestV190MegaWave202AudioTeardownSignatureSlashesAndXenoToasts()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(aud.Contains("_clips.Clear();", StringComparison.Ordinal)
+                && aud.Contains("_musicTracks.Clear();", StringComparison.Ordinal)
+                && aud.Contains("_ambienceTracks.Clear();", StringComparison.Ordinal)
+                && aud.Contains("_voiceClips.Clear();", StringComparison.Ordinal),
+                "RtsAudioEngine._ExitTree() must clear all 4 managed AudioStream caches cleanly.");
+            Assert(wr.Contains("else if (u.Type == UnitType.VoidStinger)", StringComparison.Ordinal)
+                && wr.Contains("else if (u.Type == UnitType.RoyalGuard)", StringComparison.Ordinal)
+                && wr.Contains("else if (u.Type == UnitType.Berserker)", StringComparison.Ordinal)
+                && wr.Contains("u.Spec.IsMounted && !u.Spec.IsRanged && (!u.IsHero ||", StringComparison.Ordinal),
+                "WorldRenderer must render bespoke slash ribbons for VoidStinger, RoyalGuard, Berserker and lance cones for mounted Heroes.");
+            Assert(main.Contains("Evolving {uName}...", StringComparison.Ordinal)
+                && main.Contains("Morph {GameCatalog.GetBuilding(reqB).Name} first!", StringComparison.Ordinal)
+                && main.Contains("Mutating -> ", StringComparison.Ordinal)
+                && main.Contains("Hatching canceled (100% refunded)", StringComparison.Ordinal),
+                "Main.cs must display Xeno-aware research, missing-building, tower-mutation, and cancel toasts.");
         }
     }
 }

@@ -718,11 +718,23 @@ namespace ForsakenLords.Audio
             }
             else
             {
-                if (_musicDeckA != null && _musicDeckA.Playing) _musicDeckA.Stop();
-                if (_musicDeckB != null && _musicDeckB.Playing) _musicDeckB.Stop();
-                if (_ambiencePlayer != null && _ambiencePlayer.Playing) _ambiencePlayer.Stop();
-                if (_ambiencePlayerB != null && _ambiencePlayerB.Playing) _ambiencePlayerB.Stop();
+                if (_musicDeckA != null) { if (_musicDeckA.Playing) _musicDeckA.Stop(); _musicDeckA.Stream = null; }
+                if (_musicDeckB != null) { if (_musicDeckB.Playing) _musicDeckB.Stop(); _musicDeckB.Stream = null; }
+                if (_ambiencePlayer != null) { if (_ambiencePlayer.Playing) _ambiencePlayer.Stop(); _ambiencePlayer.Stream = null; }
+                if (_ambiencePlayerB != null) { if (_ambiencePlayerB.Playing) _ambiencePlayerB.Stop(); _ambiencePlayerB.Stream = null; }
+                if (_voicePlayer != null) { if (_voicePlayer.Playing) _voicePlayer.Stop(); _voicePlayer.Stream = null; }
+                if (_narrationPlayer != null) { if (_narrationPlayer.Playing) _narrationPlayer.Stop(); _narrationPlayer.Stream = null; }
+                for (int i = 0; i < _pool.Count; i++)
+                {
+                    if (_pool[i].Playing) _pool[i].Stop();
+                    _pool[i].Stream = null;
+                }
             }
+            _clips.Clear();
+            _musicTracks.Clear();
+            _ambienceTracks.Clear();
+            _voiceClips.Clear();
+            base._ExitTree();
         }
 
         public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f, bool xenoActive = false, bool bossActive = false, bool dramaActive = false, MatchStatus matchStatus = MatchStatus.Playing, MapPreset preset = MapPreset.TwinFords)

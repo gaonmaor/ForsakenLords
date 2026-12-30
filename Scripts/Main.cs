@@ -2813,8 +2813,10 @@ namespace ForsakenLords
                 if (_world.ResearchUpgrade(_localFaction, kind))
                 {
                     _audio.PlayUiClick();
+                    bool isXenoR = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
                     string uName = GameCatalog.GetUpgradeShortName(kind, _world.GetFaction(_localFaction).Race);
-                    _hud.ShowToast($"Researching {uName}...", new Color(0.54f, 0.92f, 1f));
+                    _hud.ShowToast(isXenoR ? $"Evolving {uName}..." : $"Researching {uName}...",
+                        isXenoR ? new Color(0.60f, 0.96f, 0.36f) : new Color(0.54f, 0.92f, 1f));
                 }
                 else
                 {
@@ -2830,7 +2832,7 @@ namespace ForsakenLords
                         var (ut, uo) = GameCatalog.GetUpgradeCost(kind, curLv);
                         var reqB = GameCatalog.GetUpgradeRequiredBuilding(kind, fs.Race);
                         bool hasB = _world.GetBuildingOfType(_localFaction, reqB, true) != null;
-                        _hud.ShowToast(hasB ? $"Need {ut} Timb • {uo} Ore (or building busy)" : $"Build {GameCatalog.GetBuilding(reqB).Name} first!", new Color(1f, 0.48f, 0.36f));
+                        _hud.ShowToast(hasB ? $"Need {ut} Timb • {uo} Ore (or building busy)" : (fs.Race == RaceId.XenoHive ? $"Morph {GameCatalog.GetBuilding(reqB).Name} first!" : $"Build {GameCatalog.GetBuilding(reqB).Name} first!"), new Color(1f, 0.48f, 0.36f));
                     }
                 }
             };
@@ -2846,7 +2848,9 @@ namespace ForsakenLords
                 if (_world.StartTowerUpgrade(buildingId, mode, _localFaction))
                 {
                     _audio.PlayUiClick();
-                    _hud.ShowToast($"Upgrading -> {GameCatalog.GetTowerUpgradeName(mode)}", new Color(0.52f, 0.94f, 1f));
+                    bool isXenoT = mode is TowerUpgradeMode.VenomAcid or TowerUpgradeMode.BioPlasma;
+                    _hud.ShowToast(isXenoT ? $"Mutating -> {GameCatalog.GetTowerUpgradeName(mode)}" : $"Upgrading -> {GameCatalog.GetTowerUpgradeName(mode)}",
+                        isXenoT ? new Color(0.62f, 0.96f, 0.36f) : new Color(0.52f, 0.94f, 1f));
                 }
                 else
                 {
@@ -2980,7 +2984,8 @@ namespace ForsakenLords
                 if (_world.CancelDojoTrainee(bid, uid))
                 {
                     _audio.PlayUiClick();
-                    _hud.ShowToast("Training canceled (100% refunded)", new Color(0.95f, 0.84f, 0.42f));
+                    bool isXenoC = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
+                    _hud.ShowToast(isXenoC ? "Hatching canceled (100% refunded)" : "Training canceled (100% refunded)", new Color(0.95f, 0.84f, 0.42f));
                 }
             };
             _hud.OnBeginSetRally += bid =>

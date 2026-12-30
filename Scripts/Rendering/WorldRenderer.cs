@@ -8470,7 +8470,7 @@ namespace ForsakenLords.Rendering
                         }
                     }
                 }
-                else if (u.Spec.IsMounted && !u.IsHero && !u.Spec.IsRanged)
+                else if (u.Spec.IsMounted && !u.Spec.IsRanged && (!u.IsHero || (SpriteVault.PreservesOwnHeroSilhouette(u.Type) && u.CampaignHeroId != CampaignHeroId.Kael)))
                 {
                     // Dramatic couched lance piercing energy cone & speed lines for Cavalry!
                     SlashArcsRendered++;
@@ -8540,6 +8540,22 @@ namespace ForsakenLords.Rendering
                             Vector2 ep = slam + new Vector2(MathF.Cos(ea), MathF.Sin(ea)) * (slamR + 4f * (1f - t));
                             ci.DrawCircle(ep, 2.2f * t + 0.8f, new Color(1f, 0.62f, 0.18f, t * 0.90f));
                         }
+                    }
+                    else if (u.Type == UnitType.VoidStinger)
+                    {
+                        // Twin stealth void-cyan chaos assassin slashes
+                        DrawTaperedSlashRibbon(ci, p, r + 18f, angMin, angMax, 10f * t + 2f, new Color(0.76f, 0.24f, 1f, t * 0.68f), new Color(0.36f, 0.94f, 1f, t * 0.95f));
+                        DrawTaperedSlashRibbon(ci, p, r + 12f, angMin + 0.20f, angMax - 0.20f, 6.5f * t + 1f, new Color(0.34f, 0.90f, 1f, t * 0.56f), Colors.White);
+                    }
+                    else if (u.Type == UnitType.RoyalGuard)
+                    {
+                        // Radiant golden Sunshield Bulwark arc
+                        DrawTaperedSlashRibbon(ci, p, r + 20f, angMin - 0.08f, angMax + 0.08f, 13.5f * t + 2f, new Color(1f, 0.82f, 0.26f, t * 0.64f), new Color(1f, 0.98f, 0.84f, t * 0.96f));
+                    }
+                    else if (u.Type == UnitType.Berserker)
+                    {
+                        // Heavy molten-iron Ironbreaker battleaxe cleave
+                        DrawTaperedSlashRibbon(ci, p, r + 21f, angMin - 0.10f, angMax + 0.10f, 14.5f * t + 2.5f, new Color(0.96f, 0.42f, 0.16f, t * 0.66f), new Color(1f, 0.92f, 0.72f, t * 0.95f));
                     }
                     else if (u.Spec.IsXeno)
                     {
