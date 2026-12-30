@@ -696,6 +696,7 @@ namespace ForsakenLords.Tests
             Run("v1.89.0 Wave-193: True-purple Xeno toggle filter & unpinched short-modal difficulty buttons", TestV189Wave193TruePurpleFilterAndUnpinchedDiffBtns);
             Run("v1.90.0 Wave-194: Regal Roman difficulty tiers, clean Armory/Bonus/Accolade badges & 487-voice trailer sync", TestV190Wave194RegalTypographyAndVoiceCount);
             Run("v1.90.0 Wave-195: Terrain-aware footstep/hoofbeat/wheel FX, mounted Hero hooves & Survival wave grammar", TestV190Wave195TerrainReactiveStepsAndSurvivalGrammar);
+            Run("v1.90.0 Wave-196: Organic shoreline surf beads, dappled highland ridges & weathered causeway abutments", TestV190Wave196OrganicShorelinePlateauAndCausewayAbutments);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18084,6 +18085,24 @@ namespace ForsakenLords.Tests
                 && hud.Contains("Fell on Wave 1", StringComparison.Ordinal)
                 && hud.Contains("(world.SurvivalWave == 1 ? \"wave\" : \"waves\")", StringComparison.Ordinal),
                 "RtsHud Survival end summary must handle wave 0 and singular/plural wave grammar cleanly.");
+        }
+
+        private static void TestV190Wave196OrganicShorelinePlateauAndCausewayAbutments()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("foamSoft", StringComparison.Ordinal)
+                && wr.Contains("c.Y - ts * 0.20f", StringComparison.Ordinal)
+                && !wr.Contains("c.X - ts * 0.36f", StringComparison.Ordinal)
+                && wr.Contains("new Color(0.92f, 0.88f, 0.68f, 0.075f)", StringComparison.Ordinal)
+                && !wr.Contains("DrawRect(new Rect2(rx0, ry0, ts, 5f)", StringComparison.Ordinal)
+                && wr.Contains("landAbutN", StringComparison.Ordinal)
+                && wr.Contains("landAbutS", StringComparison.Ordinal)
+                && wr.Contains("landAbutW", StringComparison.Ordinal)
+                && wr.Contains("landAbutE", StringComparison.Ordinal)
+                && wr.Contains("abutEarth", StringComparison.Ordinal)
+                && wr.Contains("abutMoss", StringComparison.Ordinal),
+                "WorldRenderer must render tucked organic shoreline surf beads, dappled highland ridges, and weathered stone causeway land abutments.");
         }
     }
 }

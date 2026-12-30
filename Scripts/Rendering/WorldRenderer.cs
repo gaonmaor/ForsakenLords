@@ -5752,14 +5752,19 @@ namespace ForsakenLords.Rendering
                         int eh = ((tx * 31 + ty * 17) & 0x7FFFFFFF);
                         if (map.GetElevation(tx, ty - 1) < 2)
                         {
-                            DrawRect(new Rect2(rx0, ry0, ts, 5f), new Color(0.92f, 0.88f, 0.68f, 0.11f));
-                            DrawRect(new Rect2(rx0, ry0 + 5f, ts, 3f), new Color(0.92f, 0.88f, 0.68f, 0.06f));
+                            // Soft organic sunlit ridge tufts (no rigid 48px grid bars!)
+                            for (int ri = 0; ri < 3; ri++)
+                            {
+                                float hx = rx0 + 7f + ((eh + ri * 15) % (int)(ts - 14f));
+                                float hy = ry0 + 3.5f + (((eh >> ri) & 3) * 1.1f);
+                                DrawCircle(new Vector2(hx, hy), 5.5f + (ri & 1) * 1.5f, new Color(0.92f, 0.88f, 0.68f, 0.075f));
+                            }
                         }
                         if (map.GetElevation(tx, ty + 1) < 2)
                         {
                             // Soft layered earthen cliff drop shadow & organic rounded ledge stones
-                            DrawRect(new Rect2(rx0, ry1 - 5f, ts, 10f), new Color(0.11f, 0.10f, 0.08f, 0.34f));
-                            DrawRect(new Rect2(rx0, ry1 + 5f, ts, 5f), new Color(0.06f, 0.05f, 0.04f, 0.16f));
+                            DrawRect(new Rect2(rx0 + 2f, ry1 - 4f, ts - 4f, 8f), new Color(0.11f, 0.10f, 0.08f, 0.28f));
+                            DrawRect(new Rect2(rx0 + 4f, ry1 + 4f, ts - 8f, 4f), new Color(0.06f, 0.05f, 0.04f, 0.13f));
                             int stoneN = 2 + (eh & 1);
                             for (int si = 0; si < stoneN; si++)
                             {
@@ -5772,12 +5777,19 @@ namespace ForsakenLords.Rendering
                         }
                         if (map.GetElevation(tx - 1, ty) < 2)
                         {
-                            DrawRect(new Rect2(rx0, ry0, 5f, ts), new Color(0.92f, 0.88f, 0.68f, 0.10f));
-                            DrawRect(new Rect2(rx0 + 5f, ry0, 3f, ts), new Color(0.92f, 0.88f, 0.68f, 0.05f));
+                            for (int ri = 0; ri < 2; ri++)
+                            {
+                                float hy = ry0 + 10f + ((eh + ri * 17) % (int)(ts - 20f));
+                                DrawCircle(new Vector2(rx0 + 4.5f, hy), 5.0f, new Color(0.92f, 0.88f, 0.68f, 0.065f));
+                            }
                         }
                         if (map.GetElevation(tx + 1, ty) < 2)
                         {
-                            DrawRect(new Rect2(rx1 - 6f, ry0, 6f, ts), new Color(0.09f, 0.08f, 0.06f, 0.16f));
+                            for (int ri = 0; ri < 2; ri++)
+                            {
+                                float hy = ry0 + 10f + ((eh + ri * 19) % (int)(ts - 20f));
+                                DrawCircle(new Vector2(rx1 - 4.5f, hy), 5.0f, new Color(0.09f, 0.08f, 0.06f, 0.12f));
+                            }
                         }
                     }
                     if (kind == TileKind.Grass || kind == TileKind.Dirt || kind == TileKind.Stone) continue;
@@ -5870,27 +5882,37 @@ namespace ForsakenLords.Rendering
                         if (landN || landS || landW || landE)
                         {
                             float shoreWave = MathF.Sin(_animTime * 2.2f + tx * 0.9f + ty * 0.7f);
-                            float foamAlpha = 0.24f + 0.16f * (0.5f + 0.5f * shoreWave);
+                            float foamAlpha = 0.16f + 0.12f * (0.5f + 0.5f * shoreWave);
                             var foamCol = new Color(0.84f, 0.96f, 1.0f, foamAlpha);
+                            var foamSoft = new Color(0.76f, 0.93f, 1.0f, foamAlpha * 0.52f);
+                            int sh = ((tx * 29 + ty * 13) & 0x7FFFFFFF);
                             if (landN)
                             {
-                                float fy = c.Y - ts * 0.36f + shoreWave * 2.2f;
-                                DrawLine(new Vector2(c.X - ts * 0.36f, fy), new Vector2(c.X + ts * 0.36f, fy), foamCol, 2.0f);
+                                float fy = c.Y - ts * 0.20f + shoreWave * 1.8f;
+                                DrawCircle(new Vector2(c.X - 9f + (sh % 5), fy), 2.5f, foamSoft);
+                                DrawCircle(new Vector2(c.X + 2f - ((sh >> 2) % 4), fy - 1.2f), 1.8f, foamCol);
+                                DrawCircle(new Vector2(c.X + 10f - (sh % 4), fy + 0.8f), 2.1f, foamSoft);
                             }
                             if (landS)
                             {
-                                float fy = c.Y + ts * 0.36f - shoreWave * 2.2f;
-                                DrawLine(new Vector2(c.X - ts * 0.36f, fy), new Vector2(c.X + ts * 0.36f, fy), foamCol, 2.0f);
+                                float fy = c.Y + ts * 0.20f - shoreWave * 1.8f;
+                                DrawCircle(new Vector2(c.X - 10f + (sh % 4), fy), 2.3f, foamSoft);
+                                DrawCircle(new Vector2(c.X + 1f + ((sh >> 1) % 4), fy + 1.0f), 1.7f, foamCol);
+                                DrawCircle(new Vector2(c.X + 9f - ((sh >> 2) % 4), fy - 0.6f), 2.1f, foamSoft);
                             }
                             if (landW)
                             {
-                                float shoreWaveWE = c.X - ts * 0.36f + shoreWave * 2.2f;
-                                DrawLine(new Vector2(shoreWaveWE, c.Y - ts * 0.36f), new Vector2(shoreWaveWE, c.Y + ts * 0.36f), foamCol, 2.0f);
+                                float shoreWaveWE = c.X - ts * 0.20f + shoreWave * 1.8f;
+                                DrawCircle(new Vector2(shoreWaveWE, c.Y - 9f + (sh % 5)), 2.4f, foamSoft);
+                                DrawCircle(new Vector2(shoreWaveWE - 1.0f, c.Y + 1f - ((sh >> 2) % 4)), 1.7f, foamCol);
+                                DrawCircle(new Vector2(shoreWaveWE + 0.8f, c.Y + 9f - (sh % 4)), 2.0f, foamSoft);
                             }
                             if (landE)
                             {
-                                float shoreWaveE = c.X + ts * 0.36f - shoreWave * 2.2f;
-                                DrawLine(new Vector2(shoreWaveE, c.Y - ts * 0.36f), new Vector2(shoreWaveE, c.Y + ts * 0.36f), foamCol, 2.0f);
+                                float shoreWaveE = c.X + ts * 0.20f - shoreWave * 1.8f;
+                                DrawCircle(new Vector2(shoreWaveE, c.Y - 8f + ((sh >> 1) % 5)), 2.3f, foamSoft);
+                                DrawCircle(new Vector2(shoreWaveE + 1.0f, c.Y + 2f - (sh % 4)), 1.7f, foamCol);
+                                DrawCircle(new Vector2(shoreWaveE - 0.6f, c.Y + 10f - ((sh >> 2) % 4)), 2.0f, foamSoft);
                             }
                         }
                     }
@@ -5977,6 +5999,37 @@ namespace ForsakenLords.Rendering
                                     DrawRect(new Rect2((tx + 1) * ts - 6f, midY - 4f, 8f, 8f), mortarCol);
                                     DrawRect(new Rect2((tx + 1) * ts - 5f, midY - 3f, 6f, 6f), postTop);
                                 }
+                            }
+                            // Organic weathered abutment tufts where stone causeway meets dirt/grass roads
+                            bool landAbutN = !wN && map.GetTile(tx, ty - 1) != TileKind.Bridge;
+                            bool landAbutS = !wS && map.GetTile(tx, ty + 1) != TileKind.Bridge;
+                            bool landAbutW = !wW && map.GetTile(tx - 1, ty) != TileKind.Bridge;
+                            bool landAbutE = !wE && map.GetTile(tx + 1, ty) != TileKind.Bridge;
+                            Color abutEarth = volcanicStone ? new Color(0.24f, 0.20f, 0.19f, 0.54f) : new Color(0.30f, 0.28f, 0.21f, 0.50f);
+                            Color abutMoss = volcanicStone ? new Color(0.34f, 0.26f, 0.22f, 0.44f) : new Color(0.24f, 0.36f, 0.20f, 0.42f);
+                            if (landAbutN)
+                            {
+                                DrawRect(new Rect2(tx * ts, ty * ts - 1f, ts, 4f), abutEarth);
+                                for (int ai = 0; ai < 3; ai++)
+                                    DrawCircle(new Vector2(tx * ts + 8f + ai * 15f + ((ch + ai) % 5), ty * ts + 1.5f), 4.2f + (ai & 1) * 1.4f, (ai & 1) == 0 ? abutEarth : abutMoss);
+                            }
+                            if (landAbutS)
+                            {
+                                DrawRect(new Rect2(tx * ts, (ty + 1) * ts - 3f, ts, 4f), abutEarth);
+                                for (int ai = 0; ai < 3; ai++)
+                                    DrawCircle(new Vector2(tx * ts + 7f + ai * 15f + ((ch + ai * 3) % 5), (ty + 1) * ts - 1.5f), 4.2f + (ai & 1) * 1.4f, (ai & 1) == 0 ? abutEarth : abutMoss);
+                            }
+                            if (landAbutW)
+                            {
+                                DrawRect(new Rect2(tx * ts - 1f, ty * ts, 4f, ts), abutEarth);
+                                for (int ai = 0; ai < 3; ai++)
+                                    DrawCircle(new Vector2(tx * ts + 1.5f, ty * ts + 8f + ai * 15f + ((ch + ai) % 5)), 4.0f + (ai & 1) * 1.3f, (ai & 1) == 0 ? abutEarth : abutMoss);
+                            }
+                            if (landAbutE)
+                            {
+                                DrawRect(new Rect2((tx + 1) * ts - 3f, ty * ts, 4f, ts), abutEarth);
+                                for (int ai = 0; ai < 3; ai++)
+                                    DrawCircle(new Vector2((tx + 1) * ts - 1.5f, ty * ts + 7f + ai * 15f + ((ch + ai * 3) % 5)), 4.0f + (ai & 1) * 1.3f, (ai & 1) == 0 ? abutEarth : abutMoss);
                             }
                         }
                         else
