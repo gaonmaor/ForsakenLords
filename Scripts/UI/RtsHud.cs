@@ -2596,23 +2596,51 @@ namespace ForsakenLords.UI
                 float top = bannerVis
                     ? bannerTop + (shortPhone ? 48f : 54f)
                     : (pillVis ? (pillTop + pillH + 14f) : ((shortPhone ? 60f : 72f) + inTop));
-                if (_blessingOverlay != null && _blessingOverlay.Visible)
-                    top = MathF.Max(top, _blessingOverlay.OffsetBottom + 8f);
-                if (_heroStrip != null && _heroStrip.Visible && vpW < 1080f)
-                {
-                    float actualHeroH = _heroStrip.GetGlobalRect().Size.Y;
-                    float heroH = actualHeroH > 10f ? actualHeroH : (portraitSafe ? 92f : 48f);
-                    float heroBot = _heroStrip.Position.Y + heroH;
-                    top = MathF.Max(top, heroBot + 6f);
-                }
+                float toastHalfW = MathF.Min(230f, MathF.Max(140f, (realVpW - 16f) * 0.5f));
+                float toastLeftOff = -toastHalfW;
+                float toastRightOff = toastHalfW;
                 if (_blessingOverlay != null && _blessingOverlay.Visible)
                 {
                     float blBot = _blessingOverlay.OffsetBottom > 10f ? _blessingOverlay.OffsetBottom : 200f;
                     top = MathF.Max(top, blBot + 8f);
                 }
-                float toastHalfW = MathF.Min(230f, MathF.Max(140f, (realVpW - 16f) * 0.5f));
-                _toastLane.OffsetLeft = -toastHalfW;
-                _toastLane.OffsetRight = toastHalfW;
+                if (_heroStrip != null && _heroStrip.Visible)
+                {
+                    float actualHeroH = _heroStrip.GetGlobalRect().Size.Y;
+                    float minHeroH = _heroStrip.GetCombinedMinimumSize().Y;
+                    float heroH = MathF.Max(actualHeroH, minHeroH);
+                    float heroBot = _heroStrip.Position.Y + (heroH > 10f ? heroH : (portraitSafe ? 92f : 48f));
+                    if (vpW < 1080f)
+                    {
+                        top = MathF.Max(top, heroBot + 6f);
+                    }
+                    else
+                    {
+                        float heroW = MathF.Max(_heroStrip.Size.X, _heroStrip.GetCombinedMinimumSize().X);
+                        float heroRight = _heroStrip.Position.X + heroW;
+                        if (top < heroBot + 4f && (realVpW * 0.5f - toastHalfW) < heroRight + 10f)
+                        {
+                            float mmLeft = (_minimapFrame != null && _minimapFrame.Visible && _minimapFrame.Position.X > realVpW * 0.5f)
+                                ? _minimapFrame.Position.X
+                                : (realVpW - 184f);
+                            float gapLeft = heroRight + 12f;
+                            float gapRight = mmLeft - 12f;
+                            if (gapRight - gapLeft >= 240f)
+                            {
+                                float shiftedHalf = MathF.Min(toastHalfW, (gapRight - gapLeft) * 0.5f);
+                                float shiftedCenter = (gapLeft + gapRight) * 0.5f;
+                                toastLeftOff = shiftedCenter - realVpW * 0.5f - shiftedHalf;
+                                toastRightOff = shiftedCenter - realVpW * 0.5f + shiftedHalf;
+                            }
+                            else
+                            {
+                                top = MathF.Max(top, heroBot + 6f);
+                            }
+                        }
+                    }
+                }
+                _toastLane.OffsetLeft = toastLeftOff;
+                _toastLane.OffsetRight = toastRightOff;
                 _toastLane.OffsetTop = top;
                 _toastLane.OffsetBottom = top + 118f;
             }
@@ -6429,9 +6457,10 @@ namespace ForsakenLords.UI
             var fallenHeroes = _world.IsHeroReviveUnlockedInCampaign(LocalFaction) ? pfHero.FallenHeroes : null;
             int fallenCnt = fallenHeroes?.Count ?? 0;
             float vpW = GetViewport() != null ? GetViewport().GetVisibleRect().Size.X : 1280f;
+            bool isXenoHero = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
             bool compactHeroIcons = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || IsPortraitPhoneLayout || vpW < 1040f;
             var hc = new HashCode();
-            hc.Add(compactHeroIcons); hc.Add(fallenCnt); hc.Add(_selectedUnitId); hc.Add(_colorblindMode);
+            hc.Add(compactHeroIcons); hc.Add(fallenCnt); hc.Add(_selectedUnitId); hc.Add(_colorblindMode); hc.Add(isXenoHero);
             if (fallenHeroes != null)
             {
                 for (int fi = 0; fi < fallenHeroes.Count; fi++)
@@ -6564,9 +6593,14 @@ namespace ForsakenLords.UI
                         TooltipText = $"{h.DisplayName} (Lv.{h.HeroLevel} {h.Spec.Name}) — Tap to focus; skills in Quick Menu & CMD"
                     };
                     bool isHeroSel = h.Id == _selectedUnitId;
-                    btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(isHeroSel ? new Color(1.0f, 0.88f, 0.36f) : new Color(0.84f, 0.68f, 0.34f), isHeroSel, false, 3, 3));
-                    btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(new Color(1f, 0.86f, 0.46f), true, false, 3, 3));
-                    btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(new Color(0.72f, 0.56f, 0.24f), false, true, 3, 3));
+                    Color hNormCol = isXenoHero
+                        ? (isHeroSel ? new Color(0.62f, 1f, 0.36f) : new Color(0.66f, 0.36f, 0.88f))
+                        : (isHeroSel ? new Color(1.0f, 0.88f, 0.36f) : new Color(0.84f, 0.68f, 0.34f));
+                    Color hHovCol = isXenoHero ? new Color(0.74f, 0.96f, 0.48f) : new Color(1f, 0.86f, 0.46f);
+                    Color hPrsCol = isXenoHero ? new Color(0.48f, 0.26f, 0.66f) : new Color(0.72f, 0.56f, 0.24f);
+                    btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(hNormCol, isHeroSel, false, 3, 3));
+                    btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(hHovCol, true, false, 3, 3));
+                    btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(hPrsCol, false, true, 3, 3));
                     if (portrait != null)
                     {
                         var tr = new TextureRect
@@ -6702,7 +6736,17 @@ namespace ForsakenLords.UI
                     var portrait = SpriteVault.ForCampaignHero(h.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(h.HeroLineage);
                     if (portrait != null)
                     {
-                        row.AddChild(new TextureRect
+                        var pFrame = new PanelContainer
+                        {
+                            CustomMinimumSize = new Vector2(38, 38),
+                            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                            MouseFilter = Control.MouseFilterEnum.Ignore
+                        };
+                        pFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                            new Color(0.05f, 0.06f, 0.10f, 0.96f),
+                            isXenoHero ? new Color(0.68f, 0.38f, 0.96f, 0.90f) : new Color(0.92f, 0.76f, 0.34f, 0.88f),
+                            1, 2, 2));
+                        pFrame.AddChild(new TextureRect
                         {
                             Texture = portrait,
                             CustomMinimumSize = new Vector2(32, 32),
@@ -6710,9 +6754,10 @@ namespace ForsakenLords.UI
                             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                             MouseFilter = Control.MouseFilterEnum.Ignore
                         });
+                        row.AddChild(pFrame);
                     }
                     var pill = MakeButton($"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}",
-                        new Color(0.68f, 0.54f, 0.30f), 44, 12);
+                        isXenoHero ? new Color(0.46f, 0.24f, 0.64f) : new Color(0.68f, 0.54f, 0.30f), 44, 12);
                     pill.CustomMinimumSize = new Vector2(184, 44);
                     var hpBar = new ColorRect
                     {
@@ -6741,7 +6786,7 @@ namespace ForsakenLords.UI
                     string skCompact = GameCatalog.GetHeroSkillShortLabel(h.HeroLineage);
                     string skShort = skCompact.Length > 3 ? skCompact.Substring(0, 3) : skCompact;
                     var skBtn = MakeButton(skReady ? skCompact : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
-                        skReady ? new Color(0.28f, 0.56f, 0.84f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
+                        skReady ? (isXenoHero ? new Color(0.26f, 0.68f, 0.34f) : new Color(0.28f, 0.56f, 0.84f)) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
                     skBtn.CustomMinimumSize = new Vector2(74, 44);
                     skBtn.TooltipText = $"{skName} [Q] — {GameCatalog.GetUnitMagicSummary(h)}";
                     var bar = new ColorRect { Visible = !skReady, Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -6761,7 +6806,7 @@ namespace ForsakenLords.UI
                         string uCompact = GameCatalog.GetHeroUltShortLabel(h.HeroLineage);
                         string uShort = uCompact.Length > 3 ? uCompact.Substring(0, 3) : uCompact;
                         uBtn = MakeButton(uReady ? uCompact : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
-                            uReady ? new Color(0.84f, 0.52f, 0.16f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
+                            uReady ? (isXenoHero ? new Color(0.64f, 0.24f, 0.84f) : new Color(0.84f, 0.52f, 0.16f)) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
                         uBtn.CustomMinimumSize = new Vector2(78, 44);
                         uBtn.TooltipText = $"{uName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(h)}";
                         uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };

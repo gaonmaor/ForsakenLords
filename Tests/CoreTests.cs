@@ -669,6 +669,7 @@ namespace ForsakenLords.Tests
             Run("v1.86.0 Wave-166: AAA War Ledger zebra/MVP rows, accolade medal pills & colorblind-safe Boss/Ward bar", TestV186Wave166WarLedgerPolishAndRaidBossBar);
             Run("v1.86.0 Wave-167: AAA cinematic letterbox/progress bar & multi-stage campaign mission cards", TestV186Wave167CinematicLetterboxAndMultiStageCampaignCards);
             Run("v1.86.0 Wave-168: Ornate War Blessing frame fix & AAA RadialCompassBackdrop medallion", TestV186Wave168RadialCompassAndBlessingFrame);
+            Run("v1.87.0 Wave-169: Desktop Hero-Strip / Toast-Lane safe-zone fix & Xeno Hero Strip theming", TestV187Wave169ToastHeroSafeZoneAndXenoHeroStrip);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17688,6 +17689,17 @@ namespace ForsakenLords.Tests
                 && hud.Contains("DrawArc(c, 105f,", StringComparison.Ordinal)
                 && hud.Contains("MakeOrnatePanelStyle(new Color(0.95f, 0.90f, 0.80f, 0.98f), 34, 12, 8)", StringComparison.Ordinal),
                 "RtsHud must use RadialCompassBackdrop for the radial wheel and bright gilded ornate modulate on _blessingOverlay.");
+        }
+
+        private static void TestV187Wave169ToastHeroSafeZoneAndXenoHeroStrip()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("float gapLeft = heroRight + 12f;", StringComparison.Ordinal)
+                && hud.Contains("bool isXenoHero = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive;", StringComparison.Ordinal)
+                && hud.Contains("hc.Add(isXenoHero);", StringComparison.Ordinal)
+                && hud.Contains("isXenoHero ? new Color(0.46f, 0.24f, 0.64f) : new Color(0.68f, 0.54f, 0.30f)", StringComparison.Ordinal),
+                "RtsHud must shift _toastLane clear of desktop _heroStrip and theme Hero Strip portraits/pills for Xeno Hive.");
         }
     }
 }
