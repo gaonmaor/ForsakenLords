@@ -505,3 +505,41 @@
   - **Windows Win64** (`dist/ForsakenLords_v1.86.0_Win64.zip`, `133.81 MiB`): build `#2980659` (`√ 1.86.0`)
   - **Android ARM64** (`dist/ForsakenLords_v1.86.0.apk`, `129.89 MiB`): build `#2980662` (`√ 1.86.0`)
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.86.0_Web_HTML5.zip`, `151.34 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2980667` (`√ 1.86.0`)
+
+### Wave-169 — Desktop Hero-Strip / Toast-Lane Safe-Zone Fix & Xeno Hero Strip Theming (`ca5169a` ✅)
+- [x] Shifted desktop/tablet `_toastLane` clear of high-level `_heroStrip` (`+TALENT` button) and themed Hero Strip portraits/buttons for Xeno Hive with framed `32×32` desktop portraits; `CoreTests 642/642`, uncapped Judge v6 **`100/100 S-Tier`** (`188.2 FPS`, `STDERR_BYTES=0`).
+
+### Wave-170 (170th Wave!) — Unified World Progress/Status Pills & Xeno Bio-Queue Badges (`2a7eb85` ✅)
+- [x] Font-measured and beveled `DrawHouseProgressPill`, `bldgHpPill`, `FOLLOW` rally pill, and `BURROW`/`EXPOSED` badges, and themed Xeno production pills & queue diamond pips in bio-violet/lime; `CoreTests 643/643`, uncapped Judge v6 **`100/100 S-Tier`** (`168 FPS`, `STDERR_BYTES=0`).
+
+### Wave-171 — Zero-Truncation Tech Detail Bar & AAA Faction-Themed Codex Popover (`40d0e6e` ✅)
+- [x] Eliminated `RefreshTechDetailBar` title ellipsis clipping across desktop & portrait and upgraded `_hudInfoPopover` with framed `44×44` icon frame, `_fontTitle`, hairline rule, and lazy Xeno/Crown theming; `CoreTests 644/644`, uncapped Judge v6 **`100/100 S-Tier`** (`184.9 FPS`, `STDERR_BYTES=0`).
+
+### Wave-172 — Faction-Themed Quick Menu, Concise Hero Title & Beveled `! Zzz` Idle Badges (`888ad4b` ✅)
+- [x] Added hairline rule & lazy faction theming to `_quickUnitPopup`, concise Hero quick-menu titles (eliminating `...` truncation), and font-measured beveled `! Zzz` idle worker badges with shadowed rising `z`/`Z` glyphs; `CoreTests 645/645`, uncapped Judge v6 **`100/100 S-Tier`** (`217.9 FPS`, `P99 18.97 ms`, `STDERR_BYTES=0`).
+
+### Wave-173 — Popover Hint Dedup, Xeno Toggle/Tab Chrome & Responsive Portrait Modal Titles (`ec96768` ✅)
+- [x] Removed duplicate `"Tap anywhere to close"` inside `_hudInfoPopover`, themed bottom-left `HUD`/`CMD`/`Zzz` toggles and drawer tabs for Xeno Hive, and scaled modal header title font sizes for narrow portrait phones; `CoreTests 646/646`, uncapped Judge v6 **`100/100 S-Tier`** (`217.7 FPS`, `STDERR_BYTES=0`).
+
+### Wave-174 — Xeno Top-Bar Wells, Brood Supply Icon & Zero-Ellipsis Portrait Tech Effects (`435028a` ✅)
+- [x] Themed all 5 top-bar stat wells & `_techDetailBar` for Xeno Hive, swapped `_popWellIcon` to Xeno Drone (`"Brood Supply"`), and freed portrait tech detail width so descriptions wrap cleanly without ellipsis; `CoreTests 647/647`, uncapped Judge v6 **`100/100 S-Tier`** (`186.8 FPS`, `STDERR_BYTES=0`).
+
+### Wave-175 — Xeno Tech Borders, Supply Contrast, Beveled Progress Bars & Crisp Disabled Buttons (`52d86f5` ✅)
+- [x] Brightened Xeno supply Drone icon contrast, themed Xeno tech/revive borders & organic `"Brood"` stat chips, rounded/beveled `_buildingProgBar` & `_heroXpBar`, and added recessed slate `disabled` button styling across `MakeButton` and `ApplyOrnateButtonTint`; `CoreTests 648/648`, uncapped Judge v6 **`100/100 S-Tier`** (`218.8 FPS`, `STDERR_BYTES=0`).
+
+### Wave-176 — AAA Commander Medals Badges, Beveled Replay Power Bar & Short Subgroup Labels (`8fa92a5` ✅)
+- [x] Upgraded `COMMANDER MEDALS` with gilded progress bar, framed trophy medallions & `EARNED`/`LOCKED` badges; framed Replay `ARMY POWER` bar & cleaned `EVENT (N)`; added `ShortSubgroupLabel` using exact `UnitType` members; `CoreTests 649/649`, uncapped Judge v6 **`100/100 S-Tier`** (`188.2 FPS`, `STDERR_BYTES=0`).
+
+### Wave-177 (650th CoreTest!) — Xeno Mission Pill/Banner Chrome, Clean `BONUS` Tags & Editor Top-Bar Hygiene (`ae831f1` ✅)
+- [x] Hid `BOX` button during Replay/Map Editor/Spectator modes, themed `_missionPill` and `_bannerPanel` for Xeno Hive, and cleaned stray `* ` prefixes from bonus objective HUD labels; `CoreTests 650/650`, uncapped Judge v6 **`100/100 S-Tier`** (`218.6 FPS`, `STDERR_BYTES=0`).
+
+### Wave-178 — End-Modal Stale Toast Clear, Campaign Progress Bar & Xeno Duty Tab Chrome (`c931ad2` ✅)
+- [x] Cleared stale in-game toasts in `ShowEndModal` before showing `VICTORY`/`DEFEAT`, added Campaign mastery progress bar (hidden on short landscape viewports `< 480px` so `CLOSE` never clips), and themed Duty tab cards for Xeno Hive; `CoreTests 651/651`, uncapped Judge v6 **`100/100 S-Tier`** (`218.2 FPS`, `Boot 0.7 ms`, `STDERR_BYTES=0`).
+
+### `v1.87.0` LIVE Release — Batched Waves 169–178 (✅)
+- [x] Bumped version `1.86.0` -> `1.87.0` (`version/code=1870`) across all 6 version files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`651/651 PASS`**, `CampaignPlaytestJudge` **`48/48 W` (`Composite=94/100`, `Diff=94`, `Fun=85`, `Story=100`, `Feat=100`, `Tutorial 5/5`, `Survival W7 5800`, `Skirmish C=True X=True`, `Archive 539.9 KB / 10 MB`, `94.5% saved`)**, uncapped live windowed `Godot Judge v6` **`100/100 S-Tier`** (**`162.9 FPS`** @ physical `2560×1440`, `Avg 6.14 ms`, `P95 13.56 ms`, `P99 23.26 ms`, `Boot 0.8 ms`, `Walk Sheet Frames 10296`, `Action Pose Frames 4070`, `53` distinct SFX, `95` Multi-Res screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+- [x] Built & pushed **all 3 platforms** live on itch.io (`gaonmaor/forsaken-lords`):
+  - **Windows Win64** (`dist/ForsakenLords_v1.87.0_Win64.zip`, `133.82 MiB`): build `#2982939` (`√ 1.87.0`)
+  - **Android ARM64** (`dist/ForsakenLords_v1.87.0.apk`, `129.89 MiB`): build `#2982944` (`√ 1.87.0`)
+  - **WebAssembly HTML5** (`dist/ForsakenLords_v1.87.0_Web_HTML5.zip`, `151.36 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2982955` (`√ 1.87.0`)
