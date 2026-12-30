@@ -646,6 +646,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-143 (43rd AAA Sprite — ZERO Banned Off-Model Sprites!): Living landmarks dusk polish & Void Stalker north rend", TestV184Wave143LivingLandmarksAndZeroBannedSpritesComplete);
             Run("v1.84.0 Wave-144: Warcraft-2 multi-frame walk sprite-sheet engine, zero-bleed UV rect & leg scissor fallback", TestV184Wave144WalkSpriteSheetEngine);
             Run("v1.84.0 Wave-145: Walk-sheet contact-frame dust sync, cavalry guard, shadow breathing & Judge telemetry", TestV184Wave145WalkSyncShadowAndTelemetry);
+            Run("v1.84.0 Wave-146: Articulated 2-bone walk baker & 6 core 4x2 walk sheets (Peasant/Carry/Archer/Warlord/Scytheling)", TestV184Wave146ArticulatedWalkSheets);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17209,6 +17210,35 @@ namespace ForsakenLords.Tests
                 int w = (hdr[16] << 24) | (hdr[17] << 16) | (hdr[18] << 8) | hdr[19];
                 int h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
                 Assert(w == 1024 && h == 512, $"walk_peasant.png must be 1024x512 (4x2), got {w}x{h}.");
+            }
+        }
+
+        private static void TestV184Wave146ArticulatedWalkSheets()
+        {
+            string root = FindRepoRoot()!;
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Tools", "BakeArticulatedWalkSheet.py")),
+                "Tools/BakeArticulatedWalkSheet.py must exist.");
+            string[] sheets =
+            {
+                "walk_peasant.png",
+                "walk_peasant_carry.png",
+                "walk_peasant_carry_ore.png",
+                "walk_archer.png",
+                "walk_hero_warlord.png",
+                "walk_xeno_scytheling.png"
+            };
+            foreach (string name in sheets)
+            {
+                string path = System.IO.Path.Combine(root, "Assets", "Sprites", "sheets", name);
+                Assert(System.IO.File.Exists(path), $"Walk sprite sheet {name} must exist.");
+                byte[] hdr = new byte[24];
+                using var fs = System.IO.File.OpenRead(path);
+                int read = fs.Read(hdr, 0, hdr.Length);
+                Assert(read == 24 && hdr[0] == 137 && hdr[1] == 80 && hdr[2] == 78 && hdr[3] == 71,
+                    $"{name} must be a valid PNG file.");
+                int w = (hdr[16] << 24) | (hdr[17] << 16) | (hdr[18] << 8) | hdr[19];
+                int h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
+                Assert(w == 1024 && h == 512, $"{name} must be 1024x512 (4x2), got {w}x{h}.");
             }
         }
     }
