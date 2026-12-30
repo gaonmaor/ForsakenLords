@@ -1261,7 +1261,7 @@ namespace ForsakenLords.Rendering
             {
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralVoidStalkerPhase ?? UnitNeutralVoidStalker;
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
-                    return UnitNeutralVoidStalkerAttack ?? UnitNeutralVoidStalker;
+                    return (facingNorth && UnitNeutralVoidStalkerAttackBack != null) ? UnitNeutralVoidStalkerAttackBack : (UnitNeutralVoidStalkerAttack ?? UnitNeutralVoidStalker);
                 if (facingNorth && UnitNeutralVoidStalkerBack != null) return UnitNeutralVoidStalkerBack;
                 return UnitNeutralVoidStalker;
             }

@@ -643,6 +643,7 @@ namespace ForsakenLords.Tests
             Run("v1.84.0 Wave-140: 360-degree shoreline surf, rich Ore crystal sparkle & zero-GC stone causeway palettes", TestV184Wave140ShorelineSurfOreSparkAndZeroGcCauseway);
             Run("v1.84.0 Wave-141 (42nd AAA Sprite — 100% Neutral North-Walk!): Polygon guards, zero-GC HUD buffers & Void Stalker back sprite", TestV184Wave141PolygonGuardsZeroGcHudAndVoidStalkerBack);
             Run("v1.84.0 Wave-142: Molten Lava shoreline crust glow & wind-drifted rising magma embers", TestV184Wave142LavaCrustAndEmbers);
+            Run("v1.84.0 Wave-143 (43rd AAA Sprite — ZERO Banned Off-Model Sprites!): Living landmarks dusk polish & Void Stalker north rend", TestV184Wave143LivingLandmarksAndZeroBannedSpritesComplete);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16322,10 +16323,7 @@ namespace ForsakenLords.Tests
             Assert(idx > 0, "Could not locate ForUnit in SpriteVault.cs");
             int idxEnd = sv.IndexOf("public static Texture2D? ForCorpse(", idx, StringComparison.Ordinal);
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
-            string[] banned =
-            {
-                "UnitNeutralVoidStalkerAttackBack"
-            };
+            string[] banned = Array.Empty<string>();
             for (int i = 0; i < banned.Length; i++)
             {
                 Assert(!body.Contains(banned[i], StringComparison.Ordinal),
@@ -17124,6 +17122,21 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("Color lavaCrustEdge =", StringComparison.Ordinal)
                 && wr.Contains("Vector2 lavaEmberPos =", StringComparison.Ordinal),
                 "WorldRenderer must render pulsing molten Lava shoreline crust glow and rising volcanic embers.");
+        }
+
+        private static void TestV184Wave143LivingLandmarksAndZeroBannedSpritesComplete()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(wr.Contains("Vector2 obeliskSpireTop =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 watermillLantern =", StringComparison.Ordinal)
+                && wr.Contains("Vector2 ruinedBannerTip =", StringComparison.Ordinal),
+                "WorldRenderer must draw Obelisk spire glint, Watermill dusk lantern, and 2-segment Ruined Castle banner.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_neutral_void_stalker_attack_back.png")),
+                "unit_neutral_void_stalker_attack_back.png must exist.");
+            Assert(sv.Contains("(facingNorth && UnitNeutralVoidStalkerAttackBack != null) ? UnitNeutralVoidStalkerAttackBack : (UnitNeutralVoidStalkerAttack ?? UnitNeutralVoidStalker)", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitNeutralVoidStalkerAttackBack for Void Stalker north rend attack.");
         }
     }
 }

@@ -5728,6 +5728,12 @@ namespace ForsakenLords.Rendering
                     float op = 0.5f + 0.5f * MathF.Sin(_animTime * 3.1f + li);
                     // Subtle ambient crystal shimmer only (no ground ring so decorative obelisk never impersonates a Relay!)
                     VisualCraft.DrawSoftGlow(this, lp + new Vector2(0, -18), 42f + op * 10f, new Color(0.28f, 0.90f, 1.0f, 0.18f + op * 0.10f));
+                    Vector2 obeliskSpireTop = lp + new Vector2(0f, -52f - op * 6f);
+                    DrawLine(lp + new Vector2(0f, -22f), obeliskSpireTop, new Color(0.32f, 0.92f, 1.0f, 0.14f + op * 0.12f), 6.0f);
+                    float og = 3.2f + op * 2.4f;
+                    Color ogCol = new(0.84f, 0.99f, 1.0f, 0.55f + op * 0.35f);
+                    DrawLine(obeliskSpireTop - new Vector2(og, 0f), obeliskSpireTop + new Vector2(og, 0f), ogCol, 1.3f);
+                    DrawLine(obeliskSpireTop - new Vector2(0f, og), obeliskSpireTop + new Vector2(0f, og), ogCol, 1.3f);
                     // Orbiting celestial cyan rune motes spiraling gently upward around the crystal
                     for (int om = 0; om < 2; om++)
                     {
@@ -5757,15 +5763,26 @@ namespace ForsakenLords.Rendering
                         Vector2 dp = wheelPos + new Vector2((sd - 1) * 7f + st * (sd == 0 ? -8f : 10f), 12f - MathF.Sin(st * MathF.PI) * 9f + st * 4f);
                         DrawCircle(dp, 1.9f * (1f - st * 0.35f), new Color(0.86f, 0.97f, 1.0f, MathF.Sin(st * MathF.PI) * 0.76f));
                     }
+                    float millNf = _world?.NightFactor ?? 0f;
+                    if (millNf > 0.15f)
+                    {
+                        Vector2 watermillLantern = lp + new Vector2(-12f, -6f);
+                        float lf = 0.82f + 0.18f * MathF.Sin(_animTime * 6.5f + li);
+                        VisualCraft.DrawSoftGlow(this, watermillLantern, 26f * lf, new Color(1.0f, 0.72f, 0.24f, millNf * 0.42f * lf));
+                        DrawCircle(watermillLantern, 2.2f, new Color(1.0f, 0.92f, 0.56f, millNf * 0.90f));
+                    }
                 }
                 else if (lm.Kind == LandmarkKind.RuinedCastle)
                 {
                     // Fluttering tattered banner pennant atop the ruined keep turret
                     Vector2 poleBase = lp + new Vector2(-18f, -54f);
-                    float wave = MathF.Sin(_animTime * 4.2f + li) * 3.5f;
-                    DrawLine(poleBase, poleBase + new Vector2(0f, -14f), new Color(0.28f, 0.24f, 0.20f, 0.85f), 1.8f);
-                    DrawLine(poleBase + new Vector2(0f, -13f), poleBase + new Vector2(12f, -10f + wave), new Color(0.76f, 0.22f, 0.20f, 0.82f), 3.6f);
-                    DrawLine(poleBase + new Vector2(0f, -11f), poleBase + new Vector2(10f, -9f + wave * 0.8f), new Color(0.92f, 0.78f, 0.32f, 0.72f), 1.4f);
+                    Vector2 poleTop = poleBase + new Vector2(0f, -15f);
+                    float bw1 = MathF.Sin(_animTime * (4.2f + _currentWindGust * 3.5f) + li) * (2.0f + _currentWindGust * 2.0f);
+                    float bw2 = MathF.Sin(_animTime * (4.2f + _currentWindGust * 3.5f) + li - 1.3f) * (3.8f + _currentWindGust * 2.6f);
+                    DrawLine(poleBase, poleTop, new Color(0.28f, 0.24f, 0.20f, 0.88f), 2.0f);
+                    Vector2 ruinedBannerTip = poleTop + new Vector2(16f + _currentWindGust * 3.5f, 4.5f + bw2);
+                    DrawQuad(this, poleTop, poleTop + new Vector2(8.5f, 1.5f + bw1), poleTop + new Vector2(8.5f, 7.5f + bw1), poleTop + new Vector2(0f, 8.5f), new Color(0.76f, 0.22f, 0.20f, 0.88f));
+                    DrawTri(this, poleTop + new Vector2(8.5f, 1.5f + bw1), ruinedBannerTip, poleTop + new Vector2(8.5f, 7.5f + bw1), new Color(0.92f, 0.78f, 0.32f, 0.84f));
                 }
                 else if (lm.Kind == LandmarkKind.VarionStatue)
                 {
