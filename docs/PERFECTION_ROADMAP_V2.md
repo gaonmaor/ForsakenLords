@@ -204,3 +204,8 @@
   - **Windows Win64** (`dist/ForsakenLords_v1.80.0_Win64.zip`, `117.75 MiB`): build `#2969872`
   - **Android ARM64** (`dist/ForsakenLords_v1.80.0.apk`, `113.78 MiB`): build `#2969877`
   - **WebAssembly HTML5** (`dist/ForsakenLords_v1.80.0_Web_HTML5.zip`, `135.23 MiB`, **`636` POSIX files, `0` backslashes, clean `ForsakenLords.csproj`**): build `#2969884`
+
+### Wave-103 — Altar/EvoChamber/AbyssalDen Micro-FX & Stormrider Captain North Lightning-Lance Attack (✅)
+- [x] Added zero-alloc living micro-FX in `WorldRenderer.cs` for `EvoChamber` (spiraling emerald-cyan mutation wisps, boosted during upgrades), `AbyssalDen` (pulsing violet-crimson bio-spores, boosted when training), and `AltarOfLords` (3 ascending golden-ivory sanctuary motes, boosted during upgrades).
+- [x] Regenerated, visually verified (10/10 exact jet-black armored warhorse, royal-blue scalloped gold-trimmed barding, dark-steel & gold greathelm with royal-blue/gold horsehair plume, crackling cyan-white lightning spear & forked war-pennant), magenta-keyed (`--bg magenta`), cyan-safe despilled (`magenta_dom_px=0`), re-wired in `SpriteVault.cs:1560` & Godot-imported `unit_lt_stormrider_attack_back.png` (**23/25** priority poses complete!).
+- [x] Updated `TestV178Wave85ZeroMorphRosterAudit` and added `TestV181Wave103SanctuaryMutationMicroFxAndStormriderAttackBack` (`CoreTests 576/576`) + live windowed Judge v6 `100/100 S-Tier` (`117 FPS`, `STDERR_BYTES=0`).

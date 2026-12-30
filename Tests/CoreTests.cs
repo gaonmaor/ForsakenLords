@@ -603,6 +603,7 @@ namespace ForsakenLords.Tests
             Run("v1.80.0 Wave-100: Damaged building flame/rupture VFX & complete 4-pose Bladewarden suite", TestV180Wave100DamagedBuildingVfxAndWardenAttackBack);
             Run("v1.80.0 Wave-101: Starwarden Relay energy spires & complete 4-pose Dawnblade Templar suite", TestV180Wave101RelaySpireVfxAndTemplarAttackBack);
             Run("v1.80.0 Wave-102: Wind-coupled rally pennant VFX & Dawnstrider north warhammer attack", TestV180Wave102RallyPennantAndDawnstriderAttackBack);
+            Run("v1.81.0 Wave-103: Altar/EvoChamber/AbyssalDen micro-FX & Stormrider north lightning-lance attack", TestV181Wave103SanctuaryMutationMicroFxAndStormriderAttackBack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16284,7 +16285,6 @@ namespace ForsakenLords.Tests
             string body = idxEnd > idx ? sv.Substring(idx, idxEnd - idx) : sv.Substring(idx);
             string[] banned =
             {
-                "UnitLtStormriderAttackBack",
                 "UnitNeutralVoidStalkerAttackBack",
                 "UnitGryphonFlyDownBack",
                 "UnitXenoSpitterAttackBack",
@@ -16583,6 +16583,21 @@ namespace ForsakenLords.Tests
             Assert(sv.Contains("(facingNorth && UnitDawnstriderAttackBack != null) ? UnitDawnstriderAttackBack : (UnitDawnstriderAttack ?? UnitPaladinRider)", StringComparison.Ordinal)
                 && sv.Contains("UnitDawnstriderAttackBack ?? UnitDawnstriderAttack ?? UnitDawnstriderBack ?? UnitPaladinRider", StringComparison.Ordinal),
                 "SpriteVault must wire regenerated UnitDawnstriderAttackBack for both Hero and Unit north warhammer attacks.");
+        }
+
+        private static void TestV181Wave103SanctuaryMutationMicroFxAndStormriderAttackBack()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("case BuildingType.AbyssalDen:", StringComparison.Ordinal)
+                && wr.Contains("new Color(1f, 0.94f, 0.62f, MathF.Sin(mt * MathF.PI)", StringComparison.Ordinal)
+                && wr.Contains("new Color(0.38f, 1f, 0.78f, MathF.Sin(wt * MathF.PI)", StringComparison.Ordinal),
+                "WorldRenderer must render living EvoChamber wisps, AbyssalDen bio-spores, and AltarOfLords sanctuary motes.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_lt_stormrider_attack_back.png")),
+                "unit_lt_stormrider_attack_back.png must exist.");
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(sv.Contains("UnitLtStormriderAttackBack ?? UnitLtStormriderAttack ?? UnitLtStormrider", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitLtStormriderAttackBack for Stormrider Captain north lightning-lance attacks.");
         }
     }
 }

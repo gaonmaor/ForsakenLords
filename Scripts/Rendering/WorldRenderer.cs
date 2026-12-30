@@ -5993,8 +5993,16 @@ namespace ForsakenLords.Rendering
                         }
                     case BuildingType.AbyssalDen:
                         {
-                            float p = 0.68f + 0.32f * MathF.Sin(_animTime * 3.8f + b.Id);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 6f), 38f * p, new Color(1f, 0.52f, 0.14f, 0.30f * p));
+                            bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
+                            float p = 0.68f + 0.32f * MathF.Sin(_animTime * (ownTr ? 7.5f : 3.8f) + b.Id);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 6f), (ownTr ? 44f : 38f) * p, new Color(1f, 0.52f, 0.14f, (ownTr ? 0.42f : 0.30f) * p));
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -14f), (ownTr ? 32f : 24f) * p, new Color(0.68f, 0.22f, 0.88f, ownTr ? 0.40f : 0.24f));
+                            for (int ab = 0; ab < 2; ab++)
+                            {
+                                float at = (_animTime * (ownTr ? 0.88f : 0.46f) + ab * 0.5f + b.Id * 0.17f) % 1f;
+                                Vector2 sp = c + new Vector2(MathF.Sin(_animTime * 2.7f + ab * 2.9f + b.Id) * 14f, -4f - at * 34f);
+                                ci.DrawCircle(sp, (ownTr ? 2.8f : 2.2f) * (1f - at * 0.4f), new Color(0.86f, 0.26f, 0.64f, MathF.Sin(at * MathF.PI) * (ownTr ? 0.84f : 0.58f)));
+                            }
                             break;
                         }
                     case BuildingType.Hovel:
@@ -6032,8 +6040,16 @@ namespace ForsakenLords.Rendering
                         }
                     case BuildingType.EvoChamber:
                         {
-                            float p = 0.70f + 0.30f * MathF.Sin(_animTime * 3.2f + b.Id);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -8f), 24f * p, new Color(0.32f, 0.94f, 0.70f, 0.24f));
+                            bool upg = b.ActiveUpgrade != UpgradeKind.None;
+                            float p = 0.70f + 0.30f * MathF.Sin(_animTime * (upg ? 6.2f : 3.2f) + b.Id);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -8f), (upg ? 30f : 24f) * p, new Color(0.32f, 0.94f, 0.70f, upg ? 0.36f : 0.24f));
+                            for (int em = 0; em < 2; em++)
+                            {
+                                float wt = (_animTime * (upg ? 0.85f : 0.45f) + em * 0.5f + b.Id * 0.27f) % 1f;
+                                float ang = _animTime * (upg ? 3.8f : 2.2f) + em * MathF.PI + b.Id;
+                                Vector2 wp = c + new Vector2(MathF.Cos(ang) * (12f + wt * 6f), 2f - wt * 32f);
+                                ci.DrawCircle(wp, 2.3f * (1f - wt * 0.35f), new Color(0.38f, 1f, 0.78f, MathF.Sin(wt * MathF.PI) * (upg ? 0.86f : 0.62f)));
+                            }
                             break;
                         }
                     case BuildingType.BioSpire:
@@ -6050,8 +6066,16 @@ namespace ForsakenLords.Rendering
                         }
                     case BuildingType.AltarOfLords:
                         {
-                            float p = 0.7f + 0.3f * MathF.Sin(_animTime * 4.5f);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -8f), 30f * p, new Color(1f, 0.86f, 0.32f, 0.28f * p));
+                            bool upg = b.ActiveUpgrade != UpgradeKind.None;
+                            float p = 0.7f + 0.3f * MathF.Sin(_animTime * (upg ? 7.0f : 4.5f) + b.Id);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -8f), (upg ? 38f : 30f) * p, new Color(1f, 0.86f, 0.32f, (upg ? 0.42f : 0.28f) * p));
+                            for (int sm = 0; sm < 3; sm++)
+                            {
+                                float mt = (_animTime * (upg ? 0.78f : 0.42f) + sm * 0.33f + b.Id * 0.23f) % 1f;
+                                float ang = _animTime * 2.0f + sm * (MathF.Tau / 3f) + b.Id;
+                                Vector2 mp = c + new Vector2(MathF.Cos(ang) * 16f, -6f - mt * (upg ? 44f : 34f));
+                                ci.DrawCircle(mp, (upg ? 2.6f : 2.1f) * (1f - mt * 0.3f), new Color(1f, 0.94f, 0.62f, MathF.Sin(mt * MathF.PI) * (upg ? 0.88f : 0.68f)));
+                            }
                             break;
                         }
                 }
