@@ -7925,13 +7925,25 @@ namespace ForsakenLords.Rendering
             }
 
             // Golden Battle Veterancy Stars (1..3 kills thresholds: 2 / 5 / 10 kills) with shield clearance & shadow
-            if (!IsTitleDiorama && !u.IsHero && u.VeterancyRank > 0 && _fontBold != null)
+            if (!IsTitleDiorama && !u.IsHero && u.VeterancyRank > 0)
             {
-                string stars = _vetStars[Math.Clamp(u.VeterancyRank, 0, _vetStars.Length - 1)];
+                int vRank = Math.Clamp(u.VeterancyRank, 1, 3);
                 float vetY = pAir.Y - r - (u.IsLieutenant ? 33f : 26f) - (hasShield ? 4f : 0f);
-                Vector2 vetPos = new(pAir.X - u.VeterancyRank * 4.5f, vetY);
-                ci.DrawString(_fontBold, vetPos + new Vector2(1f, 1f), stars, HorizontalAlignment.Left, -1, 11, new Color(0.04f, 0.05f, 0.08f, 0.92f));
-                ci.DrawString(_fontBold, vetPos, stars, HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.26f));
+                float spacing = 7.2f;
+                float startX = pAir.X - (vRank - 1) * spacing * 0.5f;
+                for (int vi = 0; vi < vRank; vi++)
+                {
+                    bool centerCrown = vRank == 3 && vi == 1;
+                    float sz = centerCrown ? 3.8f : 3.0f;
+                    Vector2 vetRankPip = new(startX + vi * spacing, vetY - (centerCrown ? 1.5f : 0f));
+                    DrawQuad(ci, vetRankPip + new Vector2(0, -sz - 1.2f), vetRankPip + new Vector2(sz + 0.9f, 0),
+                        vetRankPip + new Vector2(0, sz + 1.2f), vetRankPip + new Vector2(-sz - 0.9f, 0),
+                        new Color(0.05f, 0.05f, 0.08f, 0.92f));
+                    DrawQuad(ci, vetRankPip + new Vector2(0, -sz), vetRankPip + new Vector2(sz * 0.85f, 0),
+                        vetRankPip + new Vector2(0, sz), vetRankPip + new Vector2(-sz * 0.85f, 0),
+                        centerCrown ? new Color(1f, 0.95f, 0.44f) : new Color(1f, 0.84f, 0.24f));
+                    ci.DrawCircle(vetRankPip + new Vector2(-0.5f, -0.9f), 0.8f, new Color(1f, 1f, 1f, 0.90f));
+                }
             }
 
             // Crisp dark-slate gold dojo march badge drawn above ALL sprites & scaffolding!

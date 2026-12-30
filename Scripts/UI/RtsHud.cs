@@ -328,10 +328,21 @@ namespace ForsakenLords.UI
                     Vector2 tc = new((b.TileOrigin.X + b.WidthTiles * 0.5f) * sx, (b.TileOrigin.Y + b.HeightTiles * 0.5f) * sy);
                     DrawArc(tc, 5.2f + tPulse * 3.0f, 0, Mathf.Tau, 14, ColorblindMode ? new Color(1f, 0.72f, 0.14f, 0.94f) : new Color(1f, 0.42f, 0.24f, 0.90f), 1.6f);
                 }
-                if (b.Faction != LocalFaction && !IsFootprintExplored(map, b)) continue;
+                if (b.IsConstructed && b.IsWardPylon)
+                {
+                    float pPulse = 0.5f + 0.5f * MathF.Sin((float)(Time.GetTicksMsec() % 1000UL) / 1000f * Mathf.Tau);
+                    Vector2 pylonMmPos = new((b.TileOrigin.X + b.WidthTiles * 0.5f) * sx, (b.TileOrigin.Y + b.HeightTiles * 0.5f) * sy);
+                    DrawArc(pylonMmPos, 4.8f + pPulse * 2.8f, 0, Mathf.Tau, 14, new Color(1f, 0.88f, 0.28f, 0.94f), 1.6f);
+                    DrawCircle(pylonMmPos, 2.4f, new Color(0.56f, 0.96f, 1f, 0.96f));
+                }
+                if (b.Faction != LocalFaction && b.Faction != FactionId.Ally && !IsFootprintExplored(map, b)) continue;
                 Color c = b.Faction == LocalFaction
                     ? (ColorblindMode ? new Color(0.18f, 0.90f, 1f) : new Color(0.32f, 0.72f, 1f))
-                    : (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(0.95f, 0.30f, 0.28f));
+                    : (b.Faction == FactionId.Ally
+                        ? (ColorblindMode ? new Color(0.42f, 0.96f, 0.86f) : new Color(0.28f, 0.94f, 0.54f))
+                        : (b.Faction == FactionId.Rogue
+                            ? new Color(0.86f, 0.34f, 0.98f)
+                            : (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(0.95f, 0.30f, 0.28f))));
                 DrawRect(new Rect2(b.TileOrigin.X * sx, b.TileOrigin.Y * sy, Math.Max(3f, b.WidthTiles * sx), Math.Max(3f, b.HeightTiles * sy)), c);
             }
 
@@ -378,7 +389,7 @@ namespace ForsakenLords.UI
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 Int2 t = map.WorldToTile(u.Position);
                 bool isBoss = u.Faction == FactionId.Neutral && SimulationWorld.IsNeutralBoss(u.Type);
-                bool fogOk = RevealAllUnits || u.Faction == LocalFaction
+                bool fogOk = RevealAllUnits || u.Faction == LocalFaction || u.Faction == FactionId.Ally
                     || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction));
                 if (!fogOk) continue;
                 Vector2 up = new(u.Position.X / map.WorldWidth * Size.X, u.Position.Y / map.WorldHeight * Size.Y);
@@ -391,7 +402,11 @@ namespace ForsakenLords.UI
                 }
                 Color c = u.Faction == LocalFaction
                     ? (u.IsHero ? new Color(1f, 0.92f, 0.24f) : (u.IsLieutenant ? new Color(1f, 0.76f, 0.32f) : (u.IsWorker && u.State == UnitState.Idle ? new Color(1f, 0.88f, 0.20f) : (ColorblindMode ? new Color(0.24f, 0.92f, 1f) : new Color(0.55f, 0.88f, 1f)))))
-                    : (u.Faction != FactionId.Neutral ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.34f, 0.30f)) : new Color(0.90f, 0.66f, 0.30f));
+                    : (u.Faction == FactionId.Ally
+                        ? (ColorblindMode ? new Color(0.46f, 0.98f, 0.88f) : new Color(0.34f, 0.96f, 0.58f))
+                        : (u.Faction == FactionId.Rogue
+                            ? new Color(0.88f, 0.38f, 0.98f)
+                            : (u.Faction != FactionId.Neutral ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.34f, 0.30f)) : new Color(0.90f, 0.66f, 0.30f))));
                 if (u.Faction == LocalFaction && u.IsCommander && !u.IsHero)
                 {
                     // Distinct golden outlined diamond for Army Commander on minimap (zero per-frame heap allocation)

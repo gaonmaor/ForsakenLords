@@ -1359,7 +1359,7 @@ namespace ForsakenLords.Rendering
                 if (inActionPose || u.AttackAnimTimer > 0.04f)
                     return UnitXenoMutaliskAttack ?? UnitXenoMutalisk;
                 if (facingNorth)
-                    return inWindupPose ? (UnitXenoMutaliskDown ?? UnitXenoMutalisk) : UnitXenoMutalisk;
+                    return UnitXenoMutaliskBack ?? UnitXenoMutalisk;
                 return inWindupPose ? (UnitXenoMutaliskDown ?? UnitXenoMutalisk) : UnitXenoMutalisk;
             }
             // Xeno Hive action/gather/cast keyframes (prioritized over back-3/4 idle)
@@ -1406,7 +1406,7 @@ namespace ForsakenLords.Rendering
                         UnitType.AcidSpitter => UnitXenoSpitterBack,
                         UnitType.Ravager => UnitXenoRavagerBack,
                         UnitType.BileBomber => UnitXenoBileBomberBack,
-                        UnitType.Mutalisk => UnitXenoMutalisk,
+                        UnitType.Mutalisk => UnitXenoMutaliskBack ?? UnitXenoMutalisk,
                         UnitType.SporeLurker => UnitXenoSporeLurkerBack,
                         UnitType.Cerebrate => UnitXenoCerebrateBack,
                         UnitType.BroodQueen => UnitXenoBroodQueenBack ?? UnitXenoBroodQueen,

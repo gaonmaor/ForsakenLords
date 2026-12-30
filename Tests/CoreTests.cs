@@ -624,6 +624,7 @@ namespace ForsakenLords.Tests
             Run("v1.82.0 Wave-121: Objective beacon circle de-clutter (Relic shafts, Bonus crystals & Target brackets)", TestV182Wave121ObjectiveBeaconDeclutter);
             Run("v1.82.0 Wave-122: Tactile wood-chip/hammer sparks & cavalry lance sunburst", TestV182Wave122TactileWorkerAndLancePolish);
             Run("v1.82.0 Wave-123: Faceted building mastery gem pips & blueprint placement corner brackets", TestV182Wave123MasteryGemsAndGhostBrackets);
+            Run("v1.83.0 Wave-124: Minimap 3-way Ally/Rogue diplomacy & Ward Pylons + vector veterancy pips + Mutalisk north-flight (33rd AAA sprite!)", TestV183Wave124MinimapDiplomacyPylonsAndVetPips);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -16308,8 +16309,7 @@ namespace ForsakenLords.Tests
                 "UnitNeutralVoidStalkerAttackBack",
                 "UnitGryphonFlyDownBack",
                 "UnitXenoMutaliskAttackBack",
-                "UnitXenoMutaliskDownBack",
-                "UnitXenoMutaliskBack"
+                "UnitXenoMutaliskDownBack"
             };
             for (int i = 0; i < banned.Length; i++)
             {
@@ -16863,6 +16863,25 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("Vector2 masteryGemPip =", StringComparison.Ordinal)
                 && wr.Contains("float ghostCornerArm =", StringComparison.Ordinal),
                 "WorldRenderer must render faceted diamond building mastery gem pips and architectural placement corner brackets.");
+        }
+
+        private static void TestV183Wave124MinimapDiplomacyPylonsAndVetPips()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(hud.Contains("Vector2 pylonMmPos =", StringComparison.Ordinal)
+                && hud.Contains("b.Faction == FactionId.Ally", StringComparison.Ordinal)
+                && hud.Contains("b.Faction == FactionId.Rogue", StringComparison.Ordinal)
+                && hud.Contains("u.Faction == FactionId.Ally", StringComparison.Ordinal),
+                "MinimapControl must render Ward Pylon beacons and 3-way Ally/Rogue diplomacy colors.");
+            Assert(wr.Contains("Vector2 vetRankPip =", StringComparison.Ordinal),
+                "WorldRenderer must render golden vector gemstone veterancy pips.");
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_mutalisk_back.png")),
+                "unit_xeno_mutalisk_back.png must exist.");
+            Assert(sv.Contains("UnitXenoMutaliskBack ?? UnitXenoMutalisk", StringComparison.Ordinal),
+                "SpriteVault must wire regenerated UnitXenoMutaliskBack for Mutalisk north-flight.");
         }
     }
 }
