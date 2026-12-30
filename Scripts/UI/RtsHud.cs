@@ -11469,8 +11469,12 @@ namespace ForsakenLords.UI
         {
             if (SpriteVault.UiBtnCrownGold != null)
             {
+                bool isPurple = baseTint.B > baseTint.G + 0.14f && baseTint.B >= baseTint.R;
+                bool isCrimson = !isPurple && baseTint.R > baseTint.G + 0.16f && baseTint.R > baseTint.B + 0.08f;
                 Texture2D tex = selected
-                    ? (baseTint.R > baseTint.G + 0.16f ? (SpriteVault.UiBtnCrownCrimson ?? SpriteVault.UiBtnCrownGold) : SpriteVault.UiBtnCrownGold)
+                    ? (isPurple
+                        ? (SpriteVault.UiBtnCrownArcane ?? SpriteVault.UiBtnXenoChitin ?? SpriteVault.UiBtnCrownGold)
+                        : (isCrimson ? (SpriteVault.UiBtnCrownCrimson ?? SpriteVault.UiBtnCrownGold) : SpriteVault.UiBtnCrownGold))
                     : (SpriteVault.UiBtnCrownSteel ?? SpriteVault.UiBtnCrownGold);
                 var normal = MakeDirectAaaStyle(tex, selected ? new Color(1.06f, 1.03f, 0.98f, 1f) : new Color(0.62f, 0.66f, 0.74f, 0.95f), 12, 6);
                 var hover = MakeDirectAaaStyle(tex, selected ? new Color(1.16f, 1.12f, 1.04f, 1f) : new Color(0.86f, 0.90f, 0.98f, 1f), 12, 6);
@@ -12401,7 +12405,7 @@ namespace ForsakenLords.UI
             _survivalTitleBtn.CustomMinimumSize = new Vector2(106, 46);
             _survivalTitleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _survivalTitleBtn.Pressed += () => { CloseTopModal(_battleSetupModal); OnStartSurvival?.Invoke(); };
-            var lanBtn = MakeAppleButton("MULTIPLAYER", new Color(0.22f, 0.42f, 0.72f), 46, 13, primary: false, SpriteVault.IconCmdRally, 16);
+            var lanBtn = MakeAppleButton("MULTIPLAYER", new Color(0.22f, 0.42f, 0.72f), 46, 13, primary: false, SpriteVault.IconCmdCrown, 18);
             lanBtn.CustomMinimumSize = new Vector2(118, 46);
             lanBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             lanBtn.Pressed += () => { ShowLanModal(); };
@@ -13561,7 +13565,7 @@ namespace ForsakenLords.UI
             var howBtn = MakeAppleButton("HOW TO PLAY", new Color(0.18f, 0.44f, 0.32f), 48, 14, false, SpriteVault.IconMenuMedals, 18);
             howBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             howBtn.Pressed += () => ShowLoreCodex(0);
-            _pauseRestartBtn = MakeAppleButton("RESTART", new Color(0.24f, 0.34f, 0.52f), 48, 14, false, SpriteVault.IconCmdRally, 18);
+            _pauseRestartBtn = MakeAppleButton("RESTART", new Color(0.24f, 0.34f, 0.52f), 48, 14, false, SpriteVault.IconCmdAttack, 18);
             _pauseRestartBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _pauseRestartBtn.Pressed += () => (OnRestartCurrentMode ?? OnStartMatch)?.Invoke();
             actionsGrid.AddChild(saveLoadPauseBtn);

@@ -692,6 +692,7 @@ namespace ForsakenLords.Tests
             Run("v1.89.0 Wave-189: Immediate faction chrome sync in BindWorld & single-row desktop Emberwyrm Co. tiles", TestV189Wave189BindWorldFactionChromeSyncAndSingleRowCoTiles);
             Run("v1.89.0 Wave-190 (190th Wave!): Portrait-matched male/female Iron Crown officer & Hero name pools", TestV189Wave190PortraitMatchedOfficerAndHeroNamePools);
             Run("v1.89.0 Wave-191: Responsive 2-column Workshop grid & custom popovers on HUD/CMD toggles", TestV189Wave191ResponsiveWorkshopGridAndTogglePopovers);
+            Run("v1.89.0 Wave-192 (665th CoreTest!): Purple Xeno toggles in ApplyToggleStyle & crisp action icons", TestV189Wave192XenoPurpleTogglesAndCrispActionIcons);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18017,6 +18018,17 @@ namespace ForsakenLords.Tests
                 && hud.Contains("AttachHudTooltipInspector(_drawerToggleBtn,", StringComparison.Ordinal)
                 && hud.Contains("AttachHudTooltipInspector(_toolsToggleBtn,", StringComparison.Ordinal),
                 "RtsHud must use responsive 2-column Workshop grid on landscape and attach bespoke popovers to HUD/CMD toggle buttons.");
+        }
+
+        private static void TestV189Wave192XenoPurpleTogglesAndCrispActionIcons()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("bool isPurple = baseTint.B > baseTint.G + 0.14f && baseTint.B >= baseTint.R;", StringComparison.Ordinal)
+                && hud.Contains("SpriteVault.UiBtnCrownArcane ?? SpriteVault.UiBtnXenoChitin", StringComparison.Ordinal)
+                && hud.Contains("MakeAppleButton(\"MULTIPLAYER\", new Color(0.22f, 0.42f, 0.72f), 46, 13, primary: false, SpriteVault.IconCmdCrown, 18);", StringComparison.Ordinal)
+                && hud.Contains("MakeAppleButton(\"RESTART\", new Color(0.24f, 0.34f, 0.52f), 48, 14, false, SpriteVault.IconCmdAttack, 18);", StringComparison.Ordinal),
+                "ApplyToggleStyle must render purple/Xeno tabs in arcane/chitin texture instead of crimson, and MULTIPLAYER/RESTART must use bold icons.");
         }
     }
 }
