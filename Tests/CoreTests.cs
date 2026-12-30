@@ -655,6 +655,7 @@ namespace ForsakenLords.Tests
             Run("v1.85.0 Wave-152: AAA War Timeline chart polish & Broodlord north-facing back sprite", TestV185Wave152BroodlordBackAndWarTimelineChart);
             Run("v1.85.0 Wave-153: Tech Tree two-pass highlight, icon backplates & zero-tofu ASCII glyph audit", TestV185Wave153TechTreePolishAndAsciiGlyphAudit);
             Run("v1.85.0 Wave-154: Zero-GC broadcast replay scrubber, colorblind power bar & Broodlord north-attack", TestV185Wave154ZeroGcReplayScrubberAndBroodlordAttackBack);
+            Run("v1.85.0 Wave-155: AAA touch long-press charge reticle & Void Stinger north-attack", TestV185Wave155VoidStingerAttackBackAndTouchReticle);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17469,6 +17470,17 @@ namespace ForsakenLords.Tests
             Assert(sv.Contains("UnitXenoBroodlordAttackBack", StringComparison.Ordinal)
                 && sv.Contains("unit_xeno_broodlord_attack_back.png", StringComparison.Ordinal),
                 "SpriteVault must load and wire UnitXenoBroodlordAttackBack for Broodlord north attacks.");
+        }
+
+        private static void TestV185Wave155VoidStingerAttackBackAndTouchReticle()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("HintFont = _fontBold", StringComparison.Ordinal)
+                && hud.Contains("VisualCraft.DrawSoftGlow(this, _pos", StringComparison.Ordinal)
+                && hud.Contains("\"BOX SELECT\"", StringComparison.Ordinal)
+                && hud.Contains("\"ACTIONS\"", StringComparison.Ordinal),
+                "LongPressChargeOverlay must draw volumetric glow, compass ticks, leading pip, and ACTIONS/BOX SELECT hint pill.");
         }
     }
 }

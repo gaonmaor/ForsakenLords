@@ -3475,6 +3475,7 @@ namespace ForsakenLords.UI
             private Vector2 _pos;
             private float _progress;
             private bool _onEntity;
+            public Font? HintFont { get; set; }
 
             public LongPressChargeOverlay()
             {
@@ -3500,10 +3501,33 @@ namespace ForsakenLords.UI
             {
                 if (!_active || _progress <= 0.01f) return;
                 Color col = _onEntity ? new Color(1.0f, 0.84f, 0.30f, 0.95f) : new Color(0.36f, 0.88f, 1.0f, 0.95f);
-                DrawCircle(_pos, 24f + _progress * 4f, new Color(col.R, col.G, col.B, 0.09f + _progress * 0.07f));
-                DrawArc(_pos, 26f, 0f, Mathf.Tau, 36, new Color(0.05f, 0.06f, 0.10f, 0.48f), 5.0f);
+                VisualCraft.DrawSoftGlow(this, _pos, 32f + _progress * 10f, new Color(col.R, col.G, col.B, 0.14f + _progress * 0.14f));
+                DrawArc(_pos, 26f, 0f, Mathf.Tau, 36, new Color(0.04f, 0.05f, 0.09f, 0.56f), 5.4f);
+                DrawArc(_pos, 29f, 0f, Mathf.Tau, 36, new Color(col.R, col.G, col.B, 0.24f), 1.0f);
+                for (int t = 0; t < 4; t++)
+                {
+                    float ang = t * Mathf.Pi * 0.5f;
+                    Vector2 dir = new(MathF.Cos(ang), MathF.Sin(ang));
+                    DrawLine(_pos + dir * 28f, _pos + dir * 32f, new Color(col.R, col.G, col.B, 0.55f), 1.6f);
+                }
                 float start = -Mathf.Pi * 0.5f;
-                DrawArc(_pos, 26f, start, start + Mathf.Tau * _progress, 36, col, 3.5f);
+                float endAngle = start + Mathf.Tau * _progress;
+                DrawArc(_pos, 26f, start, endAngle, 36, col, 3.6f);
+                Vector2 tip = _pos + new Vector2(MathF.Cos(endAngle), MathF.Sin(endAngle)) * 26f;
+                DrawCircle(tip, 4.6f, new Color(col.R, col.G, col.B, 0.42f));
+                DrawCircle(tip, 2.2f, Colors.White);
+                if (HintFont != null && _progress >= 0.25f)
+                {
+                    float fade = Math.Clamp((_progress - 0.25f) / 0.35f, 0f, 1f);
+                    string label = _onEntity ? "ACTIONS" : "BOX SELECT";
+                    float pw = _onEntity ? 68f : 84f;
+                    float ph = 18f;
+                    float pillY = _pos.Y < 58f ? _pos.Y + 38f : _pos.Y - 40f;
+                    Rect2 pill = new(_pos.X - pw * 0.5f, pillY - ph * 0.5f, pw, ph);
+                    DrawRect(pill, new Color(0.03f, 0.04f, 0.08f, 0.86f * fade));
+                    DrawRect(pill, new Color(col.R, col.G, col.B, 0.72f * fade), false, 1.0f);
+                    DrawString(HintFont, new Vector2(pill.Position.X, pill.Position.Y + 13f), label, HorizontalAlignment.Center, pw, 10, new Color(0.96f, 0.96f, 0.98f, fade));
+                }
             }
         }
 
@@ -9020,7 +9044,7 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_lassoVisual);
 
             // Radial Thumb Command Wheel (opens on Long-Press)
-            _longPressRing = new LongPressChargeOverlay { Visible = false };
+            _longPressRing = new LongPressChargeOverlay { Visible = false, HintFont = _fontBold };
             _hudLayer.AddChild(_longPressRing);
             _radialOverlay = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, ZAsRelative = false, ZIndex = 200 };
             _radialOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
