@@ -950,6 +950,7 @@ namespace ForsakenLords.UI
         private Label _briefMetaLbl = null!;
         private readonly Button[] _briefDiffBtns = new Button[3];
         private string _briefFactionVsTag = "";
+        private bool _briefIsXeno;
         private Label _briefPrologueLbl = null!;
         private Label _briefBodyLbl = null!;
         private Label _briefUnlockLbl = null!;
@@ -1200,6 +1201,8 @@ namespace ForsakenLords.UI
         private int _activeEditorRadius = 1;
         private PanelContainer _spectatorBanner = null!;
         private Label _spectatorLbl = null!;
+        private PanelContainer? _spectatorDiffPill;
+        private Label? _spectatorDiffLbl;
         private Button _lanReadyBtn = null!;
         private Button _lanLaunchBtn = null!;
         private ScrollContainer? _lanChatScroll;
@@ -3260,7 +3263,10 @@ namespace ForsakenLords.UI
                         mmAvoid = armR;
                 }
                 float topSafeY = (_topBar != null && _topBar.IsVisibleInTree()) ? _topBar.GetGlobalRect().End.Y : 74f;
-                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge, mmAvoid, topSafeY);
+                Rect2 drAvoid = (_drawerPanel != null && _drawerPanel.IsVisibleInTree() && !_drawerCollapsed) ? _drawerPanel.GetGlobalRect() : new Rect2();
+                Rect2 ctxAvoid = (_contextPanel != null && _contextPanel.IsVisibleInTree()) ? _contextPanel.GetGlobalRect() : new Rect2();
+                Rect2 hsAvoid = (_heroStrip != null && _heroStrip.IsVisibleInTree()) ? _heroStrip.GetGlobalRect() : new Rect2();
+                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge, mmAvoid, topSafeY, drAvoid, ctxAvoid, hsAvoid);
                 if (_siegeVignette != null)
                 {
                     float siegeInt = 0f;
@@ -3305,7 +3311,7 @@ namespace ForsakenLords.UI
                     if (isActive) card.Button.Modulate = new Color(1.08f, 0.96f, 0.56f);
                 }
             }
-            if (_contextPanel.Visible && _contextPortrait.Texture != null)
+            if (_contextPanel != null && _contextPanel.Visible && _contextPortrait.Texture != null)
             {
                 float s = 1f + MathF.Sin(_uiAnimTime * 3.0f) * 0.03f;
                 _contextPortrait.Scale = new Vector2(s, s);
@@ -3478,6 +3484,19 @@ namespace ForsakenLords.UI
         {
             _edgeAlerts?.Clear();
             _siegeVignette?.SetIntensity(0f, _colorblindMode);
+        }
+
+        public float GetTopCenterSafeY()
+        {
+            float y = (_topBar != null && _topBar.IsVisibleInTree()) ? _topBar.GetGlobalRect().End.Y : 72f;
+            if (_missionPill != null && _missionPill.IsVisibleInTree())
+                y = MathF.Max(y, _missionPill.GetGlobalRect().End.Y);
+            if (_bossWardBar != null && _bossWardBar.IsVisibleInTree())
+                y = MathF.Max(y, _bossWardBar.GetGlobalRect().End.Y);
+            if (_toastLane != null && _toasts.Count > 0 && _toastLane.IsVisibleInTree())
+                y = MathF.Max(y, _toastLane.GetGlobalRect().End.Y);
+            float maxSafe = (GetViewport()?.GetVisibleRect().Size.Y ?? 720f) * 0.42f;
+            return MathF.Min(maxSafe, y + 12f);
         }
 
         public bool TryHitEdgeAlert(Vector2 screenPos, out Vec2 worldTarget)
@@ -3766,6 +3785,9 @@ namespace ForsakenLords.UI
             private bool _suppressed;
             private float _clock;
             private Rect2 _minimapAvoid;
+            private Rect2 _drawerAvoid;
+            private Rect2 _contextAvoid;
+            private Rect2 _heroAvoid;
             private float _topSafeY = 74f;
             public Font? HintFont { get; set; }
 
@@ -3829,11 +3851,14 @@ namespace ForsakenLords.UI
                 QueueRedraw();
             }
 
-            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed, Rect2 minimapAvoid, float topSafeY)
+            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed, Rect2 minimapAvoid, float topSafeY, Rect2 drawerAvoid = default, Rect2 contextAvoid = default, Rect2 heroAvoid = default)
             {
                 _query = query;
                 _suppressed = suppressed;
                 _minimapAvoid = minimapAvoid;
+                _drawerAvoid = drawerAvoid;
+                _contextAvoid = contextAvoid;
+                _heroAvoid = heroAvoid;
                 _topSafeY = topSafeY;
                 if (_alerts.Count == 0) { if (Visible) Visible = false; return; }
                 _clock += dt;
@@ -3875,6 +3900,27 @@ namespace ForsakenLords.UI
                         if (ep.X >= _minimapAvoid.Position.X - 28f && ep.Y <= _minimapAvoid.End.Y + 28f)
                             ep.Y = MathF.Min(maxY, _minimapAvoid.End.Y + 22f);
                     }
+                    if (_drawerAvoid.Size.X > 10f && _drawerAvoid.Grow(22f).HasPoint(ep))
+                    {
+                        if (_drawerAvoid.Position.Y >= minY + 30f)
+                            ep.Y = MathF.Max(minY, _drawerAvoid.Position.Y - 22f);
+                        else
+                            ep.X = MathF.Min(maxX, _drawerAvoid.End.X + 34f);
+                    }
+                    if (_contextAvoid.Size.X > 10f && _contextAvoid.Grow(22f).HasPoint(ep))
+                        ep.Y = MathF.Max(minY, _contextAvoid.Position.Y - 22f);
+                    if (_heroAvoid.Size.X > 10f && _heroAvoid.Grow(22f).HasPoint(ep))
+                    {
+                        ep.Y = MathF.Min(maxY, _heroAvoid.End.Y + 22f);
+                        if (_drawerAvoid.Size.X > 10f && _drawerAvoid.Grow(16f).HasPoint(ep))
+                            ep.X = MathF.Min(maxX, _drawerAvoid.End.X + 34f);
+                        if (_contextAvoid.Size.X > 10f && _contextAvoid.Grow(16f).HasPoint(ep))
+                            ep.Y = MathF.Max(minY, _contextAvoid.Position.Y - 22f);
+                    }
+                    if ((_drawerAvoid.Size.X > 10f && _drawerAvoid.Grow(8f).HasPoint(ep))
+                        || (_contextAvoid.Size.X > 10f && _contextAvoid.Grow(8f).HasPoint(ep))
+                        || (_heroAvoid.Size.X > 10f && _heroAvoid.Grow(8f).HasPoint(ep)))
+                        continue;
                     float fade = Math.Clamp(a.Life / MathF.Max(0.1f, a.MaxLife * 0.25f), 0f, 1f);
                     float pulse = 0.70f + 0.30f * MathF.Sin(_clock * 8.5f + i * 1.4f);
                     Color col = new(a.Col.R, a.Col.G, a.Col.B, fade * (0.78f + 0.22f * pulse));
@@ -4242,15 +4288,19 @@ namespace ForsakenLords.UI
                 bool hsReady = u.HeroSkillCooldown <= 0.1f;
                 string hsName = GameCatalog.GetHeroSkillName(u.HeroLineage);
                 string hsShort = GameCatalog.GetHeroSkillShortLabel(u.HeroLineage);
+                var hsPrev = GameCatalog.GetHeroSkillPreviewSpec(u.HeroLineage, false);
+                string hsTag = hsPrev.IsAllyBuff ? "AURA" : (hsPrev.Radius >= 230f && !hsPrev.IsTargetSeeking ? "RNG" : "AoE");
                 string hsLbl = hsReady ? hsShort : $"{(hsShort.Length > 4 ? hsShort.Substring(0, 4) : hsShort)} {(int)MathF.Ceiling(u.HeroSkillCooldown)}s";
-                AddQuickPopupTile(hsLbl, SpriteVault.IconStatMagic, hsReady ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroSkill?.Invoke(u.Id), dimmed: !hsReady, tooltip: $"{hsName} [Q] — {GameCatalog.GetUnitMagicSummary(u)}");
+                AddQuickPopupTile(hsLbl, SpriteVault.IconStatMagic, hsReady ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroSkill?.Invoke(u.Id), dimmed: !hsReady, tooltip: $"{hsName} [Q] ({(int)hsPrev.Radius} {hsTag}) — {GameCatalog.GetUnitMagicSummary(u)}");
                 if (u.HeroLevel >= 6)
                 {
                     bool huReady = u.HeroUltCooldown <= 0.1f;
                     string huName = GameCatalog.GetHeroUltName(u.HeroLineage);
                     string huShort = GameCatalog.GetHeroUltShortLabel(u.HeroLineage);
+                    var huPrev = GameCatalog.GetHeroSkillPreviewSpec(u.HeroLineage, true);
+                    string huTag = huPrev.IsAllyBuff ? "AURA" : (huPrev.Radius >= 230f && !huPrev.IsTargetSeeking ? "RNG" : "AoE");
                     string huLbl = huReady ? huShort : $"{(huShort.Length > 4 ? huShort.Substring(0, 4) : huShort)} {(int)MathF.Ceiling(u.HeroUltCooldown)}s";
-                    AddQuickPopupTile(huLbl, SpriteVault.IconRelicCrown, huReady ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroUlt?.Invoke(u.Id), dimmed: !huReady, tooltip: $"{huName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(u)}");
+                    AddQuickPopupTile(huLbl, SpriteVault.IconRelicCrown, huReady ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroUlt?.Invoke(u.Id), dimmed: !huReady, tooltip: $"{huName} [E] ({(int)huPrev.Radius} {huTag}) — Ultimate — {GameCatalog.GetUnitMagicSummary(u)}");
                 }
                 if (u.HeroLevel >= 3 && u.TalentTier1 == HeroTalent.None)
                 {
@@ -5468,6 +5518,7 @@ namespace ForsakenLords.UI
             string pTag = m.PlayerRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
             string eTag = m.EnemyRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
             _briefFactionVsTag = $"{pTag}  vs  {eTag}";
+            _briefIsXeno = xenoBrief;
             RefreshBriefingDifficultyRow();
             _briefPrologueLbl.Text = $"\"{m.StoryPrologue}\"";
             _briefBodyLbl.Text = m.Briefing;
@@ -5503,8 +5554,10 @@ namespace ForsakenLords.UI
             for (int di = 0; di < 3; di++)
             {
                 if (_briefDiffBtns[di] == null) continue;
-                Color baseCol = di == 0 ? new Color(0.24f, 0.46f, 0.34f) : (di == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f));
-                ApplyToggleStyle(_briefDiffBtns[di], baseCol, (int)_selectedCampDiff == di);
+                Color baseCol = _briefIsXeno
+                    ? (di == 0 ? new Color(0.28f, 0.56f, 0.40f) : (di == 1 ? new Color(0.56f, 0.30f, 0.86f) : new Color(0.74f, 0.24f, 0.54f)))
+                    : (di == 0 ? new Color(0.24f, 0.46f, 0.34f) : (di == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)));
+                ApplyToggleStyle(_briefDiffBtns[di], baseCol, (int)_selectedCampDiff == di, useXenoChitin: _briefIsXeno);
             }
         }
 
@@ -6278,8 +6331,24 @@ namespace ForsakenLords.UI
                     string aTag = aDelta == 0 ? "EVEN" : (aDelta > 0 ? $"+{aDelta} {pt}" : $"+{-aDelta} {et}");
                     int iDelta = pInc - eInc;
                     string iTag = iDelta == 0 ? "EVEN/m" : (iDelta > 0 ? $"+{iDelta}/m {pt}" : $"+{-iDelta}/m {et}");
-                    _spectatorLbl.Text = $"LIVE  •  {pt}: {_world.Player.Timber} Timb / {_world.Player.Ore} Ore  Army {pArmy} ({_world.Player.PopUsed}/{_world.Player.PopCap})  {pInc}/m   |   {et}: {_world.Enemy.Timber} Timb / {_world.Enemy.Ore} Ore  Army {eArmy} ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})  {eInc}/m   •  DIFF {aTag} / {iTag}";
+                    _spectatorLbl.Text = $"LIVE  •  {pt}: {_world.Player.Timber} Timb / {_world.Player.Ore} Ore  Army {pArmy} ({_world.Player.PopUsed}/{_world.Player.PopCap})  {pInc}/m   |   {et}: {_world.Enemy.Timber} Timb / {_world.Enemy.Ore} Ore  Army {eArmy} ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})  {eInc}/m";
                     _spectatorLbl.TooltipText = "Live Spectator Telemetry — Army counts, resources, supply & rolling 30s income per minute";
+                    if (_spectatorDiffPill != null && _spectatorDiffLbl != null)
+                    {
+                        bool pIsXeno = _world.Player.Race == RaceId.XenoHive;
+                        bool eIsXeno = _world.Enemy.Race == RaceId.XenoHive;
+                        bool xenoLeads = (aDelta > 0 && pIsXeno) || (aDelta < 0 && eIsXeno) || (aDelta == 0 && ((iDelta > 0 && pIsXeno) || (iDelta < 0 && eIsXeno)));
+                        bool evenLead = aDelta == 0 && iDelta == 0;
+                        Color leadBorder = evenLead ? new Color(0.56f, 0.64f, 0.78f, 0.78f)
+                            : (xenoLeads ? new Color(0.70f, 0.40f, 0.98f, 0.92f) : new Color(0.96f, 0.80f, 0.32f, 0.92f));
+                        Color leadTxt = evenLead ? new Color(0.84f, 0.88f, 0.96f)
+                            : (xenoLeads ? new Color(0.82f, 0.98f, 0.56f) : new Color(1f, 0.90f, 0.48f));
+                        Color leadBg = evenLead ? new Color(0.08f, 0.10f, 0.15f, 0.94f)
+                            : (xenoLeads ? new Color(0.11f, 0.05f, 0.17f, 0.96f) : new Color(0.13f, 0.10f, 0.04f, 0.96f));
+                        _spectatorDiffPill.AddThemeStyleboxOverride("panel", MakePanelStyle(leadBg, leadBorder, 1, 8, 3));
+                        _spectatorDiffLbl.Text = $"DIFF {aTag} / {iTag}";
+                        _spectatorDiffLbl.AddThemeColorOverride("font_color", leadTxt);
+                    }
                 }
             }
             int dutyHash = HashCode.Combine(idleCnt, _hudIsXeno);
@@ -8033,19 +8102,27 @@ namespace ForsakenLords.UI
                     {
                         bool hSkR = lt.HeroSkillCooldown <= 0.05f;
                         string hSkN = GameCatalog.GetHeroSkillName(lt.HeroLineage);
+                        var hSkP = GameCatalog.GetHeroSkillPreviewSpec(lt.HeroLineage, false);
+                        string hSkTag = hSkP.IsAllyBuff ? "AURA" : (hSkP.Radius >= 230f && !hSkP.IsTargetSeeking ? "RNG" : "AoE");
                         string hSkCd = FormatHeroCooldownLabel(GameCatalog.GetHeroSkillShortLabel(lt.HeroLineage), (int)MathF.Ceiling(lt.HeroSkillCooldown));
                         int hLid = lt.Id;
                         AddCmdTile(hSkR ? hSkN : hSkCd, SpriteVault.IconStatMagic,
                             hSkR ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f),
-                            () => OnCastHeroSkill?.Invoke(hLid), $"{hSkN} [Q] — {GameCatalog.GetUnitMagicSummary(lt)}", dimmed: !hSkR);
+                            () => OnCastHeroSkill?.Invoke(hLid), $"{hSkN} [Q] ({(int)hSkP.Radius} {hSkTag}) — {GameCatalog.GetUnitMagicSummary(lt)}", dimmed: !hSkR,
+                            onHoverEnter: () => OnHoverHeroAbility?.Invoke(hLid, false),
+                            onHoverExit: () => OnHoverHeroAbility?.Invoke(-1, false));
                         if (lt.HeroLevel >= 6)
                         {
                             bool hUlR = lt.HeroUltCooldown <= 0.05f;
                             string hUlN = GameCatalog.GetHeroUltName(lt.HeroLineage);
+                            var hUlP = GameCatalog.GetHeroSkillPreviewSpec(lt.HeroLineage, true);
+                            string hUlTag = hUlP.IsAllyBuff ? "AURA" : (hUlP.Radius >= 230f && !hUlP.IsTargetSeeking ? "RNG" : "AoE");
                             string hUlCd = FormatHeroCooldownLabel(GameCatalog.GetHeroUltShortLabel(lt.HeroLineage), (int)MathF.Ceiling(lt.HeroUltCooldown));
                             AddCmdTile(hUlR ? hUlN : hUlCd, SpriteVault.IconRelicCrown,
                                 hUlR ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f),
-                                () => OnCastHeroUlt?.Invoke(hLid), $"{hUlN} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(lt)}", dimmed: !hUlR);
+                                () => OnCastHeroUlt?.Invoke(hLid), $"{hUlN} [E] ({(int)hUlP.Radius} {hUlTag}) — Ultimate — {GameCatalog.GetUnitMagicSummary(lt)}", dimmed: !hUlR,
+                                onHoverEnter: () => OnHoverHeroAbility?.Invoke(hLid, true),
+                                onHoverExit: () => OnHoverHeroAbility?.Invoke(-1, false));
                         }
                         if (lt.HeroLevel >= 3 && lt.TalentTier1 == HeroTalent.None)
                         {
@@ -8207,18 +8284,27 @@ namespace ForsakenLords.UI
                         {
                             bool hSkR = u.HeroSkillCooldown <= 0.05f;
                             string hSkN = GameCatalog.GetHeroSkillName(u.HeroLineage);
+                            var hSkP = GameCatalog.GetHeroSkillPreviewSpec(u.HeroLineage, false);
+                            string hSkTag = hSkP.IsAllyBuff ? "AURA" : (hSkP.Radius >= 230f && !hSkP.IsTargetSeeking ? "RNG" : "AoE");
                             string hSkCd = FormatHeroCooldownLabel(GameCatalog.GetHeroSkillShortLabel(u.HeroLineage), (int)MathF.Ceiling(u.HeroSkillCooldown));
+                            int capUid = u.Id;
                             AddCmdTile(hSkR ? hSkN : hSkCd, SpriteVault.IconStatMagic,
                                 hSkR ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f),
-                                () => OnCastHeroSkill?.Invoke(u.Id), $"{hSkN} [Q] — {GameCatalog.GetUnitMagicSummary(u)}", dimmed: !hSkR);
+                                () => OnCastHeroSkill?.Invoke(capUid), $"{hSkN} [Q] ({(int)hSkP.Radius} {hSkTag}) — {GameCatalog.GetUnitMagicSummary(u)}", dimmed: !hSkR,
+                                onHoverEnter: () => OnHoverHeroAbility?.Invoke(capUid, false),
+                                onHoverExit: () => OnHoverHeroAbility?.Invoke(-1, false));
                             if (u.HeroLevel >= 6)
                             {
                                 bool hUlR = u.HeroUltCooldown <= 0.05f;
                                 string hUlN = GameCatalog.GetHeroUltName(u.HeroLineage);
+                                var hUlP = GameCatalog.GetHeroSkillPreviewSpec(u.HeroLineage, true);
+                                string hUlTag = hUlP.IsAllyBuff ? "AURA" : (hUlP.Radius >= 230f && !hUlP.IsTargetSeeking ? "RNG" : "AoE");
                                 string hUlCd = FormatHeroCooldownLabel(GameCatalog.GetHeroUltShortLabel(u.HeroLineage), (int)MathF.Ceiling(u.HeroUltCooldown));
                                 AddCmdTile(hUlR ? hUlN : hUlCd, SpriteVault.IconRelicCrown,
                                     hUlR ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f),
-                                    () => OnCastHeroUlt?.Invoke(u.Id), $"{hUlN} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(u)}", dimmed: !hUlR);
+                                    () => OnCastHeroUlt?.Invoke(capUid), $"{hUlN} [E] ({(int)hUlP.Radius} {hUlTag}) — Ultimate — {GameCatalog.GetUnitMagicSummary(u)}", dimmed: !hUlR,
+                                    onHoverEnter: () => OnHoverHeroAbility?.Invoke(capUid, true),
+                                    onHoverExit: () => OnHoverHeroAbility?.Invoke(-1, false));
                             }
                             if (u.HeroLevel >= 3 && u.TalentTier1 == HeroTalent.None)
                             {
@@ -8795,7 +8881,7 @@ namespace ForsakenLords.UI
                 _contextHpChipLbl = hpRow.GetChild(hpRow.GetChildCount() - 1) as Label;
             _unitStatsRow.AddChild(hpChip);
             if (u.IsShielded)
-                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatArmor, $"+{(int)MathF.Ceiling(u.ShieldHp)} Shld", new Color(0.62f, 0.94f, 1f),
+                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatArmor, $"+{(int)MathF.Ceiling(u.ShieldHp)} SHD", new Color(0.62f, 0.94f, 1f),
                     $"Active Barrier Shield: absorbs {(int)MathF.Ceiling(u.ShieldHp)} incoming damage ({u.ShieldTimer:F1}s left)"));
             Texture2D? atkIcon = u.Spec.Style switch
             {
@@ -8807,8 +8893,8 @@ namespace ForsakenLords.UI
             ArmorType aType = GameCatalog.GetUnitArmorType(u);
             string dTypeName = GameCatalog.GetDamageTypeName(dType);
             string aTypeName = GameCatalog.GetArmorTypeName(aType);
-            string dTag = dType switch { DamageType.Pierce => "Prc", DamageType.Magic => "Mag", DamageType.Siege => "Sge", DamageType.Chaos => "Chs", _ => "Nrm" };
-            string aTag = aType switch { ArmorType.Light => "Lgt", ArmorType.Heavy => "Hvy", ArmorType.Fortified => "Frt", ArmorType.Hero => "Hro", _ => "Unr" };
+            string dTag = dType switch { DamageType.Pierce => "Pierce", DamageType.Magic => "Magic", DamageType.Siege => "Siege", DamageType.Chaos => "Chaos", _ => "Norm" };
+            string aTag = aType switch { ArmorType.Light => "Light", ArmorType.Heavy => "Heavy", ArmorType.Fortified => "Fort.", ArmorType.Hero => "Hero", _ => "Unarm" };
             _unitStatsRow.AddChild(MakeStatChip(atkIcon, $"{(int)u.AttackDamage} {dTag}", new Color(1f, 0.88f, 0.52f),
                 $"Attack Damage: {(int)u.AttackDamage} ({dTypeName}) • {GameCatalog.GetCombatStyleLabel(u)} • CD {u.Spec.AttackCooldown:F2}s"));
             _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatArmor, $"{(int)u.Armor} {aTag}", new Color(0.76f, 0.88f, 1f),
@@ -9048,11 +9134,17 @@ namespace ForsakenLords.UI
             if (_compactIdleBtn != null)
                 _compactIdleBtn.TooltipText = xeno ? "Find idle Drone [.]" : "Find idle Peasant [.]";
             if (_compactIdleBtnIcon != null)
+            {
                 _compactIdleBtnIcon.Texture = xeno ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconTimber) : (SpriteVault.UnitPeasant ?? SpriteVault.IconTimber);
+                _compactIdleBtnIcon.Modulate = xeno ? new Color(1.85f, 2.05f, 1.65f) : Colors.White;
+            }
             if (_idleBtn != null)
                 _idleBtn.TooltipText = xeno ? "Idle Drones — Click or press [.] to cycle idle Drones" : "Idle Peasants — Click or press [.] to cycle idle Peasants";
             if (_idleBtnIcon != null)
+            {
                 _idleBtnIcon.Texture = xeno ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconTimber) : (SpriteVault.UnitPeasant ?? SpriteVault.IconTimber);
+                _idleBtnIcon.Modulate = xeno ? new Color(1.85f, 2.05f, 1.65f) : Colors.White;
+            }
             var wellStyle = MakePanelStyle(
                 xeno ? new Color(0.055f, 0.042f, 0.090f, 0.92f) : new Color(0.05f, 0.06f, 0.09f, 0.90f),
                 xeno ? new Color(0.62f, 0.36f, 0.88f, 0.82f) : new Color(0.68f, 0.54f, 0.28f, 0.78f),
@@ -9184,7 +9276,7 @@ namespace ForsakenLords.UI
             AddCmdTile(reqLabel, SpriteVault.IconRelicCrown, new Color(0.36f, 0.38f, 0.44f), () => ShowToast(toastMsg, new Color(0.98f, 0.84f, 0.36f)), toastMsg, 0, 0, dimmed: true);
         }
 
-        private void AddCmdTile(string label, Texture2D? icon, Color tint, Action onPress, string tooltip = "", int costTimber = 0, int costOre = 0, bool dimmed = false)
+        private void AddCmdTile(string label, Texture2D? icon, Color tint, Action onPress, string tooltip = "", int costTimber = 0, int costOre = 0, bool dimmed = false, Action? onHoverEnter = null, Action? onHoverExit = null)
         {
             bool large = IsLargeTouchActionMode;
             bool shortLandTile = large && (GetViewport()?.GetVisibleRect().Size.Y ?? 720f) < 520f;
@@ -9269,10 +9361,13 @@ namespace ForsakenLords.UI
             string cmdTitle = label.Replace("\n", " ");
             string cmdBody = string.IsNullOrWhiteSpace(tooltip) ? cmdTitle : tooltip;
             AttachHudTooltipInspector(btn, () => (cmdTitle, cmdBody, icon));
+            if (onHoverEnter != null) btn.MouseEntered += onHoverEnter;
+            if (onHoverExit != null) btn.MouseExited += onHoverExit;
             btn.Pressed += () =>
             {
                 if (ConsumeSuppressedHudPress(btn)) return;
                 HideHudInfoPopover();
+                onHoverExit?.Invoke();
                 onPress();
             };
             _contextActions.AddChild(btn);
@@ -10295,11 +10390,16 @@ namespace ForsakenLords.UI
             _spectatorLbl = MakeStatLabel("SPECTATING LAN MATCH", new Color(0.96f, 0.95f, 0.90f));
             _spectatorLbl.AddThemeFontSizeOverride("font_size", 12);
             _spectatorLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _spectatorDiffPill = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _spectatorDiffPill.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.10f, 0.15f, 0.94f), new Color(0.56f, 0.64f, 0.78f, 0.78f), 1, 8, 3));
+            _spectatorDiffLbl = MakeStatLabel("DIFF EVEN / EVEN/m", new Color(0.84f, 0.88f, 0.96f));
+            _spectatorDiffLbl.AddThemeFontSizeOverride("font_size", 11);
+            _spectatorDiffPill.AddChild(_spectatorDiffLbl);
             var spChat = MakeButton("CHAT", new Color(0.38f, 0.54f, 0.82f), 44, 11);
             spChat.CustomMinimumSize = new Vector2(72, 44);
             spChat.TooltipText = "Toggle LAN Spectator Chat [Enter]";
             spChat.Pressed += ToggleInMatchChatBar;
-            spRow.AddChild(_spectatorLbl); spRow.AddChild(spChat);
+            spRow.AddChild(_spectatorLbl); spRow.AddChild(_spectatorDiffPill); spRow.AddChild(spChat);
             _spectatorBanner.AddChild(spRow);
             _hudLayer.AddChild(_spectatorBanner);
 

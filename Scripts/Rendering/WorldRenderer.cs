@@ -439,6 +439,7 @@ namespace ForsakenLords.Rendering
         private readonly Dictionary<int, int> _lastStrideSign = new();
         public bool IsTitleDiorama { get; set; }
         public bool IsCutsceneActive { get; set; }
+        public float TopHudSafePx { get; set; } = 74f;
         public FactionId LocalFaction { get; set; } = FactionId.Player;
         public bool RevealAllUnits { get; set; }
         private const int MaxParticles = 384;
@@ -5880,8 +5881,9 @@ namespace ForsakenLords.Rendering
                 float sqZoomY = sqCam != null ? MathF.Max(0.25f, sqCam.Zoom.Y) : 1f;
                 float sqZoomX = sqCam != null ? MathF.Max(0.25f, sqCam.Zoom.X) : 1f;
                 Vector2 sqVp = GetViewportRect().Size;
+                float topClearPx = sqVp.Y < 520f ? MathF.Max(88f, TopHudSafePx) : MathF.Max(76f, TopHudSafePx);
                 float visTopY = sqCam != null
-                    ? sqCam.Position.Y - (sqVp.Y * 0.5f) / sqZoomY + (sqVp.Y < 520f ? 84f : 72f) / sqZoomY
+                    ? sqCam.Position.Y - (sqVp.Y * 0.5f) / sqZoomY + topClearPx / sqZoomY
                     : float.MinValue;
                 float visLeftX = sqCam != null ? sqCam.Position.X - (sqVp.X * 0.5f) / sqZoomX + 14f / sqZoomX : float.MinValue;
                 float visRightX = sqCam != null ? sqCam.Position.X + (sqVp.X * 0.5f) / sqZoomX - 14f / sqZoomX : float.MaxValue;
@@ -8098,12 +8100,21 @@ namespace ForsakenLords.Rendering
                         Vector2 pc = new(pb.Center.X, pb.Center.Y);
                         ci.DrawLine(pc, bc, new Color(0.28f, 0.74f, 1.0f, 0.24f), 5.5f);
                         ci.DrawLine(pc, bc, new Color(0.72f, 0.94f, 1.0f, 0.78f), 2.0f);
+                        Vector2 pBeamVec = bc - pc;
+                        float pBeamLen = pBeamVec.Length();
+                        Vector2 pBeamDir = pBeamLen > 1f ? pBeamVec / pBeamLen : Vector2.Right;
+                        Vector2 pBeamPerp = new(-pBeamDir.Y, pBeamDir.X);
                         for (int m = 0; m < 2; m++)
                         {
                             float t = (_animTime * 0.65f + m * 0.5f + pb.Id * 0.17f) % 1f;
                             Vector2 mp = pc.Lerp(bc, t);
                             VisualCraft.DrawSoftGlow(ci, mp, 9f, new Color(0.45f, 0.86f, 1.0f, 0.55f));
                             ci.DrawCircle(mp, 3.0f, new Color(0.88f, 0.98f, 1.0f, 0.95f));
+                            if (pBeamLen > 24f)
+                            {
+                                ci.DrawLine(mp - pBeamDir * 7f + pBeamPerp * 5f, mp + pBeamDir * 2f, new Color(0.88f, 0.98f, 1.0f, 0.95f), 2.0f);
+                                ci.DrawLine(mp - pBeamDir * 7f - pBeamPerp * 5f, mp + pBeamDir * 2f, new Color(0.88f, 0.98f, 1.0f, 0.95f), 2.0f);
+                            }
                         }
                     }
                     ci.DrawCircle(bc, wRad, new Color(0.36f, 0.72f, 1.0f, 0.08f + wp * 0.04f));

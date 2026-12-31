@@ -4152,6 +4152,7 @@ namespace ForsakenLords
         public override void _Process(double delta)
         {
             _renderer.IsCutsceneActive = _hud.IsCutsceneVisible;
+            _renderer.TopHudSafePx = _hud.GetTopCenterSafeY();
             if (_inMatch && !_inReplayMode && !_inMapEditor && !_pauseMenuOpen && _world != null && !_lan.IsSpectator && !_hud.IsRadialOrQuickMenuOpen
                 && _camera.TryGetLongPressProgress(out Vector2 lpScreen, out float lpProg))
             {

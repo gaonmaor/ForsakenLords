@@ -747,6 +747,7 @@ namespace ForsakenLords.Tests
             Run("v1.95.0 Mega-Wave 244: Clickable EdgeAlerts, Keep siege vignette, live hover prod/relay rates, exact Vet% tooltip, 3-star sparkle & control-group roster", TestV195MegaWave244ClickableEdgeAlertsSiegeVignetteHoverProdVetStatsAndGroupRoster);
             Run("v1.95.0 Mega-Wave 245: EdgeAlert top-bar/ARMY clearance, faction building subtitles, queue suffix, falling forest leaves & Commander echo ring", TestV195MegaWave245EdgeAlertClearanceBuildingSubtitlesForestLeavesAndCommanderEcho);
             Run("v1.95.0 Mega-Wave 246: Hero ability hover preview & ready flash, responsive Map Editor bar, Xeno chitin Tech polish, TechTree hover/T2 badges, tower ghost/DROP-OFF, UnitEvolved pillar & highland mist", TestV195MegaWave246HeroAbilityPreviewTowerGhostEvolutionPillarHighlandMistAndHudPolish);
+            Run("v1.95.0 Mega-Wave 247: EdgeAlert dock/hero avoidance, clear stat labels, toast-safe squad pills, Xeno Zzz/Briefing cohesion, Spectator diff pill, CMD/Quick hover radii & Pylon chevrons", TestV195MegaWave247EdgeAlertDockAvoidanceStatLabelsToastClearanceXenoContrastAndPylonChevrons);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19313,6 +19314,33 @@ namespace ForsakenLords.Tests
                 && wr.Contains("new Color(0.64f, 0.94f, 0.96f, 0.065f)", StringComparison.Ordinal)
                 && wr.Contains("new Color(0.98f, 0.92f, 0.72f, 0.055f)", StringComparison.Ordinal),
                 "WorldRenderer must draw Hero ability hover AoE preview, UnitEvolved pillar, tower ghost ticks, DROP-OFF guides, and highland/sunken mist wisps.");
+        }
+
+        private static void TestV195MegaWave247EdgeAlertDockAvoidanceStatLabelsToastClearanceXenoContrastAndPylonChevrons()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(hud.Contains("private Rect2 _drawerAvoid;", StringComparison.Ordinal)
+                && hud.Contains("private Rect2 _contextAvoid;", StringComparison.Ordinal)
+                && hud.Contains("private Rect2 _heroAvoid;", StringComparison.Ordinal)
+                && hud.Contains("SHD", StringComparison.Ordinal)
+                && hud.Contains("DamageType.Chaos => \"Chaos\"", StringComparison.Ordinal)
+                && hud.Contains("ArmorType.Hero => \"Hero\"", StringComparison.Ordinal)
+                && hud.Contains("public float GetTopCenterSafeY()", StringComparison.Ordinal)
+                && hud.Contains("_compactIdleBtnIcon.Modulate = xeno ?", StringComparison.Ordinal)
+                && hud.Contains("private bool _briefIsXeno;", StringComparison.Ordinal)
+                && hud.Contains("_spectatorDiffPill", StringComparison.Ordinal)
+                && hud.Contains("Action? onHoverEnter = null, Action? onHoverExit = null", StringComparison.Ordinal),
+                "RtsHud must avoid open docks/heroes in EdgeAlertOverlay, clarify stat chips, expose GetTopCenterSafeY, boost Xeno idle icon, theme Xeno briefing diff buttons, add colored Spectator diff pill, and wire CMD/Quick hero ability preview hooks.");
+            Assert(main.Contains("_renderer.TopHudSafePx = _hud.GetTopCenterSafeY();", StringComparison.Ordinal),
+                "Main must sync _renderer.TopHudSafePx from _hud.GetTopCenterSafeY().");
+            Assert(wr.Contains("public float TopHudSafePx { get; set; } = 74f;", StringComparison.Ordinal)
+                && wr.Contains("Vector2 pBeamDir =", StringComparison.Ordinal)
+                && wr.Contains("ci.DrawLine(mp - pBeamDir * 7f + pBeamPerp * 5f", StringComparison.Ordinal),
+                "WorldRenderer must respect TopHudSafePx for squad zone pills and draw directional chevrons on Ward Pylon tether beams.");
         }
     }
 }
