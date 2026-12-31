@@ -5125,13 +5125,15 @@ namespace ForsakenLords.Rendering
                         : (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.36f, 0.28f));
                     ci.DrawArc(bp, cb.Radius - 6f, -MathF.PI * 0.5f, -MathF.PI * 0.5f + cb.CaptureProgress * Mathf.Tau, 40, new Color(capCol.R, capCol.G, capCol.B, 0.90f), 4.2f);
                 }
-                VisualCraft.DrawSoftGlow(ci, bp + new Vector2(0, -14f), 44f * pulse, new Color(baseCol.R, baseCol.G, baseCol.B, 0.26f));
+                float rlNf = _world.NightFactor;
+                float rlBoost = 1f + rlNf * 0.55f;
+                VisualCraft.DrawSoftGlow(ci, bp + new Vector2(0, -14f), 44f * pulse * (1f + rlNf * 0.25f), new Color(baseCol.R, baseCol.G, baseCol.B, Math.Clamp(0.26f * rlBoost, 0f, 0.72f)));
                 bool beaconActive = cb.Owner != FactionId.Neutral || cb.CaptureProgress > 0.01f;
                 if (beaconActive)
                 {
                     float beamH = 44f + pulse * 14f;
-                    ci.DrawLine(bp + new Vector2(0, -18f), bp + new Vector2(0, -18f - beamH), new Color(baseCol.R, baseCol.G, baseCol.B, 0.24f * pulse), 7.5f);
-                    ci.DrawLine(bp + new Vector2(0, -18f), bp + new Vector2(0, -18f - beamH * 0.85f), new Color(1f, 0.98f, 0.92f, 0.42f * pulse), 2.2f);
+                    ci.DrawLine(bp + new Vector2(0, -18f), bp + new Vector2(0, -18f - beamH), new Color(baseCol.R, baseCol.G, baseCol.B, Math.Clamp(0.24f * pulse * rlBoost, 0f, 0.72f)), 7.5f);
+                    ci.DrawLine(bp + new Vector2(0, -18f), bp + new Vector2(0, -18f - beamH * 0.85f), new Color(1f, 0.98f, 0.92f, Math.Clamp(0.42f * pulse * rlBoost, 0f, 0.92f)), 2.2f);
                 }
                 int rMotes = beaconActive ? 3 : 2;
                 for (int rm = 0; rm < rMotes; rm++)
@@ -5344,9 +5346,11 @@ namespace ForsakenLords.Rendering
                 if (_world.Map.GetFog(st.X, st.Y) == FogState.Unexplored) continue;
                 Vector2 sp = new(sh.Position.X, sh.Position.Y);
                 float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 2.8f + sh.Id);
+                float shNf = _world.NightFactor;
+                float shBoost = 1f + shNf * 0.45f;
                 if (sh.Kind == ShrineKind.HealingFountain)
                 {
-                    VisualCraft.DrawSoftGlow(ci, sp + new Vector2(0, -6f), 58f + pulse * 12f, new Color(0.28f, 0.86f, 1f, 0.22f + pulse * 0.08f));
+                    VisualCraft.DrawSoftGlow(ci, sp + new Vector2(0, -6f), 58f + pulse * 12f, new Color(0.28f, 0.86f, 1f, Math.Clamp((0.22f + pulse * 0.08f) * shBoost, 0f, 0.68f)));
                     if (SpriteVault.PropShrineFountain == null)
                     {
                         ci.DrawCircle(sp, 34f, new Color(0.46f, 0.50f, 0.56f));
@@ -5375,7 +5379,7 @@ namespace ForsakenLords.Rendering
                 }
                 else if (sh.Kind == ShrineKind.ShrineOfFury)
                 {
-                    VisualCraft.DrawSoftGlow(ci, sp + new Vector2(0, -6f), 60f + pulse * 12f, new Color(1f, 0.32f, 0.12f, 0.26f + pulse * 0.10f));
+                    VisualCraft.DrawSoftGlow(ci, sp + new Vector2(0, -6f), 60f + pulse * 12f, new Color(1f, 0.32f, 0.12f, Math.Clamp((0.26f + pulse * 0.10f) * shBoost, 0f, 0.72f)));
                     if (SpriteVault.PropShrineFury == null)
                     {
                         ci.DrawCircle(sp, 32f, new Color(0.32f, 0.12f, 0.10f));
@@ -5399,7 +5403,7 @@ namespace ForsakenLords.Rendering
                 }
                 else
                 {
-                    VisualCraft.DrawSoftGlow(ci, sp + new Vector2(0, -6f), 54f + pulse * 8f, new Color(1f, 0.78f, 0.26f, 0.22f));
+                    VisualCraft.DrawSoftGlow(ci, sp + new Vector2(0, -6f), 54f + pulse * 8f, new Color(1f, 0.78f, 0.26f, Math.Clamp(0.22f * shBoost, 0f, 0.65f)));
                     if (SpriteVault.PropMerchantCamp == null)
                     {
                         Rect2 tent = new(sp - new Vector2(28f, 22f), new Vector2(56f, 44f));
@@ -5409,7 +5413,7 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(sp + new Vector2(20, 14), 5f, new Color(1f, 0.90f, 0.36f));
                     }
                     Vector2 lamp = sp + new Vector2(18f, 10f);
-                    VisualCraft.DrawSoftGlow(ci, lamp, 14f + pulse * 5f, new Color(1f, 0.76f, 0.24f, 0.44f));
+                    VisualCraft.DrawSoftGlow(ci, lamp, (14f + pulse * 5f) * (1f + shNf * 0.35f), new Color(1f, 0.76f, 0.24f, Math.Clamp(0.44f * (1f + shNf * 0.65f), 0f, 0.85f)));
                     ci.DrawCircle(lamp, 2.6f + pulse * 0.8f, new Color(1f, 0.94f, 0.60f, 0.92f));
                     for (int ms = 0; ms < 2; ms++)
                     {
@@ -7227,8 +7231,10 @@ namespace ForsakenLords.Rendering
                         {
                             bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
                             float flick = 0.70f + 0.30f * MathF.Sin(_animTime * (ownTr ? 11f : 5.5f) + b.Id);
+                            float drNf = _world?.NightFactor ?? 0f;
+                            float drBoost = 1f + drNf * 0.55f;
                             Vector2 caldera = c + new Vector2(0, -34f);
-                            VisualCraft.DrawSoftGlow(ci, caldera, 42f * flick + (ownTr ? 14f : 0f), new Color(1f, 0.42f, 0.08f, 0.44f * flick));
+                            VisualCraft.DrawSoftGlow(ci, caldera, (42f * flick + (ownTr ? 14f : 0f)) * (1f + drNf * 0.22f), new Color(1f, 0.42f, 0.08f, Math.Clamp(0.44f * flick * drBoost, 0f, 0.88f)));
                             for (int em = 0; em < 3; em++)
                             {
                                 float et = (_animTime * (ownTr ? 0.95f : 0.55f) + em * 0.33f + b.Id * 0.19f) % 1f;

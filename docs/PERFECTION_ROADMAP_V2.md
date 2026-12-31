@@ -818,6 +818,12 @@
 - [x] Added **CoreTest #704** (`TestV194MegaWave231ReplayFogCacheFixXenoReplayChromeModalTipsAndNightBoost`).
 - [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`704/704 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`167.4 FPS`**, `Avg 5.97 ms`, `P95 13.25 ms`, `P99 22.06 ms`, `Boot 1.1 ms`, `Audio 15/15` with `56` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified crystal-clear `18_replay_theater_scrubber.png` (matching Xeno chitin Replay bar) and `07_night_battle_lighting.png`.
 
+### Mega-Wave 232 (`v1.94.0` Cycle) — Xeno Replay Buttons, Save/Load & LAN Tooltips & Night Relay/Shrine/Wyrmspire Beacons (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: themed all 5 Replay Theater control buttons (`_replayPlayBtn`, `_replaySpeedBtn`, `_replayFollowBtn`, `_replayFogBtn`, `_replayEventBtn`) in cohesive Xeno chitin chrome inside `ApplyFactionHudChrome`; added tooltips across Save/Load (`OVERWRITE`/`SAVE`, `LOAD`, `DEL`, `CLOSE`), LAN / Direct-IP (`HOST`, `JOIN RIVAL`, `SPECTATE`, `READY?`, `LAUNCH MATCH`, `SEND`, `CANCEL`), Workshop `BACK`, and Medals `CLOSE`.
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added zero-GC dusk/night glow boosts for Starwarden Relays (`rlBoost`), all 3 Shrines (`shBoost` + Merchant lamp night boost), and `DragonRoost`/`Wyrmspire` (`drBoost`); kept `_world.NightFactor` strictly non-null (`0W/0E`).
+- [x] Added **CoreTest #705** (`TestV194MegaWave232XenoReplayButtonsSaveLanTipsAndNightBeacons`).
+- [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`705/705 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`168.4 FPS`**, `Avg 5.94 ms`, `P95 13.05 ms`, `P99 21.84 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified cohesive Xeno chitin buttons in `18_replay_theater_scrubber.png` and clean `22_save_load_modal.png`.
+
 
 
 

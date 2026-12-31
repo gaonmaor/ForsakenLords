@@ -732,6 +732,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 229: Complete Title & Accessibility tooltips, Hero Lv.10 radiance & Altar/AbyssalDen night boost", TestV193MegaWave229TitleDisplayTipsHeroLv10RadianceAndAltarNight);
             Run("v1.93.0 Mega-Wave 230 (230th Wave!): Battle Setup footer tooltips & v1.93.0 release parity", TestV193MegaWave230BattleSetupTooltipsAndReleaseParity);
             Run("v1.94.0 Mega-Wave 231: Replay fog-cache fix, Xeno Replay bar chrome, modal tooltips & late-game night glows", TestV194MegaWave231ReplayFogCacheFixXenoReplayChromeModalTipsAndNightBoost);
+            Run("v1.94.0 Mega-Wave 232: Xeno Replay buttons, Save/Load & LAN modal tooltips & night Relay/Shrine/Wyrmspire beacons", TestV194MegaWave232XenoReplayButtonsSaveLanTipsAndNightBeacons);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18935,6 +18936,36 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_armoryAuraBtn.TooltipText = \"Cycle unlocked Campaign Mastery Hero Aura cosmetics\";", StringComparison.Ordinal)
                 && hud.Contains("bGo.TooltipText = \"Launch this campaign mission at the selected difficulty\";", StringComparison.Ordinal),
                 "RtsHud must theme Replay Bar for Xeno Hive and provide complete Map Editor, Settings, End Modal, Armory & Briefing tooltips.");
+        }
+
+        private static void TestV194MegaWave232XenoReplayButtonsSaveLanTipsAndNightBeacons()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("ApplyOrnateButtonTint(_replayPlayBtn,", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_replaySpeedBtn,", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_replayFollowBtn,", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_replayFogBtn,", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_replayEventBtn,", StringComparison.Ordinal)
+                && hud.Contains("saveBtn.TooltipText = meta != null ? \"Click twice to overwrite this save slot\" : \"Save current match into this slot\";", StringComparison.Ordinal)
+                && hud.Contains("loadBtn.TooltipText = meta != null ? \"Load saved match from this slot\" : \"Empty save slot\";", StringComparison.Ordinal)
+                && hud.Contains("delBtn.TooltipText = \"Click twice to permanently delete this save slot\";", StringComparison.Ordinal)
+                && hud.Contains("closeBtn.TooltipText = \"Close Save / Load menu [Esc]\";", StringComparison.Ordinal)
+                && hud.Contains("hostBtn.TooltipText = IsWeb ?", StringComparison.Ordinal)
+                && hud.Contains("joinBtn.TooltipText = IsWeb ?", StringComparison.Ordinal)
+                && hud.Contains("specBtn.TooltipText = IsWeb ?", StringComparison.Ordinal)
+                && hud.Contains("_lanReadyBtn.TooltipText = \"Toggle your Ready status in the multiplayer lobby\";", StringComparison.Ordinal)
+                && hud.Contains("_lanLaunchBtn.TooltipText = \"Start the multiplayer match once players are ready\";", StringComparison.Ordinal)
+                && hud.Contains("sendBtn.TooltipText = \"Send chat message to everyone in the lobby [Enter]\";", StringComparison.Ordinal)
+                && hud.Contains("lClose.TooltipText = \"Leave multiplayer lobby and close [Esc]\";", StringComparison.Ordinal)
+                && hud.Contains("mClose.TooltipText = \"Close Commander Medals [Esc]\";", StringComparison.Ordinal),
+                "RtsHud must tint Replay buttons for Xeno Hive and provide complete Save/Load, LAN, Workshop & Medals tooltips.");
+            Assert(wr.Contains("float rlBoost = 1f + rlNf * 0.55f;", StringComparison.Ordinal)
+                && wr.Contains("float shBoost = 1f + shNf * 0.45f;", StringComparison.Ordinal)
+                && wr.Contains("float drBoost = 1f + drNf * 0.55f;", StringComparison.Ordinal),
+                "WorldRenderer must boost dusk/night glows on Starwarden Relays, Shrines, and Wyrmspire.");
         }
     }
 }

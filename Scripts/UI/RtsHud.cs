@@ -5322,6 +5322,7 @@ namespace ForsakenLords.UI
                 {
                     var saveBtn = MakeButton(meta != null ? "OVERWRITE" : "SAVE", new Color(0.30f, 0.60f, 0.36f), 44, 12);
                     saveBtn.CustomMinimumSize = new Vector2(narrowSaveCard ? 96 : 102, 44);
+                    saveBtn.TooltipText = meta != null ? "Click twice to overwrite this save slot" : "Save current match into this slot";
                     double ovArmedUntil = 0;
                     saveBtn.Pressed += () =>
                     {
@@ -5355,6 +5356,7 @@ namespace ForsakenLords.UI
                 var loadBtn = MakeButton("LOAD", new Color(0.30f, 0.52f, 0.84f), 44, 12);
                 loadBtn.CustomMinimumSize = new Vector2(narrowSaveCard ? 76 : 82, 44);
                 loadBtn.Disabled = meta == null;
+                loadBtn.TooltipText = meta != null ? "Load saved match from this slot" : "Empty save slot";
                 loadBtn.Pressed += () => { DisarmAllSlotConfirms(); OnLoadSlot?.Invoke(capSlot); };
                 btnRow.AddChild(loadBtn);
 
@@ -5362,6 +5364,7 @@ namespace ForsakenLords.UI
                 {
                     var delBtn = MakeButton("DEL", new Color(0.60f, 0.24f, 0.24f), 44, 12);
                     delBtn.CustomMinimumSize = new Vector2(64, 44);
+                    delBtn.TooltipText = "Click twice to permanently delete this save slot";
                     double delArmedUntil = 0;
                     delBtn.Pressed += () =>
                     {
@@ -8578,6 +8581,16 @@ namespace ForsakenLords.UI
                 if (rvFb is StyleBoxFlat rvFbF) rvFbF.SetCornerRadiusAll(5);
                 _replayVsFrame.AddThemeStyleboxOverride("panel", rvFb);
             }
+            if (_replayPlayBtn != null)
+                ApplyOrnateButtonTint(_replayPlayBtn, xeno ? new Color(0.46f, 0.28f, 0.78f) : new Color(0.32f, 0.62f, 0.36f));
+            if (_replaySpeedBtn != null)
+                ApplyOrnateButtonTint(_replaySpeedBtn, xeno ? new Color(0.44f, 0.26f, 0.74f) : new Color(0.34f, 0.48f, 0.68f));
+            if (_replayFollowBtn != null)
+                ApplyOrnateButtonTint(_replayFollowBtn, xeno ? new Color(0.50f, 0.30f, 0.82f) : new Color(0.28f, 0.56f, 0.44f));
+            if (_replayFogBtn != null)
+                ApplyOrnateButtonTint(_replayFogBtn, xeno ? new Color(0.56f, 0.32f, 0.88f) : new Color(0.42f, 0.38f, 0.62f));
+            if (_replayEventBtn != null)
+                ApplyOrnateButtonTint(_replayEventBtn, xeno ? new Color(0.64f, 0.34f, 0.92f) : new Color(0.86f, 0.64f, 0.24f));
             if (_contextPanel != null)
                 _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, isNarrowPortChrome ? 16 : 12, isNarrowPortChrome ? 10 : 8, panelTex));
             if (_portraitFrame != null)
@@ -12688,6 +12701,7 @@ namespace ForsakenLords.UI
             var backBtn = MakeAppleButton("BACK", new Color(0.18f, 0.20f, 0.26f), 44, 15);
             backBtn.CustomMinimumSize = new Vector2(150, 44);
             backBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            backBtn.TooltipText = "Return to the Title Screen [Esc]";
             backBtn.Pressed += () => CloseTopModal(_workshopModal); rootBox.AddChild(backBtn);
         }
 
@@ -13607,6 +13621,7 @@ namespace ForsakenLords.UI
             var closeBtn = MakeAppleButton("CLOSE", new Color(0.18f, 0.20f, 0.26f), 44, 15);
             closeBtn.CustomMinimumSize = new Vector2(156, 44);
             closeBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            closeBtn.TooltipText = "Close Save / Load menu [Esc]";
             closeBtn.Pressed += () => CloseSaveLoadModal();
             rootBox.AddChild(closeBtn);
         }
@@ -13742,6 +13757,7 @@ namespace ForsakenLords.UI
             mBox.AddChild(mScroll);
             var mClose = MakeAppleButton("CLOSE", new Color(0.18f, 0.20f, 0.26f), 46, 15);
             mClose.CustomMinimumSize = new Vector2(150, 46); mClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            mClose.TooltipText = "Close Commander Medals [Esc]";
             mClose.Pressed += () => CloseTopModal(_medalsModal);
             mBox.AddChild(mClose);
             RegisterResponsiveModal(mCard, new Vector2(620, 500), 24, 20, mScroll, 310f);
@@ -14583,21 +14599,26 @@ namespace ForsakenLords.UI
             var hostBtn = MakeButton("HOST", new Color(0.28f, 0.58f, 0.36f), 44, 14);
             hostBtn.CustomMinimumSize = new Vector2(118, 44);
             hostBtn.Disabled = IsWeb;
+            hostBtn.TooltipText = IsWeb ? "LAN hosting requires Windows or Android" : "Host a new LAN / Direct-IP match on this port";
             hostBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnHostLanMatch?.Invoke(p); };
             var joinBtn = MakeButton("JOIN RIVAL", new Color(0.30f, 0.52f, 0.84f), 44, 14);
             joinBtn.CustomMinimumSize = new Vector2(132, 44);
             joinBtn.Disabled = IsWeb;
+            joinBtn.TooltipText = IsWeb ? "LAN joining requires Windows or Android" : "Connect to a hosted match at the entered IP and port";
             joinBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnJoinLanMatch?.Invoke(_lanIpEdit.Text, p); };
             var specBtn = MakeButton("SPECTATE", new Color(0.56f, 0.36f, 0.72f), 44, 14);
             specBtn.CustomMinimumSize = new Vector2(126, 44);
             specBtn.Disabled = IsWeb;
+            specBtn.TooltipText = IsWeb ? "Spectator mode requires Windows or Android" : "Watch a live LAN match with full fog vision & Army/Income telemetry";
             specBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnJoinLanSpectate?.Invoke(_lanIpEdit.Text, p); };
             actRow.AddChild(hostBtn); actRow.AddChild(joinBtn); actRow.AddChild(specBtn); lBox.AddChild(actRow);
 
             var lobbyRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; lobbyRow.AddThemeConstantOverride("separation", 8);
             _lanReadyBtn = MakeButton("READY?", new Color(0.38f, 0.62f, 0.36f), 44, 13); _lanReadyBtn.CustomMinimumSize = new Vector2(140, 44); _lanReadyBtn.Visible = false;
+            _lanReadyBtn.TooltipText = "Toggle your Ready status in the multiplayer lobby";
             _lanReadyBtn.Pressed += () => OnLanToggleReady?.Invoke();
             _lanLaunchBtn = MakeButton("LAUNCH MATCH", new Color(0.86f, 0.62f, 0.22f), 44, 13); _lanLaunchBtn.CustomMinimumSize = new Vector2(160, 44); _lanLaunchBtn.Visible = false;
+            _lanLaunchBtn.TooltipText = "Start the multiplayer match once players are ready";
             _lanLaunchBtn.Pressed += () => OnLanHostLaunch?.Invoke();
             lobbyRow.AddChild(_lanReadyBtn); lobbyRow.AddChild(_lanLaunchBtn); lBox.AddChild(lobbyRow);
 
@@ -14622,11 +14643,13 @@ namespace ForsakenLords.UI
             _lanChatInput.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f), new Color(0.46f, 0.56f, 0.72f), 1, 8, 4));
             _lanChatInput.TextSubmitted += txt => { if (!string.IsNullOrWhiteSpace(txt)) OnLanSendChat?.Invoke(txt); _lanChatInput.Text = ""; };
             var sendBtn = MakeButton("SEND", new Color(0.28f, 0.52f, 0.80f), 44, 12); sendBtn.CustomMinimumSize = new Vector2(72, 44);
+            sendBtn.TooltipText = "Send chat message to everyone in the lobby [Enter]";
             sendBtn.Pressed += () => { if (!string.IsNullOrWhiteSpace(_lanChatInput.Text)) OnLanSendChat?.Invoke(_lanChatInput.Text); _lanChatInput.Text = ""; };
             chatInputRow.AddChild(_lanChatInput); chatInputRow.AddChild(sendBtn); lBox.AddChild(chatInputRow);
             lRootBox.AddChild(MakeAppleDivider());
             var lClose = MakeButton("CANCEL", new Color(0.36f, 0.30f, 0.34f), 44, 14);
             lClose.CustomMinimumSize = new Vector2(140, 44); lClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            lClose.TooltipText = "Leave multiplayer lobby and close [Esc]";
             lClose.Pressed += () => { CloseTopModal(_lanModal); OnCancelLanMatch?.Invoke(); }; lRootBox.AddChild(lClose);
         }
 
