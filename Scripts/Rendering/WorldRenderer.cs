@@ -461,6 +461,8 @@ namespace ForsakenLords.Rendering
         public bool SuppressPendingReticle { get; set; }
         public int PendingRallyBuildingId { get; set; } = -1;
         public int PendingAssignSquadId { get; set; } = -1;
+        public int HoveredAbilityHeroId { get; set; } = -1;
+        public bool HoveredAbilityIsUlt { get; set; }
 
         public static readonly Color[] SquadColors =
         {
@@ -607,6 +609,8 @@ namespace ForsakenLords.Rendering
             SelectedUnitId = -1;
             SelectedBuildingId = -1;
             SelectedSquadId = -1;
+            HoveredAbilityHeroId = -1;
+            HoveredAbilityIsUlt = false;
             SelectedUnitIds.Clear();
             _bldgHpTextCache.Clear();
             _bldgPillTextCache.Clear();
@@ -1353,7 +1357,12 @@ namespace ForsakenLords.Rendering
                             else
                             {
                                 SpawnBurst(p + new Vector2(0, -10), priCol, 14, 88f, 3.8f, 0.68f);
-                                if (isXenoFx || ev.Kind == SimEventKind.BuildingComplete)
+                                if (ev.Kind == SimEventKind.UnitEvolved)
+                                {
+                                    SpawnBurst(p + new Vector2(0, -8), secCol, 8, 76f, 3.2f, 0.64f, rise: true);
+                                    AddLightPillar(new LightPillarFx { Pos = p, Color = priCol, Width = 26f, Life = 0.56f, MaxLife = 0.56f });
+                                }
+                                else if (isXenoFx || ev.Kind == SimEventKind.BuildingComplete)
                                     SpawnBurst(p + new Vector2(0, -6), secCol, 6, 72f, 3.0f, 0.62f, rise: true);
                                 if (ev.Kind == SimEventKind.BuildingComplete)
                                     AddLightPillar(new LightPillarFx { Pos = p, Color = priCol, Width = 34f, Life = 0.62f, MaxLife = 0.62f });
@@ -4825,6 +4834,75 @@ namespace ForsakenLords.Rendering
                 }
             }
 
+            if (!IsTitleDiorama && HoveredAbilityHeroId >= 0 && _world != null)
+            {
+                var abH = _world.GetUnit(HoveredAbilityHeroId);
+                if (abH != null && abH.IsAlive && !abH.IsHiddenInside && abH.IsHero && abH.Faction == LocalFaction)
+                {
+                    var (abRad, seekFoe, isAllyBuff, isSummon) = GameCatalog.GetHeroSkillPreviewSpec(abH.HeroLineage, HoveredAbilityIsUlt);
+                    bool abXeno = abH.Spec.IsXeno;
+                    Vector2 heroPos = new(abH.Position.X, abH.Position.Y);
+                    Vector2 previewCenter = heroPos;
+                    Color abCol = isAllyBuff || isSummon
+                        ? (abXeno ? new Color(0.56f, 1.0f, 0.42f) : new Color(0.42f, 0.96f, 0.62f))
+                        : (abXeno
+                            ? (HoveredAbilityIsUlt ? new Color(0.84f, 0.42f, 1.0f) : new Color(0.54f, 0.98f, 0.34f))
+                            : (HoveredAbilityIsUlt ? new Color(1.0f, 0.66f, 0.22f) : (abRad >= 200f || seekFoe ? new Color(0.38f, 0.86f, 1.0f) : new Color(1.0f, 0.48f, 0.28f))));
+                    if (seekFoe)
+                    {
+                        const float castRng = 210f;
+                        const int castSegs = 28;
+                        float cRot = _animTime * 0.25f;
+                        for (int cs = 0; cs < castSegs; cs += 2)
+                            ci.DrawArc(heroPos, castRng, cRot + cs * (Mathf.Tau / castSegs), cRot + (cs + 1) * (Mathf.Tau / castSegs), 4, new Color(abCol.R, abCol.G, abCol.B, 0.30f), 1.4f);
+                        float bestFoeDist = castRng;
+                        UnitEntity? bestFoe = null;
+                        for (int fi = 0; fi < _world.Units.Count; fi++)
+                        {
+                            var cand = _world.Units[fi];
+                            if (!cand.IsAlive || cand.IsHiddenInside || !SimulationWorld.AreHostile(abH.Faction, cand.Faction)) continue;
+                            if (!_world.IsUnitDetected(cand, LocalFaction)) continue;
+                            float d = Vec2.Distance(abH.Position, cand.Position);
+                            if (d <= bestFoeDist) { bestFoeDist = d; bestFoe = cand; }
+                        }
+                        if (bestFoe != null)
+                        {
+                            previewCenter = new Vector2(bestFoe.Position.X, bestFoe.Position.Y);
+                            ci.DrawLine(heroPos, previewCenter, new Color(abCol.R, abCol.G, abCol.B, 0.48f), 1.8f);
+                        }
+                    }
+                    float abPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 5.2f);
+                    ci.DrawCircle(previewCenter, abRad, new Color(abCol.R, abCol.G, abCol.B, 0.08f));
+                    ci.DrawArc(previewCenter, abRad, 0f, Mathf.Tau, 56, new Color(abCol.R, abCol.G, abCol.B, 0.58f + abPulse * 0.22f), 2.2f);
+                    for (int tt = 0; tt < 4; tt++)
+                    {
+                        float tang = tt * MathF.PI * 0.5f;
+                        Vector2 tDir = new(MathF.Cos(tang), MathF.Sin(tang));
+                        Vector2 tickPt = previewCenter + tDir * abRad;
+                        ci.DrawLine(tickPt - tDir * 9f, tickPt + tDir * 5f, new Color(abCol.R, abCol.G, abCol.B, 0.90f), 2.0f);
+                    }
+                    if (!isSummon)
+                    {
+                        for (int ui = 0; ui < _world.Units.Count; ui++)
+                        {
+                            var tu = _world.Units[ui];
+                            if (!tu.IsAlive || tu.IsHiddenInside) continue;
+                            bool matchTeam = isAllyBuff ? (tu.Faction == LocalFaction) : (SimulationWorld.AreHostile(abH.Faction, tu.Faction) && _world.IsUnitDetected(tu, LocalFaction));
+                            if (!matchTeam) continue;
+                            Vector2 tp = new(tu.Position.X, tu.Position.Y);
+                            if (tp.DistanceTo(previewCenter) <= abRad)
+                                ci.DrawArc(tp, MathF.Max(10f, tu.Spec.Radius + 5f + abPulse * 2.5f), 0f, Mathf.Tau, 18, new Color(abCol.R, abCol.G, abCol.B, 0.78f), 1.8f);
+                        }
+                    }
+                    if (_fontBold != null)
+                    {
+                        string abName = HoveredAbilityIsUlt ? GameCatalog.GetHeroUltShortLabel(abH.HeroLineage) : GameCatalog.GetHeroSkillShortLabel(abH.HeroLineage);
+                        string abTag = isAllyBuff ? "AURA" : (abRad >= 230f && !seekFoe ? "RNG" : "AoE");
+                        DrawWorldLabelPill(ci, previewCenter + new Vector2(0f, -abRad - 12f), $"{abName} • {(int)abRad} {abTag}", new Color(abCol.R, abCol.G, abCol.B, 0.98f), 10);
+                    }
+                }
+            }
+
             if (PendingRallyBuildingId >= 0 && _world != null)
             {
                 var rb = _world.GetBuilding(PendingRallyBuildingId);
@@ -5931,6 +6009,16 @@ namespace ForsakenLords.Rendering
                     ci.DrawCircle(camPos + new Vector2(sx, sy), 1.8f + (i % 2) * 0.9f, new Color(0.92f, 0.96f, 1f, 0.45f));
                     WeatherParticlesRendered++;
                 }
+                for (int mi = 0; mi < 3; mi++)
+                {
+                    var mpw = _weatherPool[(mi + 70) % _weatherPool.Length];
+                    float mx = ((mpw.Offset.X + _animTime * (14f + mi * 3f) + mi * 250f) % boxW + boxW) % boxW - halfBoxW;
+                    float my = ((mpw.Offset.Y + MathF.Sin(_animTime * 0.55f + mi) * 26f + mi * 180f) % boxH + boxH) % boxH - halfBoxH;
+                    ci.DrawTextureRect(VisualCraft.SoftGlowTex,
+                        new Rect2(camPos + new Vector2(mx - 150f, my - 48f), new Vector2(300f, 96f)),
+                        false, new Color(0.88f, 0.94f, 1.0f, 0.065f));
+                    WeatherParticlesRendered++;
+                }
             }
             else if (_world.Preset is MapPreset.SunkenCitadel or MapPreset.SunkenRuinsCrossroads)
             {
@@ -5940,6 +6028,16 @@ namespace ForsakenLords.Rendering
                     float sx = ((wp.Offset.X + _animTime * 16f + i * 83f) % boxW + boxW) % boxW - halfBoxW;
                     float sy = ((wp.Offset.Y + MathF.Sin(_animTime * 1.6f + i) * 14f + i * 59f) % boxH + boxH) % boxH - halfBoxH;
                     ci.DrawCircle(camPos + new Vector2(sx, sy), 2.0f + (i % 2) * 0.8f, new Color(0.62f, 0.92f, 1f, 0.40f));
+                    WeatherParticlesRendered++;
+                }
+                for (int mi = 0; mi < 3; mi++)
+                {
+                    var mpw = _weatherPool[(mi + 73) % _weatherPool.Length];
+                    float mx = ((mpw.Offset.X + _animTime * (11f + mi * 2.5f) + mi * 230f) % boxW + boxW) % boxW - halfBoxW;
+                    float my = ((mpw.Offset.Y + MathF.Sin(_animTime * 0.50f + mi) * 24f + mi * 165f) % boxH + boxH) % boxH - halfBoxH;
+                    ci.DrawTextureRect(VisualCraft.SoftGlowTex,
+                        new Rect2(camPos + new Vector2(mx - 145f, my - 46f), new Vector2(290f, 92f)),
+                        false, new Color(0.64f, 0.94f, 0.96f, 0.065f));
                     WeatherParticlesRendered++;
                 }
             }
@@ -5976,6 +6074,16 @@ namespace ForsakenLords.Rendering
                     float gx = ((wp.Offset.X + _animTime * 30f + i * 71f) % boxW + boxW) % boxW - halfBoxW;
                     float gy = ((wp.Offset.Y + _animTime * 10f + MathF.Sin(_animTime * 2.8f + i) * 9f + i * 43f) % boxH + boxH) % boxH - halfBoxH;
                     ci.DrawCircle(camPos + new Vector2(gx, gy), 1.8f + (i % 2) * 0.5f, new Color(0.96f, 0.90f, 0.62f, 0.46f));
+                    WeatherParticlesRendered++;
+                }
+                for (int mi = 0; mi < 3; mi++)
+                {
+                    var mpw = _weatherPool[(mi + 82) % _weatherPool.Length];
+                    float mx = ((mpw.Offset.X + _animTime * (13f + mi * 2.8f) + mi * 260f) % boxW + boxW) % boxW - halfBoxW;
+                    float my = ((mpw.Offset.Y + MathF.Sin(_animTime * 0.52f + mi) * 24f + mi * 175f) % boxH + boxH) % boxH - halfBoxH;
+                    ci.DrawTextureRect(VisualCraft.SoftGlowTex,
+                        new Rect2(camPos + new Vector2(mx - 140f, my - 44f), new Vector2(280f, 88f)),
+                        false, new Color(0.98f, 0.92f, 0.72f, 0.055f));
                     WeatherParticlesRendered++;
                 }
             }
@@ -10607,9 +10715,79 @@ namespace ForsakenLords.Rendering
                 ci.DrawTextureRect(tex, new Rect2(center - new Vector2(targetW * 0.5f, h * 0.5f), new Vector2(targetW, h)), false, tint);
             }
 
-            // Watchtower attack range preview
+            // Faction-accurate defensive tower attack range preview with cardinal ticks & pill
             if (spec.AttackRange > 0f)
-                ci.DrawArc(rect.GetCenter(), spec.AttackRange, 0, Mathf.Tau, 48, new Color(1f, 0.86f, 0.36f, 0.48f), 2.5f);
+            {
+                Vector2 gCenter = rect.GetCenter();
+                Color tRingCol = type == BuildingType.SpineCrawler ? new Color(0.46f, 0.94f, 0.34f)
+                    : (type == BuildingType.SporeCannon ? new Color(0.54f, 0.96f, 0.72f) : new Color(1.0f, 0.86f, 0.36f));
+                ci.DrawCircle(gCenter, spec.AttackRange, new Color(tRingCol.R, tRingCol.G, tRingCol.B, 0.06f));
+                ci.DrawArc(gCenter, spec.AttackRange, 0f, Mathf.Tau, 56, new Color(tRingCol.R, tRingCol.G, tRingCol.B, 0.56f), 2.2f);
+                for (int tt = 0; tt < 4; tt++)
+                {
+                    float tang = tt * MathF.PI * 0.5f;
+                    Vector2 tDir = new(MathF.Cos(tang), MathF.Sin(tang));
+                    Vector2 tickPt = gCenter + tDir * spec.AttackRange;
+                    ci.DrawLine(tickPt - tDir * 9f, tickPt + tDir * 4f, new Color(tRingCol.R, tRingCol.G, tRingCol.B, 0.88f), 2.0f);
+                }
+                if (_fontBold != null)
+                    DrawWorldLabelPill(ci, gCenter + new Vector2(0f, -spec.AttackRange - 12f), $"RNG {(int)spec.AttackRange}", new Color(tRingCol.R, tRingCol.G, tRingCol.B, 0.96f), 10);
+            }
+
+            // Resource DROP-OFF proximity link guide for Keep / Overhive / LumberMill
+            if (valid && type is BuildingType.Keep or BuildingType.Overhive or BuildingType.LumberMill)
+            {
+                bool seeksOre = type is BuildingType.Keep or BuildingType.Overhive;
+                Int2? nearOreTile = null;
+                Int2? nearWoodTile = null;
+                float bestOreD = 999f, bestWoodD = 999f;
+                int midX = origin.X + spec.WidthTiles / 2;
+                int midY = origin.Y + spec.HeightTiles / 2;
+                for (int dy = -5; dy <= spec.HeightTiles + 4; dy++)
+                {
+                    for (int dx = -5; dx <= spec.WidthTiles + 4; dx++)
+                    {
+                        int tx = origin.X + dx, ty = origin.Y + dy;
+                        if (!_world.Map.InBounds(tx, ty) || _world.Map.GetResource(tx, ty) <= 0) continue;
+                        TileKind tk = _world.Map.GetTile(tx, ty);
+                        float d = MathF.Sqrt((tx - midX) * (tx - midX) + (ty - midY) * (ty - midY));
+                        if (d > 5.5f) continue;
+                        if (seeksOre && tk == TileKind.OreVein && d < bestOreD) { bestOreD = d; nearOreTile = new Int2(tx, ty); }
+                        else if (tk == TileKind.Forest && d < bestWoodD) { bestWoodD = d; nearWoodTile = new Int2(tx, ty); }
+                    }
+                }
+                Vector2 gCenter = rect.GetCenter();
+                if (nearOreTile.HasValue)
+                {
+                    Vector2 orePt = new((nearOreTile.Value.X + 0.5f) * WorldMap.TileSize, (nearOreTile.Value.Y + 0.5f) * WorldMap.TileSize);
+                    Vector2 dVec = orePt - gCenter;
+                    float len = dVec.Length();
+                    if (len > 14f)
+                    {
+                        Vector2 dir = dVec / len;
+                        Color dc = new(1.0f, 0.84f, 0.24f, 0.86f);
+                        for (float sd = 12f; sd < len - 6f; sd += 14f)
+                            ci.DrawLine(gCenter + dir * sd, gCenter + dir * MathF.Min(sd + 7f, len - 6f), dc, 2.0f);
+                        if (_fontBold != null)
+                            DrawWorldLabelPill(ci, orePt + new Vector2(0f, -14f), "DROP-OFF", dc, 9);
+                    }
+                }
+                if (nearWoodTile.HasValue)
+                {
+                    Vector2 woodPt = new((nearWoodTile.Value.X + 0.5f) * WorldMap.TileSize, (nearWoodTile.Value.Y + 0.5f) * WorldMap.TileSize);
+                    Vector2 dVec = woodPt - gCenter;
+                    float len = dVec.Length();
+                    if (len > 14f)
+                    {
+                        Vector2 dir = dVec / len;
+                        Color dc = new(0.38f, 0.94f, 0.48f, 0.86f);
+                        for (float sd = 12f; sd < len - 6f; sd += 14f)
+                            ci.DrawLine(gCenter + dir * sd, gCenter + dir * MathF.Min(sd + 7f, len - 6f), dc, 2.0f);
+                        if (_fontBold != null && !nearOreTile.HasValue)
+                            DrawWorldLabelPill(ci, woodPt + new Vector2(0f, -14f), "DROP-OFF", dc, 9);
+                    }
+                }
+            }
         }
     }
 }

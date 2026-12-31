@@ -2531,6 +2531,14 @@ namespace ForsakenLords
                 }
                 _world.CastHeroSkill(hid);
             };
+            _hud.OnHoverHeroAbility += (hid, isUlt) =>
+            {
+                if (IsInstanceValid(_renderer))
+                {
+                    _renderer.HoveredAbilityHeroId = hid;
+                    _renderer.HoveredAbilityIsUlt = isUlt;
+                }
+            };
             _hud.OnCastHeroUlt += hid =>
             {
                 if (_world == null) return;
@@ -7003,6 +7011,7 @@ namespace ForsakenLords
             _pendingMoveUnitId = -1; _pendingAttackMoveUnitId = -1; _pendingPatrolUnitId = -1; _pendingBombardUnitId = -1; _pendingMoveSquadId = -1; _pendingRallyBuildingId = -1; _pendingAssignSquadId = -1;
             _renderer.PlacingBuildingType = null; _renderer.PendingZoneOrder = null;
             _renderer.PendingMoveMode = false; _renderer.PendingOrderCursor = null; _renderer.PendingRallyBuildingId = -1; _renderer.PendingAssignSquadId = -1;
+            _renderer.HoveredAbilityHeroId = -1; _renderer.HoveredAbilityIsUlt = false;
             _lassoModeEnabled = false;
             if (_camera != null) _camera.LassoModeEnabled = false;
             _hud.SetLassoActive(false); _hud.SetLassoRect(null);

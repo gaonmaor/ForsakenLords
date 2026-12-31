@@ -1109,6 +1109,37 @@ namespace ForsakenLords.Core
             _ => "ULT"
         };
 
+        public static (float Radius, bool IsTargetSeeking, bool IsAllyBuff, bool IsSummon) GetHeroSkillPreviewSpec(HeroLineage lineage, bool isUlt)
+        {
+            if (!isUlt)
+            {
+                return lineage switch
+                {
+                    HeroLineage.Warlord => (115f, false, false, false),
+                    HeroLineage.Shadowstalker => (240f, false, false, false),
+                    HeroLineage.Archmage => (145f, true, false, false),
+                    HeroLineage.FolkSovereign => (180f, false, true, false),
+                    HeroLineage.ApexBehemoth => (130f, false, false, false),
+                    HeroLineage.VenomMatriarch => (260f, false, false, false),
+                    HeroLineage.BroodSovereign => (270f, false, false, false),
+                    HeroLineage.ElderCerebrate => (160f, true, false, false),
+                    _ => (140f, false, false, false)
+                };
+            }
+            return lineage switch
+            {
+                HeroLineage.Warlord => (130f, false, true, false),
+                HeroLineage.Shadowstalker => (300f, false, false, false),
+                HeroLineage.Archmage => (210f, true, false, false),
+                HeroLineage.FolkSovereign => (140f, false, true, true),
+                HeroLineage.ApexBehemoth => (180f, false, true, false),
+                HeroLineage.VenomMatriarch => (200f, true, false, false),
+                HeroLineage.BroodSovereign => (310f, false, false, false),
+                HeroLineage.ElderCerebrate => (140f, false, true, true),
+                _ => (180f, false, false, false)
+            };
+        }
+
         public static bool HasSpecialSkill1(UnitEntity u) =>
             u.IsCommander || (!u.IsHero && u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Templar or UnitType.Warlock or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.HiveLeviathan);
 

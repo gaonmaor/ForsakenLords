@@ -746,6 +746,7 @@ namespace ForsakenLords.Tests
             Run("v1.95.0 Mega-Wave 243: 100% landmark night lighting, cavalry/siege wading wakes, Xeno blessing cards, Bio-Creep regen sparkles, bombard ticks & spectator tip", TestV195MegaWave243LandmarkNightCavalrySiegeWadingXenoBlessingCreepRegenAndBombardTicks);
             Run("v1.95.0 Mega-Wave 244: Clickable EdgeAlerts, Keep siege vignette, live hover prod/relay rates, exact Vet% tooltip, 3-star sparkle & control-group roster", TestV195MegaWave244ClickableEdgeAlertsSiegeVignetteHoverProdVetStatsAndGroupRoster);
             Run("v1.95.0 Mega-Wave 245: EdgeAlert top-bar/ARMY clearance, faction building subtitles, queue suffix, falling forest leaves & Commander echo ring", TestV195MegaWave245EdgeAlertClearanceBuildingSubtitlesForestLeavesAndCommanderEcho);
+            Run("v1.95.0 Mega-Wave 246: Hero ability hover preview & ready flash, responsive Map Editor bar, Xeno chitin Tech polish, TechTree hover/T2 badges, tower ghost/DROP-OFF, UnitEvolved pillar & highland mist", TestV195MegaWave246HeroAbilityPreviewTowerGhostEvolutionPillarHighlandMistAndHudPolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19269,6 +19270,49 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 leafP = c + new Vector2(", StringComparison.Ordinal)
                 && wr.Contains("bool isVolc = map.Preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing;", StringComparison.Ordinal),
                 "WorldRenderer must draw Commander war-horn echo rings, falling forest leaves, and volcanic ash flecks.");
+        }
+
+        private static void TestV195MegaWave246HeroAbilityPreviewTowerGhostEvolutionPillarHighlandMistAndHudPolish()
+        {
+            HeroLineage[] allLineages =
+            {
+                HeroLineage.Warlord, HeroLineage.Shadowstalker, HeroLineage.Archmage, HeroLineage.FolkSovereign,
+                HeroLineage.ApexBehemoth, HeroLineage.VenomMatriarch, HeroLineage.BroodSovereign, HeroLineage.ElderCerebrate
+            };
+            foreach (var ln in allLineages)
+            {
+                var bs = GameCatalog.GetHeroSkillPreviewSpec(ln, false);
+                var us = GameCatalog.GetHeroSkillPreviewSpec(ln, true);
+                Assert(bs.Radius >= 110f && us.Radius >= 120f, $"Hero preview radius invalid for {ln}.");
+            }
+            Assert(GameCatalog.GetHeroSkillPreviewSpec(HeroLineage.Archmage, false).IsTargetSeeking, "Archmage Nova must be target-seeking.");
+            Assert(GameCatalog.GetHeroSkillPreviewSpec(HeroLineage.ElderCerebrate, true).IsSummon, "ElderCerebrate Swarm Call must be summon.");
+            Assert(GameCatalog.GetHeroSkillPreviewSpec(HeroLineage.FolkSovereign, false).IsAllyBuff, "FolkSovereign Rally must be ally buff.");
+
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(hud.Contains("public event Action<int, bool>? OnHoverHeroAbility;", StringComparison.Ordinal)
+                && hud.Contains("private HBoxContainer? _editorRow1;", StringComparison.Ordinal)
+                && hud.Contains("if (rf.LastSkillSec > 0 && skSec == 0) rf.SkillReadyFlash = 0.90f;", StringComparison.Ordinal)
+                && hud.Contains("if (_reviveCardBtn != null)", StringComparison.Ordinal)
+                && hud.Contains("public bool RequiresTier2;", StringComparison.Ordinal)
+                && hud.Contains("private int _hoveredIndex = -1;", StringComparison.Ordinal)
+                && hud.Contains("new Color(0.18f, 0.10f, 0.28f, 0.96f)", StringComparison.Ordinal),
+                "RtsHud must include Hero hover preview/ready flash, responsive Map Editor bar, Xeno chitin Tech polish, and TechTree hover/T2 badges.");
+            Assert(main.Contains("_hud.OnHoverHeroAbility += (hid, isUlt) =>", StringComparison.Ordinal)
+                && main.Contains("_renderer.HoveredAbilityHeroId = -1;", StringComparison.Ordinal),
+                "Main must wire OnHoverHeroAbility and clear HoveredAbilityHeroId on cancel.");
+            Assert(wr.Contains("public int HoveredAbilityHeroId { get; set; } = -1;", StringComparison.Ordinal)
+                && wr.Contains("if (ev.Kind == SimEventKind.UnitEvolved)", StringComparison.Ordinal)
+                && wr.Contains("DrawWorldLabelPill(ci, gCenter + new Vector2(0f, -spec.AttackRange - 12f)", StringComparison.Ordinal)
+                && wr.Contains("\"DROP-OFF\"", StringComparison.Ordinal)
+                && wr.Contains("new Color(0.88f, 0.94f, 1.0f, 0.065f)", StringComparison.Ordinal)
+                && wr.Contains("new Color(0.64f, 0.94f, 0.96f, 0.065f)", StringComparison.Ordinal)
+                && wr.Contains("new Color(0.98f, 0.92f, 0.72f, 0.055f)", StringComparison.Ordinal),
+                "WorldRenderer must draw Hero ability hover AoE preview, UnitEvolved pillar, tower ghost ticks, DROP-OFF guides, and highland/sunken mist wisps.");
         }
     }
 }
