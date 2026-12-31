@@ -6129,9 +6129,9 @@ namespace ForsakenLords.Rendering
                     WeatherParticlesRendered++;
                 }
             }
-            else if (_world.Preset == MapPreset.CrownBasin && w == WeatherKind.Clear)
+            else if (_world.Preset is MapPreset.CrownBasin or MapPreset.TwinFords or MapPreset.EmeraldDelta or MapPreset.ShatteredArchipelago && w == WeatherKind.Clear)
             {
-                // Warm drifting golden meadow pollen & sunlit breeze motes across the Crown heartland
+                // Warm drifting golden meadow pollen & sunlit breeze motes across bright open meadows
                 for (int i = 0; i < 14; i++)
                 {
                     var wp = _weatherPool[(i + 54) % _weatherPool.Length];

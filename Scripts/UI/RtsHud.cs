@@ -3276,7 +3276,8 @@ namespace ForsakenLords.UI
                         lbAvoid = lbAvoid.Size.X > 10f ? lbAvoid.Merge(lr) : lr;
                     }
                 }
-                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge, mmAvoid, topSafeY, drAvoid, ctxAvoid, hsAvoid, lbAvoid);
+                Rect2 subAvoid = (_subtitlePanel != null && _subtitlePanel.IsVisibleInTree()) ? _subtitlePanel.GetGlobalRect() : new Rect2();
+                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge, mmAvoid, topSafeY, drAvoid, ctxAvoid, hsAvoid, lbAvoid, subAvoid);
                 if (_siegeVignette != null)
                 {
                     float siegeInt = 0f;
@@ -3799,6 +3800,7 @@ namespace ForsakenLords.UI
             private Rect2 _contextAvoid;
             private Rect2 _heroAvoid;
             private Rect2 _leftBtnsAvoid;
+            private Rect2 _subtitleAvoid;
             private float _topSafeY = 74f;
             public Font? HintFont { get; set; }
 
@@ -3862,7 +3864,7 @@ namespace ForsakenLords.UI
                 QueueRedraw();
             }
 
-            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed, Rect2 minimapAvoid, float topSafeY, Rect2 drawerAvoid = default, Rect2 contextAvoid = default, Rect2 heroAvoid = default, Rect2 leftBtnsAvoid = default)
+            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed, Rect2 minimapAvoid, float topSafeY, Rect2 drawerAvoid = default, Rect2 contextAvoid = default, Rect2 heroAvoid = default, Rect2 leftBtnsAvoid = default, Rect2 subtitleAvoid = default)
             {
                 _query = query;
                 _suppressed = suppressed;
@@ -3871,6 +3873,7 @@ namespace ForsakenLords.UI
                 _contextAvoid = contextAvoid;
                 _heroAvoid = heroAvoid;
                 _leftBtnsAvoid = leftBtnsAvoid;
+                _subtitleAvoid = subtitleAvoid;
                 _topSafeY = topSafeY;
                 if (_alerts.Count == 0) { if (Visible) Visible = false; return; }
                 _clock += dt;
@@ -3936,10 +3939,13 @@ namespace ForsakenLords.UI
                         else
                             ep.X = MathF.Min(maxX, _leftBtnsAvoid.End.X + 36f);
                     }
+                    if (_subtitleAvoid.Size.X > 10f && _subtitleAvoid.Grow(18f).HasPoint(ep))
+                        ep.Y = MathF.Max(minY, _subtitleAvoid.Position.Y - 22f);
                     if ((_drawerAvoid.Size.X > 10f && _drawerAvoid.Grow(8f).HasPoint(ep))
                         || (_contextAvoid.Size.X > 10f && _contextAvoid.Grow(8f).HasPoint(ep))
                         || (_heroAvoid.Size.X > 10f && _heroAvoid.Grow(8f).HasPoint(ep))
-                        || (_leftBtnsAvoid.Size.X > 10f && _leftBtnsAvoid.Grow(8f).HasPoint(ep)))
+                        || (_leftBtnsAvoid.Size.X > 10f && _leftBtnsAvoid.Grow(8f).HasPoint(ep))
+                        || (_subtitleAvoid.Size.X > 10f && _subtitleAvoid.Grow(8f).HasPoint(ep)))
                         continue;
                     float fade = Math.Clamp(a.Life / MathF.Max(0.1f, a.MaxLife * 0.25f), 0f, 1f);
                     float pulse = 0.70f + 0.30f * MathF.Sin(_clock * 8.5f + i * 1.4f);
@@ -14311,14 +14317,23 @@ namespace ForsakenLords.UI
                     var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
                     Texture2D? rTex = SpriteVault.ForRelic(r.Kind) ?? SpriteVault.IconRelicCrown;
                     if (rTex != null)
-                        row.AddChild(new TextureRect { Texture = rTex, CustomMinimumSize = new Vector2(44, 44), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+                    {
+                        var rFrame = new PanelContainer { CustomMinimumSize = new Vector2(48, 48), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                        rFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.09f, 0.92f), new Color(badgeCol.R, badgeCol.G, badgeCol.B, 0.65f), 1, 2, 2));
+                        rFrame.AddChild(new TextureRect { Texture = rTex, CustomMinimumSize = new Vector2(42, 42), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
+                        row.AddChild(rFrame);
+                    }
                     var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 2);
-                    var hd = new HBoxContainer();
+                    var hd = new HBoxContainer(); hd.AddThemeConstantOverride("separation", 6);
                     var nm = new Label { Text = r.Name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                     nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 14); nm.AddThemeColorOverride("font_color", badgeCol);
-                    var bg = new Label { Text = r.Kind == RelicKind.ScrollOfProtection ? "CONSUMABLE" : (instant ? "INSTANT" : "RELIC") };
-                    bg.AddThemeFontOverride("font", _fontBold); bg.AddThemeFontSizeOverride("font_size", 11); bg.AddThemeColorOverride("font_color", badgeCol.Lightened(0.25f));
-                    hd.AddChild(nm); hd.AddChild(bg);
+                    string rCatTxt = r.Kind == RelicKind.ScrollOfProtection ? "CONSUMABLE" : (instant ? "INSTANT" : "RELIC");
+                    var bgPill = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                    bgPill.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(badgeCol.R * 0.16f, badgeCol.G * 0.16f, badgeCol.B * 0.18f, 0.94f), new Color(badgeCol.R, badgeCol.G, badgeCol.B, 0.72f), 1, 6, 1));
+                    var bg = new Label { Text = rCatTxt };
+                    bg.AddThemeFontOverride("font", _fontBold); bg.AddThemeFontSizeOverride("font_size", 10); bg.AddThemeColorOverride("font_color", badgeCol.Lightened(0.25f));
+                    bgPill.AddChild(bg);
+                    hd.AddChild(nm); hd.AddChild(bgPill);
                     var ol = new Label { Text = r.OriginLore, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                     ol.AddThemeFontOverride("font", _fontSemi); ol.AddThemeFontSizeOverride("font_size", 11); ol.AddThemeColorOverride("font_color", new Color(0.88f, 0.88f, 0.86f));
                     var ef = new Label { Text = r.EffectSummary, AutowrapMode = TextServer.AutowrapMode.WordSmart };

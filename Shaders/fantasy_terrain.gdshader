@@ -72,11 +72,16 @@ void fragment() {
     grass = mix(grass, smoothstep(vec3(0.05), vec3(0.92), grass), 0.24 * (1.0 - u_is_lava));
     vec3 dirt = vec3(0.0);
     if (dirt_w > 0.04) {
-        dirt = mix(textureGrad(u_dirt_tex, uv_a * 1.15, dx_a * 1.15, dy_a * 1.15).rgb, textureGrad(u_dirt_tex, uv_b * 1.1, dx_b * 1.1, dy_b * 1.1).rgb, 0.24);
+        // Rotated dual-scale dirt breaks up repeating pebbles across wide roads & clearings
+        vec3 d_a = textureGrad(u_dirt_tex, uv_a * 1.15, dx_a * 1.15, dy_a * 1.15).rgb;
+        vec3 d_r = textureGrad(u_dirt_tex, uv_gr * 0.96 + vec2(2.4, 6.1), dx_gr * 0.96, dy_gr * 0.96).rgb;
+        float d_var = smoothstep(0.28, 0.72, fl_noise(wt * 0.30 + vec2(7.2, 3.5)));
+        dirt = mix(d_a, d_r, 0.42 + d_var * 0.16);
     }
     vec3 stone = vec3(0.0);
     if (stone_w > 0.06) {
-        stone = mix(textureGrad(u_stone_tex, uv_a * 1.08, dx_a * 1.08, dy_a * 1.08).rgb, textureGrad(u_stone_tex, uv_b, dx_b, dy_b).rgb, 0.25);
+        // Rotated dual-scale stone prevents repeating boulder patterns along highland cliff ridges
+        stone = mix(textureGrad(u_stone_tex, uv_a * 1.08, dx_a * 1.08, dy_a * 1.08).rgb, textureGrad(u_stone_tex, uv_gr * 0.90 + vec2(1.9, 4.3), dx_gr * 0.90, dy_gr * 0.90).rgb, 0.38);
     }
 
     // Animated dual-counterflow river water & independent viscous molten magma (can coexist on custom maps!)
@@ -149,6 +154,12 @@ void fragment() {
         col = mix(col, river_col, w_m);
         float water_foam = smoothstep(0.24, 0.42, water_w) * (1.0 - smoothstep(0.44, 0.62, water_w)) * smoothstep(0.45, 0.88, foam_wave);
         col = mix(col, vec3(0.78, 0.94, 1.0), water_foam * 0.42);
+        // Subtle animated sunlit caustic sparkles shimmering on open river & archipelago water during daytime
+        if (water_w > 0.36 && u_night < 0.78) {
+            float glint_n = fl_noise(wt * 3.1 + vec2(u_time * 0.62, -u_time * 0.44)) * fl_noise(wt * 2.4 - vec2(u_time * 0.38, u_time * 0.56));
+            float glint = smoothstep(0.46, 0.68, glint_n) * (1.0 - u_night * 0.82);
+            col += vec3(0.38, 0.52, 0.56) * glint * 0.45;
+        }
     }
 
     float lava_foam = 0.0;

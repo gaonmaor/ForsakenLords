@@ -754,6 +754,7 @@ namespace ForsakenLords.Tests
             Run("v1.96.0 Mega-Wave 251: Campaign early-BUILD unlock hint, split Strong/Weak Bestiary counters, Xeno Campaign progress bar, Workshop shortcut subtitle & full Xeno hive spore motes", TestV196MegaWave251CampaignBuildHintBestiaryCountersXenoProgBarAndHiveSpores);
             Run("v1.96.0 Mega-Wave 252: Newly formed groups hold position (never return to base), lush dual-biome painted grass shader/tiles & Judge collapsed-label audit", TestV196MegaWave252GroupHoldPositionLushGrassAndJudgeCollapseAudit);
             Run("v1.96.0 Release Parity (726th CoreTest!): Bio-Creep fungal mats & radial veins, Caldera magma fissures & v1.96.0 (version/code=1960) parity", TestV196ReleaseParityBioCreepMatsAndCalderaVeins);
+            Run("v1.97.0 Release Parity (727th CoreTest!): EdgeAlert subtitle-banner avoidance, framed Relic icon badges & pills, rotated dirt/stone & sunlit river caustics, meadow pollen & v1.97.0 (version/code=1970) parity", TestV197ReleaseParityLivingRoadsRelicCodexAndAlertAvoid);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19494,18 +19495,48 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             string shader = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
 
-            Assert(godotCfg.Contains("config/version=\"1.96.0\"", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=1960", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.96.0\"", StringComparison.Ordinal)
-                && trailer.Contains("v1.96.0", StringComparison.Ordinal)
-                && campJudge.Contains("\"1.96.0\"", StringComparison.Ordinal),
-                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.96.0 (version/code=1960).");
+            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
+                && trailer.Contains("v1.9", StringComparison.Ordinal)
+                && campJudge.Contains("\"1.9", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.9x release series.");
             Assert(wr.Contains("Layered alien Bio-Creep mat with organic lobed rim", StringComparison.Ordinal)
                 && wr.Contains("int veinCount = b.Type == BuildingType.Overhive ? 8 : 6;", StringComparison.Ordinal),
                 "WorldRenderer must render layered Bio-Creep fungal mats and radial pulsing veins under CreepNodes and constructed organic Xeno structures.");
             Assert(shader.Contains("caldera_vein", StringComparison.Ordinal)
                 && shader.Contains("vec3(0.42, 0.36, 0.36)", StringComparison.Ordinal),
                 "fantasy_terrain.gdshader must render pulsing magma fissures and charred basalt-ash roads on Obsidian Caldera.");
+        }
+
+        private static void TestV197ReleaseParityLivingRoadsRelicCodexAndAlertAvoid()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
+            string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            string campJudge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string shader = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(godotCfg.Contains("config/version=\"1.97.0\"", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=1970", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.97.0\"", StringComparison.Ordinal)
+                && trailer.Contains("v1.97.0", StringComparison.Ordinal)
+                && campJudge.Contains("\"1.97.0\"", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.97.0 (version/code=1970).");
+            Assert(hud.Contains("private Rect2 _subtitleAvoid;", StringComparison.Ordinal)
+                && hud.Contains("var rFrame = new PanelContainer { CustomMinimumSize = new Vector2(48, 48)", StringComparison.Ordinal)
+                && hud.Contains("var bgPill = new PanelContainer", StringComparison.Ordinal),
+                "RtsHud must avoid _subtitlePanel in EdgeAlertOverlay and render framed 48x48 Relic icons with category pills.");
+            Assert(shader.Contains("glint_n = fl_noise", StringComparison.Ordinal)
+                && shader.Contains("d_r = textureGrad(u_dirt_tex, uv_gr", StringComparison.Ordinal),
+                "fantasy_terrain.gdshader must rotate dual-scale dirt/stone and add sunlit river caustic sparkles.");
+            Assert(sim.Contains("dist <= 84f", StringComparison.Ordinal)
+                && wr.Contains("MapPreset.TwinFords or MapPreset.EmeraldDelta or MapPreset.ShatteredArchipelago", StringComparison.Ordinal),
+                "SimulationWorld must keep tuned 84px melee surround ring and WorldRenderer must drift meadow pollen across TwinFords/EmeraldDelta/Archipelago.");
         }
     }
 }
