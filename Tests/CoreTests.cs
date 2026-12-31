@@ -748,6 +748,7 @@ namespace ForsakenLords.Tests
             Run("v1.95.0 Mega-Wave 245: EdgeAlert top-bar/ARMY clearance, faction building subtitles, queue suffix, falling forest leaves & Commander echo ring", TestV195MegaWave245EdgeAlertClearanceBuildingSubtitlesForestLeavesAndCommanderEcho);
             Run("v1.95.0 Mega-Wave 246: Hero ability hover preview & ready flash, responsive Map Editor bar, Xeno chitin Tech polish, TechTree hover/T2 badges, tower ghost/DROP-OFF, UnitEvolved pillar & highland mist", TestV195MegaWave246HeroAbilityPreviewTowerGhostEvolutionPillarHighlandMistAndHudPolish);
             Run("v1.95.0 Mega-Wave 247: EdgeAlert dock/hero avoidance, clear stat labels, toast-safe squad pills, Xeno Zzz/Briefing cohesion, Spectator diff pill, CMD/Quick hover radii & Pylon chevrons", TestV195MegaWave247EdgeAlertDockAvoidanceStatLabelsToastClearanceXenoContrastAndPylonChevrons);
+            Run("v1.95.0 Mega-Wave 248: EdgeAlert left-toggle avoidance, active mutator timer badge, compact mobile Spectator bar, pulsing awaiting-builder pills & Xeno breathing hive spores", TestV195MegaWave248EdgeAlertLeftToggleMutatorBadgeCompactSpectatorAwaitingPulseAndHiveSpores);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19341,6 +19342,22 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 pBeamDir =", StringComparison.Ordinal)
                 && wr.Contains("ci.DrawLine(mp - pBeamDir * 7f + pBeamPerp * 5f", StringComparison.Ordinal),
                 "WorldRenderer must respect TopHudSafePx for squad zone pills and draw directional chevrons on Ward Pylon tether beams.");
+        }
+
+        private static void TestV195MegaWave248EdgeAlertLeftToggleMutatorBadgeCompactSpectatorAwaitingPulseAndHiveSpores()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("private Rect2 _leftBtnsAvoid;", StringComparison.Ordinal)
+                && hud.Contains("foreach (var lb in new Control?[] { _drawerToggleBtn, _toolsToggleBtn, _compactIdleBtn })", StringComparison.Ordinal)
+                && hud.Contains("bool hasMuts = _world.Mutators != BattleMutator.None;", StringComparison.Ordinal)
+                && hud.Contains("bool compactSpec = vpTopW < 960f;", StringComparison.Ordinal),
+                "RtsHud must avoid left HUD toggle buttons in EdgeAlertOverlay, show active mutator badge & tooltip, and use compact Spectator telemetry on narrow screens.");
+            Assert(wr.Contains("b.Spec.IsOrganic && b.Type is BuildingType.Overhive or BuildingType.BroodPit", StringComparison.Ordinal)
+                && wr.Contains("new Color(0.86f, 0.36f, 1.0f).Lerp(", StringComparison.Ordinal),
+                "WorldRenderer must pulse awaiting-builder/drone pills and render rising bio-spore motes on Overhive/BroodPit.");
         }
     }
 }

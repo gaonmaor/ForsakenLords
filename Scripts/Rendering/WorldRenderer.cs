@@ -8428,7 +8428,11 @@ namespace ForsakenLords.Rendering
                         bEnt = (pKey, txt);
                         _bldgPillTextCache[b.Id * 8] = bEnt;
                     }
-                    Color col = b.Spec.IsOrganic ? new Color(0.46f, 0.94f, 0.34f) : new Color(0.95f, 0.74f, 0.26f);
+                    Color col = awaiting
+                        ? (b.Spec.IsOrganic
+                            ? new Color(0.86f, 0.36f, 1.0f).Lerp(new Color(0.46f, 0.94f, 0.34f), 0.5f + 0.5f * MathF.Sin(_animTime * 6.0f + b.Id))
+                            : new Color(1.0f, 0.56f, 0.16f).Lerp(new Color(1.0f, 0.88f, 0.30f), 0.5f + 0.5f * MathF.Sin(_animTime * 6.0f + b.Id)))
+                        : (b.Spec.IsOrganic ? new Color(0.46f, 0.94f, 0.34f) : new Color(0.95f, 0.74f, 0.26f));
                     if (!awaiting && _world.NightFactor > 0.15f)
                     {
                         float cnNf = _world.NightFactor;
@@ -8440,6 +8444,20 @@ namespace ForsakenLords.Rendering
                     }
                     DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(104f, rect.Size.X * 0.76f), b.BuildRatio, bEnt.Text, col, col);
                     continue;
+                }
+
+                // Living breathing bio-spore motes rising from constructed Xeno Overhive & BroodPit
+                if (b.Spec.IsOrganic && b.Type is BuildingType.Overhive or BuildingType.BroodPit && !IsTitleDiorama && (b.Faction == LocalFaction || IsBuildingFootprintVisible(b)))
+                {
+                    int sporeCnt = b.Type == BuildingType.Overhive ? 3 : 2;
+                    for (int sp = 0; sp < sporeCnt; sp++)
+                    {
+                        float st = (_animTime * 0.42f + sp * (1f / sporeCnt) + b.Id * 0.23f) % 1.0f;
+                        float sx = c.X + MathF.Sin(_animTime * 1.9f + sp * 2.3f + b.Id) * (rect.Size.X * 0.28f);
+                        float sy = c.Y - 6f - st * 44f;
+                        float sa = MathF.Sin(st * MathF.PI) * (_world.NightFactor > 0.2f ? 0.78f : 0.48f);
+                        ci.DrawCircle(new Vector2(sx, sy), 2.1f * (1f - st * 0.35f), new Color(0.56f, 1.0f, 0.38f, sa));
+                    }
                 }
 
                 float pillTopY = tl.Y - 28f;

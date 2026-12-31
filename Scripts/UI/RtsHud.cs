@@ -3266,7 +3266,16 @@ namespace ForsakenLords.UI
                 Rect2 drAvoid = (_drawerPanel != null && _drawerPanel.IsVisibleInTree() && !_drawerCollapsed) ? _drawerPanel.GetGlobalRect() : new Rect2();
                 Rect2 ctxAvoid = (_contextPanel != null && _contextPanel.IsVisibleInTree()) ? _contextPanel.GetGlobalRect() : new Rect2();
                 Rect2 hsAvoid = (_heroStrip != null && _heroStrip.IsVisibleInTree()) ? _heroStrip.GetGlobalRect() : new Rect2();
-                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge, mmAvoid, topSafeY, drAvoid, ctxAvoid, hsAvoid);
+                Rect2 lbAvoid = new Rect2();
+                foreach (var lb in new Control?[] { _drawerToggleBtn, _toolsToggleBtn, _compactIdleBtn })
+                {
+                    if (lb != null && lb.IsVisibleInTree())
+                    {
+                        Rect2 lr = lb.GetGlobalRect();
+                        lbAvoid = lbAvoid.Size.X > 10f ? lbAvoid.Merge(lr) : lr;
+                    }
+                }
+                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge, mmAvoid, topSafeY, drAvoid, ctxAvoid, hsAvoid, lbAvoid);
                 if (_siegeVignette != null)
                 {
                     float siegeInt = 0f;
@@ -3788,6 +3797,7 @@ namespace ForsakenLords.UI
             private Rect2 _drawerAvoid;
             private Rect2 _contextAvoid;
             private Rect2 _heroAvoid;
+            private Rect2 _leftBtnsAvoid;
             private float _topSafeY = 74f;
             public Font? HintFont { get; set; }
 
@@ -3851,7 +3861,7 @@ namespace ForsakenLords.UI
                 QueueRedraw();
             }
 
-            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed, Rect2 minimapAvoid, float topSafeY, Rect2 drawerAvoid = default, Rect2 contextAvoid = default, Rect2 heroAvoid = default)
+            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed, Rect2 minimapAvoid, float topSafeY, Rect2 drawerAvoid = default, Rect2 contextAvoid = default, Rect2 heroAvoid = default, Rect2 leftBtnsAvoid = default)
             {
                 _query = query;
                 _suppressed = suppressed;
@@ -3859,6 +3869,7 @@ namespace ForsakenLords.UI
                 _drawerAvoid = drawerAvoid;
                 _contextAvoid = contextAvoid;
                 _heroAvoid = heroAvoid;
+                _leftBtnsAvoid = leftBtnsAvoid;
                 _topSafeY = topSafeY;
                 if (_alerts.Count == 0) { if (Visible) Visible = false; return; }
                 _clock += dt;
@@ -3917,9 +3928,17 @@ namespace ForsakenLords.UI
                         if (_contextAvoid.Size.X > 10f && _contextAvoid.Grow(16f).HasPoint(ep))
                             ep.Y = MathF.Max(minY, _contextAvoid.Position.Y - 22f);
                     }
+                    if (_leftBtnsAvoid.Size.X > 10f && _leftBtnsAvoid.Grow(24f).HasPoint(ep))
+                    {
+                        if (_leftBtnsAvoid.Position.Y >= minY + 34f)
+                            ep.Y = MathF.Max(minY, _leftBtnsAvoid.Position.Y - 24f);
+                        else
+                            ep.X = MathF.Min(maxX, _leftBtnsAvoid.End.X + 36f);
+                    }
                     if ((_drawerAvoid.Size.X > 10f && _drawerAvoid.Grow(8f).HasPoint(ep))
                         || (_contextAvoid.Size.X > 10f && _contextAvoid.Grow(8f).HasPoint(ep))
-                        || (_heroAvoid.Size.X > 10f && _heroAvoid.Grow(8f).HasPoint(ep)))
+                        || (_heroAvoid.Size.X > 10f && _heroAvoid.Grow(8f).HasPoint(ep))
+                        || (_leftBtnsAvoid.Size.X > 10f && _leftBtnsAvoid.Grow(8f).HasPoint(ep)))
                         continue;
                     float fade = Math.Clamp(a.Life / MathF.Max(0.1f, a.MaxLife * 0.25f), 0f, 1f);
                     float pulse = 0.70f + 0.30f * MathF.Sin(_clock * 8.5f + i * 1.4f);
@@ -6276,9 +6295,13 @@ namespace ForsakenLords.UI
             if (timerSec != _lastTimerSec)
             {
                 _lastTimerSec = timerSec;
-                _timerLabel.Text = $"{timerSec / 60:00}:{timerSec % 60:00}";
+                bool hasMuts = _world.Mutators != BattleMutator.None;
+                _timerLabel.Text = hasMuts ? $"{timerSec / 60:00}:{timerSec % 60:00} • M" : $"{timerSec / 60:00}:{timerSec % 60:00}";
                 if (_timerWell != null)
-                    _timerWell.TooltipText = $"Match Time: {_timerLabel.Text}\nSpeed: {(simSpeed <= 0.01f ? "Paused" : $"{simSpeed:0.##}×")}";
+                {
+                    string mutLine = hasMuts ? $"\nMutators: {FormatMutatorSummary(_world.Mutators)}" : "";
+                    _timerWell.TooltipText = $"Match Time: {timerSec / 60:00}:{timerSec % 60:00}\nSpeed: {(simSpeed <= 0.01f ? "Paused" : $"{simSpeed:0.##}×")}{mutLine}";
+                }
             }
             int idleCnt = _world.CountIdleWorkers(LocalFaction);
             _lastIdleCount = idleCnt;
@@ -6331,7 +6354,10 @@ namespace ForsakenLords.UI
                     string aTag = aDelta == 0 ? "EVEN" : (aDelta > 0 ? $"+{aDelta} {pt}" : $"+{-aDelta} {et}");
                     int iDelta = pInc - eInc;
                     string iTag = iDelta == 0 ? "EVEN/m" : (iDelta > 0 ? $"+{iDelta}/m {pt}" : $"+{-iDelta}/m {et}");
-                    _spectatorLbl.Text = $"LIVE  •  {pt}: {_world.Player.Timber} Timb / {_world.Player.Ore} Ore  Army {pArmy} ({_world.Player.PopUsed}/{_world.Player.PopCap})  {pInc}/m   |   {et}: {_world.Enemy.Timber} Timb / {_world.Enemy.Ore} Ore  Army {eArmy} ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})  {eInc}/m";
+                    bool compactSpec = vpTopW < 960f;
+                    _spectatorLbl.Text = compactSpec
+                        ? $"LIVE • {pt} {_world.Player.Timber}/{_world.Player.Ore} A{pArmy} | {et} {_world.Enemy.Timber}/{_world.Enemy.Ore} A{eArmy}"
+                        : $"LIVE  •  {pt}: {_world.Player.Timber} Timb / {_world.Player.Ore} Ore  Army {pArmy} ({_world.Player.PopUsed}/{_world.Player.PopCap})  {pInc}/m   |   {et}: {_world.Enemy.Timber} Timb / {_world.Enemy.Ore} Ore  Army {eArmy} ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})  {eInc}/m";
                     _spectatorLbl.TooltipText = "Live Spectator Telemetry — Army counts, resources, supply & rolling 30s income per minute";
                     if (_spectatorDiffPill != null && _spectatorDiffLbl != null)
                     {
