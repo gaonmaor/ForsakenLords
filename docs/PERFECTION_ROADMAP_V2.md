@@ -1074,7 +1074,11 @@
   - `android`: `dist/ForsakenLords_v2.1.0.apk` (`130.40 MiB`, live build `#3008461`)
   - `html5`: `dist/ForsakenLords_v2.1.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3008466`)
 
-### **`v2.2.0` ("Iconic Command") — Crisp Mobile/Desktop Unit Portraits & Armory Layout** (✅ Verified `100/100 S-Tier`; building packages for `~00:20 +02:00`)
+### **`v2.2.0` ("Iconic Command") — LIVE 3-Platform Release (`00:21 +02:00`)** (✅)
+- [x] **All 3 `v2.2.0` Packages Built, Validated & Published LIVE on itch.io (`00:21 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v2.2.0_Win64.zip` (`134.30 MiB`, live build `#3010267`, `99.86%` delta savings)
+  - `android`: `dist/ForsakenLords_v2.2.0.apk` (`130.40 MiB`, live build `#3010269`)
+  - `html5`: `dist/ForsakenLords_v2.2.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3010273`, `99.76%` delta savings)
 - [x] **1. Larger Crisp Unit Portraits on Xeno `TRAIN`/`HIVE` (`20 -> 30px`, `10 -> 11pt`) & Crown `ELITE` (`15 -> 24px`) Cards** (`RtsHud.cs`): makes every silhouette immediately legible on `915×412` phone landscape, `430×932` portrait, tablet, and desktop (`66`, `69`, `70`, `117`, `118`).
 - [x] **2. Full-Height Desktop Campaign Armory** (`RtsHud.cs`): `_campArmoryPanel.CustomMinimumSize = new Vector2(0, shortModal ? 0 : (phone ? 260 : 330));` shows all 3 Armory buttons together on desktop while keeping `915×412` phone landscape cleanly scrollable with `0` clips (`136_campaign_armory_hero_skins.png`).
 - [x] **3. Complete 9-File `2.1.0 -> 2.2.0` (`version/code=2200`) Release Parity** + **CoreTest #732** (relaxed legacy `compactPortrait: 15` check in `Mega-Wave 223`).
