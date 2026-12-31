@@ -3222,8 +3222,20 @@ namespace ForsakenLords.UI
             {
                 bool suppressEdge = (_titleOverlay != null && _titleOverlay.Visible)
                     || (_activeTopModal != null && _activeTopModal.Visible)
+                    || (_endModal != null && _endModal.Visible)
+                    || (_pauseModal != null && _pauseModal.Visible)
+                    || (_howToPlayModal != null && _howToPlayModal.Visible)
+                    || (_medalsModal != null && _medalsModal.Visible)
+                    || (_loreCodexModal != null && _loreCodexModal.Visible)
+                    || (_saveLoadModal != null && _saveLoadModal.Visible)
+                    || (_lanModal != null && _lanModal.Visible)
+                    || (_battleSetupModal != null && _battleSetupModal.Visible)
+                    || (_workshopModal != null && _workshopModal.Visible)
+                    || (_campaignModal != null && _campaignModal.Visible)
+                    || (_briefingModal != null && _briefingModal.Visible)
                     || IsCutsceneVisible || _replayModeActive || _editorModeActive || _spectatorModeActive;
-                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge);
+                Rect2 mmAvoid = (_minimapFrame != null && _minimapFrame.IsVisibleInTree()) ? _minimapFrame.GetGlobalRect() : new Rect2();
+                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge, mmAvoid);
             }
             if (_hudInfoPopover != null && _hudInfoPopover.Visible)
             {
@@ -3291,6 +3303,16 @@ namespace ForsakenLords.UI
                 _compactIdleBtn.Modulate = _hudIsXeno
                     ? new Color(0.96f + ip * 0.24f, 0.94f + ip * 0.20f, 1.08f + ip * 0.18f)
                     : new Color(1f + ip * 0.16f, 0.90f + ip * 0.12f, 0.52f + ip * 0.20f);
+            }
+            if (_heroRefs.Count > 0)
+            {
+                float tp = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 5.8f);
+                for (int hi = 0; hi < _heroRefs.Count; hi++)
+                {
+                    var tb = _heroRefs[hi].TalentBtn;
+                    if (tb != null && IsInstanceValid(tb) && tb.Visible)
+                        tb.Modulate = new Color(1.0f + 0.14f * tp, 0.96f + 0.12f * tp, 0.84f + 0.16f * tp, 1f);
+                }
             }
             if (_alertBtn != null && _alertBtn.Visible)
             {
@@ -3695,6 +3717,7 @@ namespace ForsakenLords.UI
             private Func<Vec2, Vector2>? _query;
             private bool _suppressed;
             private float _clock;
+            private Rect2 _minimapAvoid;
             public Font? HintFont { get; set; }
 
             public EdgeAlertOverlay()
@@ -3742,10 +3765,11 @@ namespace ForsakenLords.UI
                 QueueRedraw();
             }
 
-            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed)
+            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed, Rect2 minimapAvoid)
             {
                 _query = query;
                 _suppressed = suppressed;
+                _minimapAvoid = minimapAvoid;
                 if (_alerts.Count == 0) { if (Visible) Visible = false; return; }
                 _clock += dt;
                 for (int i = _alerts.Count - 1; i >= 0; i--)
@@ -3780,6 +3804,11 @@ namespace ForsakenLords.UI
                     float ty = dir.Y > 0.001f ? (maxY - vc.Y) / dir.Y : (dir.Y < -0.001f ? (minY - vc.Y) / dir.Y : 9999f);
                     float t = MathF.Min(MathF.Abs(tx), MathF.Abs(ty));
                     Vector2 ep = new(Math.Clamp(vc.X + dir.X * t, minX, maxX), Math.Clamp(vc.Y + dir.Y * t, minY, maxY));
+                    if (_minimapAvoid.Size.X > 10f && _minimapAvoid.Grow(28f).HasPoint(ep))
+                    {
+                        if (ep.X >= _minimapAvoid.Position.X - 28f && ep.Y <= _minimapAvoid.End.Y + 28f)
+                            ep.Y = MathF.Min(maxY, _minimapAvoid.End.Y + 22f);
+                    }
                     float fade = Math.Clamp(a.Life / MathF.Max(0.1f, a.MaxLife * 0.25f), 0f, 1f);
                     float pulse = 0.70f + 0.30f * MathF.Sin(_clock * 8.5f + i * 1.4f);
                     Color col = new(a.Col.R, a.Col.G, a.Col.B, fade * (0.78f + 0.22f * pulse));
@@ -6027,7 +6056,16 @@ namespace ForsakenLords.UI
                 string baseName = p.Race == RaceId.XenoHive ? "Overhive" : "Keep";
                 string houseName = p.Race == RaceId.XenoHive ? "Brood Pits" : "Hovels";
                 int basePop = 6 + (p.KeepTier - 1) * 3;
-                _popWell.TooltipText = $"Population — Alive: {p.AliveUnits} • Queued: {p.QueuedUnits}\nLimit: {p.PopCap} ({baseName} +{basePop}, {p.ConstructedHovels} {houseName}{hovelBonus})\nFree Recruit Slots: {p.PopFree}";
+                int wrkCnt = 0, armyCnt = 0, heroCnt = 0;
+                for (int ui = 0; ui < _world.Units.Count; ui++)
+                {
+                    var lu = _world.Units[ui];
+                    if (!lu.IsAlive || lu.Faction != LocalFaction) continue;
+                    if (lu.IsWorker && !lu.IsMilitia) wrkCnt++;
+                    else if (lu.IsHero) heroCnt++;
+                    else armyCnt++;
+                }
+                _popWell.TooltipText = $"Population — Alive: {p.AliveUnits} • Queued: {p.QueuedUnits}\nBreakdown: {wrkCnt} Workers • {armyCnt} Army • {heroCnt} Heroes\nLimit: {p.PopCap} ({baseName} +{basePop}, {p.ConstructedHovels} {houseName}{hovelBonus})\nFree Recruit Slots: {p.PopFree}";
                 string supplyHouse = p.Race == RaceId.XenoHive ? "Brood Pit" : "Hovel";
                 string supplyHouseAction = p.Race == RaceId.XenoHive ? "Morph a Brood Pit" : "Build a Hovel";
                 _trainSupplyLbl.Text = p.PopFree > 0
@@ -7581,7 +7619,47 @@ namespace ForsakenLords.UI
                     }
                     _contextSub.Text = orderedTypes.Count > 1 ? $"{string.Join(" • ", parts)}  [Tab]" : string.Join(" • ", parts);
                     ClearStatChips();
-                    _unitStatsRow.Visible = false;
+                    if (orderedTypes.Count >= 2)
+                    {
+                        _unitStatsRow.Visible = true;
+                        for (int sti = 0; sti < orderedTypes.Count && sti < 4; sti++)
+                        {
+                            UnitType subUt = orderedTypes[sti];
+                            bool isActSub = effSub.HasValue && effSub.Value == subUt;
+                            string subShort = ShortSubgroupLabel(subUt);
+                            var subBtn = new Button
+                            {
+                                CustomMinimumSize = new Vector2(0, 24),
+                                FocusMode = Control.FocusModeEnum.None,
+                                TooltipText = $"Switch active subgroup to {GameCatalog.GetUnit(subUt).Name} ({counts[subUt]}×) [Tab]"
+                            };
+                            Color subBg = isActSub
+                                ? (_hudIsXeno ? new Color(0.24f, 0.14f, 0.36f, 0.96f) : new Color(0.22f, 0.18f, 0.08f, 0.96f))
+                                : new Color(0.08f, 0.10f, 0.15f, 0.92f);
+                            Color subRim = isActSub
+                                ? (_hudIsXeno ? new Color(0.76f, 0.44f, 1.0f, 0.94f) : new Color(0.98f, 0.82f, 0.32f, 0.94f))
+                                : new Color(0.36f, 0.42f, 0.56f, 0.62f);
+                            subBtn.AddThemeStyleboxOverride("normal", MakePanelStyle(subBg, subRim, 1, 6, 2));
+                            subBtn.AddThemeStyleboxOverride("hover", MakePanelStyle(subBg.Lightened(0.10f), subRim, 1, 6, 2));
+                            subBtn.AddThemeStyleboxOverride("pressed", MakePanelStyle(subBg.Darkened(0.10f), subRim, 1, 6, 2));
+                            var shb = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                            shb.AddThemeConstantOverride("separation", 4);
+                            var stex = SpriteVault.ForUnitType(subUt);
+                            if (stex != null)
+                                shb.AddChild(new TextureRect { Texture = stex, CustomMinimumSize = new Vector2(16, 16), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore });
+                            var slbl = new Label { Text = $"{counts[subUt]}× {subShort}", VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+                            slbl.AddThemeFontOverride("font", _fontBold);
+                            slbl.AddThemeFontSizeOverride("font_size", 11);
+                            slbl.AddThemeColorOverride("font_color", isActSub ? (_hudIsXeno ? new Color(0.86f, 1.0f, 0.58f) : new Color(1f, 0.92f, 0.52f)) : new Color(0.86f, 0.90f, 0.96f));
+                            shb.AddChild(slbl);
+                            subBtn.AddChild(shb);
+                            UnitType capSubUt = subUt;
+                            subBtn.Pressed += () => OnSelectSubgroupType?.Invoke(capSubUt);
+                            _unitStatsRow.AddChild(subBtn);
+                        }
+                    }
+                    else
+                        _unitStatsRow.Visible = false;
                     _heroXpBar.Visible = false;
                     _heroXpLabel.Visible = false;
                     _relicSocketRow.Visible = false;

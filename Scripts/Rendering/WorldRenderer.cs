@@ -1351,6 +1351,8 @@ namespace ForsakenLords.Rendering
                                 SpawnBurst(p + new Vector2(0, -10), priCol, 14, 88f, 3.8f, 0.68f);
                                 if (isXenoFx || ev.Kind == SimEventKind.BuildingComplete)
                                     SpawnBurst(p + new Vector2(0, -6), secCol, 6, 72f, 3.0f, 0.62f, rise: true);
+                                if (ev.Kind == SimEventKind.BuildingComplete)
+                                    AddLightPillar(new LightPillarFx { Pos = p, Color = priCol, Width = 34f, Life = 0.62f, MaxLife = 0.62f });
                                 AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = ev.Kind == SimEventKind.BuildingComplete ? 110f : 72f, Color = priCol, Life = 0.56f, MaxLife = 0.56f });
                             }
                             break;
@@ -5152,6 +5154,17 @@ namespace ForsakenLords.Rendering
                     Vector2 mp = bp + new Vector2(MathF.Sin(_animTime * 2.4f + rm * 2.1f + cb.PulsePhase) * 11f, -12f - rt * 44f);
                     ci.DrawCircle(mp, 2.2f + (1f - rt) * 1.0f, new Color(baseCol.R, baseCol.G, baseCol.B, MathF.Sin(rt * MathF.PI) * 0.82f));
                 }
+                if (cb.Owner != FactionId.Neutral)
+                {
+                    Vector2 rPoleBase = bp + new Vector2(20f, 6f);
+                    Vector2 rPoleTop = rPoleBase + new Vector2(0f, -26f);
+                    ci.DrawLine(rPoleBase, rPoleTop, new Color(0.86f, 0.78f, 0.56f, 0.92f), 2.0f);
+                    float rf1 = MathF.Sin(_animTime * (5.4f + _currentWindGust * 4.0f) + cb.PulsePhase) * (1.8f + _currentWindGust * 1.6f);
+                    float rf2 = MathF.Sin(_animTime * (5.4f + _currentWindGust * 4.0f) + cb.PulsePhase - 1.2f) * (3.0f + _currentWindGust * 2.4f);
+                    DrawQuad(ci, rPoleTop, rPoleTop + new Vector2(10f, 1.2f + rf1), rPoleTop + new Vector2(10f, 10.5f + rf1), rPoleTop + new Vector2(0f, 11.5f), new Color(baseCol.R, baseCol.G, baseCol.B, 0.94f));
+                    DrawTri(ci, rPoleTop + new Vector2(10f, 1.2f + rf1), rPoleTop + new Vector2(19f + _currentWindGust * 2f, 5.5f + rf2), rPoleTop + new Vector2(10f, 10.5f + rf1), new Color(baseCol.R * 0.80f, baseCol.G * 0.80f, baseCol.B * 0.80f, 0.92f));
+                    ci.DrawCircle(rPoleTop + new Vector2(0f, -2f), 2.2f, new Color(1f, 0.90f, 0.42f, 0.95f));
+                }
                 if (SpriteVault.PropStarwardenRelay == null)
                 {
                     ci.DrawCircle(bp, 18f, new Color(0.14f, 0.16f, 0.22f, 0.92f));
@@ -6323,6 +6336,18 @@ namespace ForsakenLords.Rendering
                                 DrawCircle(new Vector2(shoreWaveE + 1.0f, c.Y + 2f - (sh % 4)), 1.7f, foamCol);
                                 DrawCircle(new Vector2(shoreWaveE - 0.6f, c.Y + 10f - ((sh >> 2) % 4)), 2.0f, foamSoft);
                             }
+                            if (map.Preset is not (MapPreset.ObsidianCaldera or MapPreset.CalderaRing) && (sh % 5) == 0)
+                            {
+                                float reedSway = MathF.Sin(_animTime * (2.6f + _currentWindGust * 1.8f) + tx * 1.3f + ty * 0.9f) * (2.4f + _currentWindGust * 2.2f);
+                                Vector2 rBase = c + new Vector2(landW ? -ts * 0.34f : (landE ? ts * 0.34f : ((sh % 13) - 6f)),
+                                    landN ? -ts * 0.32f : (landS ? ts * 0.32f : (((sh >> 2) % 13) - 6f)));
+                                Color reedCol = new(0.24f, 0.46f, 0.22f, 0.82f);
+                                Color cattailCol = new(0.36f, 0.22f, 0.12f, 0.88f);
+                                DrawLine(rBase + new Vector2(-3f, 2f), rBase + new Vector2(-4.5f + reedSway, -9f), reedCol, 1.4f);
+                                DrawLine(rBase, rBase + new Vector2(reedSway * 1.15f, -12f), reedCol, 1.5f);
+                                DrawLine(rBase + new Vector2(3.2f, 2f), rBase + new Vector2(4.5f + reedSway * 0.9f, -8.5f), reedCol, 1.3f);
+                                DrawLine(rBase + new Vector2(reedSway * 0.85f, -8.5f), rBase + new Vector2(reedSway * 1.10f, -11.8f), cattailCol, 3.0f);
+                            }
                         }
                     }
                     else if (kind == TileKind.Bridge)
@@ -6410,6 +6435,17 @@ namespace ForsakenLords.Rendering
                                     DrawRect(new Rect2((tx + 1) * ts - 6f, midY - 4f, 8f, 8f), mortarCol);
                                     DrawRect(new Rect2((tx + 1) * ts - 5f, midY - 3f, 6f, 6f), postTop);
                                 }
+                            }
+                            if (_world != null && _world.NightFactor > 0.15f && ((tx + ty) & 3) == 0 && (wN || wS || wW || wE))
+                            {
+                                float bNf = _world.NightFactor;
+                                float bFlick = 0.78f + 0.22f * MathF.Sin(_animTime * 8.5f + tx * 2.1f + ty * 1.7f);
+                                Vector2 lpPost = wN ? new Vector2(midX, ty * ts + 2f)
+                                    : (wS ? new Vector2(midX, (ty + 1) * ts - 2f)
+                                    : (wW ? new Vector2(tx * ts + 2f, midY) : new Vector2((tx + 1) * ts - 2f, midY)));
+                                Color brazierGlow = volcanicStone ? new Color(1f, 0.42f, 0.12f, 0.34f * bNf * bFlick) : new Color(1f, 0.72f, 0.24f, 0.36f * bNf * bFlick);
+                                VisualCraft.DrawSoftGlow(this, lpPost, 20f * bFlick, brazierGlow);
+                                DrawCircle(lpPost, 2.2f, new Color(1f, 0.94f, 0.62f, 0.90f * bNf * bFlick));
                             }
                             // Gentle animated shoreline lap foam hugging water-facing stone causeway edges
                             if (!volcanicStone && (wN || wS || wW || wE))

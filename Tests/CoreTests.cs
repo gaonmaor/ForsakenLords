@@ -741,6 +741,7 @@ namespace ForsakenLords.Tests
             Run("v1.94.0 Mega-Wave 238: Wide 3-digit cost CMD tiles, spaced Auto/Heal labels, MENU tooltip & night construction/cocoon glow", TestV194MegaWave238WideDualCostTilesSpacedToggleLabelsMenuTipAndNightBuildGlow);
             Run("v1.94.0 Mega-Wave 239: Desktop Survival PREP trim, Xeno subtitle chrome, Pause tab/slider tooltips & night ore shimmer", TestV194MegaWave239SurvivalPrepTrimXenoSubtitlePauseTooltipsAndNightOreGlow);
             Run("v1.94.0 Mega-Wave 240 (v1.94.0!): Persistent battle scars, building flames/bleed, high-ground badge, off-screen alerts, live tab badges, corpse telemetry & release parity", TestV194MegaWave240LivingBattlefieldsTacticalCommandAndReleaseParity);
+            Run("v1.95.0 Mega-Wave 241: EdgeAlert modal/minimap fix, clickable subgroup bar, talent pulse, supply breakdown, reeds, causeway braziers, relay banners & build pillar", TestV195MegaWave241EdgeAlertFixSubgroupBarTalentPulseShoreReedsCausewayLanternsAndRelayBanners);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19156,6 +19157,30 @@ namespace ForsakenLords.Tests
                 && exportCfg.Contains("version/name=\"1.94.0\"", StringComparison.Ordinal)
                 && trailer.Contains("v1.94.0", StringComparison.Ordinal),
                 "project.godot, export_presets.cfg, and TrailerDirector must match v1.94.0 (version/code=1940).");
+        }
+
+        private static void TestV195MegaWave241EdgeAlertFixSubgroupBarTalentPulseShoreReedsCausewayLanternsAndRelayBanners()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("private Rect2 _minimapAvoid;", StringComparison.Ordinal)
+                && hud.Contains("(_endModal != null && _endModal.Visible)", StringComparison.Ordinal)
+                && hud.Contains("(_pauseModal != null && _pauseModal.Visible)", StringComparison.Ordinal)
+                && hud.Contains("if (_minimapAvoid.Size.X > 10f && _minimapAvoid.Grow(28f).HasPoint(ep))", StringComparison.Ordinal),
+                "EdgeAlertOverlay must suppress under modals and stay strictly clear of the minimap.");
+            Assert(hud.Contains("Switch active subgroup to {GameCatalog.GetUnit(subUt).Name}", StringComparison.Ordinal)
+                && hud.Contains("tb.Modulate = new Color(1.0f + 0.14f * tp", StringComparison.Ordinal)
+                && hud.Contains("Breakdown: {wrkCnt} Workers • {armyCnt} Army • {heroCnt} Heroes", StringComparison.Ordinal),
+                "RtsHud must render clickable subgroup chips, pulse +TALENT beacons, and show supply breakdown.");
+            Assert(wr.Contains("if (ev.Kind == SimEventKind.BuildingComplete)\r\n                                    AddLightPillar(", StringComparison.Ordinal)
+                    || wr.Contains("if (ev.Kind == SimEventKind.BuildingComplete)\n                                    AddLightPillar(", StringComparison.Ordinal),
+                "WorldRenderer must fire a celebratory light pillar on BuildingComplete.");
+            Assert(wr.Contains("Vector2 rPoleBase = bp + new Vector2(20f, 6f);", StringComparison.Ordinal)
+                && wr.Contains("float reedSway = MathF.Sin(_animTime * (2.6f + _currentWindGust * 1.8f)", StringComparison.Ordinal)
+                && wr.Contains("Color brazierGlow = volcanicStone", StringComparison.Ordinal),
+                "WorldRenderer must draw captured Relay war-pennants, swaying riverbank reeds/cattails, and night causeway braziers.");
         }
     }
 }
