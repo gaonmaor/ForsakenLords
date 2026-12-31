@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using ForsakenLords.Core;
+using ForsakenLords.Persistence;
 using Godot;
 
 namespace ForsakenLords.Rendering
@@ -412,6 +413,7 @@ namespace ForsakenLords.Rendering
         public int WeatherParticlesRendered { get; private set; }
         public int CosmeticHeroAura { get; set; }
         public int CosmeticKeepBanner { get; set; }
+        public int CosmeticHeroSkin { get; set; }
         public bool ColorblindMode { get; set; }
         public int StumpsCreated { get; private set; }
 
@@ -4045,8 +4047,11 @@ namespace ForsakenLords.Rendering
                     if (!hadUState || MathF.Abs(prevU.HealFlash - uHeal) > 0.005f) um.SetShaderParameter(SnHealFlash, uHeal);
                     if (!hadUState || prevU.UvRect != uvRect) um.SetShaderParameter(SnUvRect, uvRect);
                     bool emissive = isDragon || u.Type == UnitType.Acolyte || u.IsHero || u.BuffTimer > 0f || u.CastAnimTimer > 0f || u.OnCreep;
+                    int heroSkin = (u.IsHero && u.Faction == LocalFaction) ? CosmeticHeroSkin : 0;
                     Color eCol = isDragon ? new Color(1f, 0.48f, 0.10f)
-                        : (u.IsHero ? (u.Spec.IsXeno ? new Color(0.84f, 0.36f, 0.98f) : new Color(1f, 0.86f, 0.34f))
+                        : (u.IsHero ? (heroSkin > 0
+                            ? new Color(PlayerProfileData.GetHeroSkinEmissive(heroSkin).R, PlayerProfileData.GetHeroSkinEmissive(heroSkin).G, PlayerProfileData.GetHeroSkinEmissive(heroSkin).B)
+                            : (u.Spec.IsXeno ? new Color(0.84f, 0.36f, 0.98f) : new Color(1f, 0.86f, 0.34f)))
                         : (u.BuffTimer > 0f ? (u.Spec.IsXeno ? new Color(0.62f, 1f, 0.30f) : new Color(1f, 0.66f, 0.22f))
                         : (u.OnCreep ? new Color(0.46f, 0.96f, 0.34f) : new Color(0.45f, 0.96f, 0.88f))));
                     var uKey = (u.Faction, LocalFaction, ColorblindMode, emissive, eCol.ToRgba32());
@@ -4065,8 +4070,13 @@ namespace ForsakenLords.Rendering
                         UvRect = uvRect
                     };
                 }
-                // Multiplicative status tinting so Slow/Summoned/Burrowed compose cleanly instead of overwriting!
+                // Multiplicative status tinting so Hero Skins / Slow / Summoned / Burrowed compose cleanly instead of overwriting!
                 Color modCol = Colors.White;
+                if (u.IsHero && u.Faction == LocalFaction && CosmeticHeroSkin > 0)
+                {
+                    var st = PlayerProfileData.GetHeroSkinTint(CosmeticHeroSkin);
+                    modCol *= new Color(st.R, st.G, st.B, 1f);
+                }
                 if (u.IsSummoned) modCol *= new Color(0.72f, 0.92f, 1f, 0.82f);
                 if (u.SlowTimer > 0f) modCol *= u.SlowIsAcid ? new Color(0.70f, 1f, 0.62f, 1f) : new Color(0.68f, 0.86f, 1f, 1f);
                 if (u.IsBurrowed) modCol *= hasBurrowedArt ? new Color(0.88f, 0.78f, 1f, 0.88f) : new Color(0.54f, 0.34f, 0.76f, 0.24f);

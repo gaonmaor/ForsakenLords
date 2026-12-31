@@ -549,6 +549,7 @@ namespace ForsakenLords.UI
         public event Action<SkirmishDifficulty>? OnSelectCampaignDifficulty;
         public event Action? OnCycleHeroAura;
         public event Action? OnCycleKeepBanner;
+        public event Action? OnCycleHeroSkin;
         public event Action? OnNextMission;
         public event Action<int>? OnHostLanMatch;
         public event Action<string, int>? OnJoinLanMatch;
@@ -938,6 +939,12 @@ namespace ForsakenLords.UI
         private Button? _endTabLedgerBtn;
         private Button? _armoryAuraBtn;
         private Button? _armoryBannerBtn;
+        private Button? _armorySkinBtn;
+        private TextureRect? _armoryPreviewCrown;
+        private TextureRect? _armoryPreviewXeno;
+        private PanelContainer? _armoryPreviewCrownFrame;
+        private PanelContainer? _armoryPreviewXenoFrame;
+        private Label? _armoryPreviewNameLbl;
         private Label? _armoryStarsLbl;
         private Label? _armoryHintLbl;
         private BattleMutator _hudSelectedMutators;
@@ -6043,7 +6050,7 @@ namespace ForsakenLords.UI
             bool endXeno = world != null && world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
             if (world != null && world.IsSurvivalMode)
             {
-                bool survWon = won;
+                bool survWon = won && world.SurvivalWave > 0;
                 _endTitle.Text = survWon ? "SURVIVAL COMPLETE" : "SURVIVAL ENDED";
                 _endTitle.AddThemeColorOverride("font_color",
                     survWon ? (endXeno ? new Color(0.74f, 0.98f, 0.42f) : new Color(1f, 0.86f, 0.36f))
@@ -14979,20 +14986,40 @@ namespace ForsakenLords.UI
 
         public void SyncMasteryArmory(PlayerProfileData profile)
         {
-            int auraUnlocked = 0, bannerUnlocked = 0;
+            int auraUnlocked = 0, bannerUnlocked = 0, skinUnlocked = 0;
             for (int i = 0; i < 4; i++) { if (profile.IsAuraUnlocked(i)) auraUnlocked++; if (profile.IsBannerUnlocked(i)) bannerUnlocked++; }
+            for (int i = 0; i < 5; i++) { if (profile.IsHeroSkinUnlocked(i)) skinUnlocked++; }
+            int skinIdx = Math.Clamp(profile.SelectedHeroSkin, 0, 4);
+            var sTint = PlayerProfileData.GetHeroSkinTint(skinIdx);
+            var sEm = PlayerProfileData.GetHeroSkinEmissive(skinIdx);
+            Color previewTint = new(sTint.R, sTint.G, sTint.B, 1f);
+            Color previewRim = new(sEm.R, sEm.G, sEm.B, 0.85f);
             if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"MASTERY: {profile.CountTotalCampaignStars()}/48 STARS  •  {profile.Wins} WINS";
+            if (_armorySkinBtn != null) _armorySkinBtn.Text = $"Hero Skin: {PlayerProfileData.GetHeroSkinName(skinIdx)} ({skinUnlocked}/5)";
+            if (_armoryPreviewCrown != null) _armoryPreviewCrown.Modulate = previewTint;
+            if (_armoryPreviewXeno != null) _armoryPreviewXeno.Modulate = previewTint;
+            if (_armoryPreviewCrownFrame != null) _armoryPreviewCrownFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.11f, 0.96f), previewRim, 2, 4, 4));
+            if (_armoryPreviewXenoFrame != null) _armoryPreviewXenoFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.07f, 0.04f, 0.11f, 0.96f), previewRim, 2, 4, 4));
+            if (_armoryPreviewNameLbl != null)
+            {
+                _armoryPreviewNameLbl.Text = $"ACTIVE SKIN: {PlayerProfileData.GetHeroSkinName(skinIdx).ToUpperInvariant()}";
+                _armoryPreviewNameLbl.AddThemeColorOverride("font_color", new Color(sEm.R, sEm.G, sEm.B));
+            }
             if (_armoryAuraBtn != null) _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)} ({auraUnlocked}/4)";
             if (_armoryBannerBtn != null) _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)} ({bannerUnlocked}/4)";
             if (_armoryHintLbl != null)
             {
+                string nextSkin = !profile.IsHeroSkinUnlocked(1) ? "Next Skin: Royal Sunforged (3 Stars or 2 Wins)"
+                    : (!profile.IsHeroSkinUnlocked(2) ? "Next Skin: Obsidian Vanguard (8 Stars or 5 Wins)"
+                    : (!profile.IsHeroSkinUnlocked(3) ? "Next Skin: Astral Frost (14 Stars or Surv W4)"
+                    : (!profile.IsHeroSkinUnlocked(4) ? "Next Skin: Void Sovereign (24 Stars or Surv W7)" : "All Hero Skins Unlocked!")));
                 string nextAura = !profile.IsAuraUnlocked(1) ? "Next Aura: Solar Halo (3 Stars)"
                     : (!profile.IsAuraUnlocked(2) ? "Next Aura: Astral Frost (10 Stars)"
                     : (!profile.IsAuraUnlocked(3) ? "Next Aura: Voidflame (18 Stars or Survival W5)" : "All Hero Auras Unlocked!"));
                 string nextBanner = !profile.IsBannerUnlocked(1) ? "Next Banner: Gilded Sun (2 Wins)"
                     : (!profile.IsBannerUnlocked(2) ? "Next Banner: Obsidian (5 Wins)"
                     : (!profile.IsBannerUnlocked(3) ? "Next Banner: Starwarden (8 Stars or Survival W3)" : "All Keep Banners Unlocked!"));
-                _armoryHintLbl.Text = $"{nextAura}  •  {nextBanner}";
+                _armoryHintLbl.Text = $"{nextSkin}  •  {nextAura}  •  {nextBanner}";
             }
             ColorblindMode = profile.ColorblindMode;
             if (_minimap != null) _minimap.ColorblindMode = profile.ColorblindMode;
@@ -15320,9 +15347,11 @@ namespace ForsakenLords.UI
             cScroll.AddChild(_campaignListBox);
             cBox.AddChild(cMissions);
 
-            var cArmory = new VBoxContainer { Visible = false, SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            cArmory.AddThemeConstantOverride("separation", 12);
-            _campArmoryPanel = cArmory;
+            var cArmoryScroll = new ScrollContainer { Visible = false, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var cArmory = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            cArmory.AddThemeConstantOverride("separation", 10);
+            _campArmoryPanel = cArmoryScroll;
+            cArmoryScroll.AddChild(cArmory);
             cArmory.AddChild(MakeAppleSectionLabel("Campaign Mastery Cosmetics"));
             var armCard = new PanelContainer();
             armCard.AddThemeStyleboxOverride("panel", MakeAppleGroupCardStyle(18, 16));
@@ -15332,12 +15361,51 @@ namespace ForsakenLords.UI
             _armoryStarsLbl.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.34f));
             armBox.AddChild(_armoryStarsLbl);
             armBox.AddChild(MakeAppleDivider());
-            _armoryAuraBtn = MakeAppleButton("Aura: Classic Gold", new Color(0.26f, 0.22f, 0.38f), 52, 15);
+            var skinPreviewRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            skinPreviewRow.AddThemeConstantOverride("separation", 14);
+            _armoryPreviewCrownFrame = new PanelContainer();
+            _armoryPreviewCrownFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.11f, 0.96f), new Color(1f, 0.86f, 0.34f, 0.82f), 2, 4, 4));
+            _armoryPreviewCrown = new TextureRect
+            {
+                Texture = SpriteVault.PortraitAldric ?? SpriteVault.UnitChampion ?? SpriteVault.IconCmdCrown,
+                CustomMinimumSize = new Vector2(56, 56),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
+            };
+            _armoryPreviewCrownFrame.AddChild(_armoryPreviewCrown);
+            skinPreviewRow.AddChild(_armoryPreviewCrownFrame);
+
+            _armoryPreviewNameLbl = new Label { Text = "ACTIVE SKIN: CLASSIC", VerticalAlignment = VerticalAlignment.Center };
+            _armoryPreviewNameLbl.AddThemeFontOverride("font", _fontBold);
+            _armoryPreviewNameLbl.AddThemeFontSizeOverride("font_size", 14);
+            _armoryPreviewNameLbl.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.34f));
+            skinPreviewRow.AddChild(_armoryPreviewNameLbl);
+
+            _armoryPreviewXenoFrame = new PanelContainer();
+            _armoryPreviewXenoFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.07f, 0.04f, 0.11f, 0.96f), new Color(0.84f, 0.36f, 1f, 0.82f), 2, 4, 4));
+            _armoryPreviewXeno = new TextureRect
+            {
+                Texture = SpriteVault.PortraitKraxthul ?? SpriteVault.UnitXenoRavager ?? SpriteVault.IconCmdCrown,
+                CustomMinimumSize = new Vector2(56, 56),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
+            };
+            _armoryPreviewXenoFrame.AddChild(_armoryPreviewXeno);
+            skinPreviewRow.AddChild(_armoryPreviewXenoFrame);
+            armBox.AddChild(skinPreviewRow);
+
+            _armorySkinBtn = MakeAppleButton("Hero Skin: Classic (1/5)", new Color(0.32f, 0.22f, 0.44f), 48, 14);
+            _armorySkinBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _armorySkinBtn.TooltipText = "Cycle unlocked Campaign Mastery Hero Skin tints & armor rim glows (live on Crown & Xeno Heroes)";
+            _armorySkinBtn.Pressed += () => OnCycleHeroSkin?.Invoke();
+            armBox.AddChild(_armorySkinBtn);
+
+            _armoryAuraBtn = MakeAppleButton("Aura: Classic Gold", new Color(0.26f, 0.22f, 0.38f), 48, 14);
             _armoryAuraBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _armoryAuraBtn.TooltipText = "Cycle unlocked Campaign Mastery Hero Aura cosmetics";
             _armoryAuraBtn.Pressed += () => OnCycleHeroAura?.Invoke();
             armBox.AddChild(_armoryAuraBtn);
-            _armoryBannerBtn = MakeAppleButton("Banner: Royal Blue", new Color(0.18f, 0.28f, 0.44f), 52, 15);
+            _armoryBannerBtn = MakeAppleButton("Banner: Royal Blue", new Color(0.18f, 0.28f, 0.44f), 48, 14);
             _armoryBannerBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _armoryBannerBtn.TooltipText = "Cycle unlocked Keep & Overhive Banner cosmetics";
             _armoryBannerBtn.Pressed += () => OnCycleKeepBanner?.Invoke();
@@ -15348,7 +15416,7 @@ namespace ForsakenLords.UI
             armBox.AddChild(_armoryHintLbl);
             armCard.AddChild(armBox);
             cArmory.AddChild(armCard);
-            cBox.AddChild(cArmory);
+            cBox.AddChild(cArmoryScroll);
 
             var cClose = MakeAppleButton("CLOSE", new Color(0.18f, 0.20f, 0.26f), 48, 15);
             cClose.CustomMinimumSize = new Vector2(156, 48); cClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;

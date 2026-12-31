@@ -50,6 +50,7 @@ namespace ForsakenLords.Persistence
         public bool TutorialCompleted { get; set; }
         public int SelectedHeroAura { get; set; }
         public int SelectedKeepBanner { get; set; }
+        public int SelectedHeroSkin { get; set; }
         public bool ColorblindMode { get; set; }
         public int HudScalePct { get; set; } = 100;
         public bool SubtitlesEnabled { get; set; } = true;
@@ -159,6 +160,15 @@ namespace ForsakenLords.Persistence
             _ => true
         };
 
+        public bool IsHeroSkinUnlocked(int idx) => idx switch
+        {
+            1 => CountTotalCampaignStars() >= 3 || Wins >= 2,
+            2 => CountTotalCampaignStars() >= 8 || Wins >= 5,
+            3 => CountTotalCampaignStars() >= 14 || BestSurvivalWave >= 4,
+            4 => CountTotalCampaignStars() >= 24 || BestSurvivalWave >= 7,
+            _ => true
+        };
+
         public static string GetAuraName(int idx) => idx switch
         {
             1 => "Solar Halo",
@@ -173,6 +183,33 @@ namespace ForsakenLords.Persistence
             2 => "Obsidian",
             3 => "Starwarden",
             _ => "Royal Blue"
+        };
+
+        public static string GetHeroSkinName(int idx) => idx switch
+        {
+            1 => "Royal Sunforged",
+            2 => "Obsidian Vanguard",
+            3 => "Astral Frost",
+            4 => "Void Sovereign",
+            _ => "Classic"
+        };
+
+        public static (float R, float G, float B) GetHeroSkinTint(int idx) => idx switch
+        {
+            1 => (1.00f, 0.90f, 0.64f),
+            2 => (0.76f, 0.68f, 0.72f),
+            3 => (0.72f, 0.94f, 1.00f),
+            4 => (0.86f, 0.70f, 1.00f),
+            _ => (1.00f, 1.00f, 1.00f)
+        };
+
+        public static (float R, float G, float B) GetHeroSkinEmissive(int idx) => idx switch
+        {
+            1 => (1.00f, 0.84f, 0.24f),
+            2 => (0.98f, 0.30f, 0.28f),
+            3 => (0.40f, 0.92f, 1.00f),
+            4 => (0.84f, 0.32f, 1.00f),
+            _ => (1.00f, 0.86f, 0.34f)
         };
     }
 
@@ -231,6 +268,7 @@ namespace ForsakenLords.Persistence
                     parsed.ShakeScalePct = parsed.ShakeScalePct <= 10 ? 0 : (parsed.ShakeScalePct <= 75 ? 50 : 100);
                     parsed.SelectedHeroAura = Math.Clamp(parsed.SelectedHeroAura, 0, 3);
                     parsed.SelectedKeepBanner = Math.Clamp(parsed.SelectedKeepBanner, 0, 3);
+                    parsed.SelectedHeroSkin = Math.Clamp(parsed.SelectedHeroSkin, 0, 4);
                     parsed.HighestCampaignMissionUnlocked = Math.Clamp(parsed.HighestCampaignMissionUnlocked, 1, 8);
                     parsed.HighestXenoCampaignUnlocked = Math.Clamp(parsed.HighestXenoCampaignUnlocked, 9, 16);
                     parsed.LastPlayerRace = Math.Clamp(parsed.LastPlayerRace, 0, 1);

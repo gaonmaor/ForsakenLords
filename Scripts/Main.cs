@@ -225,6 +225,7 @@ namespace ForsakenLords
                     _hud.LocalFaction = _localFaction;
                     _audio.LocalFaction = _localFaction;
                     _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
+            _renderer.CosmeticHeroSkin = _profile.Data.SelectedHeroSkin;
                     _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
                     _renderer.ColorblindMode = _profile.Data.ColorblindMode;
                     _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
@@ -1492,6 +1493,7 @@ namespace ForsakenLords
                 }
                 _profile.Save();
                 _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
+            _renderer.CosmeticHeroSkin = _profile.Data.SelectedHeroSkin;
                 _hud.SyncMasteryArmory(_profile.Data);
                 if (_profile.Data.SelectedHeroAura == prevAura)
                     _hud.ShowToast("Earn 3 Campaign Stars to unlock Solar Halo!", new Color(1f, 0.84f, 0.34f));
@@ -1510,6 +1512,21 @@ namespace ForsakenLords
                 _hud.SyncMasteryArmory(_profile.Data);
                 if (_profile.Data.SelectedKeepBanner == prevBanner)
                     _hud.ShowToast("Win 2 battles to unlock Gilded Sun Banner!", new Color(1f, 0.84f, 0.34f));
+                _audio.PlayUiClick();
+            };
+            _hud.OnCycleHeroSkin += () =>
+            {
+                int prevSkin = _profile.Data.SelectedHeroSkin;
+                for (int step = 1; step <= 5; step++)
+                {
+                    int next = (_profile.Data.SelectedHeroSkin + step) % 5;
+                    if (_profile.Data.IsHeroSkinUnlocked(next)) { _profile.Data.SelectedHeroSkin = next; break; }
+                }
+                _profile.Save();
+                _renderer.CosmeticHeroSkin = _profile.Data.SelectedHeroSkin;
+                _hud.SyncMasteryArmory(_profile.Data);
+                if (_profile.Data.SelectedHeroSkin == prevSkin)
+                    _hud.ShowToast("Earn 3 Campaign Stars or 2 Wins to unlock Royal Sunforged!", new Color(1f, 0.84f, 0.34f));
                 _audio.PlayUiClick();
             };
             _hud.OnStartCampaignMission += StartCampaignMission;
@@ -3821,6 +3838,7 @@ namespace ForsakenLords
             _hud.SetReplayMode(false);
             _camera.InputEnabled = false;
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
+            _renderer.CosmeticHeroSkin = _profile.Data.SelectedHeroSkin;
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
@@ -3926,6 +3944,7 @@ namespace ForsakenLords
             _hud.SetMapEditorMode(false);
             _camera.InputEnabled = false;
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
+            _renderer.CosmeticHeroSkin = _profile.Data.SelectedHeroSkin;
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
@@ -4029,6 +4048,7 @@ namespace ForsakenLords
             if (_renderer != null)
             {
                 _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
+            _renderer.CosmeticHeroSkin = _profile.Data.SelectedHeroSkin;
                 _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
                 _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             }

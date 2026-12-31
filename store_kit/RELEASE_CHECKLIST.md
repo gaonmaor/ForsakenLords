@@ -2,20 +2,20 @@
 
 > Keep this checklist green before shipping any public store build. Never commit keystores, passwords, or API keys.
 
-## 1. Automated Pre-Flight Gates (`v2.0.0`)
+## 1. Automated Pre-Flight Gates (`v2.1.0` — `v2.0.0` staged in `dist/` for `~20:18 +02:00`)
 - [x] `dotnet build ForsakenLords.csproj -c Release` → `0 Warning(s), 0 Error(s)`
 - [x] `dotnet build ForsakenLords.csproj -c Debug` → `0 Warning(s), 0 Error(s)`
-- [x] `dotnet run --project Tests\ForsakenLords.Tests.csproj -c Release` → **`730 passed, 0 failed`**
+- [x] `dotnet run --project Tests\ForsakenLords.Tests.csproj -c Release` → **`731 passed, 0 failed`**
 - [x] `CampaignPlaytestJudge` → **`94 / 100`**, **`48/48` wins** across all 16 missions & 3 difficulties (`Story=100`, `Feat=100`, `Diff=94`, `Fun=85`, `Tutorial=True 5/5`, `Survival=W7 5800`, `Archive 538.0 KB / 10 MB`, `94.5%` saved)
-- [x] `godot --path . --disable-vsync -- --judge` → **`100 / 100` S-Tier (Genre Benchmark)**, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` text overflows / `0` collapsed labels across **`95` screen states / `136` captures** (`154.2 FPS`, Avg `6.48 ms`, P95 `13.17 ms`, P99 `21.9 ms`, Boot `1.2 ms`, `Decor Props 711`, `Idle Worker Verified=True (496)`, `Animation 15/15`, `OrphanNodeDelta=0`, `STDERR_BYTES=0`)
-- [x] Visually inspected updated `v2.0.0` screenshots via `read_file` (`01`, `34`, `45`, `47`, `56`, `57`, `73`, `132`, `133`)
-- [x] Refreshed `store_kit/screenshots/` with fresh `v2.0.0` captures (dual-biome painted grass, river caustics, Xeno Bio-Creep fungal mats & veins, Caldera fissures, illustrated 11-map cards)
+- [x] `godot --path . --disable-vsync -- --judge` → **`97 / 100` S-Tier (Genre Benchmark)**, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` text overflows / `0` collapsed labels across **`95` screen states / `137` captures** (`182.6 FPS`, Avg `5.48 ms`, P95 `11.71 ms`, P99 `20.5 ms`, Boot `0.8 ms`, `Touch & Desktop HUD 15/15`, `Idle Worker Verified=True (488)`, `OrphanNodeDelta=0`, `STDERR_BYTES=0`)
+- [x] Visually inspected `136_campaign_armory_hero_skins.png` & `133_phone_land_end_rewards_ledger.png` via `read_file`
+- [x] Refreshed `store_kit/screenshots/` with fresh `v2.0.0` + `v2.1.0` captures
 - [x] Verified `ForsakenLords.csproj` main `<TargetFramework>net8.0</TargetFramework>` and `TwoDogWeb` conditional `<TargetFramework>net10.0</TargetFramework>`
 
 ## 2. itch.io (Web HTML5, Windows Win64, Android APK)
-- [ ] `build_windows_release.ps1` → `dist\ForsakenLords_v2.0.0_Win64.zip` *(building now; scheduled for `~20:18 +02:00` 2h itch.io window)*
-- [ ] `setup_and_build_apk.ps1 -SideloadRelease` → `dist\ForsakenLords_v2.0.0.apk` *(building now; scheduled for `~20:18 +02:00` 2h itch.io window)*
-- [ ] `build_web_release.ps1` → `dist\ForsakenLords_v2.0.0_Web_HTML5.zip` *(building now; scheduled for `~20:18 +02:00` 2h itch.io window)*
+- [x] `build_windows_release.ps1` → `dist\ForsakenLords_v2.0.0_Win64.zip` (`134.30 MiB`, staged for `~20:18 +02:00` 2h itch.io window)
+- [x] `setup_and_build_apk.ps1 -SideloadRelease` → `dist\ForsakenLords_v2.0.0.apk` (`130.40 MiB`, staged for `~20:18 +02:00` 2h itch.io window)
+- [x] `build_web_release.ps1` → `dist\ForsakenLords_v2.0.0_Web_HTML5.zip` (`151.92 MiB`, `636` POSIX files, `0` backslashes, `CSPROJ_DIFF=EMPTY`, staged for `~20:18 +02:00` 2h itch.io window)
 - [ ] `butler status gaonmaor/forsaken-lords` shows `√` on `windows`, `android`, `html5` (`2.0.0`) *(scheduled for `~20:18 +02:00`)*
 - [x] Refresh `store_kit/screenshots/` & `store_kit/ITCH_STORE_PAGE.md` (zero third-party franchise terms)
 

@@ -746,7 +746,26 @@ namespace ForsakenLords.Judge
                     QueueShot("15_campaign_modal.png", 0.20f);
                     return;
                 }
-                if (_shots.Contains("15_campaign_modal.png") && !_shots.Contains("16_idle_workers_and_duty_tab.png") && _stageWallTimer > 2.20f)
+                if (_shots.Contains("15_campaign_modal.png") && !_shots.Contains("136_campaign_armory_hero_skins.png") && _stageWallTimer > 1.85f)
+                {
+                    var armoryProf = new ForsakenLords.Persistence.PlayerProfileData
+                    {
+                        HighestCampaignMissionUnlocked = 8,
+                        HighestXenoCampaignUnlocked = 16,
+                        CompletedMissionMask = 0x3FF,
+                        Wins = 10,
+                        SelectedHeroSkin = 3,
+                        SelectedHeroAura = 2,
+                        SelectedKeepBanner = 1
+                    };
+                    hud.SyncMasteryArmory(armoryProf);
+                    hud.SelectCampaignTab(2);
+                    AuditButtonTextOverflow(rootNode, "CampaignArmory");
+                    AuditCollapsedLabels(rootNode, "CampaignArmory");
+                    QueueShot("136_campaign_armory_hero_skins.png", 0.18f);
+                    return;
+                }
+                if (_shots.Contains("136_campaign_armory_hero_skins.png") && !_shots.Contains("16_idle_workers_and_duty_tab.png") && _stageWallTimer > 2.20f)
                 {
                     hud.CloseCampaignModal();
                     var idleTargets = world.Units.Where(u => u.IsAlive && u.Faction == FactionId.Player && u.IsWorker && !u.IsHiddenInside).Take(2).ToList();
@@ -3578,7 +3597,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "2.0.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "2.1.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)
