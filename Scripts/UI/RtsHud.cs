@@ -8013,7 +8013,7 @@ namespace ForsakenLords.UI
                             if ((b.Type == BuildingType.Barracks || b.Type == BuildingType.ArcheryRange) && hasBarD && hasArcD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Warden))
                                 AddCmdTile("-> Warden", SpriteVault.ForUnitType(UnitType.Warden), new Color(0.42f, 0.78f, 0.62f), () => OnCrossTrainUnit?.Invoke(UnitType.Warden), $"Cross-Train Shieldguard/Longbowman -> Bladewarden\n{GameCatalog.GetUnitTooltip(UnitType.Warden)}", GameCatalog.Warden.TrainCostTimber, GameCatalog.Warden.TrainCostOre);
                             if ((b.Type == BuildingType.Barracks || b.Type == BuildingType.ArcaneSanctum) && hasBarD && hasSanD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Templar))
-                                AddCmdTile("-> Dawnbld", SpriteVault.ForUnitType(UnitType.Templar), new Color(0.94f, 0.76f, 0.32f), () => OnCrossTrainUnit?.Invoke(UnitType.Templar), $"Cross-Train Shieldguard/Sunpriest -> Dawnblade\n{GameCatalog.GetUnitTooltip(UnitType.Templar)}", GameCatalog.Templar.TrainCostTimber, GameCatalog.Templar.TrainCostOre);
+                                AddCmdTile("-> Dawnblade", SpriteVault.ForUnitType(UnitType.Templar), new Color(0.94f, 0.76f, 0.32f), () => OnCrossTrainUnit?.Invoke(UnitType.Templar), $"Cross-Train Shieldguard/Sunpriest -> Dawnblade\n{GameCatalog.GetUnitTooltip(UnitType.Templar)}", GameCatalog.Templar.TrainCostTimber, GameCatalog.Templar.TrainCostOre);
                             if ((b.Type == BuildingType.ArcheryRange || b.Type == BuildingType.ArcaneSanctum) && hasArcD && hasSanD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Spellbow))
                                 AddCmdTile("-> Starweaver", SpriteVault.ForUnitType(UnitType.Spellbow), new Color(0.44f, 0.68f, 0.96f), () => OnCrossTrainUnit?.Invoke(UnitType.Spellbow), $"Cross-Train Longbowman/Sunpriest -> Starweaver\n{GameCatalog.GetUnitTooltip(UnitType.Spellbow)}", GameCatalog.Spellbow.TrainCostTimber, GameCatalog.Spellbow.TrainCostOre);
                             if (hasBarD && hasArcD && hasSanD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Champion))
@@ -8322,7 +8322,9 @@ namespace ForsakenLords.UI
                 _ => new Color(0.6f, 0.6f, 0.7f)
             };
             RaceId uRace = _world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown;
-            string uName = GameCatalog.GetUpgradeShortName(kind, uRace);
+            string uName = kind == UpgradeKind.KeepTierUpgrade
+                ? (uRace == RaceId.XenoHive ? (lv == 0 ? "Lair" : "Apex Hive") : (lv == 0 ? "Keep T2" : "Citadel"))
+                : GameCatalog.GetUpgradeShortName(kind, uRace);
             AddCmdTile(active ? $"{uName}..." : uName,
                 SpriteVault.ForUpgrade(kind), col, () => OnResearchUpgrade?.Invoke(kind), GameCatalog.GetUpgradeTooltip(kind, lv, uRace), active ? 0 : t, active ? 0 : o);
         }
@@ -8903,7 +8905,7 @@ namespace ForsakenLords.UI
                 {
                     UnitType.Champion => "-> Archon",
                     UnitType.Warden => "-> Warden",
-                    UnitType.Templar => "-> Dawnbld",
+                    UnitType.Templar => "-> Dawnblade",
                     UnitType.Spellbow => "-> Starweaver",
                     _ => $"-> {nextSpec.Name}"
                 };
@@ -13746,6 +13748,7 @@ namespace ForsakenLords.UI
             pinnedTopRow.AddThemeConstantOverride("separation", 10);
             var resume = MakeAppleButton("RESUME MATCH", new Color(0.20f, 0.50f, 0.28f), 44, 15, primary: true);
             resume.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            resume.TooltipText = "Resume the current match [Esc / Pause]";
             resume.Pressed += () => OnResumeMatch?.Invoke();
             _pauseResumeBtn = resume;
             var endGame = MakeAppleButton("END GAME", new Color(0.56f, 0.18f, 0.18f), 44, 15);
@@ -13787,15 +13790,19 @@ namespace ForsakenLords.UI
             actionsGrid.AddThemeConstantOverride("v_separation", 10);
             var saveLoadPauseBtn = MakeAppleButton("SAVE / LOAD", new Color(0.20f, 0.36f, 0.56f), 48, 14, false, SpriteVault.IconMenuSave, 18);
             saveLoadPauseBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            saveLoadPauseBtn.TooltipText = "Save your match to a slot or load a previous save [F5 / F9]";
             saveLoadPauseBtn.Pressed += () => OnOpenSaveLoad?.Invoke(true);
             var lorePauseBtn = MakeAppleButton("LORE CODEX", new Color(0.40f, 0.24f, 0.56f), 48, 14, false, SpriteVault.IconMenuDisplay, 18);
             lorePauseBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            lorePauseBtn.TooltipText = "Read and listen to the Chronicles of Valenreach";
             lorePauseBtn.Pressed += () => ShowLoreCodex(5);
             var howBtn = MakeAppleButton("HOW TO PLAY", new Color(0.18f, 0.44f, 0.32f), 48, 14, false, SpriteVault.IconMenuMedals, 18);
             howBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            howBtn.TooltipText = "Open the Field Manual, Tech Tree DAG & Bestiary";
             howBtn.Pressed += () => ShowLoreCodex(0);
             _pauseRestartBtn = MakeAppleButton("RESTART", new Color(0.24f, 0.34f, 0.52f), 48, 14, false, SpriteVault.IconCmdAttack, 18);
             _pauseRestartBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _pauseRestartBtn.TooltipText = "Restart the current mission or battle from the beginning";
             _pauseRestartBtn.Pressed += () => (OnRestartCurrentMode ?? OnStartMatch)?.Invoke();
             actionsGrid.AddChild(saveLoadPauseBtn);
             actionsGrid.AddChild(lorePauseBtn);
@@ -13811,6 +13818,7 @@ namespace ForsakenLords.UI
                 navExitRow.AddThemeConstantOverride("separation", 10);
                 var exit = MakeAppleButton("EXIT TO DESKTOP", new Color(0.42f, 0.16f, 0.16f), 48, 15);
                 exit.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                exit.TooltipText = "Save preferences and exit Forsaken Lords to desktop";
                 exit.Pressed += () => OnExitGame?.Invoke();
                 navExitRow.AddChild(exit);
                 tabGame.AddChild(navExitRow);

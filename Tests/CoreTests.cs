@@ -728,6 +728,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 225 (225th Wave!): Royal Spectator bar, AI personality tooltips/popovers, Workshop tooltips & elemental world-boss motes", TestV193MegaWave225SpectatorChromeAiTipsWorkshopTipsAndBossMotes);
             Run("v1.93.0 Mega-Wave 226: Skirmish MODE card fix, zero-duration timeline guard, Codex footer tooltips & Replay toggle audio", TestV193MegaWave226SkirmishModeCardTimelineGuardCodexTipsAndReplayAudio);
             Run("v1.93.0 Mega-Wave 227 (700th CoreTest!): Mobile Map Preset popovers, Campaign/Briefing diff tooltips, Duty quota tooltips & airborne flight wakes", TestV193MegaWave227Milestone700MapPopoversCampDiffTipsDutyTipsAndAirWakes);
+            Run("v1.93.0 Mega-Wave 228: Exact Keep/Hive tier dock labels, clean -> Dawnblade, Pause tooltips & Tier-3 pinnacle motes", TestV193MegaWave228TierDockLabelsDawnbladePauseTipsAndPinnacleMotes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18853,6 +18854,23 @@ namespace ForsakenLords.Tests
                 "RtsHud must provide Map Preset long-press popovers, Campaign/Briefing difficulty tooltips, and Duty quota tooltips.");
             Assert(wr.Contains("if (u.Type is UnitType.Dragon or UnitType.GryphonRider or UnitType.Broodlord or UnitType.Mutalisk)", StringComparison.Ordinal),
                 "WorldRenderer must draw zero-GC airborne flight-wake motes for Dragons, Griffins, Broodlords & Vesperwings.");
+        }
+
+        private static void TestV193MegaWave228TierDockLabelsDawnbladePauseTipsAndPinnacleMotes()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("\"-> Dawnblade\"", StringComparison.Ordinal)
+                && !hud.Contains("\"-> Dawnbld\"", StringComparison.Ordinal)
+                && hud.Contains("kind == UpgradeKind.KeepTierUpgrade", StringComparison.Ordinal)
+                && hud.Contains("Resume the current match [Esc / Pause]", StringComparison.Ordinal)
+                && hud.Contains("Save your match to a slot or load a previous save [F5 / F9]", StringComparison.Ordinal)
+                && hud.Contains("Save preferences and exit Forsaken Lords to desktop", StringComparison.Ordinal),
+                "RtsHud must show exact Keep/Hive next-tier dock labels, clean -> Dawnblade, and full Pause modal tooltips.");
+            Assert(wr.Contains("if (u.Type is UnitType.Champion or UnitType.HiveLeviathan or UnitType.Cerebrate)", StringComparison.Ordinal),
+                "WorldRenderer must draw zero-GC orbiting prestige motes for Grand Archon, Hive Leviathan & Synapse Lord.");
         }
     }
 }

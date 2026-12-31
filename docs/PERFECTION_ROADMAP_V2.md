@@ -792,6 +792,12 @@
 - [x] Added **CoreTest #700** (`TestV193MegaWave227Milestone700MapPopoversCampDiffTipsDutyTipsAndAirWakes`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`700/700 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`168.5 FPS`**, `Avg 5.93 ms`, `P95 13.52 ms`, `P99 21.6 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `12_xeno_hive_invasion.png` and `37_xeno_chitin_hud_broodlord.png`.
 
+### Mega-Wave 228 (`v1.93.0` Cycle) — Exact Keep/Hive Tier Dock Labels, Clean `-> Dawnblade`, Pause Tooltips & Tier-3 Pinnacle Motes (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: replaced generic Keep/Overhive dock upgrade label with exact next-tier names (`Keep T2` / `Citadel` / `Lair` / `Apex Hive`) matching the Quick Menu; replaced both remaining `"-> Dawnbld"` labels with clean `"-> Dawnblade"`; added tooltips to all 6 Pause Modal action buttons (`RESUME MATCH`, `SAVE / LOAD`, `LORE CODEX`, `HOW TO PLAY`, `RESTART`, `EXIT TO DESKTOP`).
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added 2 zero-GC orbiting prestige motes around Tier-3 pinnacle units (`Champion` / Grand Archon, `HiveLeviathan`, `Cerebrate` / Synapse Lord).
+- [x] Added **CoreTest #701** (`TestV193MegaWave228TierDockLabelsDawnbladePauseTipsAndPinnacleMotes`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`701/701 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`166.5 FPS`**, `Avg 6.01 ms`, `P95 13.03 ms`, `P99 21.7 ms`, `Boot 0.8 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `74_desktop_pause_1920x1080.png`.
+
 
 
 

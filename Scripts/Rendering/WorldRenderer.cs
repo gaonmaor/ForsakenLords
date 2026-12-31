@@ -8316,6 +8316,23 @@ namespace ForsakenLords.Rendering
                     DrawCircle(wp, (u.Type is UnitType.Dragon or UnitType.Broodlord ? 2.4f : 1.9f) * (1f - wt * 0.4f), new Color(wakeCol.R, wakeCol.G, wakeCol.B, wa));
                 }
             }
+            if (u.Type is UnitType.Champion or UnitType.HiveLeviathan or UnitType.Cerebrate)
+            {
+                Color pCol = u.Type switch
+                {
+                    UnitType.Champion => new Color(1.0f, 0.90f, 0.44f),
+                    UnitType.HiveLeviathan => new Color(0.96f, 0.36f, 0.48f),
+                    _ => new Color(0.76f, 0.42f, 1.0f)
+                };
+                float pRad = u.Type == UnitType.HiveLeviathan ? 24f : 15f;
+                for (int pm = 0; pm < 2; pm++)
+                {
+                    float ang = _animTime * 2.2f + pm * MathF.PI + u.Id * 0.37f;
+                    Vector2 pp = p + new Vector2(MathF.Cos(ang) * pRad, -12f + MathF.Sin(ang) * (pRad * 0.42f));
+                    DrawCircle(pp, 2.0f, new Color(pCol.R, pCol.G, pCol.B, 0.78f));
+                    DrawCircle(pp, 0.9f, new Color(1f, 0.98f, 0.92f, 0.88f));
+                }
+            }
             if (u.Faction == FactionId.Ally)
             {
                 float ar = u.IsHero ? r + 13.5f : r + 10.5f;
