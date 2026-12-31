@@ -2664,8 +2664,11 @@ namespace ForsakenLords.UI
                 float toastRightOff = toastHalfW;
                 if (_blessingOverlay != null && _blessingOverlay.Visible)
                 {
-                    float blBot = _blessingOverlay.OffsetBottom > 10f ? _blessingOverlay.OffsetBottom : 200f;
-                    top = MathF.Max(top, blBot + 8f);
+                    float blRectEnd = _blessingOverlay.GetGlobalRect().End.Y;
+                    float blOffEnd = _blessingOverlay.OffsetBottom > 10f ? _blessingOverlay.OffsetBottom : 264f;
+                    float blFallback = portraitSafe ? (blOffEnd + 36f) : blOffEnd;
+                    float blBot = blRectEnd > 80f ? MathF.Max(blRectEnd, blOffEnd) : blFallback;
+                    top = MathF.Max(top, blBot + 10f);
                 }
                 if (_heroStrip != null && _heroStrip.Visible)
                 {
@@ -6040,8 +6043,11 @@ namespace ForsakenLords.UI
             bool endXeno = world != null && world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
             if (world != null && world.IsSurvivalMode)
             {
-                _endTitle.Text = "SURVIVAL COMPLETE";
-                _endTitle.AddThemeColorOverride("font_color", (rank == "S" || rank == "A") ? (endXeno ? new Color(0.74f, 0.98f, 0.42f) : new Color(1f, 0.86f, 0.36f)) : new Color(0.76f, 0.82f, 0.92f));
+                bool survWon = won;
+                _endTitle.Text = survWon ? "SURVIVAL COMPLETE" : "SURVIVAL ENDED";
+                _endTitle.AddThemeColorOverride("font_color",
+                    survWon ? (endXeno ? new Color(0.74f, 0.98f, 0.42f) : new Color(1f, 0.86f, 0.36f))
+                    : (world.SurvivalWave <= 0 ? new Color(0.96f, 0.54f, 0.44f) : new Color(0.84f, 0.88f, 0.96f)));
             }
             else
             {
@@ -6770,7 +6776,7 @@ namespace ForsakenLords.UI
                         card.CostLabel.AddThemeColorOverride("font_color", laterMission ? new Color(1f, 0.62f, 0.42f) : new Color(0.90f, 0.66f, 0.50f));
                         string unlockTip = GameCatalog.GetBuildingUnlocksSummary(card.Type);
                         card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} Timb • {spec.CostOre} Ore{(unlockTip.Length > 0 ? $"\nUnlocks: {unlockTip}" : "")}";
-                        if (!isActive) card.Button.Modulate = new Color(0.58f, 0.54f, 0.62f);
+                        if (!isActive) card.Button.Modulate = new Color(0.78f, 0.74f, 0.82f);
                     }
                     else
                     {
@@ -6794,7 +6800,7 @@ namespace ForsakenLords.UI
                         string unlockInfo = GameCatalog.GetBuildingUnlocksSummary(card.Type);
                         if (unlockInfo.Length > 0) extraTip += $"\nUnlocks: {unlockInfo}";
                         card.Button.TooltipText = $"{spec.Name}\nCost: {FormatCost(spec.CostTimber, spec.CostOre)}\nHP: {spec.MaxHp:0} • Build: {spec.BuildTime:0}s{extraTip}";
-                        if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
+                        if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.82f, 0.76f, 0.76f);
                     }
                 }
             }
@@ -10078,7 +10084,7 @@ namespace ForsakenLords.UI
             _topBar.OffsetLeft = 8; _topBar.OffsetRight = -222; _topBar.OffsetTop = 6; _topBar.OffsetBottom = 64;
             _hudLayer.AddChild(_topBar);
 
-            var topRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; topRow.AddThemeConstantOverride("separation", 2); _topBar.AddChild(topRow);
+            var topRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; topRow.AddThemeConstantOverride("separation", 4); _topBar.AddChild(topRow);
             _timberWell = MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _timberWellIcon, 44);
             ApplyTabularFont(_resTimber);
             _timberWell.MouseFilter = Control.MouseFilterEnum.Stop;
@@ -13020,9 +13026,11 @@ namespace ForsakenLords.UI
             _titleHookLbl = hook;
             hook.AddThemeFontOverride("font", _fontSemi);
             hook.AddThemeFontSizeOverride("font_size", 14);
-            hook.AddThemeColorOverride("font_color", new Color(0.76f, 0.84f, 0.94f));
-            hook.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.9f));
-            hook.AddThemeConstantOverride("shadow_offset_y", 1);
+            hook.AddThemeColorOverride("font_color", new Color(0.92f, 0.95f, 1.0f));
+            hook.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.96f));
+            hook.AddThemeConstantOverride("shadow_offset_x", 1);
+            hook.AddThemeConstantOverride("shadow_offset_y", 2);
+            hook.AddThemeConstantOverride("shadow_outline_size", 3);
             menuHost.AddChild(hook);
 
             menuHost.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = Control.MouseFilterEnum.Ignore });
@@ -13940,9 +13948,11 @@ namespace ForsakenLords.UI
             {
                 string listenTxt = _activeLoreTab switch
                 {
+                    0 => "LISTEN: INTRO",
                     1 => "LISTEN: CROWN",
                     2 => "LISTEN: XENO",
-                    3 => "LISTEN: CALDERA",
+                    3 => "LISTEN: BESTIARY",
+                    4 => "LISTEN: RELICS",
                     _ => "LISTEN: CHRONICLE"
                 };
                 if (_loreListenBtn.FindChild("BtnLabel", true, false) is Label listenLbl)
@@ -14478,11 +14488,26 @@ namespace ForsakenLords.UI
             _ => new Color(0.18f, 0.26f, 0.36f)
         };
 
+        private static Texture2D? GetMapPresetBiomeIcon(MapPreset preset) => preset switch
+        {
+            MapPreset.ObsidianCaldera => SpriteVault.PropLavaVent ?? SpriteVault.PropCalderaBrazier,
+            MapPreset.CalderaRing => SpriteVault.PropCalderaBrazier ?? SpriteVault.PropLavaVent,
+            MapPreset.ShatteredArchipelago => SpriteVault.PropRiverRocks ?? SpriteVault.PropShrineFountain,
+            MapPreset.SunkenCitadel => SpriteVault.PropRuinedPillar ?? SpriteVault.PropShrineFountain,
+            MapPreset.EmeraldDelta => SpriteVault.PropShrubBerry ?? SpriteVault.PropOakTree,
+            MapPreset.TwinContinents => SpriteVault.PropOakTree ?? SpriteVault.PropPineCluster,
+            MapPreset.ShatteredHighland => SpriteVault.PropHighlandCairn ?? SpriteVault.PropBoulderMossy,
+            MapPreset.BastionHighlands => SpriteVault.PropHighlandCairn ?? SpriteVault.PropCampBanner,
+            MapPreset.SunkenRuinsCrossroads => SpriteVault.PropRuinedPillar ?? SpriteVault.PropBonePile,
+            MapPreset.CrownBasin => SpriteVault.PropLandmarkVarionStatue ?? SpriteVault.PropShrineFountain,
+            _ => SpriteVault.PropBridgeFord ?? SpriteVault.PropRiverRocks
+        };
+
         private void AddMapBtn(Container row, string label, MapPreset preset)
         {
             var meta = WorldMap.GetPresetMeta(preset);
             Color mapTint = GetMapPresetBiomeTint(preset);
-            var b = MakeAppleButton(label, mapTint, 54, 11);
+            var b = MakeAppleButton(label, mapTint, 54, 11, primary: false, GetMapPresetBiomeIcon(preset), 22);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.CustomMinimumSize = new Vector2(128, 54);
             b.TooltipText = $"{meta.Name} ({meta.Width}x{meta.Height} · {meta.Tag}): {meta.Summary}";

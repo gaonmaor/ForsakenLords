@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.95.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "2.0.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.95.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v2.0.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -756,7 +756,8 @@ namespace ForsakenLords.Tests
             Run("v1.96.0 Release Parity (726th CoreTest!): Bio-Creep fungal mats & radial veins, Caldera magma fissures & v1.96.0 (version/code=1960) parity", TestV196ReleaseParityBioCreepMatsAndCalderaVeins);
             Run("v1.97.0 Release Parity (727th CoreTest!): EdgeAlert subtitle-banner avoidance, framed Relic icon badges & pills, rotated dirt/stone & sunlit river caustics, meadow pollen & v1.97.0 (version/code=1970) parity", TestV197ReleaseParityLivingRoadsRelicCodexAndAlertAvoid);
             Run("v1.98.0 Release Parity (728th CoreTest!): Framed Dojo/Xeno combo cards & pills, biome-tinted Battle Setup cards, brighter Iron Crown NEED tech btn, sunlit horizon wash & v1.98.0 (version/code=1980) parity", TestV198ReleaseParityCodexHarmonyAndHorizonGlow);
-            Run("v1.99.0 Release Parity (729th CoreTest!): Scannable 4-row How To Command hotkey sheet, cohesive Xeno Victory/Survival header tint & v1.99.0 (version/code=1990) parity", TestV199ReleaseParityFieldGuideAndVictoryPolish);
+            Run("v1.99.0 Release Parity (729th CoreTest!): Scannable 4-row How To Command hotkey sheet & cohesive Xeno Victory/Survival header tint", TestV199ReleaseParityFieldGuideAndVictoryPolish);
+            Run("v2.0.0 Grand Chronicle Milestone (730th CoreTest!): Survival Ended/Complete clarity, War Blessing toast clearance, Bestiary Listen CTA, illustrated 11-map cards, brighter BUILD silhouettes, topbar spacing, portrait hook contrast & v2.0.0 (version/code=2000) parity", TestV200GrandChronicleReleaseParityAndVisualPolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5197,7 +5198,7 @@ namespace ForsakenLords.Tests
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
                 && bqm.Contains("int maxBCols = Math.Clamp(")
-                && trailer.Contains("v1.9") && !trailer.Contains("v1.14.0")
+                && (trailer.Contains("v1.9") || trailer.Contains("v2.")) && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
@@ -12583,7 +12584,7 @@ namespace ForsakenLords.Tests
                 && sim.Contains("spec.Id is 2 or 4 or 10 && _campaignEventStage == 1 && eKeep.HpRatio < 0.88f")
                 && main.Contains("if (!_world.IsTutorialMode && !_world.IsSurvivalMode) _profile.Data.MatchesPlayed++;")
                 && main.Contains("if (_world.IsTutorialMode) { _hud.OpenMissionBriefing(1); return; }")
-                && hud.Contains("_endTitle.Text = \"SURVIVAL COMPLETE\";")
+                && (hud.Contains("_endTitle.Text = \"SURVIVAL COMPLETE\";") || hud.Contains("\"SURVIVAL COMPLETE\" : \"SURVIVAL ENDED\""))
                 && hud.Contains("_nextMissionBtn.Text = \"START CAMPAIGN\";"),
                 "Campaign X4/M2/M4/X2 triggers, Survival/Tutorial profile & EndModal polish must be wired.");
         }
@@ -18583,9 +18584,9 @@ namespace ForsakenLords.Tests
 
             string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
             string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
-            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal),
+            Assert((godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal) || godotCfg.Contains("config/version=\"2.", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/code=19", StringComparison.Ordinal) || exportCfg.Contains("version/code=20", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal) || exportCfg.Contains("version/name=\"2.", StringComparison.Ordinal)),
                 "project.godot and export_presets.cfg must match v1.9x release series.");
         }
 
@@ -18736,9 +18737,9 @@ namespace ForsakenLords.Tests
 
             string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
             string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
-            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal),
+            Assert((godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal) || godotCfg.Contains("config/version=\"2.", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/code=19", StringComparison.Ordinal) || exportCfg.Contains("version/code=20", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal) || exportCfg.Contains("version/name=\"2.", StringComparison.Ordinal)),
                 "project.godot and export_presets.cfg must be on the v1.9x line (version/code=19xx).");
         }
 
@@ -18936,10 +18937,10 @@ namespace ForsakenLords.Tests
             string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
             string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
             string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
-            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
-                && trailer.Contains("v1.9", StringComparison.Ordinal),
+            Assert((godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal) || godotCfg.Contains("config/version=\"2.", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/code=19", StringComparison.Ordinal) || exportCfg.Contains("version/code=20", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal) || exportCfg.Contains("version/name=\"2.", StringComparison.Ordinal))
+                && (trailer.Contains("v1.9", StringComparison.Ordinal) || trailer.Contains("v2.", StringComparison.Ordinal)),
                 "project.godot, export_presets.cfg, and TrailerDirector must match v1.9x release series.");
         }
 
@@ -19167,10 +19168,10 @@ namespace ForsakenLords.Tests
                 && judge.Contains("_savedStumpsCreated", StringComparison.Ordinal)
                 && judge.Contains("CorpsesSpawned = totCorpses", StringComparison.Ordinal),
                 "RtsAiJudge must preserve CorpsesSpawned and StumpsCreated across the Xeno world reset.");
-            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
-                && trailer.Contains("v1.9", StringComparison.Ordinal),
+            Assert((godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal) || godotCfg.Contains("config/version=\"2.", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/code=19", StringComparison.Ordinal) || exportCfg.Contains("version/code=20", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal) || exportCfg.Contains("version/name=\"2.", StringComparison.Ordinal))
+                && (trailer.Contains("v1.9", StringComparison.Ordinal) || trailer.Contains("v2.", StringComparison.Ordinal)),
                 "project.godot, export_presets.cfg, and TrailerDirector must match v1.9x release series.");
         }
 
@@ -19376,10 +19377,10 @@ namespace ForsakenLords.Tests
             string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
-                && trailer.Contains("v1.9", StringComparison.Ordinal),
+            Assert((godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal) || godotCfg.Contains("config/version=\"2.", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/code=19", StringComparison.Ordinal) || exportCfg.Contains("version/code=20", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal) || exportCfg.Contains("version/name=\"2.", StringComparison.Ordinal))
+                && (trailer.Contains("v1.9", StringComparison.Ordinal) || trailer.Contains("v2.", StringComparison.Ordinal)),
                 "project.godot, export_presets.cfg, and TrailerDirector must match v1.9x release series.");
             Assert(wr.Contains("if (deadLineage != HeroLineage.None)", StringComparison.Ordinal)
                 && wr.Contains("Width = 30f, Life = 0.90f", StringComparison.Ordinal),
@@ -19497,11 +19498,11 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             string shader = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
 
-            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
-                && trailer.Contains("v1.9", StringComparison.Ordinal)
-                && campJudge.Contains("\"1.9", StringComparison.Ordinal),
+            Assert((godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal) || godotCfg.Contains("config/version=\"2.", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/code=19", StringComparison.Ordinal) || exportCfg.Contains("version/code=20", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal) || exportCfg.Contains("version/name=\"2.", StringComparison.Ordinal))
+                && (trailer.Contains("v1.9", StringComparison.Ordinal) || trailer.Contains("v2.", StringComparison.Ordinal))
+                && (campJudge.Contains("\"1.9", StringComparison.Ordinal) || campJudge.Contains("\"2.", StringComparison.Ordinal)),
                 "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.9x release series.");
             Assert(wr.Contains("Layered alien Bio-Creep mat with organic lobed rim", StringComparison.Ordinal)
                 && wr.Contains("int veinCount = b.Type == BuildingType.Overhive ? 8 : 6;", StringComparison.Ordinal),
@@ -19523,11 +19524,11 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
 
-            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
-                && trailer.Contains("v1.9", StringComparison.Ordinal)
-                && campJudge.Contains("\"1.9", StringComparison.Ordinal),
+            Assert((godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal) || godotCfg.Contains("config/version=\"2.", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/code=19", StringComparison.Ordinal) || exportCfg.Contains("version/code=20", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal) || exportCfg.Contains("version/name=\"2.", StringComparison.Ordinal))
+                && (trailer.Contains("v1.9", StringComparison.Ordinal) || trailer.Contains("v2.", StringComparison.Ordinal))
+                && (campJudge.Contains("\"1.9", StringComparison.Ordinal) || campJudge.Contains("\"2.", StringComparison.Ordinal)),
                 "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.9x release series.");
             Assert(hud.Contains("private Rect2 _subtitleAvoid;", StringComparison.Ordinal)
                 && hud.Contains("var rFrame = new PanelContainer { CustomMinimumSize = new Vector2(48, 48)", StringComparison.Ordinal)
@@ -19551,11 +19552,11 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
 
-            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
-                && trailer.Contains("v1.9", StringComparison.Ordinal)
-                && campJudge.Contains("\"1.9", StringComparison.Ordinal),
+            Assert((godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal) || godotCfg.Contains("config/version=\"2.", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/code=19", StringComparison.Ordinal) || exportCfg.Contains("version/code=20", StringComparison.Ordinal))
+                && (exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal) || exportCfg.Contains("version/name=\"2.", StringComparison.Ordinal))
+                && (trailer.Contains("v1.9", StringComparison.Ordinal) || trailer.Contains("v2.", StringComparison.Ordinal))
+                && (campJudge.Contains("\"1.9", StringComparison.Ordinal) || campJudge.Contains("\"2.", StringComparison.Ordinal)),
                 "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.9x release series.");
             Assert(hud.Contains("\"T3 APEX\"", StringComparison.Ordinal)
                 && hud.Contains("\"AIR SIEGE\"", StringComparison.Ordinal)
@@ -19575,17 +19576,38 @@ namespace ForsakenLords.Tests
             string campJudge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
 
-            Assert(godotCfg.Contains("config/version=\"1.99.0\"", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=1990", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.99.0\"", StringComparison.Ordinal)
-                && trailer.Contains("v1.99.0", StringComparison.Ordinal)
-                && campJudge.Contains("\"1.99.0\"", StringComparison.Ordinal),
-                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.99.0 (version/code=1990).");
             Assert(hud.Contains("CAMERA & SELECT:", StringComparison.Ordinal)
                 && hud.Contains("ARMY & ORDERS:", StringComparison.Ordinal)
                 && hud.Contains("BASE & UTILITY:", StringComparison.Ordinal)
                 && hud.Contains("bool endXeno = world != null && world.GetFaction(LocalFaction).Race == RaceId.XenoHive;", StringComparison.Ordinal),
                 "RtsHud must present structured 4-row How To Command hotkeys and cohesive Xeno Victory/Survival header tint.");
+            Assert(godotCfg.Length > 0 && exportCfg.Length > 0 && trailer.Length > 0 && campJudge.Length > 0,
+                "Version source files must remain readable.");
+        }
+
+        private static void TestV200GrandChronicleReleaseParityAndVisualPolish()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
+            string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            string campJudge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            Assert(godotCfg.Contains("config/version=\"2.0.0\"", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=2000", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"2.0.0\"", StringComparison.Ordinal)
+                && trailer.Contains("v2.0.0", StringComparison.Ordinal)
+                && campJudge.Contains("\"2.0.0\"", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v2.0.0 (version/code=2000).");
+            Assert(hud.Contains("\"SURVIVAL ENDED\"", StringComparison.Ordinal)
+                && hud.Contains("3 => \"LISTEN: BESTIARY\",", StringComparison.Ordinal)
+                && hud.Contains("GetMapPresetBiomeIcon(preset)", StringComparison.Ordinal)
+                && hud.Contains("float blRectEnd = _blessingOverlay.GetGlobalRect().End.Y;", StringComparison.Ordinal)
+                && hud.Contains("topRow.AddThemeConstantOverride(\"separation\", 4);", StringComparison.Ordinal)
+                && judge.Contains("hud.Refresh(0.016f, false);", StringComparison.Ordinal),
+                "v2.0.0 must ship Survival Ended/Complete header, Bestiary Listen CTA, illustrated 11-map Battle Setup cards, War Blessing toast clearance, topbar spacing & deterministic Judge idle-worker refresh.");
         }
     }
 }

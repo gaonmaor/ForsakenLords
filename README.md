@@ -1,4 +1,4 @@
-# Forsaken Lords (`v1.99.0` — Stable Release)
+# Forsaken Lords (`v2.0.0` — Grand Chronicle Release)
 
 **By Wonky Wolf Games** — A touch-first dark-fantasy & sci-fi real-time strategy game built in **Godot 4.7.2 (.NET 8 / C#; WebAssembly AOT via `.NET 10`)** targeting **Windows (Win64)**, **Android (ARM64 APK)**, and **WebAssembly (HTML5)**.
 
@@ -45,15 +45,15 @@
 | Keep / Idle Worker / Save / Load | `[H]` / `[Tab]` or `[.]` / `[F5]` / `[F9]` |
 | Pause / Close Top Modal | `` ` `` / `Pause` / `Esc` |
 
-## Automated Quality Verification (`v1.99.0`)
+## Automated Quality Verification (`v2.0.0`)
 
-- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`729 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v1.99.0` *Field Guide & Victory Polish* structures the `HOW TO COMMAND` hotkeys sheet into 4 crisp scannable rows (`CAMERA & SELECT`, `ARMY & ORDERS`, `BASE & UTILITY`, `SAVES & EDITOR`) and adds cohesive bio-lime Victory/Survival header theming for Xeno Hive matches — building atop `v1.98.0`'s framed Dojo/Xeno combo pills, biome-tinted Battle Setup cards, brighter Iron Crown `NEED` Tech buttons, warm clear-daylight horizon wash, rotated dirt/stone, sunlit river caustics, framed Relic badges, `EdgeAlert` banner avoidance, dual-biome painted grass, Xeno Bio-Creep fungal mats & veins, Caldera magma fissures, and groups holding exact position where created).
+- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`730 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v2.0.0` *Grand Chronicle* crowns our visual polish pass with illustrated biome emblems across all 11 Battle Setup map cards, accurate `SURVIVAL ENDED` / `SURVIVAL COMPLETE` outcome headers, clean War Blessing toast clearance, context-correct `LISTEN: BESTIARY` / `INTRO` / `RELICS` narration CTAs, brighter locked `BUILD` card silhouettes, balanced topbar button spacing, crisp portrait title hook contrast, and fresh `v2.0.0` store screenshots — building atop dual-biome painted grass, sunlit river caustics, living Xeno Bio-Creep fungal mats & veins, Caldera magma fissures, framed Dojo/Relic codex cards, and groups holding exact position where created).
 - **Autonomous Real-Player Judge v6:** `godot --path . --disable-vsync -- --judge` — **`100 / 100` S-Tier (Genre Benchmark)** across **`95` screen states / `136` captures** (`160–210+ FPS`, `0.8–1.1 ms` boot, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` button overflows, `OrphanNodeDelta=0`).
 - **Full Campaign & Feature Playtest Judge:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -- --campaign-judge` — **`94 / 100`** (`48/48` wins across all 16 missions & 3 difficulties, `Story=100`, `Feat=100`, `94.5%` GZip retrospective archive at `538.0 KB / 10 MB`).
 
 ## Build & Distribution
 
-- **Windows (Win64):** `dist/ForsakenLords_v1.99.0_Win64.zip`
-- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v1.99.0.apk`
-- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v1.99.0_Web_HTML5.zip`
+- **Windows (Win64):** `dist/ForsakenLords_v2.0.0_Win64.zip`
+- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v2.0.0.apk`
+- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v2.0.0_Web_HTML5.zip`
 - **Live Store Page:** https://gaonmaor.itch.io/forsaken-lords

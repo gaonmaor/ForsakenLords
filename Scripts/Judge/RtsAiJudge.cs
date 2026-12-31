@@ -767,6 +767,7 @@ namespace ForsakenLords.Judge
                         w.Position = keep.Center + new Vec2(-78f + ii * 64f, 84f);
                     }
                     hud.SelectTab(4); // DUTY tab showing Lazy/Idle Workers bar!
+                    hud.Refresh(0.016f, false);
                     camera.Zoom = new Vector2(1.18f, 1.18f);
                     camera.FocusWorldPosition(new Vector2(keep.Center.X - 40f, keep.Center.Y + 62f));
                     QueueShot("16_idle_workers_and_duty_tab.png", 0.30f);
@@ -774,6 +775,7 @@ namespace ForsakenLords.Judge
                 }
                 if (_shots.Contains("16_idle_workers_and_duty_tab.png") && !_shots.Contains("14_xeno_player_gameplay.png") && _stageWallTimer > 2.65f)
                 {
+                    hud.Refresh(0.016f, false);
                     _idleWorkerVerified = world.GetIdleWorkers(FactionId.Player).Count >= 1
                         && hud.IsIdleWorkerBadgeVisible
                         && renderer.IdleMarkersRendered > 0;
@@ -3576,7 +3578,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.99.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "2.0.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)
