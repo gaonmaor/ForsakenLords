@@ -723,6 +723,13 @@
 - [x] Updated `v1.56.0 M2` & `Line/Box` guards and added **CoreTest #689** (`TestV192MegaWave216ClassBadgeDedupPortraitClearanceLiveFormationAndRelicFx`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`689/689 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`177.8 FPS`**, `Avg 5.62 ms`, `P95 11.21 ms`, `P99 19.59 ms`, `Boot 0.7 ms`, `Action Pose Frames 10778`, `Walk Sheet Frames 12251`, `Slash Arcs 827`, `Heal Beams 937`, `Audio 15/15` with `49` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `38`, `86`, `96`, and `110`.
 
+### Mega-Wave 217 (690th CoreTest Milestone!) — `Keep T2` Quick Tile, Survival `PREP` Banner & Crystal Basilisk Frost Death Ring (✅)
+- [x] Upgraded `RtsHud.cs`: replaced vowel-stripped `"Stronghld"` Keep Quick Menu tier tile with crisp `"Keep T2"`; formatted Survival Wave 0 progress text as `"PREP"` (`ENDLESS SURVIVAL • PREP • NEXT: SWARM RUSH (16s)`); confirmed Campaign `_missionPill.TooltipText` and Fallen Hero `REV` popover tooltips are complete. *(Noted tiny `• 0 P...` trim opportunity on `430×932` portrait `132` — queued for Mega-Wave 218 / `v1.92.0` release!)*
+- [x] Upgraded `WorldRenderer.cs`: added frost `AddSpellRing` shockwave (`MaxRadius = 64f`) on `CrystalBasilisk` death alongside existing siege and `MagmaBehemoth` death FX.
+- [x] Updated portrait Survival pill guard & added **CoreTest #690** (`TestV192MegaWave217MilestoneKeepT2SurvivalPrepCampaignTipAndCrystalDeath`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`690/690 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`169.3 FPS`**, `Avg 5.91 ms`, `P95 13.44 ms`, `P99 21.45 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `19`, `90`, and `132`.
+
+
 
 
 

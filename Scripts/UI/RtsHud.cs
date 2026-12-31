@@ -4150,7 +4150,7 @@ namespace ForsakenLords.UI
                 if (pfK.KeepTier < kMaxTier && !_world.HasUpgradeInProgress(LocalFaction, UpgradeKind.KeepTierUpgrade) && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.KeepTierUpgrade))
                 {
                     var (kt, ko) = GameCatalog.GetUpgradeCost(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1);
-                    AddQuickPopupTile(pfK.KeepTier == 1 ? "Stronghld" : "Citadel", SpriteVault.IconUpgKeepTier ?? SpriteVault.IconCmdCrown, new Color(0.96f, 0.78f, 0.26f), () => OnResearchUpgrade?.Invoke(UpgradeKind.KeepTierUpgrade), kt, ko, tooltip: GameCatalog.GetUpgradeTooltip(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1, RaceId.IronCrown));
+                    AddQuickPopupTile(pfK.KeepTier == 1 ? "Keep T2" : "Citadel", SpriteVault.IconUpgKeepTier ?? SpriteVault.IconCmdCrown, new Color(0.96f, 0.78f, 0.26f), () => OnResearchUpgrade?.Invoke(UpgradeKind.KeepTierUpgrade), kt, ko, tooltip: GameCatalog.GetUpgradeTooltip(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1, RaceId.IronCrown));
                 }
             }
             else if (b.Type == BuildingType.Overhive)
@@ -6047,9 +6047,12 @@ namespace ForsakenLords.UI
                     {
                         _lastMissionPillHash = mpHash;
                         string stagePrefix = _world.ActiveStageCount > 1 ? $"[S{_world.ActiveStageIndex + 1}/{_world.ActiveStageCount}] " : "";
+                        string progTxt = (_world.IsSurvivalMode && _world.SurvivalWave == 0)
+                            ? _world.GetMissionProgressText().Replace("W0", "PREP", StringComparison.Ordinal)
+                            : _world.GetMissionProgressText();
                         string pText = (_world.IsSurvivalMode && IsPortraitPhoneLayout)
-                            ? $"SURVIVAL  •  {_world.GetMissionProgressText()}"
-                            : $"{stagePrefix}{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
+                            ? $"SURVIVAL  •  {progTxt}"
+                            : $"{stagePrefix}{_world.ActiveMissionTitle}  •  {progTxt}";
                         if (_world.SideQuestActive)
                             pText += _world.SideQuestCompleted ? "  |  BONUS CLEARED" : $"  |  BONUS: {_world.SideQuestTitle}";
                         _missionPillLbl.Text = pText;

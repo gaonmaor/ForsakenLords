@@ -717,6 +717,7 @@ namespace ForsakenLords.Tests
             Run("v1.92.0 Mega-Wave 214: Context-aware & Xeno-themed Radial Wheel/long-press ring, volcanic embers & tactile group/queue SFX", TestV192MegaWave214RadialWheelContextXenoThemeVolcanicEmbersAndAudio);
             Run("v1.92.0 Mega-Wave 215: Unified Xeno HIVE count tags, DUTY tab Xeno parity, clean Title badge & elemental turret muzzle flashes", TestV192MegaWave215XenoHiveCountsDutyParityTitleBadgeAndTurretMuzzle);
             Run("v1.92.0 Mega-Wave 216: Deduped class badges, portrait corner clearance, live Warband formation tile & Relic sky-beam", TestV192MegaWave216ClassBadgeDedupPortraitClearanceLiveFormationAndRelicFx);
+            Run("v1.92.0 Mega-Wave 217 (690th CoreTest!): Keep T2 quick tile, Survival PREP banner, Campaign tip & Crystal Basilisk frost death ring", TestV192MegaWave217MilestoneKeepT2SurvivalPrepCampaignTipAndCrystalDeath);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17978,7 +17979,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("talPip.AnchorLeft = 1; talPip.AnchorRight = 1; talPip.AnchorTop = 1; talPip.AnchorBottom = 1; talPip.OffsetLeft = -27;", StringComparison.Ordinal)
                 && hud.Contains("\"WAR BLESSING — CHOOSE 1 OF 3\"", StringComparison.Ordinal)
                 && !hud.Contains("\"* WAR BLESSING — CHOOSE 1 OF 3 *\"", StringComparison.Ordinal)
-                && hud.Contains("$\"SURVIVAL  •  {_world.GetMissionProgressText()}\"", StringComparison.Ordinal),
+                && hud.Contains("$\"SURVIVAL  •  {progTxt}\"", StringComparison.Ordinal),
                 "RtsHud must anchor compact Hero TAL pill bottom-right, strip asterisks from War Blessing header, and shorten portrait Survival mission pill.");
         }
 
@@ -18642,6 +18643,24 @@ namespace ForsakenLords.Tests
                 "Main.cs must keep _hud.GroupFormation synchronized with _groupFormation.");
             Assert(wr.Contains("AddSkyBeam(new SkyBeamFx { Pos = p, Color = new Color(1f, 0.88f, 0.36f), Delay = 0f, Life = 0.62f, MaxLife = 0.62f });", StringComparison.Ordinal),
                 "WorldRenderer must trigger a celebratory sky-beam on RelicCollected.");
+        }
+
+        private static void TestV192MegaWave217MilestoneKeepT2SurvivalPrepCampaignTipAndCrystalDeath()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("\"Keep T2\" : \"Citadel\"", StringComparison.Ordinal)
+                && !hud.Contains("\"Stronghld\"", StringComparison.Ordinal)
+                && hud.Contains(".Replace(\"W0\", \"PREP\", StringComparison.Ordinal)", StringComparison.Ordinal)
+                && hud.Contains("_missionPill.TooltipText = $\"Objective: {_world.ActiveMissionObjective}", StringComparison.Ordinal),
+                "RtsHud must label Keep T2 cleanly, display PREP before Survival Wave 1, and keep Campaign objective tooltips.");
+            Assert(wr.Contains("else if (isCrystalDeath)", StringComparison.Ordinal)
+                && wr.Contains("AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 64f, Color = new Color(0.54f, 0.94f, 1f)", StringComparison.Ordinal)
+                && wr.Contains("else if (isSiegeDeath)", StringComparison.Ordinal)
+                && wr.Contains("if (dut == UnitType.MagmaBehemoth)", StringComparison.Ordinal),
+                "WorldRenderer must draw bespoke frost death ring for Crystal Basilisk alongside siege and Magma Behemoth death FX.");
         }
     }
 }

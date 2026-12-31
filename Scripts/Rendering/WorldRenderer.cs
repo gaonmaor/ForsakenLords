@@ -1706,6 +1706,7 @@ namespace ForsakenLords.Rendering
                             {
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.54f, 0.94f, 1f), 14, 108f, 4.0f, 0.58f);
                                 SpawnBurst(p + new Vector2(0, -8), new Color(0.90f, 0.98f, 1f), 8, 86f, 3.0f, 0.50f, rise: true);
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 64f, Color = new Color(0.54f, 0.94f, 1f), Life = 0.46f, MaxLife = 0.46f });
                             }
                             else if (isStoneBone)
                             {
