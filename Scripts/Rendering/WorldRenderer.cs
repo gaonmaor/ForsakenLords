@@ -8298,6 +8298,24 @@ namespace ForsakenLords.Rendering
                     DrawCircle(mp, 2.2f * (1f - mt * 0.35f), new Color(bCol.R, bCol.G, bCol.B, MathF.Sin(mt * MathF.PI) * 0.84f));
                 }
             }
+            if (u.Type is UnitType.Dragon or UnitType.GryphonRider or UnitType.Broodlord or UnitType.Mutalisk)
+            {
+                float dirX = -MathF.Cos(u.FacingAngle);
+                Color wakeCol = u.Type switch
+                {
+                    UnitType.Dragon => new Color(1.0f, 0.56f, 0.14f),
+                    UnitType.GryphonRider => new Color(0.76f, 0.94f, 1.0f),
+                    UnitType.Broodlord => new Color(0.56f, 1.0f, 0.30f),
+                    _ => new Color(0.78f, 0.44f, 1.0f)
+                };
+                for (int fw = 0; fw < 2; fw++)
+                {
+                    float wt = (_animTime * 0.85f + fw * 0.5f + u.Id * 0.19f) % 1f;
+                    float wa = MathF.Sin(wt * MathF.PI) * 0.72f;
+                    Vector2 wp = p + new Vector2(dirX * (8f + wt * 22f), -10f + MathF.Sin(_animTime * 4.2f + fw * 2.5f + u.Id) * 4f + wt * 7f);
+                    DrawCircle(wp, (u.Type is UnitType.Dragon or UnitType.Broodlord ? 2.4f : 1.9f) * (1f - wt * 0.4f), new Color(wakeCol.R, wakeCol.G, wakeCol.B, wa));
+                }
+            }
             if (u.Faction == FactionId.Ally)
             {
                 float ar = u.IsHero ? r + 13.5f : r + 10.5f;

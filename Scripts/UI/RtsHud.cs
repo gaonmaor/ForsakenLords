@@ -11185,10 +11185,12 @@ namespace ForsakenLords.UI
             var minus = MakeButton("-", new Color(0.76f, 0.50f, 0.48f), 44, 18);
             minus.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _drawerCompactBtns.Add((minus, 36f, 44f));
+            minus.TooltipText = $"Decrease target {title} workers";
             minus.Pressed += () => OnAdjustDuty?.Invoke(duty, -1);
             var plus = MakeButton("+", new Color(0.50f, 0.80f, 0.56f), 44, 18);
             plus.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _drawerCompactBtns.Add((plus, 36f, 44f));
+            plus.TooltipText = $"Increase target {title} workers";
             plus.Pressed += () => OnAdjustDuty?.Invoke(duty, 1);
             btns.AddChild(minus); btns.AddChild(plus);
             vb.AddChild(btns);
@@ -13588,7 +13590,13 @@ namespace ForsakenLords.UI
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.CustomMinimumSize = new Vector2(128, 54);
             b.TooltipText = $"{meta.Name} ({meta.Width}x{meta.Height} · {meta.Tag}): {meta.Summary}";
-            b.Pressed += () => OnSelectMapPreset?.Invoke(preset);
+            AttachHudTooltipInspector(b, () => ($"{meta.Name} ({meta.Width}x{meta.Height})", $"{meta.Tag} — {meta.Summary}", SpriteVault.IconDutyBuild));
+            b.Pressed += () =>
+            {
+                if (ConsumeSuppressedHudPress(b)) return;
+                HideHudInfoPopover();
+                OnSelectMapPreset?.Invoke(preset);
+            };
             _mapBtns[preset] = b; row.AddChild(b);
         }
 
@@ -14325,11 +14333,18 @@ namespace ForsakenLords.UI
             var diffRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
             diffRow.AddThemeConstantOverride("h_separation", 8); diffRow.AddThemeConstantOverride("v_separation", 6);
             string[] dLabels = { "STORY I", "VETERAN II", "FORSAKEN III" };
+            string[] dTips =
+            {
+                "Story I (1 Star): Relaxed pacing, generous starting economy & forgiving rival AI.",
+                "Veteran II (2 Stars): Balanced tactical challenge with flanking raids & counter-pushes.",
+                "Forsaken III (3 Stars): Relentless warlord AI, elite waves & maximum Armory Mastery Stars."
+            };
             for (int di = 0; di < 3; di++)
             {
                 var dv = (SkirmishDifficulty)di;
                 var db = MakeAppleButton(dLabels[di], di == 0 ? new Color(0.18f, 0.36f, 0.26f) : (di == 1 ? new Color(0.22f, 0.32f, 0.48f) : new Color(0.46f, 0.18f, 0.18f)), 44, 13);
                 db.CustomMinimumSize = new Vector2(156, 44);
+                db.TooltipText = dTips[di];
                 db.Pressed += () => { _selectedCampDiff = dv; OnSelectCampaignDifficulty?.Invoke(dv); PopulateCampaignList(); };
                 _campDiffBtns[di] = db;
                 diffRow.AddChild(db);
@@ -14439,11 +14454,18 @@ namespace ForsakenLords.UI
             _briefObjLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.62f)); bBox.AddChild(_briefObjLbl);
             var bDiffRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; bDiffRow.AddThemeConstantOverride("h_separation", 8); bDiffRow.AddThemeConstantOverride("v_separation", 6);
             string[] bdLabels = { "STORY I", "VETERAN II", "FORSAKEN III" };
+            string[] bdTips =
+            {
+                "Story I (1 Star): Relaxed pacing, generous starting economy & forgiving rival AI.",
+                "Veteran II (2 Stars): Balanced tactical challenge with flanking raids & counter-pushes.",
+                "Forsaken III (3 Stars): Relentless warlord AI, elite waves & maximum Armory Mastery Stars."
+            };
             for (int bdi = 0; bdi < 3; bdi++)
             {
                 SkirmishDifficulty bdv = (SkirmishDifficulty)bdi;
                 var bdb = MakeButton(bdLabels[bdi], bdi == 0 ? new Color(0.24f, 0.46f, 0.34f) : (bdi == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)), 44, 12);
                 bdb.CustomMinimumSize = new Vector2(132, 44);
+                bdb.TooltipText = bdTips[bdi];
                 bdb.Pressed += () => { _selectedCampDiff = bdv; OnSelectCampaignDifficulty?.Invoke(bdv); RefreshBriefingDifficultyRow(); ShowToast($"Difficulty: {FormatCampaignDiffLabel(bdv)}", new Color(0.96f, 0.88f, 0.44f)); };
                 _briefDiffBtns[bdi] = bdb;
                 bDiffRow.AddChild(bdb);

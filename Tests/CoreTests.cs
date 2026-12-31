@@ -727,6 +727,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 224: Centered short-match timeline, Campaign Mastery Stars readout, Map Editor & Replay tooltips & ArcheryRange night torch", TestV193MegaWave224ShortTimelineCampaignStarsEditorReplayTipsAndArcheryNight);
             Run("v1.93.0 Mega-Wave 225 (225th Wave!): Royal Spectator bar, AI personality tooltips/popovers, Workshop tooltips & elemental world-boss motes", TestV193MegaWave225SpectatorChromeAiTipsWorkshopTipsAndBossMotes);
             Run("v1.93.0 Mega-Wave 226: Skirmish MODE card fix, zero-duration timeline guard, Codex footer tooltips & Replay toggle audio", TestV193MegaWave226SkirmishModeCardTimelineGuardCodexTipsAndReplayAudio);
+            Run("v1.93.0 Mega-Wave 227 (700th CoreTest!): Mobile Map Preset popovers, Campaign/Briefing diff tooltips, Duty quota tooltips & airborne flight wakes", TestV193MegaWave227Milestone700MapPopoversCampDiffTipsDutyTipsAndAirWakes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18835,6 +18836,23 @@ namespace ForsakenLords.Tests
             Assert(spdIdx > 0 && main.Substring(spdIdx, 400).Contains("_audio.PlayUiClick();", StringComparison.Ordinal)
                 && fogIdx > 0 && main.Substring(fogIdx, 400).Contains("_audio.PlayUiClick();", StringComparison.Ordinal),
                 "Main.cs must play tactile UI click audio when cycling Replay speed or fog mode.");
+        }
+
+        private static void TestV193MegaWave227Milestone700MapPopoversCampDiffTipsDutyTipsAndAirWakes()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("AttachHudTooltipInspector(b, () => ($\"{meta.Name} ({meta.Width}x{meta.Height})\", $\"{meta.Tag} — {meta.Summary}\", SpriteVault.IconDutyBuild));", StringComparison.Ordinal)
+                && hud.Contains("Story I (1 Star): Relaxed pacing, generous starting economy & forgiving rival AI.", StringComparison.Ordinal)
+                && hud.Contains("db.TooltipText = dTips[di];", StringComparison.Ordinal)
+                && hud.Contains("bdb.TooltipText = bdTips[bdi];", StringComparison.Ordinal)
+                && hud.Contains("minus.TooltipText = $\"Decrease target {title} workers\";", StringComparison.Ordinal)
+                && hud.Contains("plus.TooltipText = $\"Increase target {title} workers\";", StringComparison.Ordinal),
+                "RtsHud must provide Map Preset long-press popovers, Campaign/Briefing difficulty tooltips, and Duty quota tooltips.");
+            Assert(wr.Contains("if (u.Type is UnitType.Dragon or UnitType.GryphonRider or UnitType.Broodlord or UnitType.Mutalisk)", StringComparison.Ordinal),
+                "WorldRenderer must draw zero-GC airborne flight-wake motes for Dragons, Griffins, Broodlords & Vesperwings.");
         }
     }
 }

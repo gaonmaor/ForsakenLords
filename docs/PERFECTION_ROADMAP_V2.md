@@ -786,6 +786,12 @@
 - [x] Added **CoreTest #699** (`TestV193MegaWave226SkirmishModeCardTimelineGuardCodexTipsAndReplayAudio`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`699/699 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`164.9 FPS`**, `Avg 6.06 ms`, `P95 14.09 ms`, `P99 22.87 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `119_live_organic_victory.png`.
 
+### Mega-Wave 227 (700th CoreTest Milestone! — `v1.93.0` Cycle) — Mobile Map Preset Popovers, Campaign/Briefing Difficulty Tooltips, Duty Tooltips & Airborne Flight Wakes (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: attached mobile long-press Battlefield inspector popovers to all 11 Map Preset cards in `AddMapBtn`; added difficulty tier tooltips (`Story I` / `Veteran II` / `Forsaken III` star explanations) on Campaign Modal & Mission Briefing; added `-` / `+` quota tooltips on Worker Duty cards.
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added zero-GC trailing airborne flight-wake motes (`-MathF.Cos(u.FacingAngle)`) for `Dragon`, `GryphonRider`, `Broodlord`, and `Mutalisk`.
+- [x] Added **CoreTest #700** (`TestV193MegaWave227Milestone700MapPopoversCampDiffTipsDutyTipsAndAirWakes`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`700/700 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`168.5 FPS`**, `Avg 5.93 ms`, `P95 13.52 ms`, `P99 21.6 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `12_xeno_hive_invasion.png` and `37_xeno_chitin_hud_broodlord.png`.
+
 
 
 
