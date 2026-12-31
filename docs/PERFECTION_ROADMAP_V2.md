@@ -831,6 +831,12 @@
 - [x] Updated `TestV192MegaWave216` padding check & added **CoreTest #706** (`TestV194MegaWave233CmdCostTileBreathingPortraitPaddingXenoPinsCodexTipsAndDocsSync`).
 - [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`706/706 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`166.7 FPS`**, `Avg 6 ms`, `P95 13.58 ms`, `P99 22.28 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `61_v150_bulwark_vs_stinger.png`, `110_phone_port_cmd_open.png`, and `114_phone_port_xeno_build.png`.
 
+### Mega-Wave 234 (`v1.94.0` Cycle) — Faction Tower `UPGRADE`/`MUTATE` Pills, Xeno `C1–C4` & Blessing Chrome, Portrait Pad & Top-Bar Tooltips (✅)
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: replaced hardcoded `EVOLVE` tower progress pills with faction-accurate `UPGRADE` / `MUTATE` (`twKey` includes `IsOrganic`).
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: themed `_coBtns[0..3]` and Survival `_blessingOverlay` (`HIVE MUTATION — CHOOSE 1 OF 3` with Xeno chitin panel & bio-violet rule) inside `ApplyFactionHudChrome`; widened portrait `_contextPanel` horizontal filigree padding (`22/14`); added tooltips on top-bar `CAMP` (`[H]`) and `ZONE` buttons.
+- [x] Updated historical `Wave-168` / `Mega-Wave 216` / `Mega-Wave 233` assertions & added **CoreTest #707** (`TestV194MegaWave234TowerPillVerbXenoCoBtnsBlessingChromeAndPortraitPad`).
+- [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`707/707 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`164.8 FPS`**, `Avg 6.07 ms`, `P95 14.43 ms`, `P99 22.46 ms`, `Boot 0.8 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `128_desktop_building_hp_merchant.png` (`UPGRADE ARCANE FROST SPIRE 50%`), `112_phone_land_x1_surprise_build.png`, and `110_phone_port_cmd_open.png`.
+
 
 
 

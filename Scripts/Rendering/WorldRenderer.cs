@@ -8156,11 +8156,12 @@ namespace ForsakenLords.Rendering
                 if (b.PendingTowerUpgrade != TowerUpgradeMode.None && b.Faction == LocalFaction && b.IsConstructed)
                 {
                     int twPct = (int)(b.TowerUpgradeRatio * 100);
-                    int twKey = (((int)b.PendingTowerUpgrade) << 8) | twPct;
+                    int twKey = (((int)b.PendingTowerUpgrade) << 9) | ((b.Spec.IsOrganic ? 1 : 0) << 8) | twPct;
                     if (!_bldgPillTextCache.TryGetValue(b.Id * 8 + 2, out var twEnt) || twEnt.Key != twKey)
                     {
                         string tName = GetCachedUpperLabel(GameCatalog.GetTowerUpgradeName(b.PendingTowerUpgrade));
-                        twEnt = (twKey, $"EVOLVE {tName} {twPct}%");
+                        string tVerb = b.Spec.IsOrganic ? "MUTATE" : "UPGRADE";
+                        twEnt = (twKey, $"{tVerb} {tName} {twPct}%");
                         _bldgPillTextCache[b.Id * 8 + 2] = twEnt;
                     }
                     DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(126f, rect.Size.X + 16f), b.TowerUpgradeRatio, twEnt.Text, new Color(0.42f, 0.92f, 1f), b.Spec.IsOrganic ? new Color(0.66f, 0.98f, 0.34f) : new Color(1f, 0.84f, 0.34f));

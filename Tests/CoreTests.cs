@@ -734,6 +734,7 @@ namespace ForsakenLords.Tests
             Run("v1.94.0 Mega-Wave 231: Replay fog-cache fix, Xeno Replay bar chrome, modal tooltips & late-game night glows", TestV194MegaWave231ReplayFogCacheFixXenoReplayChromeModalTipsAndNightBoost);
             Run("v1.94.0 Mega-Wave 232: Xeno Replay buttons, Save/Load & LAN modal tooltips & night Relay/Shrine/Wyrmspire beacons", TestV194MegaWave232XenoReplayButtonsSaveLanTipsAndNightBeacons);
             Run("v1.94.0 Mega-Wave 233: Clean cost CMD tiles, portrait padding, cohesive Xeno pins, Codex tab tips, Mill night lantern & 22% Bulwark docs sync", TestV194MegaWave233CmdCostTileBreathingPortraitPaddingXenoPinsCodexTipsAndDocsSync);
+            Run("v1.94.0 Mega-Wave 234: Tower UPGRADE/MUTATE pills, Xeno C1-C4 & Blessing chrome, portrait pad & top-bar tips", TestV194MegaWave234TowerPillVerbXenoCoBtnsBlessingChromeAndPortraitPad);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17752,7 +17753,8 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("class RadialCompassBackdrop : Control", StringComparison.Ordinal)
                 && hud.Contains("new RadialCompassBackdrop", StringComparison.Ordinal)
                 && hud.Contains("DrawArc(c, 105f,", StringComparison.Ordinal)
-                && hud.Contains("MakeOrnatePanelStyle(new Color(0.95f, 0.90f, 0.80f, 0.98f), 34, 12, 8)", StringComparison.Ordinal),
+                && (hud.Contains("MakeOrnatePanelStyle(new Color(0.95f, 0.90f, 0.80f, 0.98f), 34, 12, 8)", StringComparison.Ordinal)
+                    || hud.Contains("_blessingOverlay.AddThemeStyleboxOverride(\"panel\", MakeOrnatePanelStyle(", StringComparison.Ordinal)),
                 "RtsHud must use RadialCompassBackdrop for the radial wheel and bright gilded ornate modulate on _blessingOverlay.");
         }
 
@@ -18652,7 +18654,8 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
 
             Assert((hud.Contains("isNarrowPortChrome ? 16 : 12, isNarrowPortChrome ? 10 : 8", StringComparison.Ordinal)
-                    || hud.Contains("isNarrowPortChrome ? 18 : 12, isNarrowPortChrome ? 14 : 8", StringComparison.Ordinal))
+                    || hud.Contains("isNarrowPortChrome ? 18 : 12, isNarrowPortChrome ? 14 : 8", StringComparison.Ordinal)
+                    || hud.Contains("isNarrowPortChrome ? 22 : 12, isNarrowPortChrome ? 14 : 8", StringComparison.Ordinal))
                 && hud.Contains("public FormationKind GroupFormation { get; set; } = FormationKind.Line;", StringComparison.Ordinal)
                 && hud.Contains("_fm{(int)GroupFormation}_", StringComparison.Ordinal),
                 "RtsHud must clear portrait ornate filigree and show live GroupFormation on the Warband dock.");
@@ -18979,7 +18982,8 @@ namespace ForsakenLords.Tests
             string itch = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "store_kit", "ITCH_STORE_PAGE.md"));
 
             Assert(hud.Contains("bool compactIcon = multiLine || costTimber > 0 || costOre > 0;", StringComparison.Ordinal)
-                && hud.Contains("isNarrowPortChrome ? 18 : 12, isNarrowPortChrome ? 14 : 8", StringComparison.Ordinal)
+                && (hud.Contains("isNarrowPortChrome ? 18 : 12, isNarrowPortChrome ? 14 : 8", StringComparison.Ordinal)
+                    || hud.Contains("isNarrowPortChrome ? 22 : 12, isNarrowPortChrome ? 14 : 8", StringComparison.Ordinal))
                 && hud.Contains("new Color(1.32f, 0.88f, 1.18f, 1f)", StringComparison.Ordinal)
                 && hud.Contains("tb.TooltipText = tabTips[i];", StringComparison.Ordinal)
                 && hud.Contains("fb.TooltipText = fTips[fi];", StringComparison.Ordinal),
@@ -18989,6 +18993,25 @@ namespace ForsakenLords.Tests
             Assert(readme.Contains("22% melee reflect", StringComparison.Ordinal) && !readme.Contains("18% melee reflect", StringComparison.Ordinal)
                 && itch.Contains("22% melee reflect", StringComparison.Ordinal) && !itch.Contains("18% melee reflect", StringComparison.Ordinal),
                 "README.md and ITCH_STORE_PAGE.md must match actual 22% Sunshield Bulwark melee reflect.");
+        }
+
+        private static void TestV194MegaWave234TowerPillVerbXenoCoBtnsBlessingChromeAndPortraitPad()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(wr.Contains("string tVerb = b.Spec.IsOrganic ? \"MUTATE\" : \"UPGRADE\";", StringComparison.Ordinal)
+                && wr.Contains("$\"{tVerb} {tName} {twPct}%\"", StringComparison.Ordinal)
+                && !wr.Contains("$\"EVOLVE {tName} {twPct}%\"", StringComparison.Ordinal),
+                "WorldRenderer must render UPGRADE/MUTATE tower progress pills instead of hardcoded EVOLVE.");
+            Assert(hud.Contains("isNarrowPortChrome ? 22 : 12, isNarrowPortChrome ? 14 : 8", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_coBtns[ci],", StringComparison.Ordinal)
+                && hud.Contains("HIVE MUTATION — CHOOSE 1 OF 3", StringComparison.Ordinal)
+                && hud.Contains("if (_blessingOverlay != null)", StringComparison.Ordinal)
+                && hud.Contains("campBtn.TooltipText = \"Snap camera to your Keep / Overhive [H]\";", StringComparison.Ordinal)
+                && hud.Contains("_zonesBtn.TooltipText = \"Toggle tactical Company guard/hunt zone overlays on the map\";", StringComparison.Ordinal),
+                "RtsHud must theme Xeno C1-C4 & Survival Blessing chrome, widen portrait context padding, and tooltip CAMP/ZONE.");
         }
     }
 }

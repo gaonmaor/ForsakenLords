@@ -894,6 +894,8 @@ namespace ForsakenLords.UI
         private Button? _titleSettingsPill;
         private readonly Dictionary<BattleMutator, Button> _mutatorBtns = new();
         private PanelContainer? _blessingOverlay;
+        private Label? _blessingHdrLbl;
+        private ColorRect? _blessingRule;
         private GridContainer? _blessingRow;
         private string _lastBlessingKey = "";
         private PanelContainer _saveLoadModal = null!;
@@ -7190,18 +7192,22 @@ namespace ForsakenLords.UI
             if (_world == null) return;
             if (_blessingOverlay == null)
             {
+                Texture2D? blTex = _hudIsXeno ? SpriteVault.UiPanelXeno : (SpriteVault.UiSheetOrnate ?? SpriteVault.UiPanelStone);
                 _blessingOverlay = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
-                _blessingOverlay.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.95f, 0.90f, 0.80f, 0.98f), 34, 12, 8));
+                _blessingOverlay.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(_hudIsXeno ? new Color(1.0f, 0.96f, 1.04f, 0.98f) : new Color(0.95f, 0.90f, 0.80f, 0.98f), blTex == SpriteVault.UiPanelStone ? 34 : 28, 12, 8, blTex));
                 _blessingOverlay.AnchorLeft = 0.5f; _blessingOverlay.AnchorRight = 0.5f;
                 _blessingOverlay.AnchorTop = 0; _blessingOverlay.AnchorBottom = 0;
                 _blessingOverlay.OffsetLeft = -330; _blessingOverlay.OffsetRight = 330;
                 _blessingOverlay.OffsetTop = 86; _blessingOverlay.OffsetBottom = 194;
                 var vb = new VBoxContainer(); vb.AddThemeConstantOverride("separation", 6);
-                var hdr = new Label { Text = "WAR BLESSING — CHOOSE 1 OF 3", HorizontalAlignment = HorizontalAlignment.Center };
+                var hdr = new Label { Text = _hudIsXeno ? "HIVE MUTATION — CHOOSE 1 OF 3" : "WAR BLESSING — CHOOSE 1 OF 3", HorizontalAlignment = HorizontalAlignment.Center };
                 hdr.AddThemeFontOverride("font", _fontTitle); hdr.AddThemeFontSizeOverride("font_size", 13);
-                hdr.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.34f));
+                hdr.AddThemeColorOverride("font_color", _hudIsXeno ? new Color(0.84f, 0.98f, 0.56f) : new Color(1f, 0.86f, 0.34f));
+                _blessingHdrLbl = hdr;
                 vb.AddChild(hdr);
-                vb.AddChild(new ColorRect { Color = new Color(0.96f, 0.80f, 0.34f, 0.38f), CustomMinimumSize = new Vector2(0, 1), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+                var bRule = new ColorRect { Color = _hudIsXeno ? new Color(0.68f, 0.40f, 0.96f, 0.52f) : new Color(0.96f, 0.80f, 0.34f, 0.38f), CustomMinimumSize = new Vector2(0, 1), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+                _blessingRule = bRule;
+                vb.AddChild(bRule);
                 _blessingRow = new GridContainer { Columns = IsPortraitPhoneLayout ? 1 : 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 _blessingRow.AddThemeConstantOverride("h_separation", 8);
                 _blessingRow.AddThemeConstantOverride("v_separation", 6);
@@ -8592,7 +8598,7 @@ namespace ForsakenLords.UI
             if (_replayEventBtn != null)
                 ApplyOrnateButtonTint(_replayEventBtn, xeno ? new Color(0.64f, 0.34f, 0.92f) : new Color(0.86f, 0.64f, 0.24f));
             if (_contextPanel != null)
-                _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, isNarrowPortChrome ? 18 : 12, isNarrowPortChrome ? 14 : 8, panelTex));
+                _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, isNarrowPortChrome ? 22 : 12, isNarrowPortChrome ? 14 : 8, panelTex));
             if (_portraitFrame != null)
                 _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(xeno ? new Color(0.92f, 1.0f, 0.92f, 1f) : new Color(1f, 0.94f, 0.80f, 1f), 20, 6, 6, panelTex));
             ApplyOrnateButtonTint(_drawerToggleBtn, xeno ? new Color(0.58f, 0.34f, 0.86f) : new Color(0.86f, 0.64f, 0.24f));
@@ -8610,6 +8616,18 @@ namespace ForsakenLords.UI
             ApplyOrnateButtonTint(_armyBtn, xeno ? new Color(0.56f, 0.24f, 0.84f) : new Color(0.82f, 0.38f, 0.28f));
             if (_callWaveBtn != null)
                 ApplyOrnateButtonTint(_callWaveBtn, xeno ? new Color(0.68f, 0.28f, 0.88f) : new Color(0.76f, 0.36f, 0.18f));
+            for (int ci = 0; ci < _coBtns.Length; ci++)
+                if (_coBtns[ci] != null)
+                    ApplyOrnateButtonTint(_coBtns[ci], xeno ? new Color(0.56f, 0.30f, 0.88f) : WorldRenderer.SquadColors[ci % WorldRenderer.SquadColors.Length]);
+            if (_blessingOverlay != null)
+                _blessingOverlay.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 34 : 28, 12, 8, panelTex));
+            if (_blessingHdrLbl != null)
+            {
+                _blessingHdrLbl.Text = xeno ? "HIVE MUTATION — CHOOSE 1 OF 3" : "WAR BLESSING — CHOOSE 1 OF 3";
+                _blessingHdrLbl.AddThemeColorOverride("font_color", xeno ? new Color(0.84f, 0.98f, 0.56f) : new Color(1f, 0.86f, 0.34f));
+            }
+            if (_blessingRule != null)
+                _blessingRule.Color = xeno ? new Color(0.68f, 0.40f, 0.96f, 0.52f) : new Color(0.96f, 0.80f, 0.34f, 0.38f);
             if (_radialCompass != null && _radialCompass.IsXenoTheme != xeno) { _radialCompass.IsXenoTheme = xeno; _radialCompass.QueueRedraw(); }
             if (_longPressRing != null) _longPressRing.IsXenoTheme = xeno;
             if (_compactIdleBtn != null)
@@ -9463,6 +9481,7 @@ namespace ForsakenLords.UI
 
             var campBtn = MakeButton("CAMP", new Color(0.24f, 0.46f, 0.72f), 44, 11);
             campBtn.CustomMinimumSize = new Vector2(44, 44);
+            campBtn.TooltipText = "Snap camera to your Keep / Overhive [H]";
             _campTopBtn = campBtn;
             campBtn.Pressed += () => OnSnapCamp?.Invoke(); topRow.AddChild(campBtn);
             _cmdBtn = MakeButton("CMDR", new Color(0.76f, 0.56f, 0.16f), 44, 11); _cmdBtn.Visible = false;
@@ -9482,6 +9501,7 @@ namespace ForsakenLords.UI
             }
             _zonesBtn = MakeButton("ZONE", new Color(0.36f, 0.40f, 0.50f), 44, 11);
             _zonesBtn.CustomMinimumSize = new Vector2(44, 44);
+            _zonesBtn.TooltipText = "Toggle tactical Company guard/hunt zone overlays on the map";
             _zonesBtn.Pressed += () => OnToggleZones?.Invoke(); topRow.AddChild(_zonesBtn);
             _alertBtn = MakeButton("ALERT", new Color(0.84f, 0.24f, 0.22f), 44, 11); _alertBtn.Visible = false;
             _alertBtn.CustomMinimumSize = new Vector2(40, 44);
