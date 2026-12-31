@@ -419,7 +419,7 @@ namespace ForsakenLords.Rendering
         private float _lastDmgTextTime;
         private float _lastCounterTextTime;
         private float _lastCritFxTime;
-        private const int MaxScorchPatches = 28;
+        private const int MaxScorchPatches = 48;
         private const int MaxSpellRings = 36;
         private const int MaxLightPillars = 16;
         private const int MaxLightningArcs = 24;
@@ -777,12 +777,19 @@ namespace ForsakenLords.Rendering
 
         private void AddScorchPatch(in ScorchPatchFx fx)
         {
-            if (_scorchPatches.Count < MaxScorchPatches) { _scorchPatches.Add(fx); return; }
+            var ext = fx;
+            if (ext.MaxLife < 12f)
+            {
+                const float persistMult = 6.0f;
+                ext.Life *= persistMult;
+                ext.MaxLife *= persistMult;
+            }
+            if (_scorchPatches.Count < MaxScorchPatches) { _scorchPatches.Add(ext); return; }
             int idx = 0;
             float minLife = _scorchPatches[0].Life;
             for (int i = 1; i < _scorchPatches.Count; i++)
                 if (_scorchPatches[i].Life < minLife) { minLife = _scorchPatches[i].Life; idx = i; }
-            _scorchPatches[idx] = fx;
+            _scorchPatches[idx] = ext;
         }
 
         private void AddSpellRing(in SpellRingFx fx)
@@ -4905,25 +4912,28 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // Scorched-earth craters from Dragon firebreath, Trebuchet boulders & Bile Bomber blasts
+            // Persistent scorched-earth battle scars that visibly cool from smoldering craters into scarred terrain
             for (int i = 0; i < _scorchPatches.Count; i++)
             {
                 var spf = _scorchPatches[i];
-                float a = Math.Clamp(spf.Life / spf.MaxLife, 0f, 1f);
+                float elapsed = spf.MaxLife - spf.Life;
+                float scarAlpha = Math.Clamp(spf.Life / MathF.Max(0.1f, spf.MaxLife * 0.35f), 0f, 1f);
+                float heat = Math.Clamp(1f - elapsed / 4.5f, 0f, 1f);
                 if (SpriteVault.DecalCrater != null)
                 {
                     float cs = spf.Radius * 2.1f;
-                    Color decalTint = spf.IsAcid ? new Color(0.62f, 1f, 0.44f, a * 0.86f) : new Color(1f, 1f, 1f, a * 0.86f);
+                    Color decalTint = spf.IsAcid ? new Color(0.62f, 1f, 0.44f, scarAlpha * 0.86f) : new Color(1f, 1f, 1f, scarAlpha * 0.86f);
                     DrawTextureRect(SpriteVault.DecalCrater, new Rect2(spf.Pos.X - cs * 0.5f, spf.Pos.Y - cs * 0.44f, cs, cs * 0.88f), false, decalTint);
                 }
                 else
                 {
-                    VisualCraft.DrawDropShadow(this, spf.Pos, spf.Radius * 1.20f, spf.Radius * 0.70f, a * 0.74f);
+                    VisualCraft.DrawDropShadow(this, spf.Pos, spf.Radius * 1.20f, spf.Radius * 0.70f, scarAlpha * 0.74f);
                 }
+                if (heat <= 0.02f) continue;
                 float pulse = 0.65f + 0.35f * MathF.Sin(_animTime * 6.5f + i);
                 Color glowC = spf.IsAcid
-                    ? new Color(0.42f, 0.96f, 0.24f, a * 0.26f * pulse)
-                    : new Color(1f, 0.38f, 0.06f, a * 0.24f * pulse);
+                    ? new Color(0.42f, 0.96f, 0.24f, heat * 0.28f * pulse)
+                    : new Color(1f, 0.38f, 0.06f, heat * 0.26f * pulse);
                 VisualCraft.DrawSoftGlow(this, spf.Pos, spf.Radius * 0.92f, glowC);
                 // Zero-alloc smoldering crater aftermath fumes & rising embers / toxic vapors
                 for (int cf = 0; cf < 2; cf++)
@@ -4934,15 +4944,15 @@ namespace ForsakenLords.Rendering
                         -4f - craterFumeT * (spf.IsAcid ? 24f : 28f));
                     if (spf.IsAcid)
                     {
-                        DrawCircle(fp, 2.8f + craterFumeT * 2.6f, new Color(0.50f, 1f, 0.26f, a * MathF.Sin(craterFumeT * MathF.PI) * 0.42f));
+                        DrawCircle(fp, 2.8f + craterFumeT * 2.6f, new Color(0.50f, 1f, 0.26f, heat * MathF.Sin(craterFumeT * MathF.PI) * 0.44f));
                     }
                     else if (cf == 0)
                     {
-                        DrawCircle(fp, 4.0f + craterFumeT * 4.5f, new Color(0.32f, 0.28f, 0.26f, a * MathF.Sin(craterFumeT * MathF.PI) * 0.30f));
+                        DrawCircle(fp, 4.0f + craterFumeT * 4.5f, new Color(0.32f, 0.28f, 0.26f, heat * MathF.Sin(craterFumeT * MathF.PI) * 0.32f));
                     }
                     else
                     {
-                        DrawCircle(fp, 1.9f * (1f - craterFumeT * 0.4f), new Color(1f, 0.66f - craterFumeT * 0.28f, 0.14f, a * MathF.Sin(craterFumeT * MathF.PI) * 0.85f));
+                        DrawCircle(fp, 1.9f * (1f - craterFumeT * 0.4f), new Color(1f, 0.66f - craterFumeT * 0.28f, 0.14f, heat * MathF.Sin(craterFumeT * MathF.PI) * 0.88f));
                     }
                 }
             }
@@ -7685,6 +7695,44 @@ namespace ForsakenLords.Rendering
                 }
             }
 
+            // Damaged building structural flames & bleeding Xeno carapace fissures (escalates across 3 HP tiers)
+            if (!IsTitleDiorama && b.IsConstructed && b.HpRatio < 0.58f && (b.Faction == LocalFaction || IsBuildingFootprintVisible(b)))
+            {
+                int dmgTier = b.HpRatio < 0.24f ? 3 : (b.HpRatio < 0.40f ? 2 : 1);
+                float bwHalf = rect.Size.X * 0.28f;
+                if (b.Spec.IsOrganic)
+                {
+                    for (int fi = 0; fi < dmgTier; fi++)
+                    {
+                        float fxOff = fi == 0 ? 0f : (fi == 1 ? -bwHalf : bwHalf);
+                        float fyOff = fi == 1 ? -6f : (fi == 2 ? 4f : -12f);
+                        Vector2 fp = c + new Vector2(fxOff, fyOff);
+                        float fPulse = 0.65f + 0.35f * MathF.Sin(_animTime * (5.2f + fi * 1.4f) + b.Id * 1.3f + fi);
+                        VisualCraft.DrawSoftGlow(ci, fp, 16f + dmgTier * 3f, new Color(0.72f, 0.14f, 0.54f, 0.28f * fPulse));
+                        ci.DrawLine(fp + new Vector2(-6f, -4f), fp + new Vector2(2f, 1f), new Color(0.88f, 0.20f, 0.62f, 0.88f), 2.1f);
+                        ci.DrawLine(fp + new Vector2(2f, 1f), fp + new Vector2(7f, 6f), new Color(0.56f, 0.98f, 0.26f, 0.82f), 1.6f);
+                        float dripT = (_animTime * (0.95f + fi * 0.22f) + b.Id * 0.19f + fi * 0.37f) % 1.0f;
+                        Vector2 dp = fp + new Vector2(2f, 2f + dripT * 18f);
+                        ci.DrawCircle(dp, 2.3f * (1f - dripT * 0.35f), new Color(0.52f, 0.98f, 0.28f, MathF.Sin(dripT * MathF.PI) * 0.90f));
+                    }
+                }
+                else
+                {
+                    for (int fi = 0; fi < dmgTier; fi++)
+                    {
+                        float fxOff = fi == 0 ? 0f : (fi == 1 ? -bwHalf : bwHalf);
+                        float fyOff = fi == 1 ? -10f : (fi == 2 ? -4f : -18f);
+                        Vector2 fp = c + new Vector2(fxOff, fyOff);
+                        float flick = 0.72f + 0.28f * MathF.Sin(_animTime * (10.5f + fi * 2.3f) + b.Id + fi * 1.9f);
+                        float sway = MathF.Sin(_animTime * 8.4f + b.Id + fi * 2.1f) * 3.5f;
+                        float fh = (12f + dmgTier * 3.5f) * flick;
+                        VisualCraft.DrawSoftGlow(ci, fp + new Vector2(0f, -fh * 0.35f), 18f + dmgTier * 4f, new Color(1f, 0.44f, 0.10f, 0.28f * flick));
+                        DrawTri(ci, fp + new Vector2(-6.5f, 3f), fp + new Vector2(6.5f, 3f), fp + new Vector2(sway, -fh), new Color(0.98f, 0.38f, 0.08f, 0.88f));
+                        DrawTri(ci, fp + new Vector2(-3.6f, 2.5f), fp + new Vector2(3.6f, 2.5f), fp + new Vector2(sway * 0.7f, -fh * 0.68f), new Color(1f, 0.86f, 0.26f, 0.92f));
+                    }
+                }
+            }
+
             // Active Dojo training uses DrawHouseProgressPill (no redundant rotating ground circle!)
 
             // Elemental aura glow for ANY building currently researching an upgrade (own faction only)
@@ -9348,6 +9396,22 @@ namespace ForsakenLords.Rendering
             bool isSelected = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
             bool altShowBars = _frameAltShowBars;
             bool hasShield = u.ShieldHp > 0.5f && u.ShieldTimer > 0f;
+            // Tactical High-Ground advantage badge (+15% attack damage on Elevation >= 2)
+            if (!IsTitleDiorama && !IsCutsceneActive && isSelected && u.Faction == LocalFaction && !u.Spec.IsFlying && u.IsCombatUnit
+                && _world != null && _world.Map.GetElevationAt(u.Position) >= 2)
+            {
+                Vector2 hg = pAir + new Vector2(-r - 7f, -r - 12f);
+                Color hgCol = new(1f, 0.90f, 0.36f, 0.96f);
+                DrawTri(ci, hg + new Vector2(0f, -5.5f), hg + new Vector2(-4.5f, 2.5f), hg + new Vector2(4.5f, 2.5f), new Color(0.05f, 0.06f, 0.10f, 0.92f));
+                DrawTri(ci, hg + new Vector2(0f, -4.0f), hg + new Vector2(-3.2f, 1.8f), hg + new Vector2(3.2f, 1.8f), hgCol);
+                if (SelectedUnitIds.Count <= 1 && _fontBold != null)
+                {
+                    Rect2 hgPill = new(hg.X - 18f, hg.Y - 21f, 36f, 14f);
+                    ci.DrawRect(hgPill, new Color(0.05f, 0.06f, 0.10f, 0.88f));
+                    ci.DrawRect(hgPill, new Color(1f, 0.86f, 0.32f, 0.82f), false, 1.0f);
+                    ci.DrawString(_fontBold, new Vector2(hgPill.Position.X + 4f, hgPill.Position.Y + 10.5f), "+15%", HorizontalAlignment.Left, -1, 10, hgCol);
+                }
+            }
             // Dashed attack-target / Bombardment tether for selected friendly units
             if (!IsTitleDiorama && isSelected && u.Faction == LocalFaction && _world != null)
             {

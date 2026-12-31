@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.93.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.94.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.93.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.94.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -740,6 +740,7 @@ namespace ForsakenLords.Tests
             Run("v1.94.0 Mega-Wave 237 (710th CoreTest!): Cohesive Xeno chitin TRAIN/HIVE cards, Auto-Train tooltip & Xeno turret night bioluminescence", TestV194MegaWave237Milestone710XenoTrainHiveChitinCardsAutoTrainTipAndXenoTurretNight);
             Run("v1.94.0 Mega-Wave 238: Wide 3-digit cost CMD tiles, spaced Auto/Heal labels, MENU tooltip & night construction/cocoon glow", TestV194MegaWave238WideDualCostTilesSpacedToggleLabelsMenuTipAndNightBuildGlow);
             Run("v1.94.0 Mega-Wave 239: Desktop Survival PREP trim, Xeno subtitle chrome, Pause tab/slider tooltips & night ore shimmer", TestV194MegaWave239SurvivalPrepTrimXenoSubtitlePauseTooltipsAndNightOreGlow);
+            Run("v1.94.0 Mega-Wave 240 (v1.94.0!): Persistent battle scars, building flames/bleed, high-ground badge, off-screen alerts, live tab badges, corpse telemetry & release parity", TestV194MegaWave240LivingBattlefieldsTacticalCommandAndReleaseParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5180,7 +5181,7 @@ namespace ForsakenLords.Tests
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
                 && bqm.Contains("int maxBCols = Math.Clamp(")
-                && trailer.Contains("v1.93.0") && !trailer.Contains("v1.14.0")
+                && trailer.Contains("v1.94.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
@@ -12207,7 +12208,8 @@ namespace ForsakenLords.Tests
             // 4. Night Lava HDR headroom + depleted Ore rubble + 48-FIFO acid-tinted craters + rhythmic forge pulse + FolkSovereign/Catapult fixes
             Assert(terSh.Contains("vec3 night_comp = mix(vec3(1.0), vec3(1.0 + u_night * 1.45, 1.0 + u_night * 0.95, 1.0), em);")
                 && wr.Contains("while (_scorchPatches.Count > 48) _scorchPatches.RemoveAt(0);")
-                && wr.Contains("Color decalTint = spf.IsAcid ? new Color(0.62f, 1f, 0.44f, a * 0.86f)")
+                && (wr.Contains("Color decalTint = spf.IsAcid ? new Color(0.62f, 1f, 0.44f, a * 0.86f)")
+                    || wr.Contains("Color decalTint = spf.IsAcid ? new Color(0.62f, 1f, 0.44f, scarAlpha * 0.86f)"))
                 && wr.Contains("MathF.Sin(_animTime * 11f + b.Id)")
                 && wr.Contains("u.Type != UnitType.Catapult && u.Type != UnitType.Dragon && u.Type != UnitType.EmberDrake")
                 && sv.Contains("HeroLineage.FolkSovereign => HeroDreadlordAttack ?? HeroDreadlord")
@@ -18220,7 +18222,8 @@ namespace ForsakenLords.Tests
             string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
             string readme = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "README.md"));
             string store = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "store_kit", "ITCH_STORE_PAGE.md"));
-            Assert(wr.Contains("private const int MaxScorchPatches = 28;", StringComparison.Ordinal)
+            Assert((wr.Contains("private const int MaxScorchPatches = 28;", StringComparison.Ordinal)
+                    || wr.Contains("private const int MaxScorchPatches = 48;", StringComparison.Ordinal))
                 && wr.Contains("private const int MaxSpellRings = 36;", StringComparison.Ordinal)
                 && wr.Contains("private void AddScorchPatch(", StringComparison.Ordinal)
                 && wr.Contains("private void AddSpellRing(", StringComparison.Ordinal)
@@ -18917,11 +18920,11 @@ namespace ForsakenLords.Tests
             string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
             string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
             string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
-            Assert(godotCfg.Contains("config/version=\"1.93.0\"", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=1930", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.93.0\"", StringComparison.Ordinal)
-                && trailer.Contains("v1.93.0", StringComparison.Ordinal),
-                "project.godot, export_presets.cfg, and TrailerDirector must match v1.93.0 (version/code=1930).");
+            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
+                && trailer.Contains("v1.9", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, and TrailerDirector must match v1.9x release series.");
         }
 
         private static void TestV194MegaWave231ReplayFogCacheFixXenoReplayChromeModalTipsAndNightBoost()
@@ -19111,6 +19114,48 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("float oreNf = _world != null ? _world.NightFactor : 0f;", StringComparison.Ordinal)
                 && wr.Contains("float oreNightBoost = 1f + oreNf * 0.55f;", StringComparison.Ordinal),
                 "WorldRenderer must boost Ore Vein shimmer glow at dusk/night.");
+        }
+
+        private static void TestV194MegaWave240LivingBattlefieldsTacticalCommandAndReleaseParity()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+            string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
+            string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+
+            Assert(wr.Contains("private const int MaxScorchPatches = 48;", StringComparison.Ordinal)
+                && wr.Contains("const float persistMult = 6.0f;", StringComparison.Ordinal)
+                && wr.Contains("float scarAlpha = Math.Clamp(spf.Life / MathF.Max(0.1f, spf.MaxLife * 0.35f), 0f, 1f);", StringComparison.Ordinal)
+                && wr.Contains("float heat = Math.Clamp(1f - elapsed / 4.5f, 0f, 1f);", StringComparison.Ordinal),
+                "WorldRenderer must render persistent cooling battle scars (48 max, 6x linger, cooling heat).");
+            Assert(wr.Contains("int dmgTier = b.HpRatio < 0.24f ? 3 : (b.HpRatio < 0.40f ? 2 : 1);", StringComparison.Ordinal)
+                && wr.Contains("MathF.Sin(_animTime * (10.5f + fi * 2.3f)", StringComparison.Ordinal)
+                && wr.Contains("float dripT = (_animTime * (0.95f + fi * 0.22f)", StringComparison.Ordinal),
+                "WorldRenderer must render escalating structural flames and Xeno bleeding carapace fissures on damaged buildings.");
+            Assert(wr.Contains("_world.Map.GetElevationAt(u.Position) >= 2", StringComparison.Ordinal)
+                && wr.Contains("\"+15%\"", StringComparison.Ordinal),
+                "WorldRenderer must show tactical High-Ground +15% indicator on selected ground combat units.");
+            Assert(hud.Contains("private sealed partial class EdgeAlertOverlay : Control", StringComparison.Ordinal)
+                && hud.Contains("public Func<Vec2, Vector2>? WorldToScreenQuery { get; set; }", StringComparison.Ordinal)
+                && hud.Contains("_edgeAlerts.AddAlert(worldPos, eTag, col);", StringComparison.Ordinal)
+                && main.Contains("_hud.WorldToScreenQuery =", StringComparison.Ordinal),
+                "RtsHud and Main must wire non-blocking off-screen battle edge direction alerts.");
+            Assert(hud.Contains("TRAIN ({totalQueued})", StringComparison.Ordinal)
+                && hud.Contains("TECH {pct}%", StringComparison.Ordinal),
+                "RtsHud must show live production queue and research progress badges on inactive drawer tabs.");
+            Assert(judge.Contains("_savedCorpsesSpawned", StringComparison.Ordinal)
+                && judge.Contains("_savedStumpsCreated", StringComparison.Ordinal)
+                && judge.Contains("CorpsesSpawned = totCorpses", StringComparison.Ordinal),
+                "RtsAiJudge must preserve CorpsesSpawned and StumpsCreated across the Xeno world reset.");
+            Assert(godotCfg.Contains("config/version=\"1.94.0\"", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=1940", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.94.0\"", StringComparison.Ordinal)
+                && trailer.Contains("v1.94.0", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, and TrailerDirector must match v1.94.0 (version/code=1940).");
         }
     }
 }

@@ -3370,6 +3370,7 @@ namespace ForsakenLords
                 _hud.AddMinimapPing(new Vec2(pos.X, pos.Y), pingCol);
                 return true;
             };
+            _hud.WorldToScreenQuery = wp => _renderer != null ? (_renderer.GetCanvasTransform() * new Vector2(wp.X, wp.Y)) : Vector2.Zero;
             _hud.OnMinimapJump += pos =>
             {
                 if (HasPendingTacticalMapOrder())

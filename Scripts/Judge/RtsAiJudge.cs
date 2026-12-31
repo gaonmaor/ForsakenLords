@@ -69,7 +69,7 @@ namespace ForsakenLords.Judge
         private int _sleepingCreepsObserved;
         private bool _controlGroupsVerified;
         private bool _formationsVerified;
-        private int _savedActionPoseFrames, _savedWalkSheetFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles, _savedIdleMarkers;
+        private int _savedActionPoseFrames, _savedWalkSheetFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles, _savedIdleMarkers, _savedCorpsesSpawned, _savedStumpsCreated;
         // Judge v2 preserved Strategic AI & Caldera 96x64 stress metrics
         private string _skirmishEnemyStrategy = "Balanced";
         private string _skirmishEnemyCounterFocus = "None";
@@ -777,6 +777,8 @@ namespace ForsakenLords.Judge
                     _savedSlashArcs = renderer.SlashArcsRendered;
                     _savedCastBeams = renderer.CastBeamsRendered;
                     _savedTreeChops = renderer.TreeChopsShaken;
+                    _savedCorpsesSpawned = Math.Max(_savedCorpsesSpawned, renderer.CorpsesSpawned);
+                    _savedStumpsCreated = Math.Max(_savedStumpsCreated, renderer.StumpsCreated);
                     _savedWeatherParticles = renderer.WeatherParticlesRendered;
                     _savedIdleMarkers = renderer.IdleMarkersRendered;
                     hud.SetCompactHudMode(false);
@@ -3566,7 +3568,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.93.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.94.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)
@@ -4316,6 +4318,8 @@ namespace ForsakenLords.Judge
             int totSlash = Math.Max(renderer.SlashArcsRendered, _savedSlashArcs);
             int totCast = Math.Max(renderer.CastBeamsRendered, _savedCastBeams);
             int totChop = Math.Max(renderer.TreeChopsShaken, _savedTreeChops);
+            int totCorpses = Math.Max(renderer.CorpsesSpawned, _savedCorpsesSpawned);
+            int totStumps = Math.Max(renderer.StumpsCreated, _savedStumpsCreated);
             int totWeather = Math.Max(renderer.WeatherParticlesRendered, _savedWeatherParticles);
             int totIdleMarkers = Math.Max(renderer.IdleMarkersRendered, _savedIdleMarkers);
 
@@ -4453,9 +4457,9 @@ namespace ForsakenLords.Judge
                 WalkSheetFramesRendered = totWalkSheet,
                 SlashArcsRendered = totSlash,
                 CastBeamsRendered = totCast,
-                CorpsesSpawned = renderer.CorpsesSpawned,
+                CorpsesSpawned = totCorpses,
                 TreeChopsShaken = totChop,
-                StumpsCreated = renderer.StumpsCreated,
+                StumpsCreated = totStumps,
                 DecorPropsPlaced = renderer.DecorPropsPlaced,
                 WeatherParticlesRendered = totWeather,
                 BuildingFxPulses = renderer.BuildingFxPulses,

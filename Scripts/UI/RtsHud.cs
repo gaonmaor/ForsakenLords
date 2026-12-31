@@ -1221,6 +1221,8 @@ namespace ForsakenLords.UI
         private Control? _radialMenuHost;
         private RadialCompassBackdrop? _radialCompass;
         private LongPressChargeOverlay? _longPressRing;
+        private EdgeAlertOverlay? _edgeAlerts;
+        public Func<Vec2, Vector2>? WorldToScreenQuery { get; set; }
         private bool _hidContextForQuickPopup;
         private bool _hidDrawerForQuickPopup;
         private PanelContainer? _quickUnitPopup;
@@ -3216,6 +3218,13 @@ namespace ForsakenLords.UI
                     }
                 }
             }
+            if (_edgeAlerts != null)
+            {
+                bool suppressEdge = (_titleOverlay != null && _titleOverlay.Visible)
+                    || (_activeTopModal != null && _activeTopModal.Visible)
+                    || IsCutsceneVisible || _replayModeActive || _editorModeActive || _spectatorModeActive;
+                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge);
+            }
             if (_hudInfoPopover != null && _hudInfoPopover.Visible)
             {
                 if (_hudInfoOwnerBtn != null && (!IsInstanceValid(_hudInfoOwnerBtn) || !_hudInfoOwnerBtn.IsVisibleInTree()))
@@ -3406,6 +3415,8 @@ namespace ForsakenLords.UI
             if (_subtitleLbl != null) _subtitleLbl.Text = "";
         }
 
+        public void ClearEdgeAlerts() => _edgeAlerts?.Clear();
+
         public void ResetPinHold()
         {
             _pinHoldIdx = -1;
@@ -3532,6 +3543,20 @@ namespace ForsakenLords.UI
                 _ => ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.28f, 0.24f)
             };
             _minimap.AddBattlePing(new Vector2(worldPos.X, worldPos.Y), col);
+            if (_edgeAlerts != null && category is AlertCategory.Keep or AlertCategory.Workers or AlertCategory.Hero or AlertCategory.Expansion or AlertCategory.Army or AlertCategory.BaseBuilding)
+            {
+                bool xenoEdge = _hudIsXeno;
+                string eTag = category switch
+                {
+                    AlertCategory.Keep => xenoEdge ? "HIVE!" : "KEEP!",
+                    AlertCategory.Workers => xenoEdge ? "DRN!" : "WRK!",
+                    AlertCategory.Hero => "HERO!",
+                    AlertCategory.Expansion => "OUTP!",
+                    AlertCategory.Army => "ARMY!",
+                    _ => xenoEdge ? "NEST!" : "BASE!"
+                };
+                _edgeAlerts.AddAlert(worldPos, eTag, col);
+            }
         }
         public void SetActivePlacingBuilding(BuildingType? bt) => _activePlacingType = bt;
 
@@ -3660,6 +3685,121 @@ namespace ForsakenLords.UI
                 DrawArc(c, 112f, 0f, Mathf.Tau, 64, IsXenoTheme ? new Color(0.72f, 0.36f, 0.96f, 0.82f) : new Color(0.95f, 0.78f, 0.30f, 0.90f), 2.2f);
                 DrawArc(c, 105f, 0f, Mathf.Tau, 64, IsXenoTheme ? new Color(0.62f, 0.32f, 0.86f, 0.38f) : new Color(0.88f, 0.72f, 0.32f, 0.34f), 1.1f);
                 DrawArc(c, 36f, 0f, Mathf.Tau, 32, IsXenoTheme ? new Color(0.50f, 0.96f, 0.32f, 0.56f) : new Color(0.92f, 0.76f, 0.34f, 0.48f), 1.4f);
+            }
+        }
+
+        private sealed partial class EdgeAlertOverlay : Control
+        {
+            private struct EdgeAlert { public Vec2 WorldPos; public string Tag; public Color Col; public float Life; public float MaxLife; }
+            private readonly List<EdgeAlert> _alerts = new(4);
+            private Func<Vec2, Vector2>? _query;
+            private bool _suppressed;
+            private float _clock;
+            public Font? HintFont { get; set; }
+
+            public EdgeAlertOverlay()
+            {
+                MouseFilter = MouseFilterEnum.Ignore;
+                ZAsRelative = false;
+                ZIndex = 190;
+                Visible = false;
+                SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            }
+
+            public void Clear()
+            {
+                if (_alerts.Count == 0 && !Visible) return;
+                _alerts.Clear();
+                Visible = false;
+            }
+
+            public void AddAlert(Vec2 worldPos, string tag, Color col)
+            {
+                for (int i = 0; i < _alerts.Count; i++)
+                {
+                    if (Vec2.Distance(_alerts[i].WorldPos, worldPos) <= 240f)
+                    {
+                        var existing = _alerts[i];
+                        existing.WorldPos = worldPos;
+                        existing.Tag = tag;
+                        existing.Col = col;
+                        existing.Life = existing.MaxLife;
+                        _alerts[i] = existing;
+                        Visible = true;
+                        QueueRedraw();
+                        return;
+                    }
+                }
+                if (_alerts.Count >= 3)
+                {
+                    int oldest = 0;
+                    for (int i = 1; i < _alerts.Count; i++)
+                        if (_alerts[i].Life < _alerts[oldest].Life) oldest = i;
+                    _alerts.RemoveAt(oldest);
+                }
+                _alerts.Add(new EdgeAlert { WorldPos = worldPos, Tag = tag, Col = col, Life = 5.5f, MaxLife = 5.5f });
+                Visible = true;
+                QueueRedraw();
+            }
+
+            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed)
+            {
+                _query = query;
+                _suppressed = suppressed;
+                if (_alerts.Count == 0) { if (Visible) Visible = false; return; }
+                _clock += dt;
+                for (int i = _alerts.Count - 1; i >= 0; i--)
+                {
+                    var a = _alerts[i];
+                    a.Life -= dt;
+                    if (a.Life <= 0f) _alerts.RemoveAt(i);
+                    else _alerts[i] = a;
+                }
+                bool show = _alerts.Count > 0 && !_suppressed && _query != null;
+                Visible = show;
+                if (show) QueueRedraw();
+            }
+
+            public override void _Draw()
+            {
+                if (_suppressed || _query == null || _alerts.Count == 0 || Size.X < 160f || Size.Y < 160f) return;
+                Rect2 safe = new(56f, 92f, MathF.Max(120f, Size.X - 112f), MathF.Max(120f, Size.Y - 196f));
+                float minX = 44f, maxX = MathF.Max(minX + 40f, Size.X - 44f);
+                float minY = 82f, maxY = MathF.Max(minY + 40f, Size.Y - 130f);
+                Vector2 vc = Size * 0.5f;
+                for (int i = 0; i < _alerts.Count; i++)
+                {
+                    var a = _alerts[i];
+                    Vector2 sp = _query(a.WorldPos);
+                    if (safe.HasPoint(sp)) continue;
+                    Vector2 dir = sp - vc;
+                    float len = dir.Length();
+                    if (len < 1f) continue;
+                    dir /= len;
+                    float tx = dir.X > 0.001f ? (maxX - vc.X) / dir.X : (dir.X < -0.001f ? (minX - vc.X) / dir.X : 9999f);
+                    float ty = dir.Y > 0.001f ? (maxY - vc.Y) / dir.Y : (dir.Y < -0.001f ? (minY - vc.Y) / dir.Y : 9999f);
+                    float t = MathF.Min(MathF.Abs(tx), MathF.Abs(ty));
+                    Vector2 ep = new(Math.Clamp(vc.X + dir.X * t, minX, maxX), Math.Clamp(vc.Y + dir.Y * t, minY, maxY));
+                    float fade = Math.Clamp(a.Life / MathF.Max(0.1f, a.MaxLife * 0.25f), 0f, 1f);
+                    float pulse = 0.70f + 0.30f * MathF.Sin(_clock * 8.5f + i * 1.4f);
+                    Color col = new(a.Col.R, a.Col.G, a.Col.B, fade * (0.78f + 0.22f * pulse));
+                    Vector2 perp = new(-dir.Y, dir.X);
+                    Vector2 tip = ep + dir * 16f;
+                    Vector2 bL = ep + dir * 5f + perp * 7.5f;
+                    Vector2 bR = ep + dir * 5f - perp * 7.5f;
+                    DrawPolygon(new[] { tip + dir * 2f, bL + perp * 1.5f, bR - perp * 1.5f }, new[] { new Color(0.03f, 0.04f, 0.07f, 0.92f * fade) });
+                    DrawPolygon(new[] { tip, bL, bR }, new[] { col });
+                    if (HintFont != null)
+                    {
+                        float tw = HintFont.GetStringSize(a.Tag, HorizontalAlignment.Left, -1, 10).X;
+                        float pw = MathF.Max(38f, tw + 10f);
+                        Rect2 pill = new(ep.X - pw * 0.5f, ep.Y - 9f, pw, 18f);
+                        DrawRect(new Rect2(pill.Position + new Vector2(1f, 1.5f), pill.Size), new Color(0f, 0f, 0f, 0.48f * fade));
+                        DrawRect(pill, new Color(0.05f, 0.06f, 0.10f, 0.90f * fade));
+                        DrawRect(pill, col, false, 1.4f);
+                        DrawString(HintFont, new Vector2(pill.Position.X + (pw - tw) * 0.5f, pill.Position.Y + 13f), a.Tag, HorizontalAlignment.Left, -1, 10, new Color(1f, 0.98f, 0.92f, fade));
+                    }
+                }
             }
         }
 
@@ -5407,6 +5547,7 @@ namespace ForsakenLords.UI
         {
             ClearSubtitle();
             _hudIsXeno = false;
+            ClearEdgeAlerts();
             TryCloseInMatchChat();
             ResetPinHold();
             ResetBlessingOverlayState();
@@ -5993,9 +6134,22 @@ namespace ForsakenLords.UI
             // Live subtle tab notification dots (show exact idle worker count on inactive DUTY tab so phone players never miss lazy workers!)
             SetTabBadge(_tabDutiesBtn, _activeTab != 4 && idleCnt > 0, idleCnt > 0 && _activeTab != 4 ? $"DUTY ({idleCnt})" : "DUTY");
             {
+                int totalQueued = 0;
+                float activeUpgRatio = -1f;
+                for (int bi = 0; bi < _world.Buildings.Count; bi++)
+                {
+                    var bb = _world.Buildings[bi];
+                    if (!bb.IsAlive || bb.Faction != LocalFaction) continue;
+                    totalQueued += bb.TrainQueue.Count;
+                    if (bb.ActiveUpgrade != UpgradeKind.None && bb.UpgradeRatio > activeUpgRatio)
+                        activeUpgRatio = bb.UpgradeRatio;
+                }
                 var kp = _world.GetKeep(LocalFaction);
                 bool trainReady = kp != null && kp.TrainQueue.Count == 0 && p.PopFree > 0 && p.Ore >= GameCatalog.GetUnit(p.Race == RaceId.XenoHive ? UnitType.Drone : UnitType.Peasant).TrainCostOre;
-                SetTabBadge(_tabTrainBtn, _activeTab != 1 && trainReady, "TRAIN");
+                if (_activeTab != 1 && totalQueued > 0)
+                    SetTabBadge(_tabTrainBtn, false, IsPortraitPhoneLayout ? $"TRAIN({totalQueued})" : $"TRAIN ({totalQueued})");
+                else
+                    SetTabBadge(_tabTrainBtn, _activeTab != 1 && trainReady, "TRAIN");
                 bool techReady = false;
                 for (int tci = 0; tci < _techCards.Count && !techReady; tci++)
                 {
@@ -6009,7 +6163,13 @@ namespace ForsakenLords.UI
                     var (ut, uo) = GameCatalog.GetUpgradeCost(tk, lv);
                     if (p.Timber >= ut && p.Ore >= uo) techReady = true;
                 }
-                SetTabBadge(_tabTechBtn, _activeTab != 3 && techReady, "TECH");
+                if (_activeTab != 3 && activeUpgRatio >= 0f)
+                {
+                    int pct = (int)MathF.Round(activeUpgRatio * 100f);
+                    SetTabBadge(_tabTechBtn, false, IsPortraitPhoneLayout ? $"TECH{pct}%" : $"TECH {pct}%");
+                }
+                else
+                    SetTabBadge(_tabTechBtn, _activeTab != 3 && techReady, "TECH");
             }
             if ((_xenoSupplyLbl != null || _xenoHiveStatusLbl != null) && p.Race == RaceId.XenoHive)
             {
@@ -9745,6 +9905,8 @@ namespace ForsakenLords.UI
             // Radial Thumb Command Wheel (opens on Long-Press)
             _longPressRing = new LongPressChargeOverlay { Visible = false, HintFont = _fontBold };
             _hudLayer.AddChild(_longPressRing);
+            _edgeAlerts = new EdgeAlertOverlay { Visible = false, HintFont = _fontBold };
+            _hudLayer.AddChild(_edgeAlerts);
             _radialOverlay = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, ZAsRelative = false, ZIndex = 200 };
             _radialOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             var rDismiss = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Modulate = new Color(1, 1, 1, 0) };
