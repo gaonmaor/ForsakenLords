@@ -8454,17 +8454,24 @@ namespace ForsakenLords.Rendering
                     continue;
                 }
 
-                // Living breathing bio-spore motes rising from constructed Xeno Overhive & BroodPit
-                if (b.Spec.IsOrganic && b.Type is BuildingType.Overhive or BuildingType.BroodPit && !IsTitleDiorama && (b.Faction == LocalFaction || IsBuildingFootprintVisible(b)))
+                // Living breathing bio-spore motes rising from constructed Xeno hive structures
+                if (b.Spec.IsOrganic && b.Type is BuildingType.Overhive or BuildingType.BroodPit or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen && !IsTitleDiorama && (b.Faction == LocalFaction || IsBuildingFootprintVisible(b)))
                 {
                     int sporeCnt = b.Type == BuildingType.Overhive ? 3 : 2;
+                    Color sporeCol = b.Type switch
+                    {
+                        BuildingType.BioSpire => new Color(0.76f, 0.42f, 1.0f),
+                        BuildingType.AbyssalDen => new Color(0.96f, 0.36f, 0.62f),
+                        BuildingType.SpawningPool => new Color(0.42f, 0.98f, 0.56f),
+                        _ => new Color(0.56f, 1.0f, 0.38f)
+                    };
                     for (int sp = 0; sp < sporeCnt; sp++)
                     {
                         float st = (_animTime * 0.42f + sp * (1f / sporeCnt) + b.Id * 0.23f) % 1.0f;
                         float sx = c.X + MathF.Sin(_animTime * 1.9f + sp * 2.3f + b.Id) * (rect.Size.X * 0.28f);
                         float sy = c.Y - 6f - st * 44f;
                         float sa = MathF.Sin(st * MathF.PI) * (_world.NightFactor > 0.2f ? 0.78f : 0.48f);
-                        ci.DrawCircle(new Vector2(sx, sy), 2.1f * (1f - st * 0.35f), new Color(0.56f, 1.0f, 0.38f, sa));
+                        ci.DrawCircle(new Vector2(sx, sy), 2.1f * (1f - st * 0.35f), new Color(sporeCol.R, sporeCol.G, sporeCol.B, sa));
                     }
                 }
 

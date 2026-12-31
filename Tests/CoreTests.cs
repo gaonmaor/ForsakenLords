@@ -751,6 +751,7 @@ namespace ForsakenLords.Tests
             Run("v1.95.0 Mega-Wave 248: EdgeAlert left-toggle avoidance, active mutator timer badge, compact mobile Spectator bar, pulsing awaiting-builder pills & Xeno breathing hive spores", TestV195MegaWave248EdgeAlertLeftToggleMutatorBadgeCompactSpectatorAwaitingPulseAndHiveSpores);
             Run("v1.95.0 Mega-Wave 249 (v1.95.0!): Release parity across project.godot, export_presets.cfg & TrailerDirector (version/code=1950), Hero fall VFX & Xeno Hero minimap diamond", TestV195MegaWave249ReleaseParityHeroFallVfxAndXenoHeroMinimap);
             Run("v1.96.0 Mega-Wave 250 (250th Wave!): Illustrated Campaign cards & Xeno diff chrome, Bestiary tier pills, Shrine/Merchant icons, context-aware Listen CTA, crisp empty Save LOAD & Objective pillar", TestV196MegaWave250Milestone250CampaignPortraitsBestiaryTiersShrineIconsListenCtaAndObjectivePillar);
+            Run("v1.96.0 Mega-Wave 251: Campaign early-BUILD unlock hint, split Strong/Weak Bestiary counters, Xeno Campaign progress bar, Workshop shortcut subtitle & full Xeno hive spore motes", TestV196MegaWave251CampaignBuildHintBestiaryCountersXenoProgBarAndHiveSpores);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19400,6 +19401,25 @@ namespace ForsakenLords.Tests
                 "RtsHud must display Campaign portraits & Xeno diff chrome, Bestiary tier pills, Shrine/Merchant icons, context-aware Listen CTA, and crisper empty Save LOAD buttons.");
             Assert(wr.Contains("Width = 36f, Life = 0.78f, MaxLife = 0.78f", StringComparison.Ordinal),
                 "WorldRenderer must add a vertical celebration light pillar on ObjectiveUpdated.");
+        }
+
+        private static void TestV196MegaWave251CampaignBuildHintBestiaryCountersXenoProgBarAndHiveSpores()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("private Label? _buildMoreHintLbl;", StringComparison.Ordinal)
+                && hud.Contains("More Hive strains evolve in future missions...", StringComparison.Ordinal)
+                && hud.Contains("bool xProg = _campaignArc == \"XenoHive\";", StringComparison.Ordinal)
+                && hud.Contains("Showing {shownCount} of {totCnt} units & monsters", StringComparison.Ordinal)
+                && hud.Contains("var countersRow = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };", StringComparison.Ordinal)
+                && hud.Contains("var weakLbl = new Label { Text = $\"× {info.WeakVs}\"", StringComparison.Ordinal)
+                && hud.Contains("Training • Map Editor • Replays • Guides • [Esc] Back", StringComparison.Ordinal),
+                "RtsHud must show early campaign BUILD unlock hint, split Strong/Weak Bestiary counters, Xeno Campaign progress bar, and crisp Workshop subtitle.");
+            Assert(wr.Contains("BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen", StringComparison.Ordinal)
+                && wr.Contains("Color sporeCol = b.Type switch", StringComparison.Ordinal),
+                "WorldRenderer must draw faction-tinted rising bio-spore motes on all 6 Xeno hive producer structures.");
         }
     }
 }

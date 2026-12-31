@@ -1045,6 +1045,7 @@ namespace ForsakenLords.UI
         private readonly List<ToastEntry> _toasts = new();
 
         private Control _tabBuild = null!;
+        private Label? _buildMoreHintLbl;
         private Control _tabTrain = null!;
         private Control _tabXenoTrain = null!;
         private int _activeTab;
@@ -5390,6 +5391,11 @@ namespace ForsakenLords.UI
             {
                 _campProgBar.MaxValue = CampaignCatalog.Missions.Length;
                 _campProgBar.Value = clearedTotal;
+                bool xProg = _campaignArc == "XenoHive";
+                _campProgBar.AddThemeStyleboxOverride("fill", MakePanelStyle(
+                    xProg ? new Color(0.56f, 0.30f, 0.88f) : new Color(0.32f, 0.78f, 0.44f),
+                    xProg ? new Color(0.76f, 0.98f, 0.56f, 0.78f) : new Color(0.96f, 0.82f, 0.36f, 0.78f),
+                    1, 0, 0));
             }
             if (_campTabBtns.Length == 3 && _activeCampTab != 2)
             {
@@ -6837,6 +6843,23 @@ namespace ForsakenLords.UI
                     bool showEliteTab = _world.ActiveMissionId <= 0 || anyEliteUnlocked;
                     _tabEliteBtn.Visible = showEliteTab;
                     if (!showEliteTab && _activeTab == 2) SwitchDrawerTab(0);
+                }
+            }
+            if (_buildMoreHintLbl != null)
+            {
+                int visBCnt = 0;
+                for (int bi = 0; bi < _buildCards.Count; bi++)
+                    if (_buildCards[bi].Button.Visible) visBCnt++;
+                bool showHint = _world.ActiveMissionId > 0 && visBCnt <= 5;
+                _buildMoreHintLbl.Visible = showHint;
+                if (showHint)
+                {
+                    _buildMoreHintLbl.Text = p.Race == RaceId.XenoHive
+                        ? "More Hive strains evolve in future missions..."
+                        : "More Crown structures unlock in future missions...";
+                    _buildMoreHintLbl.AddThemeColorOverride("font_color", p.Race == RaceId.XenoHive
+                        ? new Color(0.76f, 0.68f, 0.88f, 0.85f)
+                        : new Color(0.76f, 0.80f, 0.88f, 0.85f));
                 }
             }
 
@@ -10665,11 +10688,25 @@ namespace ForsakenLords.UI
             _tabDutiesBtn = MakeTabBtn(tabRow, "DUTY", 4, SpriteVault.IconTimber);
 
             // Illustrated Build Tab (6×2 hand-painted sprite cards — adapts to Iron Crown or Xeno Hive!)
+            var buildWrap = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            buildWrap.AddThemeConstantOverride("separation", 4);
             _buildGrid = new GridContainer { Columns = 6 };
             _buildGrid.AddThemeConstantOverride("h_separation", 4); _buildGrid.AddThemeConstantOverride("v_separation", 4);
             _drawerCompactGrids.Add((_buildGrid, 3, 4));
             RebuildBuildCards(RaceId.IronCrown);
-            _tabBuild = _buildGrid; dBox.AddChild(_tabBuild);
+            buildWrap.AddChild(_buildGrid);
+            _buildMoreHintLbl = new Label
+            {
+                Text = "More Crown structures unlock in future missions...",
+                Visible = false,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart
+            };
+            _buildMoreHintLbl.AddThemeFontOverride("font", _fontSemi);
+            _buildMoreHintLbl.AddThemeFontSizeOverride("font_size", 11);
+            _buildMoreHintLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.80f, 0.88f, 0.85f));
+            buildWrap.AddChild(_buildMoreHintLbl);
+            _tabBuild = buildWrap; dBox.AddChild(_tabBuild);
 
             // Illustrated Train Tab (Supply/Farm bar + Peasant + AUTO + Tier 1 + Tier 2/3 with live counts!)
             var trainVBox = new VBoxContainer(); trainVBox.AddThemeConstantOverride("separation", 2);
@@ -13323,7 +13360,7 @@ namespace ForsakenLords.UI
             var rootBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
             rootBox.AddThemeConstantOverride("separation", 10);
             card.AddChild(rootBox);
-            AddModalHeader(rootBox, "WORKSHOP & EXTRAS", "Training, map creation, replays & guides", new Color(0.60f, 0.88f, 0.96f));
+            AddModalHeader(rootBox, "WORKSHOP & EXTRAS", "Training • Map Editor • Replays • Guides • [Esc] Back", new Color(0.60f, 0.88f, 0.96f));
 
             var bodyBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             bodyBox.AddThemeConstantOverride("separation", 10);
@@ -14136,6 +14173,17 @@ namespace ForsakenLords.UI
                 }
                 _loreContentBox.AddChild(filterRow);
 
+                int shownCount = _manualBestiaryFilter switch { 1 => crownCnt, 2 => xenoCnt, 3 => bossCnt, _ => totCnt };
+                var countLbl = new Label
+                {
+                    Text = $"Showing {shownCount} of {totCnt} units & monsters  •  Emerald (+) Strong vs  •  Coral (×) Weak vs",
+                    HorizontalAlignment = HorizontalAlignment.Center
+                };
+                countLbl.AddThemeFontOverride("font", _fontSemi);
+                countLbl.AddThemeFontSizeOverride("font_size", 11);
+                countLbl.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.88f));
+                _loreContentBox.AddChild(countLbl);
+
                 var grid = new GridContainer { Columns = manualCols, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8);
                 foreach (UnitType ut in Enum.GetValues<UnitType>())
@@ -14199,13 +14247,18 @@ namespace ForsakenLords.UI
                     string armTxt = spec.Armor % 1f > 0.01f ? $"{spec.Armor:F1}" : $"{(int)spec.Armor}";
                     bars.AddChild(MakeManualMiniBar("ARM", spec.Armor, 12f, new Color(0.46f, 0.74f, 0.98f), armTxt));
                     bars.AddChild(MakeManualMiniBar("RNG", spec.AttackRange, 320f, new Color(0.96f, 0.80f, 0.32f), $"{(int)spec.AttackRange}"));
-                    var counters = new Label { Text = $"+ {info.StrongVs}   •   × {info.WeakVs}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    counters.AddThemeFontOverride("font", _fontBold); counters.AddThemeFontSizeOverride("font_size", 11); counters.AddThemeColorOverride("font_color", new Color(0.62f, 0.96f, 0.68f));
+                    var countersRow = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    countersRow.AddThemeConstantOverride("separation", 10);
+                    var strongLbl = new Label { Text = $"+ {info.StrongVs}", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    strongLbl.AddThemeFontOverride("font", _fontBold); strongLbl.AddThemeFontSizeOverride("font_size", 11); strongLbl.AddThemeColorOverride("font_color", new Color(0.54f, 0.96f, 0.64f));
+                    var weakLbl = new Label { Text = $"× {info.WeakVs}", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    weakLbl.AddThemeFontOverride("font", _fontBold); weakLbl.AddThemeFontSizeOverride("font_size", 11); weakLbl.AddThemeColorOverride("font_color", new Color(1f, 0.60f, 0.44f));
+                    countersRow.AddChild(strongLbl); countersRow.AddChild(weakLbl);
                     var note = new Label { Text = info.AbilityNote, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                     note.AddThemeFontOverride("font", _fontSemi); note.AddThemeFontSizeOverride("font_size", 11); note.AddThemeColorOverride("font_color", new Color(0.84f, 0.86f, 0.92f));
                     var cmdLbl = new Label { Text = GameCatalog.GetUnitCommandSummary(ut), AutowrapMode = TextServer.AutowrapMode.WordSmart };
                     cmdLbl.AddThemeFontOverride("font", _fontBold); cmdLbl.AddThemeFontSizeOverride("font_size", 10); cmdLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.88f, 1f));
-                    col.AddChild(head); col.AddChild(rt); col.AddChild(bars); col.AddChild(counters); col.AddChild(note); col.AddChild(cmdLbl);
+                    col.AddChild(head); col.AddChild(rt); col.AddChild(bars); col.AddChild(countersRow); col.AddChild(note); col.AddChild(cmdLbl);
                     row.AddChild(col); card.AddChild(row);
                     grid.AddChild(card);
                 }
