@@ -8290,6 +8290,13 @@ namespace ForsakenLords.Rendering
                     _ => (28f, new Color(0.46f, 0.88f, 0.34f, 0.16f + bPulse * 0.06f + bNf * 0.05f))
                 };
                 VisualCraft.DrawSoftGlow(this, p + new Vector2(0, 4f), bRad + bPulse * 4f, bCol);
+                for (int bm = 0; bm < 2; bm++)
+                {
+                    float mt = (_animTime * 0.62f + bm * 0.5f + u.Id * 0.23f) % 1f;
+                    float mx = MathF.Sin(_animTime * 2.6f + bm * 2.9f + u.Id) * (bRad * 0.48f);
+                    Vector2 mp = p + new Vector2(mx, 2f - mt * (bRad * 1.15f));
+                    DrawCircle(mp, 2.2f * (1f - mt * 0.35f), new Color(bCol.R, bCol.G, bCol.B, MathF.Sin(mt * MathF.PI) * 0.84f));
+                }
             }
             if (u.Faction == FactionId.Ally)
             {

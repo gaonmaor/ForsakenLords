@@ -9798,15 +9798,17 @@ namespace ForsakenLords.UI
 
             // Spectator Top Banner
             _spectatorBanner = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
-            _spectatorBanner.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.76f, 0.60f, 0.96f, 0.98f), 20, 14, 6));
+            _spectatorBanner.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.94f, 0.98f, 0.98f), 20, 14, 6));
             _spectatorBanner.AnchorLeft = 0.5f; _spectatorBanner.AnchorRight = 0.5f; _spectatorBanner.AnchorTop = 0; _spectatorBanner.AnchorBottom = 0;
             _spectatorBanner.OffsetLeft = -420; _spectatorBanner.OffsetRight = 420; _spectatorBanner.OffsetTop = 72; _spectatorBanner.OffsetBottom = 128;
             var spRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; spRow.AddThemeConstantOverride("separation", 10);
-            _spectatorLbl = MakeStatLabel("SPECTATING LAN MATCH", new Color(0.92f, 0.86f, 1f));
+            _spectatorLbl = MakeStatLabel("SPECTATING LAN MATCH", new Color(0.96f, 0.95f, 0.90f));
             _spectatorLbl.AddThemeFontSizeOverride("font_size", 12);
             _spectatorLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             var spChat = MakeButton("CHAT", new Color(0.38f, 0.54f, 0.82f), 44, 11);
-            spChat.CustomMinimumSize = new Vector2(72, 44); spChat.Pressed += ToggleInMatchChatBar;
+            spChat.CustomMinimumSize = new Vector2(72, 44);
+            spChat.TooltipText = "Toggle LAN Spectator Chat [Enter]";
+            spChat.Pressed += ToggleInMatchChatBar;
             spRow.AddChild(_spectatorLbl); spRow.AddChild(spChat);
             _spectatorBanner.AddChild(spRow);
             _hudLayer.AddChild(_spectatorBanner);
@@ -12626,21 +12628,27 @@ namespace ForsakenLords.UI
             var gBox = _workshopGrid;
             var tutBtn = MakeAppleButton("TUTORIAL: MISSION 0", new Color(0.20f, 0.48f, 0.28f), 46, 14, primary: true, SpriteVault.IconMenuMedals, 20);
             tutBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            tutBtn.TooltipText = "Interactive 5-step guided training mission for new commanders";
             tutBtn.Pressed += () => { CloseTopModal(_workshopModal); OnStartTutorial?.Invoke(); }; gBox.AddChild(tutBtn);
             var loadBtn = MakeAppleButton("LOAD SAVED GAME", new Color(0.20f, 0.36f, 0.56f), 46, 14, false, SpriteVault.IconMenuSave, 20);
             loadBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            loadBtn.TooltipText = "Resume a saved Campaign, Skirmish, or Survival match";
             loadBtn.Pressed += () => { OnOpenSaveLoad?.Invoke(false); }; gBox.AddChild(loadBtn);
             var edBtn = MakeAppleButton("CUSTOM MAP EDITOR", new Color(0.18f, 0.44f, 0.40f), 46, 14, false, SpriteVault.IconDutyBuild, 20);
             edBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            edBtn.TooltipText = "Paint custom battlefields, stamp objectives & share FLMAP2 map codes";
             edBtn.Pressed += () => { CloseTopModal(_workshopModal); OnOpenMapEditor?.Invoke(); }; gBox.AddChild(edBtn);
             var rpBtn = MakeAppleButton("REPLAY THEATER", new Color(0.42f, 0.26f, 0.58f), 46, 14, false, SpriteVault.IconMenuTrophy, 20);
             rpBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            rpBtn.TooltipText = "Watch, scrub, and analyze recorded battles with VS Army bars";
             rpBtn.Pressed += () => { CloseTopModal(_workshopModal); OnOpenReplay?.Invoke(); }; gBox.AddChild(rpBtn);
             var howBtn = MakeAppleButton("HOW TO PLAY", new Color(0.20f, 0.46f, 0.36f), 46, 14, false, SpriteVault.IconMenuDisplay, 20);
             howBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            howBtn.TooltipText = "Open the 6-tab Field Manual, Tech Tree DAG, Bestiary & Chronicles";
             howBtn.Pressed += () => { ShowLoreCodex(0); }; gBox.AddChild(howBtn);
             var introBtn = MakeAppleButton("REPLAY STUDIO INTRO", new Color(0.24f, 0.34f, 0.50f), 46, 14, false, SpriteVault.IconMenuAudio, 20);
             introBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            introBtn.TooltipText = "Replay the Wonky Wolf Games animated studio intro";
             introBtn.Pressed += () => { CloseTopModal(_workshopModal); OnReplayIntro?.Invoke(); }; gBox.AddChild(introBtn);
             grp.AddChild(gBox);
             bodyBox.AddChild(grp);
@@ -13601,7 +13609,23 @@ namespace ForsakenLords.UI
         {
             var b = MakeAppleButton(label, new Color(0.16f, 0.22f, 0.30f), 44, 13);
             b.CustomMinimumSize = new Vector2(118, 44);
-            b.Pressed += () => OnSelectAiStrategy?.Invoke(styleId);
+            string aiTip = styleId switch
+            {
+                (int)AiStrategyStyle.Balanced => "Well-rounded economy, steady expansion, mixed army & Hero raiding.",
+                (int)AiStrategyStyle.Rush => "Early aggressive raids with fast Barracks/Spawning Pool pressure and flanking.",
+                (int)AiStrategyStyle.EcoExpand => "Booms workers early, contests Starwarden Relays & fields massive late-game armies.",
+                (int)AiStrategyStyle.TechAirSiege => "Fast-techs to Tier 2/3 air wings (Dragons, Griffins, Vesperwings) and siege.",
+                (int)AiStrategyStyle.Turtle => "Fortifies with layered upgraded towers before launching heavy late-game pushes.",
+                _ => "Randomizes the rival AI commander's build order and army doctrine each match."
+            };
+            b.TooltipText = aiTip;
+            AttachHudTooltipInspector(b, () => ($"{label} AI", aiTip, SpriteVault.IconCmdCrown));
+            b.Pressed += () =>
+            {
+                if (ConsumeSuppressedHudPress(b)) return;
+                HideHudInfoPopover();
+                OnSelectAiStrategy?.Invoke(styleId);
+            };
             _aiStyleBtns[styleId] = b; row.AddChild(b);
         }
 

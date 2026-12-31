@@ -774,6 +774,12 @@
 - [x] Updated War Timeline ASCII guard & added **CoreTest #697** (`TestV193MegaWave224ShortTimelineCampaignStarsEditorReplayTipsAndArcheryNight`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`697/697 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`169.1 FPS`**, `Avg 5.92 ms`, `P95 13.44 ms`, `P99 21.29 ms`, `Boot 0.7 ms`, `Audio 15/15` with `56` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `15_campaign_modal.png` and `32_campaign_victory_report.png`.
 
+### Mega-Wave 225 (225th Wave Milestone! — `v1.93.0` Cycle) — Royal Spectator Bar, AI Personality Tooltips, Workshop Tooltips & World-Boss Motes (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: harmonized `_spectatorBanner` to royal carved-stone/parchment chrome matching the top HUD bar (+ `CHAT` tooltip); added descriptive tooltips & mobile long-press popovers for all 6 AI Personalities in `AddAiStyleBtn`; added crisp tooltips to all 6 Workshop & Extras modal buttons.
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added 2 zero-GC rising elemental motes around neutral World Bosses (`MagmaBehemoth`, `CrystalBasilisk`, `VoidStalker`, `BoneColossus`, `ForestGolem`) matched to each boss's glow color.
+- [x] Added **CoreTest #698** (`TestV193MegaWave225SpectatorChromeAiTipsWorkshopTipsAndBossMotes`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`698/698 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`166.9 FPS`**, `Avg 5.99 ms`, `P95 13.05 ms`, `P99 21.37 ms`, `Boot 0.7 ms`, `Audio 15/15` with `56` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `84_desktop_spectator_delta.png`.
+
 
 
 

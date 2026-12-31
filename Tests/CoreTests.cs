@@ -725,6 +725,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 222: Bioluminescent Xeno active tabs, Xeno tech CTA, centered Quick header, Blacksmith hearth, LumberMill sawdust & Talent fanfare", TestV193MegaWave222XenoTabsTechCtaQuickCenterForgeSawdustAndTalentFx);
             Run("v1.93.0 Mega-Wave 223: ELITE cost margin, clean Save subtitle, Hero consumable hotkeys, Xeno strip parity, Salve AoE FX & Xeno night glow", TestV193MegaWave223EliteMarginSaveSubConsumableKeysSalveFxAndXenoNight);
             Run("v1.93.0 Mega-Wave 224: Centered short-match timeline, Campaign Mastery Stars readout, Map Editor & Replay tooltips & ArcheryRange night torch", TestV193MegaWave224ShortTimelineCampaignStarsEditorReplayTipsAndArcheryNight);
+            Run("v1.93.0 Mega-Wave 225 (225th Wave!): Royal Spectator bar, AI personality tooltips/popovers, Workshop tooltips & elemental world-boss motes", TestV193MegaWave225SpectatorChromeAiTipsWorkshopTipsAndBossMotes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18797,6 +18798,23 @@ namespace ForsakenLords.Tests
                 "RtsHud must center short-match timeline label, display Campaign Mastery Stars, and complete Map Editor & Replay tooltips.");
             Assert(wr.Contains("float arNf = _world?.NightFactor ?? 0f;", StringComparison.Ordinal),
                 "WorldRenderer must draw ArcheryRange night sentry torch glow.");
+        }
+
+        private static void TestV193MegaWave225SpectatorChromeAiTipsWorkshopTipsAndBossMotes()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("MakeOrnatePanelStyle(new Color(0.92f, 0.94f, 0.98f, 0.98f), 20, 14, 6)", StringComparison.Ordinal)
+                && hud.Contains("Toggle LAN Spectator Chat [Enter]", StringComparison.Ordinal)
+                && hud.Contains("Fortifies with layered upgraded towers before launching heavy late-game pushes.", StringComparison.Ordinal)
+                && hud.Contains("AttachHudTooltipInspector(b, () => ($\"{label} AI\", aiTip, SpriteVault.IconCmdCrown));", StringComparison.Ordinal)
+                && hud.Contains("Interactive 5-step guided training mission for new commanders", StringComparison.Ordinal)
+                && hud.Contains("Replay the Wonky Wolf Games animated studio intro", StringComparison.Ordinal),
+                "RtsHud must style Spectator bar cohesively and provide AI personality & Workshop tooltips/popovers.");
+            Assert(wr.Contains("float mt = (_animTime * 0.62f + bm * 0.5f + u.Id * 0.23f) % 1f;", StringComparison.Ordinal),
+                "WorldRenderer must draw rising elemental motes around neutral World Bosses.");
         }
     }
 }
