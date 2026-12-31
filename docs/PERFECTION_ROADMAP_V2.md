@@ -742,6 +742,13 @@
 - [x] Built & verified all 3 release packages: `ForsakenLords_v1.92.0_Win64.zip` (`133.83 MiB`), `ForsakenLords_v1.92.0.apk` (`129.92 MiB`), `ForsakenLords_v1.92.0_Web_HTML5.zip` (`151.39 MiB`, `636` POSIX files, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`).
 - [x] Published to itch.io via `butler`: `windows #2992486`, `android #2992492`, `html5 #2992503` (`1.92.0`).
 
+### Mega-Wave 220 (220th Wave Milestone! — `v1.93.0` Cycle Kickoff) — Faction Survival Toast, Dynamic Wave Preview, Shrine Parity, Night Glows & Formation SFX (✅)
+- [x] Upgraded `Scripts/Main.cs`: faction-matched Survival start toast (`#FA CC 4C` royal gold for Iron Crown, violet for Xeno Hive) and martial `PlayOrderMove()` SFX when cycling Warband formation with units selected.
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: added zero-alloc `_lastCallWaveTipWave`-cached live wave archetype tooltips & mobile long-press popovers on `_callWaveBtn`; aligned Codex `Wayfarer Merchant` mercenary label to `Alchemist Sapper`.
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: matched Shrine hover pills to exact Codex mechanics (`Healing Fountain • +9 HP/s to Nearby Units`, `Wayfarer Merchant • Wares & Mercenaries (Click)`, `Shrine of Fury • +35% DMG, +20% ASpd, +18% Spd, +3 Armor`); added zero-GC Tier-1+ Overhive bioluminescent dusk/night pulse and base Watchtower night sentry brazier glow.
+- [x] Updated `Wayfarer Merchant` guard & added **CoreTest #693** (`TestV193MegaWave220SurvivalToastWaveTipShrineParityAndNightGlows`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`693/693 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`162.7 FPS`**, `Avg 6.15 ms`, `P95 14.15 ms`, `P99 22.67 ms`, `Boot 1 ms`, `Audio 15/15` with `56` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `19_survival_and_shrines.png` and `07_night_battle_lighting.png`.
+
 
 
 

@@ -720,6 +720,7 @@ namespace ForsakenLords.Tests
             Run("v1.92.0 Mega-Wave 217 (690th CoreTest!): Keep T2 quick tile, Survival PREP banner, Campaign tip & Crystal Basilisk frost death ring", TestV192MegaWave217MilestoneKeepT2SurvivalPrepCampaignTipAndCrystalDeath);
             Run("v1.92.0 Mega-Wave 218: Portrait Survival pill trim, Xeno cutscene framing & zero-GC building damage smoke/ichor", TestV192MegaWave218PortraitSurvivalTrimXenoCutsceneFrameAndDamageSmoke);
             Run("v1.92.0 Mega-Wave 219: Persistent Xeno cutscene chitin, Survival wave tint & v1.92.0 release parity", TestV192MegaWave219CutsceneChitinPersistSurvivalXenoWaveAndReleaseParity);
+            Run("v1.93.0 Mega-Wave 220 (220th Wave!): Faction Survival toast, dynamic wave preview, Codex shrine parity, Overhive/Watchtower night glows & formation SFX", TestV193MegaWave220SurvivalToastWaveTipShrineParityAndNightGlows);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17660,7 +17661,7 @@ namespace ForsakenLords.Tests
                 && wr.Contains("_world.Shrines", StringComparison.Ordinal)
                 && wr.Contains("_world.CreepNodes", StringComparison.Ordinal)
                 && wr.Contains("Healing Fountain", StringComparison.Ordinal)
-                && wr.Contains("Wandering Merchant", StringComparison.Ordinal)
+                && wr.Contains("Wayfarer Merchant", StringComparison.Ordinal)
                 && wr.Contains("Shrine of Fury", StringComparison.Ordinal)
                 && wr.Contains("_fontBold.GetStringSize(text", StringComparison.Ordinal),
                 "WorldRenderer must render rich hover affordances for relics, wards, beacons, shrines, creep nodes, and font-measured pills.");
@@ -18697,6 +18698,28 @@ namespace ForsakenLords.Tests
                 && exportCfg.Contains("version/code=1920", StringComparison.Ordinal)
                 && exportCfg.Contains("version/name=\"1.92.0\"", StringComparison.Ordinal),
                 "project.godot and export_presets.cfg must match v1.92.0 (version/code=1920).");
+        }
+
+        private static void TestV193MegaWave220SurvivalToastWaveTipShrineParityAndNightGlows()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(main.Contains("pRace == RaceId.XenoHive ? new Color(0.76f, 0.40f, 0.98f) : new Color(0.98f, 0.80f, 0.30f)", StringComparison.Ordinal)
+                && main.Contains("if (_selectedUnitIds.Count > 0) _audio.PlayOrderMove(); else _audio.PlayUiClick();", StringComparison.Ordinal),
+                "Main.cs must faction-tint the Survival start toast and play martial audio when cycling formation with units selected.");
+            Assert(hud.Contains("_lastCallWaveTipWave", StringComparison.Ordinal)
+                && hud.Contains("GetNextSurvivalWaveTheme()}) immediately for +50 Bonus Ore!", StringComparison.Ordinal)
+                && hud.Contains("Alchemist Sapper; restocks every 90s", StringComparison.Ordinal),
+                "RtsHud.cs must expose live Survival wave theme tooltips and align Codex Wayfarer Merchant mercenary names.");
+            Assert(wr.Contains("\"Healing Fountain • +9 HP/s to Nearby Units\"", StringComparison.Ordinal)
+                && wr.Contains("\"Wayfarer Merchant • Wares & Mercenaries (Click)\"", StringComparison.Ordinal)
+                && wr.Contains("\"Shrine of Fury • +35% DMG, +20% ASpd, +18% Spd, +3 Armor\"", StringComparison.Ordinal)
+                && wr.Contains("float ovNf = _world?.NightFactor ?? 0f;", StringComparison.Ordinal)
+                && wr.Contains("float bFlick = 0.76f + 0.24f * MathF.Sin(_animTime * 9.8f + b.Id * 1.7f);", StringComparison.Ordinal),
+                "WorldRenderer.cs must match Codex shrine hover copy and render Overhive & base Watchtower night glows.");
         }
     }
 }

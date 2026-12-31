@@ -1714,7 +1714,7 @@ namespace ForsakenLords
             {
                 _groupFormation = _groupFormation switch { FormationKind.Line => FormationKind.Wedge, FormationKind.Wedge => FormationKind.Box, _ => FormationKind.Line };
                 _hud.GroupFormation = _groupFormation;
-                _audio.PlayUiClick();
+                if (_selectedUnitIds.Count > 0) _audio.PlayOrderMove(); else _audio.PlayUiClick();
                 _hud.ShowToast($"Formation: {GameCatalog.GetFormationName(_groupFormation)}", new Color(0.56f, 0.92f, 1f));
                 SyncSelectionToViews();
             };
@@ -3514,7 +3514,7 @@ namespace ForsakenLords
                 _audio.PlayLoreVoice("lore_survival_chronicle");
                 ShowLoreSubtitleIfEnabled("lore_survival_chronicle");
             }
-            _hud.ShowToast(pRace == RaceId.XenoHive ? "ENDLESS SURVIVAL — Defend the Overhive!" : "ENDLESS SURVIVAL — Hold the Keep!", new Color(0.84f, 0.42f, 1f));
+            _hud.ShowToast(pRace == RaceId.XenoHive ? "ENDLESS SURVIVAL — Defend the Overhive!" : "ENDLESS SURVIVAL — Hold the Keep!", pRace == RaceId.XenoHive ? new Color(0.76f, 0.40f, 0.98f) : new Color(0.98f, 0.80f, 0.30f));
         }
 
         private List<int> CollectActiveSelectionUnitIds()

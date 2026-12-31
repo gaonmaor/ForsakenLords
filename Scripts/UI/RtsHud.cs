@@ -985,6 +985,7 @@ namespace ForsakenLords.UI
         private int _lastBossWardHash;
         private int _lastBossWardMode;
         private Button? _callWaveBtn;
+        private int _lastCallWaveTipWave = -1;
         public event Action? OnClickMissionPill;
         public event Action? OnCallSurvivalWaveEarly;
         private Button _nextMissionBtn = null!;
@@ -6105,6 +6106,15 @@ namespace ForsakenLords.UI
                     bool nextWaveVis = !inSpecial && showPill && _world.CanCallSurvivalWaveEarly;
                     waveBtnChanged = _callWaveBtn.Visible != nextWaveVis;
                     _callWaveBtn.Visible = nextWaveVis;
+                    if (nextWaveVis && _lastCallWaveTipWave != _world.SurvivalWave)
+                    {
+                        _lastCallWaveTipWave = _world.SurvivalWave;
+                        _callWaveBtn.TooltipText = $"Call Wave {_world.SurvivalWave + 1} ({_world.GetNextSurvivalWaveTheme()}) immediately for +50 Bonus Ore!";
+                    }
+                    else if (!nextWaveVis && _lastCallWaveTipWave != -1)
+                    {
+                        _lastCallWaveTipWave = -1;
+                    }
                 }
                 if (pillChanged || waveBtnChanged)
                 {
@@ -9572,7 +9582,9 @@ namespace ForsakenLords.UI
             _callWaveBtn.CustomMinimumSize = new Vector2(104, 34);
             _callWaveBtn.Visible = false;
             _callWaveBtn.TooltipText = "Call the next Survival wave immediately for +50 Bonus Ore!";
-            AttachHudTooltipInspector(_callWaveBtn, () => ("Call Next Wave", "Call the next Survival wave immediately for +50 Bonus Ore!", SpriteVault.IconOre));
+            AttachHudTooltipInspector(_callWaveBtn, () => _world != null
+                ? ($"Call Wave {_world.SurvivalWave + 1}", $"Call Wave {_world.SurvivalWave + 1} ({_world.GetNextSurvivalWaveTheme()}) immediately for +50 Bonus Ore!", SpriteVault.IconOre)
+                : ("Call Next Wave", "Call the next Survival wave immediately for +50 Bonus Ore!", SpriteVault.IconOre));
             _callWaveBtn.Pressed += () =>
             {
                 if (ConsumeSuppressedHudPress(_callWaveBtn)) return;
@@ -13364,7 +13376,7 @@ namespace ForsakenLords.UI
                 (string name, string desc, Color sc)[] shrines =
                 {
                     ("Healing Fountain", "Gentle silver spring restoring +9 HP/s to any friendly or rival unit standing inside its ring.", new Color(0.32f, 0.86f, 1f)),
-                    ("Wayfarer Merchant", "Sells 3 wares: Healing Salve & Town Portal (carried consumables, [C]/[N]) plus Orb of Venom (poison splash). Also hires Mercenaries (Sellsword, Outrider, Powder Sapper; restocks every 90s).", new Color(1f, 0.82f, 0.30f)),
+                    ("Wayfarer Merchant", "Sells 3 wares: Healing Salve & Town Portal (carried consumables, [C]/[N]) plus Orb of Venom (poison splash). Also hires Mercenaries (Sellsword, Outrider, Alchemist Sapper; restocks every 90s).", new Color(1f, 0.82f, 0.30f)),
                     ("Shrine of Fury", "Crimson-gold war brazier empowering nearby units with +35% DMG, +20% attack speed, +18% move speed & +3 Armor.", new Color(1f, 0.40f, 0.20f))
                 };
                 foreach (var (sn, sd, sc) in shrines)

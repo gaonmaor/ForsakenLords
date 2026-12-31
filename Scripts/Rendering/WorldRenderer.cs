@@ -7260,6 +7260,12 @@ namespace ForsakenLords.Rendering
                         {
                             int kTier = (bLive || !hasCachedB) ? (_world?.GetFaction(b.Faction).KeepTier ?? 1) : Math.Max(1, cachedB.SeenKeepTier);
                             bool showLiveLarva = IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b);
+                            float ovNf = _world?.NightFactor ?? 0f;
+                            if (ovNf > 0.15f)
+                            {
+                                float ovPulse = 0.74f + 0.26f * MathF.Sin(_animTime * 3.1f + b.Id);
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(0f, -6f), 46f * ovPulse, new Color(0.46f, 0.96f, 0.56f, 0.28f * ovNf * ovPulse));
+                            }
                             // Orbiting living Larva eggs around the Overhive (1..4; visible fog only for enemy!)
                             if (showLiveLarva)
                             {
@@ -7363,6 +7369,12 @@ namespace ForsakenLords.Rendering
                                 ci.DrawArc(cb, 9.5f, 0, Mathf.Tau, 14, new Color(1f, 0.74f, 0.24f, 0.95f), 1.8f);
                                 ci.DrawCircle(cb, 4.4f, new Color(1f, 0.52f, 0.18f));
                                 ci.DrawCircle(cb + new Vector2(2.6f, -2.6f), 2.0f, new Color(1f, 0.92f, 0.44f));
+                            }
+                            else if ((_world?.NightFactor ?? 0f) > 0.15f)
+                            {
+                                float tNf = _world!.NightFactor;
+                                float bFlick = 0.76f + 0.24f * MathF.Sin(_animTime * 9.8f + b.Id * 1.7f);
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(0f, -44f), 26f * bFlick, new Color(1f, 0.68f, 0.22f, 0.42f * tNf * bFlick));
                             }
                             if (bLive && b.FireAnimTimer > 0f)
                             {
@@ -10059,9 +10071,9 @@ namespace ForsakenLords.Rendering
                     Vector2 sp = new(sh.Position.X, sh.Position.Y);
                     (Color sc, string sLabel) = sh.Kind switch
                     {
-                        ShrineKind.HealingFountain => (new Color(0.30f, 0.98f, 0.72f, 0.92f), "Healing Fountain • Restores Nearby Units"),
-                        ShrineKind.MerchantCamp => (new Color(1f, 0.86f, 0.32f, 0.92f), "Wandering Merchant • Relics & Mercenaries (Click)"),
-                        ShrineKind.ShrineOfFury => (new Color(1f, 0.56f, 0.18f, 0.92f), "Shrine of Fury • +35% DMG, +18% Spd, +3 Armor"),
+                        ShrineKind.HealingFountain => (new Color(0.30f, 0.98f, 0.72f, 0.92f), "Healing Fountain • +9 HP/s to Nearby Units"),
+                        ShrineKind.MerchantCamp => (new Color(1f, 0.86f, 0.32f, 0.92f), "Wayfarer Merchant • Wares & Mercenaries (Click)"),
+                        ShrineKind.ShrineOfFury => (new Color(1f, 0.56f, 0.18f, 0.92f), "Shrine of Fury • +35% DMG, +20% ASpd, +18% Spd, +3 Armor"),
                         _ => (new Color(0.92f, 0.86f, 0.56f, 0.90f), "Ancient Shrine")
                     };
                     ci.DrawArc(sp, 28f + MathF.Sin(_animTime * 4.5f) * 2f, 0, Mathf.Tau, 28, sc, 2.2f);
