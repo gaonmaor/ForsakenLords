@@ -10,7 +10,7 @@
   * Channel `html5` (`ForsakenLords_Web_HTML5.zip`)
   * Viewport dimensions: `1280 × 720`, **"Mobile friendly"** checked
   * **SharedArrayBuffer:** Leave **UNCHECKED** (single-threaded AOT WASM — works everywhere with zero header restrictions!)
-* **Release status:** `Released` *(`v1.94.0` — Living Battlefields & Tactical Command: Persistent Cooling Battle Scars, Structural Flames & Xeno Bleeding Carapace Fissures on Damaged Buildings, Tactical High-Ground `+15%` Badges, Off-Screen Directional Battle Edge Alerts, Live `TRAIN (N)` & `TECH %` Drawer Tab Badges, 100% Cohesive Xeno Chitin `TRAIN`/`HIVE`/Replay/Subtitle/Radial Chrome, Bright Daylight Replay Theater Fix, Dusk/Night Lighting Across All 21 Structures + Shrines/Relays/Ore/Construction, Wide Dual-3-Digit Cost Tiles, Complete Modal/Tab/Slider Tooltips, 45/45 `4×2` Classic Directional Walk Sprite Sheets, 11 Handcrafted Maps up to `128×88`, Multi-Stage 16-Mission Campaign, Regal Roman Difficulty Tiers (`Story I` / `Veteran II` / `Forsaken III`); `713` CoreTests, `CampaignPlaytestJudge` **`94/100` (`48/48 W`)**, Judge v6 **`100/100` S-Tier** across **`95` screens / `136` captures**)*
+* **Release status:** `Released` *(`v1.95.0` — Tactical Precision & Living Horizons: Clickable Off-Screen Battle Edge Alerts Clearing Every HUD Dock & Toggle, Low-HP Stronghold Under-Siege Vignette, Hero Ability Hover AoE/Range Preview Rings & Ready Gleam, Clickable Multi-Unit Subgroup Chips, Clear Damage/Armor/Shield Labels, Toast-Safe Squad Zone Pills, Faction-Tinted Brackets, Tower Placement & `DROP-OFF` Guides, Tech Tree Live Hover & `T2` Badges, Cohesive Xeno Chitin Tech/Revive/Briefing/`Zzz` Chrome, Colored Spectator Lead Pill, Active Mutator Timer Badge, Ward Pylon Tether Chevrons, Pulsing `AWAITING BUILDER`/`DRONE` Pills, Breathing Hive Bio-Spores, `UnitEvolved` Light Pillars, Highland/Sunken Mist Wisps, Falling Forest Leaves, Wading Wakes, Forked Storm Bolts & Concentric Rain Ripples; `722` CoreTests, `CampaignPlaytestJudge` **`94/100` (`48/48 W`)**, Judge v6 **`100/100` S-Tier** across **`95` screens / `136` captures**)*
 * **Pricing:** `$0 or donate` → Uncheck "Accept donations" (**No payments — 100% Free**)
 * **Genre:** `Strategy`
 * **Tags (up to 10):** `rts`, `real-time-strategy`, `fantasy`, `sci-fi`, `base-building`, `mobile`, `android`, `dragons`, `aliens`, `singleplayer`
@@ -25,7 +25,7 @@
 
 **Forsaken Lords: Chronicles of the Shattered Crown** is a touch-first dark-fantasy sci-fi RTS crafted by **Wonky Wolf Games**. Built from the ground up for **phones, tablets, PC, and Web** — lead autonomous workers, hybrid dojo armies, mounted warsteed cavalry, siege engines, flying **Emberwyrm Dragons**, leveling **Heroes**, and the alien **Xeno Hive**!
 
-*Completely free (`v1.94.0`) — play right in your browser (HTML5/WebAssembly), or download the **Android APK** and **Windows 64-bit** builds!*
+*Completely free (`v1.95.0`) — play right in your browser (HTML5/WebAssembly), or download the **Android APK** and **Windows 64-bit** builds!*
 
 ---
 
@@ -51,7 +51,7 @@ Read and listen to all **4 Chronicle Chapters**, **Faction Histories**, **Bestia
 
 ---
 
-### ✦ Orchestral Soundtrack, Voices & Craft (`v1.94.0`)
+### ✦ Orchestral Soundtrack, Voices & Craft (`v1.95.0`)
 * **22 Music Themes, 5 Ambient Biome Loops, 78 SFX (76 WAV + 2 procedural) & 487 Voiced Lines:** Original orchestral & creepy sci-fi tracks (including volcanic Caldera war marches and pulsing Xeno brood themes), per-species cycling alien bio-acoustics (including eerie high-pitch Void Stinger cycles!), Hero/Boss stingers, multi-phrase cycling unit catch phrases & playful poked humor lines across every hero/unit/action (including bespoke Sunshield Bulwark voice lines & Xeno Commander **Hive Pulse / Hive Call** audio!), roaring Dragons, and full Web Audio API bridging on HTML5!
 * **45/45 `4×2` Directional Walk Sheets & 426+ Painted Sprites:** Hand-painted RGBA sprites for **39 units & monsters** (**100% north-facing back & north-attack coverage** with zero-morph identity!), **45/45** classic `4×2` directional walk sprite sheets, **45 structure & evolved Tier-2/3 sprites**, **53 painterly portrait busts (`39/39` playable & monster units)**, **16 unique Relic icons**, construction scaffolding, Xeno morphing cocoons, animated critters, tactile ambush/crit/resist hit sparks, stone/chitin collapse rubble, heavy Xeno/Dragon/building craters, and zero-alloc soft Fog-of-War (**160–210+ FPS desktop / `0` layout issues across `95` screens & `136` captures**)!
 * **Post-Match War Ledger, Armory & 16 Commander Medals:** Review per-unit Trained/Kills/Losses/K-D tables, War Timeline graphs, **Campaign Mastery Armory** (48 stars, 6-rune glowing Hero Auras & banners), **Replay Theater bookmark diamond timeline markers**, and **16 unlockable Medals**!

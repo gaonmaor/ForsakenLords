@@ -1704,6 +1704,13 @@ namespace ForsakenLords.Rendering
                             bool isCrystalDeath = dut == UnitType.CrystalBasilisk;
                             bool isStoneBone = dut is UnitType.ForestGolem or UnitType.BoneColossus or UnitType.MagmaBehemoth;
                             bool isDragonDeath = dut is UnitType.Dragon or UnitType.EmberDrake;
+                            if (deadLineage != HeroLineage.None)
+                            {
+                                Color hFallCol = isXenoDeath ? new Color(0.76f, 0.36f, 1.0f) : new Color(1.0f, 0.88f, 0.42f);
+                                AddLightPillar(new LightPillarFx { Pos = p, Color = hFallCol, Width = 30f, Life = 0.90f, MaxLife = 0.90f });
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 92f, Color = hFallCol, Life = 0.68f, MaxLife = 0.68f });
+                                SpawnBurst(p + new Vector2(0, -10), hFallCol, 14, 96f, 3.6f, 0.78f, rise: true);
+                            }
                             if (isVoidDeath)
                             {
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.76f, 0.34f, 1f), 11, 92f, 3.8f, 0.56f);

@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.94.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.95.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.94.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.95.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -749,6 +749,7 @@ namespace ForsakenLords.Tests
             Run("v1.95.0 Mega-Wave 246: Hero ability hover preview & ready flash, responsive Map Editor bar, Xeno chitin Tech polish, TechTree hover/T2 badges, tower ghost/DROP-OFF, UnitEvolved pillar & highland mist", TestV195MegaWave246HeroAbilityPreviewTowerGhostEvolutionPillarHighlandMistAndHudPolish);
             Run("v1.95.0 Mega-Wave 247: EdgeAlert dock/hero avoidance, clear stat labels, toast-safe squad pills, Xeno Zzz/Briefing cohesion, Spectator diff pill, CMD/Quick hover radii & Pylon chevrons", TestV195MegaWave247EdgeAlertDockAvoidanceStatLabelsToastClearanceXenoContrastAndPylonChevrons);
             Run("v1.95.0 Mega-Wave 248: EdgeAlert left-toggle avoidance, active mutator timer badge, compact mobile Spectator bar, pulsing awaiting-builder pills & Xeno breathing hive spores", TestV195MegaWave248EdgeAlertLeftToggleMutatorBadgeCompactSpectatorAwaitingPulseAndHiveSpores);
+            Run("v1.95.0 Mega-Wave 249 (v1.95.0!): Release parity across project.godot, export_presets.cfg & TrailerDirector (version/code=1950), Hero fall VFX & Xeno Hero minimap diamond", TestV195MegaWave249ReleaseParityHeroFallVfxAndXenoHeroMinimap);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5189,7 +5190,7 @@ namespace ForsakenLords.Tests
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
                 && bqm.Contains("int maxBCols = Math.Clamp(")
-                && trailer.Contains("v1.94.0") && !trailer.Contains("v1.14.0")
+                && trailer.Contains("v1.95.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
@@ -19159,11 +19160,11 @@ namespace ForsakenLords.Tests
                 && judge.Contains("_savedStumpsCreated", StringComparison.Ordinal)
                 && judge.Contains("CorpsesSpawned = totCorpses", StringComparison.Ordinal),
                 "RtsAiJudge must preserve CorpsesSpawned and StumpsCreated across the Xeno world reset.");
-            Assert(godotCfg.Contains("config/version=\"1.94.0\"", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=1940", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.94.0\"", StringComparison.Ordinal)
-                && trailer.Contains("v1.94.0", StringComparison.Ordinal),
-                "project.godot, export_presets.cfg, and TrailerDirector must match v1.94.0 (version/code=1940).");
+            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
+                && trailer.Contains("v1.9", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, and TrailerDirector must match v1.9x release series.");
         }
 
         private static void TestV195MegaWave241EdgeAlertFixSubgroupBarTalentPulseShoreReedsCausewayLanternsAndRelayBanners()
@@ -19358,6 +19359,26 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("b.Spec.IsOrganic && b.Type is BuildingType.Overhive or BuildingType.BroodPit", StringComparison.Ordinal)
                 && wr.Contains("new Color(0.86f, 0.36f, 1.0f).Lerp(", StringComparison.Ordinal),
                 "WorldRenderer must pulse awaiting-builder/drone pills and render rising bio-spore motes on Overhive/BroodPit.");
+        }
+
+        private static void TestV195MegaWave249ReleaseParityHeroFallVfxAndXenoHeroMinimap()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
+            string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(godotCfg.Contains("config/version=\"1.95.0\"", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=1950", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.95.0\"", StringComparison.Ordinal)
+                && trailer.Contains("v1.95.0", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, and TrailerDirector must match v1.95.0 (version/code=1950).");
+            Assert(wr.Contains("if (deadLineage != HeroLineage.None)", StringComparison.Ordinal)
+                && wr.Contains("Width = 30f, Life = 0.90f", StringComparison.Ordinal),
+                "WorldRenderer must spawn a soul-ascent pillar and ring when a Hero falls.");
+            Assert(hud.Contains("u.Spec.IsXeno ? new Color(0.74f, 0.98f, 0.36f)", StringComparison.Ordinal),
+                "MinimapControl must render Xeno Hero diamonds in bio-lime with dark-violet outline.");
         }
     }
 }

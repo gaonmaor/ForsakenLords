@@ -441,8 +441,8 @@ namespace ForsakenLords.UI
                         _cmdrPoly[2] = up + new Vector2(0, 5.0f);
                         _cmdrPoly[3] = up + new Vector2(-5.0f, 0);
                         _cmdrLine[0] = _cmdrPoly[0]; _cmdrLine[1] = _cmdrPoly[1]; _cmdrLine[2] = _cmdrPoly[2]; _cmdrLine[3] = _cmdrPoly[3]; _cmdrLine[4] = _cmdrPoly[0];
-                        DrawColoredPolygon(_cmdrPoly, new Color(1f, 0.92f, 0.24f));
-                        DrawPolyline(_cmdrLine, new Color(0.08f, 0.06f, 0.02f, 0.95f), 1.2f);
+                        DrawColoredPolygon(_cmdrPoly, u.Spec.IsXeno ? new Color(0.74f, 0.98f, 0.36f) : new Color(1f, 0.92f, 0.24f));
+                        DrawPolyline(_cmdrLine, u.Spec.IsXeno ? new Color(0.18f, 0.05f, 0.28f, 0.96f) : new Color(0.08f, 0.06f, 0.02f, 0.95f), 1.2f);
                         DrawCircle(up, 1.5f, Colors.White);
                     }
                 }

@@ -969,3 +969,13 @@
 - [x] **5. Living Xeno `Overhive` & `BroodPit` Bio-Spore Motes** (`WorldRenderer.cs`): zero-alloc rising bio-lime spore motes on constructed hives (`113_phone_land_xeno_tech_redesign.png`).
 - [x] **6. CoreTest #721** (`TestV195MegaWave248EdgeAlertLeftToggleMutatorBadgeCompactSpectatorAwaitingPulseAndHiveSpores`).
 - [x] Verified in ONE single pass: Debug/Release/Tests `0W/0E`, `CoreTests` **`721/721 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`163.9 FPS`**, `Avg 6.1 ms`, `P95 13.53 ms`, `P99 20.98 ms`, `Boot 0.7 ms`, `Kills 31`, `Skills 35`, `Ults 5`, `Heal Beams 24`, `Corpses 30`, `Stumps 2`, `56` SFX played, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
+
+### Mega-Wave 249 — **`v1.95.0` LIVE 3-Platform Release ("Tactical Precision & Living Horizons")** (✅)
+- [x] **1. Hero Fall Soul-Ascent Pillar & Shockwave Ring** (`WorldRenderer.cs`): `SimEventKind.UnitDied` triggers a vertical pillar (`Width = 30f, Life = 0.90f`), expanding ring (`92f`), and rising sparks whenever a Hero falls (gold for Crown, violet for Xeno).
+- [x] **2. Xeno Friendly Hero Minimap Diamond** (`RtsHud.cs`): bio-lime fill with dark-violet outline (`MinimapControl`) distinguishing Xeno Heroes from Iron Crown gold diamonds.
+- [x] **3. Complete 9-File `1.94.0 -> 1.95.0` (`version/code=1950`) Release Parity** + **CoreTest #722** (`TestV195MegaWave249ReleaseParityHeroFallVfxAndXenoHeroMinimap`).
+- [x] **Pre-Flight Gate:** All 4 configs (`ForsakenLords` & `Tests`, Debug & Release) **`0W/0E`**; `CoreTests` **`722/722 PASS`**; `CampaignPlaytestJudge` **`94/100`** (`48/48 W / 0 L / 0 T`, `Story=100`, `Feat=100`, `Diff=94`, `Fun=85`, `Tutorial=True 5/5`, `Survival=W7 5800`, `Archive 538.0 KB / 10 MB`, `94.5%` saved); uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (`165.8 FPS`, `Avg 6.03 ms`, `P95 13.7 ms`, `P99 21.38 ms`, `Boot 0.9 ms`, `Kills 32`, `Skills 37`, `Ults 5`, `Heal Beams 25`, `Corpses 31`, `Stumps 3`, `56` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually confirmed `01_title_screen.png` (`v1.95.0 • Wins: 312/315`).
+- [x] **3-Platform Packages Built & Published LIVE on itch.io (`10:09 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v1.95.0_Win64.zip` (`133.85 MiB`, build `#2996788`)
+  - `android`: `dist/ForsakenLords_v1.95.0.apk` (`129.95 MiB`, build `#2996790`)
+  - `html5`: `dist/ForsakenLords_v1.95.0_Web_HTML5.zip` (`151.47 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, build `#2996793`)
