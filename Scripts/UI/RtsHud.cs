@@ -6168,6 +6168,7 @@ namespace ForsakenLords.UI
                     int iDelta = pInc - eInc;
                     string iTag = iDelta == 0 ? "EVEN/m" : (iDelta > 0 ? $"+{iDelta}/m {pt}" : $"+{-iDelta}/m {et}");
                     _spectatorLbl.Text = $"LIVE  •  {pt}: {_world.Player.Timber} Timb / {_world.Player.Ore} Ore  Army {pArmy} ({_world.Player.PopUsed}/{_world.Player.PopCap})  {pInc}/m   |   {et}: {_world.Enemy.Timber} Timb / {_world.Enemy.Ore} Ore  Army {eArmy} ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})  {eInc}/m   •  DIFF {aTag} / {iTag}";
+                    _spectatorLbl.TooltipText = "Live Spectator Telemetry — Army counts, resources, supply & rolling 30s income per minute";
                 }
             }
             int dutyHash = HashCode.Combine(idleCnt, _hudIsXeno);
@@ -7460,7 +7461,13 @@ namespace ForsakenLords.UI
                         SurvivalBlessingKind.VanguardChampion => (SpriteVault.IconCmdCrown, new Color(0.90f, 0.68f, 0.18f)),
                         _ => (SpriteVault.IconCmdAttack, new Color(0.52f, 0.30f, 0.68f))
                     };
-                    var b = MakeButton("", col, 62, 11);
+                    var b = MakeButton("", _hudIsXeno ? new Color(0.54f, 0.30f, 0.88f) : col, 62, 11);
+                    if (_hudIsXeno)
+                    {
+                        b.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(new Color(0.54f, 0.30f, 0.88f), false, false, false, 6, 4, forceXenoChitin: true));
+                        b.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(new Color(0.64f, 0.36f, 0.96f), false, true, false, 6, 4, forceXenoChitin: true));
+                        b.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(new Color(0.42f, 0.22f, 0.72f), false, false, true, 6, 4, forceXenoChitin: true));
+                    }
                     b.CustomMinimumSize = new Vector2(196, 62);
                     b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                     b.ClipText = false;

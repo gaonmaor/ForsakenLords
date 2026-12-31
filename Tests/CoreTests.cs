@@ -743,6 +743,7 @@ namespace ForsakenLords.Tests
             Run("v1.94.0 Mega-Wave 240 (v1.94.0!): Persistent battle scars, building flames/bleed, high-ground badge, off-screen alerts, live tab badges, corpse telemetry & release parity", TestV194MegaWave240LivingBattlefieldsTacticalCommandAndReleaseParity);
             Run("v1.95.0 Mega-Wave 241: EdgeAlert modal/minimap fix, clickable subgroup bar, talent pulse, supply breakdown, reeds, causeway braziers, relay banners & build pillar", TestV195MegaWave241EdgeAlertFixSubgroupBarTalentPulseShoreReedsCausewayLanternsAndRelayBanners);
             Run("v1.95.0 Mega-Wave 242: Faction-tinted brackets, wading ripples, forked storm bolts, concentric rain rings, bow/glaive FX, shrine motes, smart Tech/weather tooltips & pylon toast", TestV195MegaWave242FactionBracketsWadingRipplesStormForksShrineMotesTechTipsAndPylonToast);
+            Run("v1.95.0 Mega-Wave 243: 100% landmark night lighting, cavalry/siege wading wakes, Xeno blessing cards, Bio-Creep regen sparkles, bombard ticks & spectator tip", TestV195MegaWave243LandmarkNightCavalrySiegeWadingXenoBlessingCreepRegenAndBombardTicks);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19205,6 +19206,25 @@ namespace ForsakenLords.Tests
             Assert(main.Contains("Ward Pylon shattered! Shield weakened!", StringComparison.Ordinal)
                 && main.Contains("Builder finished & is now idle [.]", StringComparison.Ordinal),
                 "Main must toast Ward Pylon shatters and chime idle finished builders.");
+        }
+
+        private static void TestV195MegaWave243LandmarkNightCavalrySiegeWadingXenoBlessingCreepRegenAndBombardTicks()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(wr.Contains("float rcNf = _world != null ? _world.NightFactor : 0f;", StringComparison.Ordinal)
+                && wr.Contains("float vsNf = _world != null ? _world.NightFactor : 0f;", StringComparison.Ordinal)
+                && wr.Contains("float cpNf = _world != null ? _world.NightFactor : 0f;", StringComparison.Ordinal)
+                && wr.Contains("Int2 swt = _world.Map.WorldToTile(u.Position);", StringComparison.Ordinal)
+                && wr.Contains("Int2 cwt = _world.Map.WorldToTile(u.Position);", StringComparison.Ordinal)
+                && wr.Contains("float diagB = bombardTick * 0.7071f;", StringComparison.Ordinal)
+                && wr.Contains("u.OnCreep && u.Spec.IsXeno && u.HpRatio < 0.99f && !u.IsBurrowed", StringComparison.Ordinal),
+                "WorldRenderer must complete landmark night lighting, cavalry/siege wading wakes, bombard diagonal ticks, and visible Xeno Bio-Creep regen sparkles.");
+            Assert(hud.Contains("forceXenoChitin: true));", StringComparison.Ordinal)
+                && hud.Contains("_spectatorLbl.TooltipText = \"Live Spectator Telemetry", StringComparison.Ordinal),
+                "RtsHud must theme Xeno Hive Mutation blessing cards in carved chitin and tooltip the Spectator telemetry bar.");
         }
     }
 }

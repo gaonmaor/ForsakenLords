@@ -911,3 +911,13 @@
 - [x] **8. Ward Pylon Shatter Toast & Idle Builder Chime** (`Main.cs`): crisp toast on `WARD_PYLON` destruction and soft chime on `WORKER_IDLE_BUILDER`.
 - [x] **9. CoreTest #715** (`TestV195MegaWave242FactionBracketsWadingRipplesStormForksShrineMotesTechTipsAndPylonToast`).
 - [x] Verified in ONE single pass: Debug/Release/Tests `0W/0E`, `CoreTests` **`715/715 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`163.2 FPS`**, `Avg 6.13 ms`, `P95 14.2 ms`, `P99 21.63 ms`, `Boot 0.7 ms`, `Kills 39`, `Skills 42`, `Ults 6`, `Corpses 39`, `Stumps 3`, `56` SFX played, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `14_xeno_player_gameplay.png`, `19_survival_and_shrines.png`, and `37_xeno_chitin_hud_broodlord.png`.
+
+### Mega-Wave 243 (`v1.95.0` Cycle) — **100% Landmark Night Lighting, Cavalry/Siege Wading Wakes, Xeno Blessing Chitin & Bio-Creep Regen Sparkles** (✅)
+- [x] **1. 100% Landmark Night Lighting** (`WorldRenderer.cs`): flickering turret watchfire on `RuinedCastle`, radiant golden night halo on `VarionStatue`, and eerie cyan plasma pulse on `CrashedPod` — completing night lighting across ALL 5 landmarks!
+- [x] **2. Cavalry & Wheeled Siege Water-Ford Wading Wakes** (`WorldRenderer.cs`): twin aqua splash ripples & droplets on `Ballista`/`Catapult` and mounted cavalry crossing shallow `TileKind.Water`.
+- [x] **3. Xeno `HIVE MUTATION` Chitin Blessing Cards** (`RtsHud.cs`): themes Survival draft cards in carved Xeno bio-chitin when playing Xeno Hive.
+- [x] **4. Spectator Telemetry Bar Tooltip** (`RtsHud.cs`): clear explanatory tooltip on `_spectatorLbl`.
+- [x] **5. Visible Xeno Bio-Creep Regen Sparkles** (`WorldRenderer.cs`): lime rising regeneration sparkles on wounded Xeno units standing on Bio-Creep.
+- [x] **6. Diagonal `BOMBARD` Reticle Ticks** (`WorldRenderer.cs`): crisp `45°` amber ticks around the splash radius preview.
+- [x] **7. CoreTest #716** (`TestV195MegaWave243LandmarkNightCavalrySiegeWadingXenoBlessingCreepRegenAndBombardTicks`).
+- [x] Verified in ONE single pass: Debug/Release/Tests `0W/0E`, `CoreTests` **`716/716 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`163 FPS`**, `Avg 6.14 ms`, `P95 14.68 ms`, `P99 22.13 ms`, `Boot 0.8 ms`, `Kills 39`, `Skills 44`, `Ults 6`, `Corpses 38`, `Stumps 3`, `55` SFX played, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).

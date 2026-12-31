@@ -2464,28 +2464,48 @@ namespace ForsakenLords.Rendering
                 }
                 else if (moving && (u.Type == UnitType.Ballista || u.Type == UnitType.Catapult))
                 {
-                    // Twin wheel-track dust plumes behind rolling siege carriage (no footstep bounce!)
+                    // Twin wheel-track dust plumes (or aqua wakes in shallow water fords) behind rolling siege carriage
                     _unitAmbientTimers[u.Id] = 0.16f;
-                    Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
-                    Vector2 side = new(-back.Y, back.X);
-                    Color trackCol = GetGroundStepDustColor(u.Position, u.OnCreep, 0.62f, out bool volcanic);
-                    SpawnBurst(p + back * 14f + side * 12f + new Vector2(0, 8f), trackCol, 1, 22f, 3.0f, 0.44f, ambient: true);
-                    SpawnBurst(p + back * 14f - side * 12f + new Vector2(0, 8f), trackCol, 1, 22f, 3.0f, 0.44f, ambient: true);
-                    if (volcanic && _fxRng.Next(3) == 0)
-                        SpawnBurst(p + back * 14f + new Vector2(0, 6f), new Color(1f, 0.56f, 0.16f, 0.78f), 1, 20f, 2.2f, 0.46f, rise: true, ambient: true);
+                    Int2 swt = _world.Map.WorldToTile(u.Position);
+                    if (_world.Map.GetTile(swt.X, swt.Y) == TileKind.Water)
+                    {
+                        if (_rainRipples.Count < 32)
+                            _rainRipples.Add(new RainRippleFx { Pos = p + new Vector2(0f, 8f), Life = 0.50f, MaxLife = 0.50f });
+                        SpawnBurst(p + new Vector2(0f, 6f), new Color(0.76f, 0.94f, 1.0f, 0.78f), 2, 36f, 2.4f, 0.36f, rise: true, ambient: true);
+                    }
+                    else
+                    {
+                        Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
+                        Vector2 side = new(-back.Y, back.X);
+                        Color trackCol = GetGroundStepDustColor(u.Position, u.OnCreep, 0.62f, out bool volcanic);
+                        SpawnBurst(p + back * 14f + side * 12f + new Vector2(0, 8f), trackCol, 1, 22f, 3.0f, 0.44f, ambient: true);
+                        SpawnBurst(p + back * 14f - side * 12f + new Vector2(0, 8f), trackCol, 1, 22f, 3.0f, 0.44f, ambient: true);
+                        if (volcanic && _fxRng.Next(3) == 0)
+                            SpawnBurst(p + back * 14f + new Vector2(0, 6f), new Color(1f, 0.56f, 0.16f, 0.78f), 1, 20f, 2.2f, 0.46f, rise: true, ambient: true);
+                    }
                 }
                 else if (moving && u.Spec.IsMounted && (!u.IsHero || (SpriteVault.PreservesOwnHeroSilhouette(u.Type) && u.CampaignHeroId != CampaignHeroId.Kael)))
                 {
                     bool heroKeepsHorse = !u.IsHero || (SpriteVault.PreservesOwnHeroSilhouette(u.Type) && u.CampaignHeroId != CampaignHeroId.Kael);
                     if (heroKeepsHorse)
                     {
-                        // Rapid twin hoofbeat dust plumes synced to cavalry gallop (including horse-silhouette Heroes)
+                        // Rapid twin hoofbeat dust plumes (or aqua splashes in water fords) synced to cavalry gallop
                         _unitAmbientTimers[u.Id] = 0.11f;
-                        Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
-                        Color hoofCol = GetGroundStepDustColor(u.Position, u.OnCreep, 0.68f, out bool volcanic);
-                        SpawnBurst(p + back * 12f + new Vector2(0, 8f), hoofCol, 2, 34f, 3.2f, 0.42f, ambient: true);
-                        if (volcanic && _fxRng.Next(3) == 0)
-                            SpawnBurst(p + back * 12f + new Vector2(0, 6f), new Color(1f, 0.56f, 0.16f, 0.78f), 1, 22f, 2.2f, 0.48f, rise: true, ambient: true);
+                        Int2 cwt = _world.Map.WorldToTile(u.Position);
+                        if (_world.Map.GetTile(cwt.X, cwt.Y) == TileKind.Water)
+                        {
+                            if (_rainRipples.Count < 32)
+                                _rainRipples.Add(new RainRippleFx { Pos = p + new Vector2(0f, 8f), Life = 0.46f, MaxLife = 0.46f });
+                            SpawnBurst(p + new Vector2(0f, 6f), new Color(0.78f, 0.95f, 1.0f, 0.80f), 2, 42f, 2.4f, 0.34f, rise: true, ambient: true);
+                        }
+                        else
+                        {
+                            Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
+                            Color hoofCol = GetGroundStepDustColor(u.Position, u.OnCreep, 0.68f, out bool volcanic);
+                            SpawnBurst(p + back * 12f + new Vector2(0, 8f), hoofCol, 2, 34f, 3.2f, 0.42f, ambient: true);
+                            if (volcanic && _fxRng.Next(3) == 0)
+                                SpawnBurst(p + back * 12f + new Vector2(0, 6f), new Color(1f, 0.56f, 0.16f, 0.78f), 1, 22f, 2.2f, 0.48f, rise: true, ambient: true);
+                        }
                     }
                 }
                 else if (moving && u.Spec.IsFlying)
@@ -4780,6 +4800,12 @@ namespace ForsakenLords.Rendering
                     ci.DrawLine(CursorWorldPos + new Vector2(0, bombardTick - 8f), CursorWorldPos + new Vector2(0, bombardTick + 10f), bmCol, 2.6f);
                     ci.DrawLine(CursorWorldPos + new Vector2(-bombardTick - 10f, 0), CursorWorldPos + new Vector2(-bombardTick + 8f, 0), bmCol, 2.6f);
                     ci.DrawLine(CursorWorldPos + new Vector2(bombardTick - 8f, 0), CursorWorldPos + new Vector2(bombardTick + 10f, 0), bmCol, 2.6f);
+                    float diagB = bombardTick * 0.7071f;
+                    Color bmSub = new(1f, 0.76f, 0.30f, 0.66f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(-diagB, -diagB), CursorWorldPos + new Vector2(-diagB * 0.80f, -diagB * 0.80f), bmSub, 2.0f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(diagB, -diagB), CursorWorldPos + new Vector2(diagB * 0.80f, -diagB * 0.80f), bmSub, 2.0f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(-diagB, diagB), CursorWorldPos + new Vector2(-diagB * 0.80f, diagB * 0.80f), bmSub, 2.0f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(diagB, diagB), CursorWorldPos + new Vector2(diagB * 0.80f, diagB * 0.80f), bmSub, 2.0f);
                     DrawReticlePill(CursorWorldPos + new Vector2(-30f, -74f), "BOMBARD", bmCol);
                 }
                 else
@@ -6774,19 +6800,36 @@ namespace ForsakenLords.Rendering
                     Vector2 ruinedBannerTip = poleTop + new Vector2(16f + _currentWindGust * 3.5f, 4.5f + bw2);
                     DrawQuad(this, poleTop, poleTop + new Vector2(8.5f, 1.5f + bw1), poleTop + new Vector2(8.5f, 7.5f + bw1), poleTop + new Vector2(0f, 8.5f), new Color(0.76f, 0.22f, 0.20f, 0.88f));
                     DrawTri(this, poleTop + new Vector2(8.5f, 1.5f + bw1), ruinedBannerTip, poleTop + new Vector2(8.5f, 7.5f + bw1), new Color(0.92f, 0.78f, 0.32f, 0.84f));
+                    float rcNf = _world != null ? _world.NightFactor : 0f;
+                    if (rcNf > 0.15f)
+                    {
+                        float rcf = 0.80f + 0.20f * MathF.Sin(_animTime * 9.2f + li);
+                        Vector2 rcTorch = lp + new Vector2(18f, -14f);
+                        VisualCraft.DrawSoftGlow(this, rcTorch, 34f * rcf, new Color(1.0f, 0.56f, 0.16f, rcNf * 0.44f * rcf));
+                        DrawCircle(rcTorch, 2.6f, new Color(1.0f, 0.90f, 0.46f, rcNf * 0.92f));
+                    }
                 }
                 else if (lm.Kind == LandmarkKind.VarionStatue)
                 {
+                    float vsNf = _world != null ? _world.NightFactor : 0f;
+                    if (vsNf > 0.15f)
+                        VisualCraft.DrawSoftGlow(this, lp + new Vector2(0f, -24f), 46f, new Color(1.0f, 0.84f, 0.32f, vsNf * 0.38f));
                     // Soft rising golden sun-motes around the ancient guardian statue
                     for (int m = 0; m < 3; m++)
                     {
                         float mt = (_animTime * 0.42f + m * 0.33f + li * 0.2f) % 1.0f;
                         Vector2 mp = lp + new Vector2(MathF.Sin(_animTime * 1.8f + m * 2.1f) * 16f, -10f - mt * 46f);
-                        VisualCraft.DrawSoftGlow(this, mp, 6.5f, new Color(1.0f, 0.88f, 0.42f, MathF.Sin(mt * MathF.PI) * 0.42f));
+                        VisualCraft.DrawSoftGlow(this, mp, 6.5f + vsNf * 3f, new Color(1.0f, 0.88f, 0.42f, MathF.Sin(mt * MathF.PI) * (0.42f + vsNf * 0.30f)));
                     }
                 }
                 else if (lm.Kind == LandmarkKind.CrashedPod)
                 {
+                    float cpNf = _world != null ? _world.NightFactor : 0f;
+                    if (cpNf > 0.15f)
+                    {
+                        float cpf = 0.72f + 0.28f * MathF.Sin(_animTime * 5.2f + li);
+                        VisualCraft.DrawSoftGlow(this, lp + new Vector2(-4f, -12f), 42f * cpf, new Color(0.32f, 0.90f, 1.0f, cpNf * 0.42f * cpf));
+                    }
                     // Continuous rising wind-drifted hull smoke wisps
                     for (int sm = 0; sm < 2; sm++)
                     {
@@ -9321,6 +9364,15 @@ namespace ForsakenLords.Rendering
                         DrawQuad(ci, fp + new Vector2(0, -dSz), fp + new Vector2(dSz * 0.62f, 0), fp + new Vector2(0, dSz), fp + new Vector2(-dSz * 0.62f, 0),
                             new Color(0.76f, 0.98f, 1f, 0.84f * spSlow));
                     }
+                }
+            }
+            if (!IsTitleDiorama && u.OnCreep && u.Spec.IsXeno && u.HpRatio < 0.99f && !u.IsBurrowed)
+            {
+                for (int rg = 0; rg < 2; rg++)
+                {
+                    float rgt = (_animTime * 0.92f + rg * 0.5f + u.Id * 0.17f) % 1.0f;
+                    Vector2 rgp = pAir + new Vector2((rg == 0 ? -r * 0.55f : r * 0.55f), 2f - rgt * (r + 16f));
+                    ci.DrawCircle(rgp, 1.9f * (1f - rgt * 0.3f), new Color(0.46f, 1f, 0.36f, MathF.Sin(rgt * MathF.PI) * 0.84f));
                 }
             }
             if ((u.BuffTimer > 0f || u.WarcallerAuraTimer > 0f) && !IsTitleDiorama)
