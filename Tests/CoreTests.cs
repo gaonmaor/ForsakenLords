@@ -735,6 +735,7 @@ namespace ForsakenLords.Tests
             Run("v1.94.0 Mega-Wave 232: Xeno Replay buttons, Save/Load & LAN modal tooltips & night Relay/Shrine/Wyrmspire beacons", TestV194MegaWave232XenoReplayButtonsSaveLanTipsAndNightBeacons);
             Run("v1.94.0 Mega-Wave 233: Clean cost CMD tiles, portrait padding, cohesive Xeno pins, Codex tab tips, Mill night lantern & 22% Bulwark docs sync", TestV194MegaWave233CmdCostTileBreathingPortraitPaddingXenoPinsCodexTipsAndDocsSync);
             Run("v1.94.0 Mega-Wave 234: Tower UPGRADE/MUTATE pills, Xeno C1-C4 & Blessing chrome, portrait pad & top-bar tips", TestV194MegaWave234TowerPillVerbXenoCoBtnsBlessingChromeAndPortraitPad);
+            Run("v1.94.0 Mega-Wave 235 (235th Wave!): Xeno C1-C4 harmonize, Xeno cutscene header tint, Hero card Altar/Lair sub, UI click audio & night Relic shimmer", TestV194MegaWave235Milestone235XenoCoModCineTopTitleReviveSubAudioAndRelicNight);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19012,6 +19013,26 @@ namespace ForsakenLords.Tests
                 && hud.Contains("campBtn.TooltipText = \"Snap camera to your Keep / Overhive [H]\";", StringComparison.Ordinal)
                 && hud.Contains("_zonesBtn.TooltipText = \"Toggle tactical Company guard/hunt zone overlays on the map\";", StringComparison.Ordinal),
                 "RtsHud must theme Xeno C1-C4 & Survival Blessing chrome, widen portrait context padding, and tooltip CAMP/ZONE.");
+        }
+
+        private static void TestV194MegaWave235Milestone235XenoCoModCineTopTitleReviveSubAudioAndRelicNight()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("sc.Lerp(new Color(0.94f, 0.86f, 1.0f), 0.48f)", StringComparison.Ordinal)
+                && hud.Contains("_cineTopTitleLbl.AddThemeColorOverride(\"font_color\", isXenoCine ?", StringComparison.Ordinal)
+                && hud.Contains("p.Race == RaceId.XenoHive ? \"Lair\" : \"Altar\"", StringComparison.Ordinal),
+                "RtsHud must harmonize Xeno C1-C4 modulate, tint Xeno cutscene header title, and show Altar/Lair on Hero card.");
+            Assert(main.Contains("_hud.OnSelectCampaignDifficulty += diff => { _profile.Data.CampaignDifficulty = (int)diff; _profile.Save(); _audio.PlayUiClick(); };", StringComparison.Ordinal),
+                "Main.cs must play UI click audio on campaign difficulty changes.");
+            int scaleIdx = main.IndexOf("_hud.OnUiScalePctChanged += pct =>", StringComparison.Ordinal);
+            Assert(scaleIdx > 0 && main.Substring(scaleIdx, 320).Contains("_audio.PlayUiClick();", StringComparison.Ordinal),
+                "Main.cs must play UI click audio on UI scale changes.");
+            Assert(wr.Contains("float rdBoost = 1f + _world.NightFactor * 0.50f;", StringComparison.Ordinal),
+                "WorldRenderer must boost dropped Relic chest glow at dusk/night.");
         }
     }
 }

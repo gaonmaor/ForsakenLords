@@ -4650,6 +4650,8 @@ namespace ForsakenLords.UI
                 }
                 Color topRim = isXenoCine ? new Color(0.72f, 0.36f, 0.96f, 0.72f) : new Color(0.92f, 0.76f, 0.30f, 0.65f);
                 _cineTopBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.01f, 0.012f, 0.022f, 0.96f), topRim, 1, 12, 0));
+                if (_cineTopTitleLbl != null)
+                    _cineTopTitleLbl.AddThemeColorOverride("font_color", isXenoCine ? new Color(0.84f, 0.98f, 0.56f) : new Color(0.98f, 0.86f, 0.46f));
                 _cineTopBar.Visible = hideHud;
             }
             LayoutCutsceneBar();
@@ -6235,7 +6237,8 @@ namespace ForsakenLords.UI
                 if (vis)
                 {
                     Color sc = WorldRenderer.GetSquadColor(_squadScratch[ci].ColorIndex, _colorblindMode);
-                    _coBtns[ci].Modulate = _squadScratch[ci].Id == _selectedSquadId ? sc.Lightened(0.28f) : sc;
+                    Color coMod = _hudIsXeno ? sc.Lerp(new Color(0.94f, 0.86f, 1.0f), 0.48f) : sc;
+                    _coBtns[ci].Modulate = _squadScratch[ci].Id == _selectedSquadId ? coMod.Lightened(0.28f) : coMod;
                 }
             }
             if (_dayNightWell != null)
@@ -6609,8 +6612,8 @@ namespace ForsakenLords.UI
                 else
                 {
                     _reviveCardTitle.Text = $"{activeH}/{GameCatalog.MaxHeroesPerPlayer}";
-                    _reviveCardSub.Text = hasAltar ? "Heroes" : "";
-                    _reviveCardSub.Visible = !phoneTech && hasAltar;
+                    _reviveCardSub.Text = hasAltar ? "Heroes" : (p.Race == RaceId.XenoHive ? "Lair" : "Altar");
+                    _reviveCardSub.Visible = !phoneTech;
                     _reviveCardSub.AddThemeColorOverride("font_color", hasAltar ? new Color(0.62f, 0.90f, 1f) : new Color(0.76f, 0.62f, 0.54f));
                     _reviveCardBtn.Modulate = hasAltar ? Colors.White : new Color(0.66f, 0.62f, 0.68f);
                     _reviveCardBtn.TooltipText = p.Race == RaceId.XenoHive

@@ -837,6 +837,13 @@
 - [x] Updated historical `Wave-168` / `Mega-Wave 216` / `Mega-Wave 233` assertions & added **CoreTest #707** (`TestV194MegaWave234TowerPillVerbXenoCoBtnsBlessingChromeAndPortraitPad`).
 - [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`707/707 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`164.8 FPS`**, `Avg 6.07 ms`, `P95 14.43 ms`, `P99 22.46 ms`, `Boot 0.8 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `128_desktop_building_hp_merchant.png` (`UPGRADE ARCANE FROST SPIRE 50%`), `112_phone_land_x1_surprise_build.png`, and `110_phone_port_cmd_open.png`.
 
+### Mega-Wave 235 (235th Wave Milestone! — `v1.94.0` Cycle) — Xeno `C1–C4` Harmonize, Cutscene Header Tint, Hero `Altar`/`Lair` Sub, UI Click Audio & Night Relic Shimmer (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: harmonized Xeno `_coBtns[0..3]` modulate (`sc.Lerp(new Color(0.94f, 0.86f, 1.0f), 0.48f)`); tinted Xeno cutscene top-bar header title (`_cineTopTitleLbl`); showed clear `Altar` / `Lair` subtitle on the TECH Hero card when unbuilt (`p.Race`).
+- [x] Upgraded `Scripts/Main.cs`: added `_audio.PlayUiClick()` on UI scale (`OnUiScalePctChanged`) and campaign difficulty (`OnSelectCampaignDifficulty`) changes.
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added zero-GC dusk/night glow boost (`rdBoost`) on dropped Relic chests.
+- [x] Added **CoreTest #708** (`TestV194MegaWave235Milestone235XenoCoModCineTopTitleReviveSubAudioAndRelicNight`).
+- [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`708/708 PASS`**, uncapped windowed `Godot Judge v6` **`98/100 S-Tier`** (transient combat RNG `Heal Beams: 16`; `172.2 FPS`, `Avg 5.81 ms`, `P95 12.08 ms`, `P99 21.88 ms`, `Boot 0.8 ms`, `Action Pose 9904`, `Walk Sheet 12330`, `Slash Arcs 813`, `Audio 15/15` with `49` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `109_desktop_tech_redesign.png` (`0/3 Altar`) and `112_phone_land_x1_surprise_build.png` (harmonized Xeno `C1`).
+
 
 
 

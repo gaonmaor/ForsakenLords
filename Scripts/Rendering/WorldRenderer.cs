@@ -5259,7 +5259,8 @@ namespace ForsakenLords.Rendering
                 }
                 else
                 {
-                    VisualCraft.DrawSoftGlow(ci, rp, 34f, new Color(1f, 0.84f, 0.28f, 0.48f + 0.10f * MathF.Sin(_animTime * 4.5f + rd.Id)));
+                    float rdBoost = 1f + _world.NightFactor * 0.50f;
+                    VisualCraft.DrawSoftGlow(ci, rp, 34f * (1f + _world.NightFactor * 0.20f), new Color(1f, 0.84f, 0.28f, Math.Clamp((0.48f + 0.10f * MathF.Sin(_animTime * 4.5f + rd.Id)) * rdBoost, 0f, 0.86f)));
                     if (chestTex != null) ci.DrawTextureRect(chestTex, new Rect2(rp - new Vector2(19f, 19f), new Vector2(38f, 38f)), false);
                     else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(1f, 0.84f, 0.30f), false, 2.5f); }
                 }

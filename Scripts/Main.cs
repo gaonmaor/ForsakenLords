@@ -1439,6 +1439,7 @@ namespace ForsakenLords
                 _profile.Save();
                 ApplyResponsiveUiScale();
                 _hud.SyncMasteryArmory(_profile.Data);
+                _audio.PlayUiClick();
             };
             _hud.OnCycleUiLayoutOverride += () =>
             {
@@ -1480,7 +1481,7 @@ namespace ForsakenLords
                 _hud.SetReplayFollowLabel(_replayAutoFollow);
                 _audio.PlayUiClick();
             };
-            _hud.OnSelectCampaignDifficulty += diff => { _profile.Data.CampaignDifficulty = (int)diff; _profile.Save(); };
+            _hud.OnSelectCampaignDifficulty += diff => { _profile.Data.CampaignDifficulty = (int)diff; _profile.Save(); _audio.PlayUiClick(); };
             _hud.OnCycleHeroAura += () =>
             {
                 int prevAura = _profile.Data.SelectedHeroAura;
