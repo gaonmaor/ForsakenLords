@@ -4715,6 +4715,16 @@ namespace ForsakenLords
 
         private void HandleWorldTap(Vector2 worldPos)
         {
+            if (!_inMapEditor && !_inReplayMode && IsInstanceValid(_renderer))
+            {
+                Vector2 tapScreen = _renderer.GetCanvasTransform() * worldPos;
+                if (_hud.TryHitEdgeAlert(tapScreen, out Vec2 edgeTarget))
+                {
+                    _camera.FocusWorldPosition(new Vector2(edgeTarget.X, edgeTarget.Y));
+                    _audio.PlayUiClick();
+                    return;
+                }
+            }
             if (_inMapEditor && _world != null)
             {
                 if (_hud.HasOpenSubModal) { _editorDragging = false; return; }
@@ -6809,7 +6819,21 @@ namespace ForsakenLords
                 else if (cg.UnitIds.Count > 1)
                 {
                     labels[i] = $"{i + 1}:×{cg.UnitIds.Count}"; filled[i] = true; colors[i] = new Color(0.40f, 0.62f, 0.86f);
-                    tooltips[i] = $"Control Group {i + 1}: {cg.UnitIds.Count} units\nTap: Select • Double-tap: Center • Ctrl+{i + 1}: Rebind";
+                    var compCounts = new Dictionary<UnitType, int>();
+                    for (int ci = 0; ci < cg.UnitIds.Count; ci++)
+                    {
+                        var cu = _world?.GetUnit(cg.UnitIds[ci]);
+                        if (cu == null) continue;
+                        compCounts[cu.Type] = compCounts.TryGetValue(cu.Type, out int cnt) ? cnt + 1 : 1;
+                    }
+                    var compParts = new List<string>();
+                    foreach (var kv in compCounts)
+                    {
+                        if (compParts.Count >= 3) { compParts.Add("..."); break; }
+                        compParts.Add($"{kv.Value}× {GameCatalog.GetUnit(kv.Key).Name}");
+                    }
+                    string compStr = compParts.Count > 0 ? string.Join(", ", compParts) : $"{cg.UnitIds.Count} units";
+                    tooltips[i] = $"Control Group {i + 1} ({cg.UnitIds.Count} units): {compStr}\nTap: Select • Double-tap: Center • Ctrl+{i + 1}: Rebind";
                 }
                 else if (cg.UnitIds.Count == 1)
                 {

@@ -744,6 +744,7 @@ namespace ForsakenLords.Tests
             Run("v1.95.0 Mega-Wave 241: EdgeAlert modal/minimap fix, clickable subgroup bar, talent pulse, supply breakdown, reeds, causeway braziers, relay banners & build pillar", TestV195MegaWave241EdgeAlertFixSubgroupBarTalentPulseShoreReedsCausewayLanternsAndRelayBanners);
             Run("v1.95.0 Mega-Wave 242: Faction-tinted brackets, wading ripples, forked storm bolts, concentric rain rings, bow/glaive FX, shrine motes, smart Tech/weather tooltips & pylon toast", TestV195MegaWave242FactionBracketsWadingRipplesStormForksShrineMotesTechTipsAndPylonToast);
             Run("v1.95.0 Mega-Wave 243: 100% landmark night lighting, cavalry/siege wading wakes, Xeno blessing cards, Bio-Creep regen sparkles, bombard ticks & spectator tip", TestV195MegaWave243LandmarkNightCavalrySiegeWadingXenoBlessingCreepRegenAndBombardTicks);
+            Run("v1.95.0 Mega-Wave 244: Clickable EdgeAlerts, Keep siege vignette, live hover prod/relay rates, exact Vet% tooltip, 3-star sparkle & control-group roster", TestV195MegaWave244ClickableEdgeAlertsSiegeVignetteHoverProdVetStatsAndGroupRoster);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19225,6 +19226,27 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("forceXenoChitin: true));", StringComparison.Ordinal)
                 && hud.Contains("_spectatorLbl.TooltipText = \"Live Spectator Telemetry", StringComparison.Ordinal),
                 "RtsHud must theme Xeno Hive Mutation blessing cards in carved chitin and tooltip the Spectator telemetry bar.");
+        }
+
+        private static void TestV195MegaWave244ClickableEdgeAlertsSiegeVignetteHoverProdVetStatsAndGroupRoster()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("public bool TryHitEdgeAlert(Vector2 screenPos, out Vec2 worldTarget)", StringComparison.Ordinal)
+                && hud.Contains("_hitBoxes.Add((pill.Grow(12f), a.WorldPos));", StringComparison.Ordinal)
+                && hud.Contains("private sealed partial class SiegeVignetteOverlay : Control", StringComparison.Ordinal)
+                && hud.Contains("int vHp = (int)MathF.Round((MathF.Pow(1.08f, u.VeterancyRank) - 1f) * 100f);", StringComparison.Ordinal),
+                "RtsHud must support clickable EdgeAlerts, Keep siege vignette, and exact Veterancy % tooltips.");
+            Assert(main.Contains("_hud.TryHitEdgeAlert(tapScreen, out Vec2 edgeTarget)", StringComparison.Ordinal)
+                && main.Contains("Control Group {i + 1} ({cg.UnitIds.Count} units): {compStr}", StringComparison.Ordinal),
+                "Main must jump camera on EdgeAlert click and show unit roster composition in control-group tooltips.");
+            Assert(wr.Contains("HELD (+8 Ore / +5 Timb / 10s)", StringComparison.Ordinal)
+                && wr.Contains("b.KeepTrainRatio * 100f", StringComparison.Ordinal)
+                && wr.Contains("!u.IsHero && u.VeterancyRank >= 3 && !u.IsBurrowed", StringComparison.Ordinal),
+                "WorldRenderer must show live hover production/research/relay rates and 3-star veteran sparkle.");
         }
     }
 }

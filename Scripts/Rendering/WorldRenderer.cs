@@ -9375,6 +9375,13 @@ namespace ForsakenLords.Rendering
                     ci.DrawCircle(rgp, 1.9f * (1f - rgt * 0.3f), new Color(0.46f, 1f, 0.36f, MathF.Sin(rgt * MathF.PI) * 0.84f));
                 }
             }
+            if (!IsTitleDiorama && !u.IsHero && u.VeterancyRank >= 3 && !u.IsBurrowed)
+            {
+                float vt = (_animTime * 0.82f + u.Id * 0.23f) % 1.0f;
+                Vector2 vp = pAir + new Vector2(MathF.Sin(_animTime * 3.1f + u.Id) * (r * 0.55f), -r * 0.4f - vt * 20f);
+                Color vc = u.Spec.IsXeno ? new Color(0.68f, 1f, 0.44f, MathF.Sin(vt * MathF.PI) * 0.90f) : new Color(1f, 0.90f, 0.38f, MathF.Sin(vt * MathF.PI) * 0.90f);
+                ci.DrawCircle(vp, 2.0f * (1f - vt * 0.25f), vc);
+            }
             if ((u.BuffTimer > 0f || u.WarcallerAuraTimer > 0f) && !IsTitleDiorama)
             {
                 bool activeFury = u.BuffTimer > 0f;
@@ -10364,6 +10371,15 @@ namespace ForsakenLords.Rendering
                     bool showLiveHp = b.Faction == LocalFaction || IsBuildingFootprintVisible(b);
                     string hpSuffix = showLiveHp ? $" • {(int)b.Hp}/{(int)b.MaxHp}" : "";
                     if (!b.IsConstructed && showLiveHp) hpSuffix += $" • {Mathf.RoundToInt(b.BuildRatio * 100f)}%";
+                    else if (b.Faction == LocalFaction && b.IsConstructed)
+                    {
+                        if (b.ActiveUpgrade != UpgradeKind.None)
+                            hpSuffix += $" • {GameCatalog.GetUpgradeShortName(b.ActiveUpgrade, _world.GetFaction(b.Faction).Race)} {Mathf.RoundToInt(b.UpgradeRatio * 100f)}%";
+                        else if (b.TrainQueue.Count > 0)
+                            hpSuffix += $" • {GameCatalog.GetUnit(b.TrainQueue[0]).Name} {Mathf.RoundToInt(b.KeepTrainRatio * 100f)}% [Q:{b.TrainQueue.Count}]";
+                        else if (b.PendingTowerUpgrade != TowerUpgradeMode.None)
+                            hpSuffix += $" • {(b.Spec.IsOrganic ? "Mutating" : "Upgrading")} {Mathf.RoundToInt(b.TowerUpgradeRatio * 100f)}%";
+                    }
                     if (wardShielded) hpSuffix += " • WARD SHIELDED (Break Pylons)";
                     DrawHoverPill(ci, new Vector2(b.Center.X, br.Position.Y - 14f), $"{hint}{b.Spec.ShortName}{hpSuffix}", col);
                     return;
@@ -10389,7 +10405,7 @@ namespace ForsakenLords.Rendering
                     string status = (cb.CaptureProgress > 0.02f && cb.CaptureProgress < 0.99f)
                         ? $"{cb.Label} • CAPTURING {Mathf.RoundToInt(cb.CaptureProgress * 100f)}%"
                         : (cb.Owner == LocalFaction
-                            ? $"{cb.Label} • HELD (+Ore/Timber)"
+                            ? $"{cb.Label} • HELD (+8 Ore / +5 Timb / 10s)"
                             : (hostileOwner ? $"{cb.Label} • ENEMY HELD" : $"{cb.Label} • NEUTRAL (Capture for Income)"));
                     DrawHoverPill(ci, bp + new Vector2(0f, -42f), status, bc);
                     return;

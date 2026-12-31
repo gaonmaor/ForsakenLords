@@ -1222,6 +1222,7 @@ namespace ForsakenLords.UI
         private RadialCompassBackdrop? _radialCompass;
         private LongPressChargeOverlay? _longPressRing;
         private EdgeAlertOverlay? _edgeAlerts;
+        private SiegeVignetteOverlay? _siegeVignette;
         public Func<Vec2, Vector2>? WorldToScreenQuery { get; set; }
         private bool _hidContextForQuickPopup;
         private bool _hidDrawerForQuickPopup;
@@ -3236,6 +3237,18 @@ namespace ForsakenLords.UI
                     || IsCutsceneVisible || _replayModeActive || _editorModeActive || _spectatorModeActive;
                 Rect2 mmAvoid = (_minimapFrame != null && _minimapFrame.IsVisibleInTree()) ? _minimapFrame.GetGlobalRect() : new Rect2();
                 _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge, mmAvoid);
+                if (_siegeVignette != null)
+                {
+                    float siegeInt = 0f;
+                    if (!suppressEdge && _world != null)
+                    {
+                        var kp = _world.GetKeep(LocalFaction);
+                        var alertSt = _world.GetAlertState(LocalFaction);
+                        if (kp != null && kp.IsAlive && kp.HpRatio < 0.55f && alertSt.Timer > 0.1f && alertSt.Category == AlertCategory.Keep)
+                            siegeInt = Math.Clamp((0.55f - kp.HpRatio) / 0.40f, 0.35f, 1.0f) * (0.65f + 0.35f * MathF.Sin(_uiAnimTime * 5.2f));
+                    }
+                    _siegeVignette.SetIntensity(siegeInt, _colorblindMode);
+                }
             }
             if (_hudInfoPopover != null && _hudInfoPopover.Visible)
             {
@@ -3437,7 +3450,17 @@ namespace ForsakenLords.UI
             if (_subtitleLbl != null) _subtitleLbl.Text = "";
         }
 
-        public void ClearEdgeAlerts() => _edgeAlerts?.Clear();
+        public void ClearEdgeAlerts()
+        {
+            _edgeAlerts?.Clear();
+            _siegeVignette?.SetIntensity(0f, _colorblindMode);
+        }
+
+        public bool TryHitEdgeAlert(Vector2 screenPos, out Vec2 worldTarget)
+        {
+            worldTarget = Vec2.Zero;
+            return _edgeAlerts != null && _edgeAlerts.Visible && _edgeAlerts.TryHit(screenPos, out worldTarget);
+        }
 
         public void ResetPinHold()
         {
@@ -3714,6 +3737,7 @@ namespace ForsakenLords.UI
         {
             private struct EdgeAlert { public Vec2 WorldPos; public string Tag; public Color Col; public float Life; public float MaxLife; }
             private readonly List<EdgeAlert> _alerts = new(4);
+            private readonly List<(Rect2 Rect, Vec2 WorldPos)> _hitBoxes = new(4);
             private Func<Vec2, Vector2>? _query;
             private bool _suppressed;
             private float _clock;
@@ -3731,9 +3755,24 @@ namespace ForsakenLords.UI
 
             public void Clear()
             {
+                _hitBoxes.Clear();
                 if (_alerts.Count == 0 && !Visible) return;
                 _alerts.Clear();
                 Visible = false;
+            }
+
+            public bool TryHit(Vector2 screenPos, out Vec2 worldTarget)
+            {
+                for (int i = _hitBoxes.Count - 1; i >= 0; i--)
+                {
+                    if (_hitBoxes[i].Rect.HasPoint(screenPos))
+                    {
+                        worldTarget = _hitBoxes[i].WorldPos;
+                        return true;
+                    }
+                }
+                worldTarget = Vec2.Zero;
+                return false;
             }
 
             public void AddAlert(Vec2 worldPos, string tag, Color col)
@@ -3786,6 +3825,7 @@ namespace ForsakenLords.UI
 
             public override void _Draw()
             {
+                _hitBoxes.Clear();
                 if (_suppressed || _query == null || _alerts.Count == 0 || Size.X < 160f || Size.Y < 160f) return;
                 Rect2 safe = new(56f, 92f, MathF.Max(120f, Size.X - 112f), MathF.Max(120f, Size.Y - 196f));
                 float minX = 44f, maxX = MathF.Max(minX + 40f, Size.X - 44f);
@@ -3823,11 +3863,55 @@ namespace ForsakenLords.UI
                         float tw = HintFont.GetStringSize(a.Tag, HorizontalAlignment.Left, -1, 10).X;
                         float pw = MathF.Max(38f, tw + 10f);
                         Rect2 pill = new(ep.X - pw * 0.5f, ep.Y - 9f, pw, 18f);
+                        _hitBoxes.Add((pill.Grow(12f), a.WorldPos));
                         DrawRect(new Rect2(pill.Position + new Vector2(1f, 1.5f), pill.Size), new Color(0f, 0f, 0f, 0.48f * fade));
                         DrawRect(pill, new Color(0.05f, 0.06f, 0.10f, 0.90f * fade));
                         DrawRect(pill, col, false, 1.4f);
                         DrawString(HintFont, new Vector2(pill.Position.X + (pw - tw) * 0.5f, pill.Position.Y + 13f), a.Tag, HorizontalAlignment.Left, -1, 10, new Color(1f, 0.98f, 0.92f, fade));
                     }
+                }
+            }
+        }
+
+        private sealed partial class SiegeVignetteOverlay : Control
+        {
+            private float _intensity;
+            private bool _colorblind;
+
+            public SiegeVignetteOverlay()
+            {
+                MouseFilter = MouseFilterEnum.Ignore;
+                ZAsRelative = false;
+                ZIndex = 185;
+                Visible = false;
+                SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            }
+
+            public void SetIntensity(float intensity, bool colorblind)
+            {
+                bool show = intensity > 0.01f;
+                if (!show && !Visible) return;
+                _intensity = intensity;
+                _colorblind = colorblind;
+                Visible = show;
+                QueueRedraw();
+            }
+
+            public override void _Draw()
+            {
+                if (_intensity <= 0.01f || Size.X < 64f || Size.Y < 64f) return;
+                Color baseCol = _colorblind ? new Color(1.0f, 0.58f, 0.10f) : new Color(0.92f, 0.12f, 0.14f);
+                const int layers = 4;
+                for (int i = 0; i < layers; i++)
+                {
+                    float frac = 1f - i / (float)layers;
+                    float alpha = _intensity * 0.13f * frac;
+                    float t = 14f + i * 18f;
+                    Color c = new(baseCol.R, baseCol.G, baseCol.B, alpha);
+                    DrawRect(new Rect2(0f, 0f, Size.X, t), c);
+                    DrawRect(new Rect2(0f, Size.Y - t, Size.X, t), c);
+                    DrawRect(new Rect2(0f, t, t, MathF.Max(0f, Size.Y - t * 2f)), c);
+                    DrawRect(new Rect2(Size.X - t, t, t, MathF.Max(0f, Size.Y - t * 2f)), c);
                 }
             }
         }
@@ -8684,7 +8768,13 @@ namespace ForsakenLords.UI
             else if (!u.Spec.IsFlying && u.Spec.IsMounted)
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdMove, "MOUNTED", new Color(0.54f, 0.90f, 1f), "Warsteed Cavalry: fast speed & promotes to Stormrider Captain!"));
             if (!u.IsHero && u.VeterancyRank > 0)
-                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconRelicCrown, new string('*', u.VeterancyRank), new Color(1f, 0.88f, 0.26f), $"Veteran Rank {u.VeterancyRank} ({u.KillCount} kills): +HP, +DMG, +Armor"));
+            {
+                int vHp = (int)MathF.Round((MathF.Pow(1.08f, u.VeterancyRank) - 1f) * 100f);
+                int vDmg = (int)MathF.Round((MathF.Pow(1.10f, u.VeterancyRank) - 1f) * 100f);
+                string vSpd = u.VeterancyRank >= 2 ? ", +10% AtkSpd" : "";
+                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconRelicCrown, new string('*', u.VeterancyRank), new Color(1f, 0.88f, 0.26f),
+                    $"Veteran Rank {u.VeterancyRank} ({u.KillCount} kills): +{vHp}% HP, +{vDmg}% DMG, +{u.VeterancyRank} Armor{vSpd}"));
+            }
             string mTag = GameCatalog.GetUnitMagicShortTag(u);
             if (!string.IsNullOrEmpty(mTag))
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatMagic, mTag, new Color(0.72f, 0.92f, 1f), GameCatalog.GetUnitMagicSummary(u)));
@@ -10006,6 +10096,8 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_longPressRing);
             _edgeAlerts = new EdgeAlertOverlay { Visible = false, HintFont = _fontBold };
             _hudLayer.AddChild(_edgeAlerts);
+            _siegeVignette = new SiegeVignetteOverlay { Visible = false };
+            _hudLayer.AddChild(_siegeVignette);
             _radialOverlay = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, ZAsRelative = false, ZIndex = 200 };
             _radialOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             var rDismiss = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Modulate = new Color(1, 1, 1, 0) };
