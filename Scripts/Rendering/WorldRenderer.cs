@@ -1371,6 +1371,8 @@ namespace ForsakenLords.Rendering
                             if (isXenoEv)
                                 SpawnBurst(p + new Vector2(0, -8), new Color(0.78f, 0.34f, 1f), 6, 72f, 3.2f, 0.62f, rise: true);
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 78f, Color = prPri, Life = 0.56f, MaxLife = 0.56f });
+                            if (ev.Kind == SimEventKind.CommanderOrder)
+                                AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 118f, Color = prPri, Life = 0.72f, MaxLife = 0.72f });
                             if (ev.Kind == SimEventKind.Promoted && !string.IsNullOrEmpty(ev.Text)
                                 && (ev.Text.Contains("Commander", StringComparison.OrdinalIgnoreCase)
                                     || ev.Text.Contains("Hero", StringComparison.OrdinalIgnoreCase)
@@ -6281,9 +6283,25 @@ namespace ForsakenLords.Rendering
                             }
                             else
                             {
-                                Vector2 pp = c + new Vector2(-12f + forestMoteT * (22f + _currentWindGust * 12f), -10f - MathF.Sin(forestMoteT * MathF.PI) * 14f);
-                                DrawCircle(pp, 1.6f, new Color(1f, 0.96f, 0.72f, MathF.Sin(forestMoteT * MathF.PI) * 0.56f));
+                                bool isVolc = map.Preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing;
+                                if (isVolc)
+                                {
+                                    Vector2 ap = c + new Vector2(-10f + forestMoteT * (20f + _currentWindGust * 14f), 6f - forestMoteT * 28f);
+                                    DrawCircle(ap, 1.8f, new Color(1f, 0.54f, 0.16f, MathF.Sin(forestMoteT * MathF.PI) * 0.72f));
+                                }
+                                else
+                                {
+                                    Vector2 pp = c + new Vector2(-12f + forestMoteT * (22f + _currentWindGust * 12f), -10f - MathF.Sin(forestMoteT * MathF.PI) * 14f);
+                                    DrawCircle(pp, 1.6f, new Color(1f, 0.96f, 0.72f, MathF.Sin(forestMoteT * MathF.PI) * 0.56f));
+                                }
                             }
+                        }
+                        else if (((tx * 19 + ty * 37) & 63) == 11 && (_world?.NightFactor ?? 0f) < 0.55f)
+                        {
+                            float lt = (_animTime * 0.28f + tx * 0.19f + ty * 0.31f) % 1.0f;
+                            Vector2 leafP = c + new Vector2(MathF.Sin(_animTime * 2.1f + tx + ty) * 9f + lt * (10f + _currentWindGust * 16f), -18f + lt * 34f);
+                            Color leafC = ((tx + ty) & 1) == 0 ? new Color(0.76f, 0.58f, 0.22f, MathF.Sin(lt * MathF.PI) * 0.62f) : new Color(0.38f, 0.68f, 0.28f, MathF.Sin(lt * MathF.PI) * 0.56f);
+                            DrawLine(leafP, leafP + new Vector2(3.2f, 1.4f), leafC, 1.6f);
                         }
                     }
                     else if (kind == TileKind.OreVein && hasOreTex)

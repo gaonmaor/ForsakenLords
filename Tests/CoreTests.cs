@@ -745,6 +745,7 @@ namespace ForsakenLords.Tests
             Run("v1.95.0 Mega-Wave 242: Faction-tinted brackets, wading ripples, forked storm bolts, concentric rain rings, bow/glaive FX, shrine motes, smart Tech/weather tooltips & pylon toast", TestV195MegaWave242FactionBracketsWadingRipplesStormForksShrineMotesTechTipsAndPylonToast);
             Run("v1.95.0 Mega-Wave 243: 100% landmark night lighting, cavalry/siege wading wakes, Xeno blessing cards, Bio-Creep regen sparkles, bombard ticks & spectator tip", TestV195MegaWave243LandmarkNightCavalrySiegeWadingXenoBlessingCreepRegenAndBombardTicks);
             Run("v1.95.0 Mega-Wave 244: Clickable EdgeAlerts, Keep siege vignette, live hover prod/relay rates, exact Vet% tooltip, 3-star sparkle & control-group roster", TestV195MegaWave244ClickableEdgeAlertsSiegeVignetteHoverProdVetStatsAndGroupRoster);
+            Run("v1.95.0 Mega-Wave 245: EdgeAlert top-bar/ARMY clearance, faction building subtitles, queue suffix, falling forest leaves & Commander echo ring", TestV195MegaWave245EdgeAlertClearanceBuildingSubtitlesForestLeavesAndCommanderEcho);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19247,6 +19248,27 @@ namespace ForsakenLords.Tests
                 && wr.Contains("b.KeepTrainRatio * 100f", StringComparison.Ordinal)
                 && wr.Contains("!u.IsHero && u.VeterancyRank >= 3 && !u.IsBurrowed", StringComparison.Ordinal),
                 "WorldRenderer must show live hover production/research/relay rates and 3-star veteran sparkle.");
+        }
+
+        private static void TestV195MegaWave245EdgeAlertClearanceBuildingSubtitlesForestLeavesAndCommanderEcho()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("float topSafeY = (_topBar != null && _topBar.IsVisibleInTree()) ? _topBar.GetGlobalRect().End.Y : 74f;", StringComparison.Ordinal)
+                && hud.Contains("mmAvoid = mmAvoid.Merge(armR);", StringComparison.Ordinal)
+                && hud.Contains("float minY = MathF.Max(82f, _topSafeY + 26f)", StringComparison.Ordinal)
+                && hud.Contains("VisualCraft.DrawSoftGlow(this, ep, 26f,", StringComparison.Ordinal)
+                && hud.Contains("if (b.Faction == FactionId.Ally) return \"ALLIED STRUCTURE\";", StringComparison.Ordinal)
+                && hud.Contains("HOSTILE XENO STRUCTURE", StringComparison.Ordinal)
+                && hud.Contains("string qSfx = b.TrainQueue.Count > 0 ? $\" • {b.TrainQueue.Count} Q\" : \"\";", StringComparison.Ordinal),
+                "RtsHud must clear top-bar & ARMY button for EdgeAlerts, add halo glow, distinguish Ally/Hostile Xeno structures, and show queued count suffix.");
+            Assert(wr.Contains("if (ev.Kind == SimEventKind.CommanderOrder)", StringComparison.Ordinal)
+                && wr.Contains("MaxRadius = 118f, Color = prPri, Life = 0.72f", StringComparison.Ordinal)
+                && wr.Contains("Vector2 leafP = c + new Vector2(", StringComparison.Ordinal)
+                && wr.Contains("bool isVolc = map.Preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing;", StringComparison.Ordinal),
+                "WorldRenderer must draw Commander war-horn echo rings, falling forest leaves, and volcanic ash flecks.");
         }
     }
 }

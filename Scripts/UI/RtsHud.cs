@@ -3236,7 +3236,16 @@ namespace ForsakenLords.UI
                     || (_briefingModal != null && _briefingModal.Visible)
                     || IsCutsceneVisible || _replayModeActive || _editorModeActive || _spectatorModeActive;
                 Rect2 mmAvoid = (_minimapFrame != null && _minimapFrame.IsVisibleInTree()) ? _minimapFrame.GetGlobalRect() : new Rect2();
-                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge, mmAvoid);
+                if (_armyBtn != null && _armyBtn.IsVisibleInTree())
+                {
+                    Rect2 armR = _armyBtn.GetGlobalRect();
+                    if (mmAvoid.Size.X > 10f)
+                        mmAvoid = mmAvoid.Merge(armR);
+                    else
+                        mmAvoid = armR;
+                }
+                float topSafeY = (_topBar != null && _topBar.IsVisibleInTree()) ? _topBar.GetGlobalRect().End.Y : 74f;
+                _edgeAlerts.Step((float)delta, WorldToScreenQuery, suppressEdge, mmAvoid, topSafeY);
                 if (_siegeVignette != null)
                 {
                     float siegeInt = 0f;
@@ -3742,6 +3751,7 @@ namespace ForsakenLords.UI
             private bool _suppressed;
             private float _clock;
             private Rect2 _minimapAvoid;
+            private float _topSafeY = 74f;
             public Font? HintFont { get; set; }
 
             public EdgeAlertOverlay()
@@ -3804,11 +3814,12 @@ namespace ForsakenLords.UI
                 QueueRedraw();
             }
 
-            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed, Rect2 minimapAvoid)
+            public void Step(float dt, Func<Vec2, Vector2>? query, bool suppressed, Rect2 minimapAvoid, float topSafeY)
             {
                 _query = query;
                 _suppressed = suppressed;
                 _minimapAvoid = minimapAvoid;
+                _topSafeY = topSafeY;
                 if (_alerts.Count == 0) { if (Visible) Visible = false; return; }
                 _clock += dt;
                 for (int i = _alerts.Count - 1; i >= 0; i--)
@@ -3829,7 +3840,7 @@ namespace ForsakenLords.UI
                 if (_suppressed || _query == null || _alerts.Count == 0 || Size.X < 160f || Size.Y < 160f) return;
                 Rect2 safe = new(56f, 92f, MathF.Max(120f, Size.X - 112f), MathF.Max(120f, Size.Y - 196f));
                 float minX = 44f, maxX = MathF.Max(minX + 40f, Size.X - 44f);
-                float minY = 82f, maxY = MathF.Max(minY + 40f, Size.Y - 130f);
+                float minY = MathF.Max(82f, _topSafeY + 26f), maxY = MathF.Max(minY + 40f, Size.Y - 130f);
                 Vector2 vc = Size * 0.5f;
                 for (int i = 0; i < _alerts.Count; i++)
                 {
@@ -3853,9 +3864,10 @@ namespace ForsakenLords.UI
                     float pulse = 0.70f + 0.30f * MathF.Sin(_clock * 8.5f + i * 1.4f);
                     Color col = new(a.Col.R, a.Col.G, a.Col.B, fade * (0.78f + 0.22f * pulse));
                     Vector2 perp = new(-dir.Y, dir.X);
-                    Vector2 tip = ep + dir * 16f;
-                    Vector2 bL = ep + dir * 5f + perp * 7.5f;
-                    Vector2 bR = ep + dir * 5f - perp * 7.5f;
+                    Vector2 tip = ep + dir * 18f;
+                    Vector2 bL = ep + dir * 5f + perp * 7.8f;
+                    Vector2 bR = ep + dir * 5f - perp * 7.8f;
+                    VisualCraft.DrawSoftGlow(this, ep, 26f, new Color(a.Col.R, a.Col.G, a.Col.B, fade * 0.22f * pulse));
                     DrawPolygon(new[] { tip + dir * 2f, bL + perp * 1.5f, bR - perp * 1.5f }, new[] { new Color(0.03f, 0.04f, 0.07f, 0.92f * fade) });
                     DrawPolygon(new[] { tip, bL, bR }, new[] { col });
                     if (HintFont != null)
@@ -8565,7 +8577,8 @@ namespace ForsakenLords.UI
 
         private string FormatBuildingContextSubtitle(BuildingEntity b, int availWorkers)
         {
-            if (b.Faction != LocalFaction) return "ENEMY STRUCTURE";
+            if (b.Faction == FactionId.Ally) return "ALLIED STRUCTURE";
+            if (b.Faction != LocalFaction) return b.Spec.IsOrganic ? "HOSTILE XENO STRUCTURE" : "ENEMY STRUCTURE";
             if (!b.IsConstructed)
                 return b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
             if (b.Spec.EvolvesTo.HasValue) return $"Idle/Surplus Peasants: {availWorkers}";
@@ -8585,14 +8598,15 @@ namespace ForsakenLords.UI
             if (b.Type == BuildingType.BroodPit) return "+6 Hive Population • Living Brood";
             bool canRally = b.Type is BuildingType.Keep or BuildingType.Overhive or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Stables or BuildingType.SiegeWorkshop or BuildingType.DragonRoost or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen or BuildingType.AltarOfLords;
             if (!canRally || _world == null) return "";
+            string qSfx = b.TrainQueue.Count > 0 ? $" • {b.TrainQueue.Count} Q" : "";
             if (b.RallyTargetUnitId >= 0)
             {
                 var fu = _world.GetUnit(b.RallyTargetUnitId);
-                if (fu != null && fu.IsAlive) return $"Rally: Follow {fu.DisplayName}";
+                if (fu != null && fu.IsAlive) return $"Rally: Follow {fu.DisplayName}{qSfx}";
             }
-            if (b.RallyResourceKind == TileKind.OreVein) return "Rally: Auto-Ore";
-            if (b.RallyResourceKind == TileKind.Forest) return "Rally: Auto-Timber";
-            return Vec2.Distance(b.RallyPoint, b.Center + new Vec2(0f, 64f)) > 16f ? "Rally: Custom [R]" : "Rally: Default [R]";
+            if (b.RallyResourceKind == TileKind.OreVein) return $"Rally: Auto-Ore{qSfx}";
+            if (b.RallyResourceKind == TileKind.Forest) return $"Rally: Auto-Timber{qSfx}";
+            return $"{(Vec2.Distance(b.RallyPoint, b.Center + new Vec2(0f, 64f)) > 16f ? "Rally: Custom [R]" : "Rally: Default [R]")}{qSfx}";
         }
 
         private void AutoFitContextDockHeight()
