@@ -729,6 +729,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 226: Skirmish MODE card fix, zero-duration timeline guard, Codex footer tooltips & Replay toggle audio", TestV193MegaWave226SkirmishModeCardTimelineGuardCodexTipsAndReplayAudio);
             Run("v1.93.0 Mega-Wave 227 (700th CoreTest!): Mobile Map Preset popovers, Campaign/Briefing diff tooltips, Duty quota tooltips & airborne flight wakes", TestV193MegaWave227Milestone700MapPopoversCampDiffTipsDutyTipsAndAirWakes);
             Run("v1.93.0 Mega-Wave 228: Exact Keep/Hive tier dock labels, clean -> Dawnblade, Pause tooltips & Tier-3 pinnacle motes", TestV193MegaWave228TierDockLabelsDawnbladePauseTipsAndPinnacleMotes);
+            Run("v1.93.0 Mega-Wave 229: Complete Title & Accessibility tooltips, Hero Lv.10 radiance & Altar/AbyssalDen night boost", TestV193MegaWave229TitleDisplayTipsHeroLv10RadianceAndAltarNight);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18871,6 +18872,22 @@ namespace ForsakenLords.Tests
                 "RtsHud must show exact Keep/Hive next-tier dock labels, clean -> Dawnblade, and full Pause modal tooltips.");
             Assert(wr.Contains("if (u.Type is UnitType.Champion or UnitType.HiveLeviathan or UnitType.Cerebrate)", StringComparison.Ordinal),
                 "WorldRenderer must draw zero-GC orbiting prestige motes for Grand Archon, Hive Leviathan & Synapse Lord.");
+        }
+
+        private static void TestV193MegaWave229TitleDisplayTipsHeroLv10RadianceAndAltarNight()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("Play the 16-mission Iron Crown & Xeno Hive story campaign and unlock Armory cosmetics", StringComparison.Ordinal)
+                && hud.Contains("Configure Skirmish, Endless Survival 2.0, or LAN Multiplayer matches", StringComparison.Ordinal)
+                && hud.Contains("Toggle high-contrast Cyan/Amber colorblind palette across units, relays, creep & minimap", StringComparison.Ordinal)
+                && hud.Contains("View all 16 unlockable Commander Medals and lifetime achievements", StringComparison.Ordinal),
+                "RtsHud must provide complete Title Screen and Display/Accessibility tooltips.");
+            Assert(wr.Contains("if (u.IsHero && u.HeroLevel >= 10)", StringComparison.Ordinal)
+                && wr.Contains("float anBoost = 1f + anNf * 0.55f;", StringComparison.Ordinal),
+                "WorldRenderer must render mythic Lv.10 Hero radiance and dusk/night glow boosts on AltarOfLords & AbyssalDen.");
         }
     }
 }

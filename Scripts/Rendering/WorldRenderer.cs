@@ -7476,8 +7476,10 @@ namespace ForsakenLords.Rendering
                         {
                             bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
                             float p = 0.68f + 0.32f * MathF.Sin(_animTime * (ownTr ? 7.5f : 3.8f) + b.Id);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 6f), (ownTr ? 44f : 38f) * p, new Color(1f, 0.52f, 0.14f, (ownTr ? 0.42f : 0.30f) * p));
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -14f), (ownTr ? 32f : 24f) * p, new Color(0.68f, 0.22f, 0.88f, ownTr ? 0.40f : 0.24f));
+                            float anNf = _world?.NightFactor ?? 0f;
+                            float anBoost = 1f + anNf * 0.55f;
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 6f), (ownTr ? 44f : 38f) * p * (1f + anNf * 0.22f), new Color(1f, 0.52f, 0.14f, (ownTr ? 0.42f : 0.30f) * p * anBoost));
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -14f), (ownTr ? 32f : 24f) * p * (1f + anNf * 0.22f), new Color(0.68f, 0.22f, 0.88f, (ownTr ? 0.40f : 0.24f) * anBoost));
                             for (int ab = 0; ab < 2; ab++)
                             {
                                 float at = (_animTime * (ownTr ? 0.88f : 0.46f) + ab * 0.5f + b.Id * 0.17f) % 1f;
@@ -7602,7 +7604,9 @@ namespace ForsakenLords.Rendering
                         {
                             bool upg = b.ActiveUpgrade != UpgradeKind.None;
                             float p = 0.7f + 0.3f * MathF.Sin(_animTime * (upg ? 7.0f : 4.5f) + b.Id);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -8f), (upg ? 38f : 30f) * p, new Color(1f, 0.86f, 0.32f, (upg ? 0.42f : 0.28f) * p));
+                            float anNf = _world?.NightFactor ?? 0f;
+                            float anBoost = 1f + anNf * 0.55f;
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -8f), (upg ? 38f : 30f) * p * (1f + anNf * 0.22f), new Color(1f, 0.86f, 0.32f, (upg ? 0.42f : 0.28f) * p * anBoost));
                             for (int sm = 0; sm < 3; sm++)
                             {
                                 float mt = (_animTime * (upg ? 0.78f : 0.42f) + sm * 0.33f + b.Id * 0.23f) % 1f;
@@ -8332,6 +8336,12 @@ namespace ForsakenLords.Rendering
                     DrawCircle(pp, 2.0f, new Color(pCol.R, pCol.G, pCol.B, 0.78f));
                     DrawCircle(pp, 0.9f, new Color(1f, 0.98f, 0.92f, 0.88f));
                 }
+            }
+            if (u.IsHero && u.HeroLevel >= 10)
+            {
+                float mPulse = 0.72f + 0.28f * MathF.Sin(_animTime * 3.4f + u.Id);
+                Color mCol = u.Spec.IsXeno ? new Color(0.76f, 0.44f, 1.0f) : new Color(1.0f, 0.88f, 0.36f);
+                VisualCraft.DrawSoftGlow(this, p + new Vector2(0f, -6f), 26f * mPulse, new Color(mCol.R, mCol.G, mCol.B, 0.24f * mPulse));
             }
             if (u.Faction == FactionId.Ally)
             {

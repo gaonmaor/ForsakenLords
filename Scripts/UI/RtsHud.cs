@@ -12299,24 +12299,28 @@ namespace ForsakenLords.UI
             var campBtn = MakeAppleButton("CAMPAIGN", new Color(0.78f, 0.56f, 0.14f), 54, 17, primary: true, SpriteVault.IconCmdCrown, 22);
             campBtn.CustomMinimumSize = new Vector2(304, 54);
             campBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            campBtn.TooltipText = "Play the 16-mission Iron Crown & Xeno Hive story campaign and unlock Armory cosmetics";
             campBtn.Pressed += () => { if (_onOpenCampaign != null) _onOpenCampaign(); };
             btnCol.AddChild(campBtn); _titlePrimaryBtns.Add(campBtn);
 
             var playBattleBtn = MakeAppleButton("PLAY BATTLE", new Color(0.80f, 0.24f, 0.20f), 54, 17, primary: true, SpriteVault.IconCmdAttack, 22);
             playBattleBtn.CustomMinimumSize = new Vector2(304, 54);
             playBattleBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            playBattleBtn.TooltipText = "Configure Skirmish, Endless Survival 2.0, or LAN Multiplayer matches";
             playBattleBtn.Pressed += () => { if (_battleSetupModal != null) OpenTopModal(_battleSetupModal); };
             btnCol.AddChild(playBattleBtn); _titlePrimaryBtns.Add(playBattleBtn);
 
             var loreBtn = MakeAppleButton("MANUAL & LORE", new Color(0.42f, 0.24f, 0.64f), 52, 16, primary: false, SpriteVault.IconStatMagic, 21);
             loreBtn.CustomMinimumSize = new Vector2(304, 52);
             loreBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            loreBtn.TooltipText = "Open the 6-tab Field Manual, interactive Tech Tree DAG, Bestiary & voiced Chronicles";
             loreBtn.Pressed += () => ShowLoreCodex(0);
             btnCol.AddChild(loreBtn); _titlePrimaryBtns.Add(loreBtn);
 
             var extraBtn = MakeAppleButton("WORKSHOP & EXTRAS", new Color(0.18f, 0.38f, 0.48f), 50, 15, primary: false, SpriteVault.IconDutyBuild, 20);
             extraBtn.CustomMinimumSize = new Vector2(304, 50);
             extraBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            extraBtn.TooltipText = "Access Tutorial Mission 0, Custom Map Editor, Replay Theater & Saved Games";
             extraBtn.Pressed += () => { if (_workshopModal != null) OpenTopModal(_workshopModal); };
             btnCol.AddChild(extraBtn); _titlePrimaryBtns.Add(extraBtn);
 
@@ -12325,6 +12329,7 @@ namespace ForsakenLords.UI
                 var exitBtn = MakeAppleButton("EXIT GAME", new Color(0.44f, 0.16f, 0.16f), 46, 15);
                 exitBtn.CustomMinimumSize = new Vector2(304, 46);
                 exitBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+                exitBtn.TooltipText = "Save preferences and exit Forsaken Lords";
                 exitBtn.Pressed += () => OnExitGame?.Invoke();
                 btnCol.AddChild(exitBtn); _titlePrimaryBtns.Add(exitBtn);
             }
@@ -12356,16 +12361,19 @@ namespace ForsakenLords.UI
 
             _quickLoadPill = MakeAppleButton("LOAD", new Color(0.18f, 0.30f, 0.46f, 0.92f), 44, 13, false, SpriteVault.IconMenuSave, 18);
             _quickLoadPill.CustomMinimumSize = new Vector2(102, 44);
+            _quickLoadPill.TooltipText = "Load a saved Campaign, Skirmish, or Survival match";
             _quickLoadPill.Pressed += () => OnOpenSaveLoad?.Invoke(false);
             brBar.AddChild(_quickLoadPill);
 
             _titleSettingsPill = MakeAppleButton("SETTINGS", new Color(0.20f, 0.24f, 0.34f, 0.92f), 44, 13, false, SpriteVault.IconMenuSettings, 18);
             _titleSettingsPill.CustomMinimumSize = new Vector2(126, 44);
+            _titleSettingsPill.TooltipText = "Adjust Audio, UI Scale, Colorblind Palette, Subtitles & Screen Shake";
             _titleSettingsPill.Pressed += () => ShowSettingsModal();
             brBar.AddChild(_titleSettingsPill);
 
             _quickTutPill = MakeAppleButton("TUTORIAL", new Color(0.76f, 0.56f, 0.14f, 0.94f), 44, 13, primary: true, SpriteVault.IconMenuMedals, 18);
             _quickTutPill.CustomMinimumSize = new Vector2(128, 44);
+            _quickTutPill.TooltipText = "Launch interactive 5-step Tutorial Mission 0";
             _quickTutPill.Pressed += () => OnStartTutorial?.Invoke();
             brBar.AddChild(_quickTutPill);
             _titleMenuChrome.AddChild(brBar);
@@ -13944,15 +13952,18 @@ namespace ForsakenLords.UI
             var accRow = new HBoxContainer(); accRow.AddThemeConstantOverride("separation", 10);
             _colorblindBtn = MakeAppleButton("PALETTE: STANDARD", new Color(0.20f, 0.28f, 0.42f), 48, 13);
             _colorblindBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _colorblindBtn.TooltipText = "Toggle high-contrast Cyan/Amber colorblind palette across units, relays, creep & minimap";
             _colorblindBtn.Pressed += () => OnToggleColorblind?.Invoke();
             _shakeScaleBtn = MakeAppleButton("SHAKE: 100%", new Color(0.30f, 0.26f, 0.36f), 48, 13);
             _shakeScaleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _shakeScaleBtn.TooltipText = "Adjust camera screen-shake intensity for siege, spells & explosions (0% / 50% / 100%)";
             _shakeScaleBtn.Pressed += () => OnCycleShakeScale?.Invoke();
             accRow.AddChild(_colorblindBtn); accRow.AddChild(_shakeScaleBtn);
             accBox.AddChild(accRow);
 
             var medalsBtn = MakeAppleButton("COMMANDER MEDALS  >", new Color(0.46f, 0.34f, 0.14f), 48, 14);
             medalsBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            medalsBtn.TooltipText = "View all 16 unlockable Commander Medals and lifetime achievements";
             medalsBtn.Pressed += () => OnOpenMedals?.Invoke();
             accBox.AddChild(medalsBtn);
             accCard.AddChild(accBox);

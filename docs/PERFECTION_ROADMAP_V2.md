@@ -798,6 +798,12 @@
 - [x] Added **CoreTest #701** (`TestV193MegaWave228TierDockLabelsDawnbladePauseTipsAndPinnacleMotes`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`701/701 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`166.5 FPS`**, `Avg 6.01 ms`, `P95 13.03 ms`, `P99 21.7 ms`, `Boot 0.8 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `74_desktop_pause_1920x1080.png`.
 
+### Mega-Wave 229 (`v1.93.0` Cycle) — Complete Title & Accessibility Tooltips, Hero Lv.10 Radiance & Altar/AbyssalDen Night Boost (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: added crisp tooltips across all 8 Title Screen buttons (`CAMPAIGN`, `PLAY BATTLE`, `MANUAL & LORE`, `WORKSHOP & EXTRAS`, `EXIT GAME`, `LOAD`, `SETTINGS`, `TUTORIAL`) and all 3 Display/Accessibility buttons (`Colorblind Palette`, `Screen Shake`, `Commander Medals`).
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added zero-GC mythic radiance glow for max-level (`Lv.10`) Heroes (gold for Iron Crown, violet for Xeno Hive) and dusk/night glow boosts (`1f + anNf * 0.55f`) on `AltarOfLords` and `AbyssalDen`.
+- [x] Added **CoreTest #702** (`TestV193MegaWave229TitleDisplayTipsHeroLv10RadianceAndAltarNight`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`702/702 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`174.4 FPS`**, `Avg 5.73 ms`, `P95 11.65 ms`, `P99 20.02 ms`, `Boot 0.7 ms`, `Audio 15/15` with `50` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `01_title_screen.png` and `07_night_battle_lighting.png` (`RANK [S] VICTORY` War Timeline).
+
 
 
 
