@@ -6059,6 +6059,24 @@ namespace ForsakenLords.Rendering
                     WeatherParticlesRendered++;
                 }
             }
+
+            // Rising glowing volcanic ember sparks over Obsidian Caldera & Caldera Ring biomes (zero-GC)
+            if (_world != null && _world.Preset is (MapPreset.ObsidianCaldera or MapPreset.CalderaRing))
+            {
+                float emGlow = 0.58f + nf * 0.42f;
+                for (int ei = 0; ei < 10; ei++)
+                {
+                    float eLife = (_animTime * (0.24f + (ei % 3) * 0.06f) + ei * 0.137f) % 1.0f;
+                    float ex = (((ei * 179f) + _currentWindGust * 95f * eLife + MathF.Sin(_animTime * 1.9f + ei * 2.1f) * 26f) % boxW) - halfBoxW;
+                    float ey = halfBoxH - eLife * (boxH + 40f) + 20f;
+                    float ea = MathF.Sin(eLife * MathF.PI) * emGlow;
+                    if (ea < 0.06f) continue;
+                    Vector2 ep = camPos + new Vector2(ex, ey);
+                    VisualCraft.DrawSoftGlow(ci, ep, 6.0f + ea * 3.2f, new Color(1.0f, 0.36f, 0.08f, 0.34f * ea));
+                    ci.DrawCircle(ep, 1.4f + ea * 0.9f, new Color(1.0f, 0.84f, 0.36f, 0.94f * ea));
+                    WeatherParticlesRendered++;
+                }
+            }
         }
 
         private bool IsTileExplored(int tx, int ty) => _world != null && _world.Map.GetFog(tx, ty) != FogState.Unexplored;

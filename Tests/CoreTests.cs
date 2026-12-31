@@ -714,6 +714,7 @@ namespace ForsakenLords.Tests
             Run("v1.91.0 Mega-Wave 211: EvoChamber rally cleanup, Xeno HIDE/CMDR chrome, active upgrade verbs & v1.91.0 release parity", TestV191MegaWave211EvoRallyXenoHideAndReleaseParity);
             Run("v1.92.0 Mega-Wave 212: Xeno SWARM button, interactive empty Relic sockets, unified Hero CMD CDs, Sapper AoE chip, river shimmer & promo sky-spark", TestV192MegaWave212SwarmBtnRelicTooltipsHeroCmdCdAndRiverShimmer);
             Run("v1.92.0 Mega-Wave 213: Tech Tree same-column bus routing, cutscene cleanliness, beveled aura pill, dusk fireflies & Merchant purchase SFX", TestV192MegaWave213TechTreeRoutingCutsceneCleanlinessMerchantAudioAndFireflies);
+            Run("v1.92.0 Mega-Wave 214: Context-aware & Xeno-themed Radial Wheel/long-press ring, volcanic embers & tactile group/queue SFX", TestV192MegaWave214RadialWheelContextXenoThemeVolcanicEmbersAndAudio);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18581,6 +18582,25 @@ namespace ForsakenLords.Tests
                 && main.Contains("_audio.PlayMerchantPurchase();", StringComparison.Ordinal)
                 && aud.Contains("public void PlayMerchantPurchase()", StringComparison.Ordinal),
                 "Main.cs and RtsAudioEngine must sync IsCutsceneActive and play Merchant purchase SFX.");
+        }
+
+        private static void TestV192MegaWave214RadialWheelContextXenoThemeVolcanicEmbersAndAudio()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("string? skillLabel = null)", StringComparison.Ordinal)
+                && hud.Contains("_radialCompass.IsXenoTheme != xeno", StringComparison.Ordinal)
+                && hud.Contains("_longPressRing.IsXenoTheme = xeno;", StringComparison.Ordinal),
+                "RtsHud must accept context skillLabel in ShowRadialWheel and Xeno-theme RadialCompassBackdrop & LongPressChargeOverlay.");
+            Assert(main.Contains("skillLabel = skillUnit.IsHero", StringComparison.Ordinal)
+                || main.Contains("else if (skillUnit.IsHero)", StringComparison.Ordinal),
+                "Main.cs must compute context-aware skillLabel for ShowRadialWheel.");
+            Assert(wr.Contains("float emGlow = 0.58f + nf * 0.42f;", StringComparison.Ordinal)
+                && wr.Contains("MapPreset.ObsidianCaldera or MapPreset.CalderaRing", StringComparison.Ordinal),
+                "WorldRenderer must render rising volcanic ember sparks over Caldera biomes.");
         }
     }
 }

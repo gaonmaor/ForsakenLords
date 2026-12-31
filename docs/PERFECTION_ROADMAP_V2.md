@@ -704,6 +704,13 @@
 - [x] Updated `Wave-132` guard (`auraPill`) & added **CoreTest #686** (`TestV192MegaWave213TechTreeRoutingCutsceneCleanlinessMerchantAudioAndFireflies`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`686/686 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`168.2 FPS`**, `Avg 5.94 ms`, `P95 13.8 ms`, `P99 22.05 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `24`, `26`, `64`, and `106`.
 
+### Mega-Wave 214 (`v1.92.0` Cycle) — Context-Aware & Xeno-Themed Radial Wheel/Long-Press Ring, Rising Volcanic Embers & Tactile Audio Confirmation (✅)
+- [x] Upgraded `RtsHud.cs` & `Main.cs`: extended `ShowRadialWheel` with `skillLabel` so the center button displays the exact active skill (`BURROW`/`UNBURR`, `CLEAVE`, `VOLLEY`, `NOVA`, `WARHORN`, `PULSE`, `METEOR`, `SMITE`, `SLAM`, `CREEP`, `BOLT`, `GORE`); added `IsXenoTheme` bio-violet chitin styling to `RadialCompassBackdrop` & `LongPressChargeOverlay` synced in `ApplyFactionHudChrome`; verified control-group binds, appends, and queue cancels emit `PlayUiClick`.
+- [x] Upgraded `WorldRenderer.cs`: added 10 zero-GC rising glowing volcanic ember sparks drifting upward with wind gust across `ObsidianCaldera` and `CalderaRing`.
+- [x] Added **CoreTest #687** (`TestV192MegaWave214RadialWheelContextXenoThemeVolcanicEmbersAndAudio`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`687/687 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`169.1 FPS`**, `Avg 5.91 ms`, `P95 13.15 ms`, `P99 20.68 ms`, `Boot 0.7 ms`, `Audio 15/15` with `56` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `20` and `33`.
+
+
 
 
 

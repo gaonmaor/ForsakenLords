@@ -1213,6 +1213,7 @@ namespace ForsakenLords.UI
         private readonly List<int> _selectedUnitIds = new();
         private Control? _radialOverlay;
         private Control? _radialMenuHost;
+        private RadialCompassBackdrop? _radialCompass;
         private LongPressChargeOverlay? _longPressRing;
         private bool _hidContextForQuickPopup;
         private bool _hidDrawerForQuickPopup;
@@ -3556,7 +3557,7 @@ namespace ForsakenLords.UI
             }
         }
 
-        public void ShowRadialWheel(Vector2 screenPos, Vector2 worldPos, bool hasUnit, bool hasSkill, bool isLurker = false, bool isWorker = false)
+        public void ShowRadialWheel(Vector2 screenPos, Vector2 worldPos, bool hasUnit, bool hasSkill, bool isLurker = false, bool isWorker = false, string? skillLabel = null)
         {
             if (_radialOverlay == null || _radialMenuHost == null) return;
             _radialWorldPos = worldPos;
@@ -3569,7 +3570,8 @@ namespace ForsakenLords.UI
             _hudLayer?.MoveChild(_radialOverlay, _hudLayer.GetChildCount() - 1);
             if (_radialSkillBtn != null)
             {
-                SetButtonLabelText(_radialSkillBtn, isLurker ? "BURROW" : "SKILL");
+                string centerLbl = !string.IsNullOrWhiteSpace(skillLabel) ? skillLabel : (isLurker ? "BURROW" : "SKILL");
+                SetButtonLabelText(_radialSkillBtn, centerLbl);
                 bool skEnabled = hasUnit && (hasSkill || isLurker);
                 _radialSkillBtn.Disabled = !skEnabled;
                 _radialSkillBtn.Modulate = skEnabled ? Colors.White : new Color(0.55f, 0.55f, 0.62f, 0.72f);
@@ -3627,6 +3629,8 @@ namespace ForsakenLords.UI
                 return arr;
             }
 
+            public bool IsXenoTheme { get; set; }
+
             public RadialCompassBackdrop()
             {
                 MouseFilter = MouseFilterEnum.Ignore;
@@ -3636,19 +3640,19 @@ namespace ForsakenLords.UI
             {
                 Vector2 c = Size * 0.5f;
                 VisualCraft.DrawSoftGlow(this, c, 134f, new Color(0.02f, 0.025f, 0.05f, 0.78f));
-                DrawCircle(c, 112f, new Color(0.035f, 0.042f, 0.078f, 0.76f));
-                VisualCraft.DrawSoftGlow(this, c, 46f, new Color(0.86f, 0.70f, 0.30f, 0.24f));
-                Color spokeCol = new(0.88f, 0.72f, 0.32f, 0.30f);
-                Color studCol = new(0.98f, 0.86f, 0.42f, 0.78f);
+                DrawCircle(c, 112f, IsXenoTheme ? new Color(0.11f, 0.06f, 0.16f, 0.88f) : new Color(0.035f, 0.042f, 0.078f, 0.76f));
+                VisualCraft.DrawSoftGlow(this, c, 46f, IsXenoTheme ? new Color(0.70f, 0.34f, 0.94f, 0.28f) : new Color(0.86f, 0.70f, 0.30f, 0.24f));
+                Color spokeCol = IsXenoTheme ? new Color(0.72f, 0.38f, 0.96f, 0.36f) : new Color(0.88f, 0.72f, 0.32f, 0.30f);
+                Color studCol = IsXenoTheme ? new Color(0.50f, 0.96f, 0.32f, 0.80f) : new Color(0.98f, 0.86f, 0.42f, 0.78f);
                 for (int i = 0; i < _spokes.Length; i++)
                 {
                     Vector2 dir = _spokes[i];
                     DrawLine(c + dir * 34f, c + dir * 103f, spokeCol, 1.4f);
                     DrawCircle(c + dir * 105f, 2.2f, studCol);
                 }
-                DrawArc(c, 112f, 0f, Mathf.Tau, 64, new Color(0.95f, 0.78f, 0.30f, 0.90f), 2.2f);
-                DrawArc(c, 105f, 0f, Mathf.Tau, 64, new Color(0.88f, 0.72f, 0.32f, 0.34f), 1.1f);
-                DrawArc(c, 36f, 0f, Mathf.Tau, 32, new Color(0.92f, 0.76f, 0.34f, 0.48f), 1.4f);
+                DrawArc(c, 112f, 0f, Mathf.Tau, 64, IsXenoTheme ? new Color(0.72f, 0.36f, 0.96f, 0.82f) : new Color(0.95f, 0.78f, 0.30f, 0.90f), 2.2f);
+                DrawArc(c, 105f, 0f, Mathf.Tau, 64, IsXenoTheme ? new Color(0.62f, 0.32f, 0.86f, 0.38f) : new Color(0.88f, 0.72f, 0.32f, 0.34f), 1.1f);
+                DrawArc(c, 36f, 0f, Mathf.Tau, 32, IsXenoTheme ? new Color(0.50f, 0.96f, 0.32f, 0.56f) : new Color(0.92f, 0.76f, 0.34f, 0.48f), 1.4f);
             }
         }
 
@@ -3658,6 +3662,7 @@ namespace ForsakenLords.UI
             private Vector2 _pos;
             private float _progress;
             private bool _onEntity;
+            public bool IsXenoTheme { get; set; }
             public Font? HintFont { get; set; }
 
             public LongPressChargeOverlay()
@@ -3683,7 +3688,9 @@ namespace ForsakenLords.UI
             public override void _Draw()
             {
                 if (!_active || _progress <= 0.01f) return;
-                Color col = _onEntity ? new Color(1.0f, 0.84f, 0.30f, 0.95f) : new Color(0.36f, 0.88f, 1.0f, 0.95f);
+                Color col = IsXenoTheme
+                    ? (_onEntity ? new Color(0.78f, 0.44f, 1.0f, 0.95f) : new Color(0.52f, 0.96f, 0.34f, 0.92f))
+                    : (_onEntity ? new Color(1.0f, 0.84f, 0.30f, 0.95f) : new Color(0.36f, 0.88f, 1.0f, 0.95f));
                 VisualCraft.DrawSoftGlow(this, _pos, 32f + _progress * 10f, new Color(col.R, col.G, col.B, 0.14f + _progress * 0.14f));
                 DrawArc(_pos, 26f, 0f, Mathf.Tau, 36, new Color(0.04f, 0.05f, 0.09f, 0.56f), 5.4f);
                 DrawArc(_pos, 29f, 0f, Mathf.Tau, 36, new Color(col.R, col.G, col.B, 0.24f), 1.0f);
@@ -8524,6 +8531,8 @@ namespace ForsakenLords.UI
             ApplyOrnateButtonTint(_ctxHideBtn, xeno ? new Color(0.46f, 0.28f, 0.78f) : new Color(0.32f, 0.38f, 0.50f));
             ApplyOrnateButtonTint(_cmdBtn, xeno ? new Color(0.60f, 0.34f, 0.88f) : new Color(0.76f, 0.56f, 0.16f));
             ApplyOrnateButtonTint(_armyBtn, xeno ? new Color(0.56f, 0.24f, 0.84f) : new Color(0.82f, 0.38f, 0.28f));
+            if (_radialCompass != null && _radialCompass.IsXenoTheme != xeno) { _radialCompass.IsXenoTheme = xeno; _radialCompass.QueueRedraw(); }
+            if (_longPressRing != null) _longPressRing.IsXenoTheme = xeno;
             if (_compactIdleBtn != null)
                 _compactIdleBtn.TooltipText = xeno ? "Find idle Drone [.]" : "Find idle Peasant [.]";
             if (_compactIdleBtnIcon != null)
@@ -9608,6 +9617,7 @@ namespace ForsakenLords.UI
             _radialMenuHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
             _radialOverlay.AddChild(_radialMenuHost);
             var rCompass = new RadialCompassBackdrop { Position = new Vector2(-128, -128), Size = new Vector2(256, 256) };
+            _radialCompass = rCompass;
             _radialMenuHost.AddChild(rCompass);
             // 7-wedge outer context ring (51.4° spacing) + center Skill/Burrow button
             (string cmd, string lbl, Color col, Vector2 off)[] rItems =

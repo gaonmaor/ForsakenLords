@@ -6249,7 +6249,28 @@ namespace ForsakenLords
                 isLurker = su?.Type == UnitType.SporeLurker;
                 isWorker = su?.IsWorker == true;
             }
-            _hud.ShowRadialWheel(screenPos, worldPos, hasUnit, hasSkill, isLurker, isWorker);
+            string? skillLabel = null;
+            UnitEntity? skillUnit = _selectedSquadId >= 0
+                ? (_world.GetSquad(_selectedSquadId) is { } rsq ? _world.GetUnit(rsq.LieutenantUnitId) : null)
+                : (_selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null);
+            if (skillUnit != null && skillUnit.IsAlive)
+            {
+                if (skillUnit.Type == UnitType.SporeLurker)
+                    skillLabel = skillUnit.IsBurrowed ? "UNBURR" : "BURROW";
+                else if (skillUnit.IsHero)
+                    skillLabel = GameCatalog.GetHeroSkillShortLabel(skillUnit.HeroLineage);
+                else if (skillUnit.IsCommander)
+                    skillLabel = skillUnit.Spec.IsXeno ? "PULSE" : "WARHORN";
+                else if (GameCatalog.HasSpecialSkill1(skillUnit))
+                    skillLabel = skillUnit.Type == UnitType.Warlock ? "METEOR"
+                        : (skillUnit.Type == UnitType.Templar ? "SMITE"
+                        : (skillUnit.Type == UnitType.Champion ? "SLAM"
+                        : (skillUnit.Type == UnitType.BroodQueen ? "CREEP"
+                        : (skillUnit.Type == UnitType.Cerebrate ? "NOVA"
+                        : (skillUnit.Type == UnitType.GryphonRider ? "BOLT"
+                        : (skillUnit.Type == UnitType.HiveLeviathan ? "GORE" : "SKILL"))))));
+            }
+            _hud.ShowRadialWheel(screenPos, worldPos, hasUnit, hasSkill, isLurker, isWorker, skillLabel);
         }
 
         private bool TryFindResourceTileNear(Vector2 worldPos, out Int2 tile, out TileKind kind)
