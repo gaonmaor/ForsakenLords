@@ -2080,6 +2080,8 @@ namespace ForsakenLords.UI
                 _briefTitleLbl.AddThemeFontSizeOverride("font_size", phone ? 18 : 22);
             if (_campBoxRef != null)
                 _campBoxRef.AddThemeConstantOverride("separation", shortModal ? 4 : (phone ? 5 : 12));
+            if (_campArmoryPanel != null)
+                _campArmoryPanel.CustomMinimumSize = new Vector2(0, shortModal ? 0 : (phone ? 260 : 330));
             if (_campProgBar != null)
             {
                 _campProgBar.Visible = !shortModal;
@@ -10815,7 +10817,7 @@ namespace ForsakenLords.UI
             foreach (var (lbl, ut, col) in xRoster)
             {
                 string xTpl = $"{lbl}{{C}}";
-                var xb = MakePortraitButton(lbl, ut, col, 52, 10, xTpl, showIconCost: true, compactPortrait: 20);
+                var xb = MakePortraitButton(lbl, ut, col, 52, 11, xTpl, showIconCost: true, compactPortrait: 30);
                 xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 xb.Pressed += () => { if (ConsumeSuppressedHudPress(xb)) return; HideHudInfoPopover(); OnQueueXenoUnit?.Invoke(capUt); };
@@ -10841,7 +10843,7 @@ namespace ForsakenLords.UI
             foreach (var (lbl, ft, col) in new[] { ("Ironbreaker", UnitType.Berserker, new Color(0.84f, 0.44f, 0.34f)), ("Arbalest", UnitType.Crossbowman, new Color(0.46f, 0.72f, 0.52f)), ("Pyro", UnitType.Warlock, new Color(0.92f, 0.54f, 0.24f)), ("Bulwark", UnitType.RoyalGuard, new Color(0.92f, 0.76f, 0.32f)) })
             {
                 string fTpl = $"{lbl}{{C}}";
-                var fBtn = MakePortraitButton(lbl, ft, col, 44, 9, fTpl, showIconCost: true, compactPortrait: 15);
+                var fBtn = MakePortraitButton(lbl, ft, col, 44, 10, fTpl, showIconCost: true, compactPortrait: 24);
                 fBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capFt = ft;
                 fBtn.Pressed += () =>
@@ -10866,31 +10868,31 @@ namespace ForsakenLords.UI
             legRow.AddThemeConstantOverride("v_separation", 4);
             _drawerCompactGrids.Add((legRow, 3, 4));
             _legGridRef = legRow;
-            var ballBtn = MakePortraitButton("Ballista", UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 44, 10, "Ballista{C}", showIconCost: true, compactPortrait: 15);
+            var ballBtn = MakePortraitButton("Ballista", UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 44, 10, "Ballista{C}", showIconCost: true, compactPortrait: 24);
             ballBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             ballBtn.Pressed += () => { if (ConsumeSuppressedHudPress(ballBtn)) return; HideHudInfoPopover(); OnQueueBallista?.Invoke(); };
             _drawerCompactBtns.Add((ballBtn, 38f, 44f));
             legRow.AddChild(ballBtn);
 
-            var sapBtn = MakePortraitButton("Sapper", UnitType.Sapper, new Color(0.96f, 0.62f, 0.22f), 44, 10, "Sapper{C}", showIconCost: true, compactPortrait: 15);
+            var sapBtn = MakePortraitButton("Sapper", UnitType.Sapper, new Color(0.96f, 0.62f, 0.22f), 44, 10, "Sapper{C}", showIconCost: true, compactPortrait: 24);
             sapBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             sapBtn.Pressed += () => { if (ConsumeSuppressedHudPress(sapBtn)) return; HideHudInfoPopover(); OnQueueSapper?.Invoke(); };
             _drawerCompactBtns.Add((sapBtn, 38f, 44f));
             legRow.AddChild(sapBtn);
 
-            var trebBtn = MakePortraitButton("Trebuchet", UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 44, 10, "Trebuchet{C}", showIconCost: true, compactPortrait: 15);
+            var trebBtn = MakePortraitButton("Trebuchet", UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 44, 10, "Trebuchet{C}", showIconCost: true, compactPortrait: 24);
             trebBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             trebBtn.Pressed += () => { if (ConsumeSuppressedHudPress(trebBtn)) return; HideHudInfoPopover(); OnQueueCatapult?.Invoke(); };
             _drawerCompactBtns.Add((trebBtn, 38f, 44f));
             legRow.AddChild(trebBtn);
 
-            var grifBtn = MakePortraitButton("Griffin", UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 44, 10, "Griffin{C}", showIconCost: true, compactPortrait: 15);
+            var grifBtn = MakePortraitButton("Griffin", UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 44, 10, "Griffin{C}", showIconCost: true, compactPortrait: 24);
             grifBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             grifBtn.Pressed += () => { if (ConsumeSuppressedHudPress(grifBtn)) return; HideHudInfoPopover(); OnQueueGryphon?.Invoke(); };
             _drawerCompactBtns.Add((grifBtn, 38f, 44f));
             legRow.AddChild(grifBtn);
 
-            var drgBtn = MakePortraitButton("Dragon", UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 44, 10, "Dragon{C}", showIconCost: true, compactPortrait: 15);
+            var drgBtn = MakePortraitButton("Dragon", UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 44, 10, "Dragon{C}", showIconCost: true, compactPortrait: 24);
             drgBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             drgBtn.Pressed += () => { if (ConsumeSuppressedHudPress(drgBtn)) return; HideHudInfoPopover(); OnQueueDragon?.Invoke(); };
             _drawerCompactBtns.Add((drgBtn, 38f, 44f));
@@ -10928,7 +10930,7 @@ namespace ForsakenLords.UI
             foreach (var (name, tag, ut, col) in xApex)
             {
                 string aTpl = $"{name}{{C}} [{tag}]";
-                var ab = MakePortraitButton($"{name} [{tag}]", ut, col, 52, 10, aTpl, showIconCost: true, compactPortrait: 20);
+                var ab = MakePortraitButton($"{name} [{tag}]", ut, col, 52, 11, aTpl, showIconCost: true, compactPortrait: 30);
                 ab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 ab.Pressed += () => { if (ConsumeSuppressedHudPress(ab)) return; HideHudInfoPopover(); OnQueueXenoUnit?.Invoke(capUt); };
