@@ -737,6 +737,7 @@ namespace ForsakenLords.Tests
             Run("v1.94.0 Mega-Wave 234: Tower UPGRADE/MUTATE pills, Xeno C1-C4 & Blessing chrome, portrait pad & top-bar tips", TestV194MegaWave234TowerPillVerbXenoCoBtnsBlessingChromeAndPortraitPad);
             Run("v1.94.0 Mega-Wave 235 (235th Wave!): Xeno C1-C4 harmonize, Xeno cutscene header tint, Hero card Altar/Lair sub, UI click audio & night Relic shimmer", TestV194MegaWave235Milestone235XenoCoModCineTopTitleReviveSubAudioAndRelicNight);
             Run("v1.94.0 Mega-Wave 236: Cohesive Xeno EvoChamber tiles, tech/pop hall subtitles, Radial Wheel tooltips/Xeno chrome & HowToPlay tip", TestV194MegaWave236EvoClawsXenoChitinSubtitlesRadialTipsAndHowToPlayTip);
+            Run("v1.94.0 Mega-Wave 237 (710th CoreTest!): Cohesive Xeno chitin TRAIN/HIVE cards, Auto-Train tooltip & Xeno turret night bioluminescence", TestV194MegaWave237Milestone710XenoTrainHiveChitinCardsAutoTrainTipAndXenoTurretNight);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19051,6 +19052,22 @@ namespace ForsakenLords.Tests
                 && hud.Contains("for (int ri = 0; ri < _radialButtons.Count; ri++)", StringComparison.Ordinal)
                 && hud.Contains("close.TooltipText = \"Close How to Command guide [Esc]\";", StringComparison.Ordinal),
                 "RtsHud must make Xeno EvoChamber Claws cohesive chitin, add tech/pop hall subtitles, theme/tooltip Radial Wheel buttons, and tooltip HowToPlay GOT IT.");
+        }
+
+        private static void TestV194MegaWave237Milestone710XenoTrainHiveChitinCardsAutoTrainTipAndXenoTurretNight()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("bool allowXenoCrimson = true", StringComparison.Ordinal)
+                && hud.Contains("bool isXenoUnit = GameCatalog.GetUnit(ut).IsXeno;", StringComparison.Ordinal)
+                && hud.Contains("forceXenoChitin: isXenoUnit, allowXenoCrimson: false", StringComparison.Ordinal)
+                && hud.Contains("_autoTrainBtn.TooltipText = \"Automatically train Peasants at your Keep when Ore and Population are available\";", StringComparison.Ordinal),
+                "RtsHud must render startup-safe cohesive Xeno chitin TRAIN/HIVE cards and tooltip _autoTrainBtn.");
+            Assert(wr.Contains("float scNf = _world?.NightFactor ?? 0f;", StringComparison.Ordinal)
+                && wr.Contains("float spcBoost = 1f + spcNf * 0.45f;", StringComparison.Ordinal),
+                "WorldRenderer must draw dusk/night bioluminescence on SpineCrawler and SporeCannon.");
         }
     }
 }

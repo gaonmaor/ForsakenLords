@@ -849,6 +849,12 @@
 - [x] Added **CoreTest #709** (`TestV194MegaWave236EvoClawsXenoChitinSubtitlesRadialTipsAndHowToPlayTip`).
 - [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`709/709 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`168.1 FPS`**, `Avg 5.95 ms`, `P95 12.94 ms`, `P99 21.27 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified museum-grade `102_phone_land_evo_upgrades.png` and `20_radial_wheel_and_tutorial.png`.
 
+### Mega-Wave 237 (710th CoreTest Milestone! — `v1.94.0` Cycle) — 100% Cohesive Xeno Chitin `TRAIN` & `HIVE` Cards, Auto-Train Tip & Xeno Turret Night Bioluminescence (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: extended `PickAaaButtonTexture` / `MakeModernButtonStyle` / `MakeOrnateButtonStyle` with startup-safe `forceXenoChitin` & `allowXenoCrimson` flags (cache bit 17) and wired `isXenoUnit` in `MakePortraitButton` so all 12 Xeno `TRAIN` & `HIVE` cards render in 100% cohesive carved Xeno bio-chitin on portrait & landscape; added desktop tooltip on `_autoTrainBtn`.
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added zero-GC dusk/night bioluminescence on `SpineCrawler` (`scNf`) and night orb glow boosts on `SporeCannon` (`spcBoost`).
+- [x] Added **CoreTest #710** (`TestV194MegaWave237Milestone710XenoTrainHiveChitinCardsAutoTrainTipAndXenoTurretNight`).
+- [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`710/710 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`168.8 FPS`**, `Avg 5.92 ms`, `P95 13.58 ms`, `P99 22.05 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified AAA Xeno chitin cohesion across `117_phone_port_xeno_train_430x932.png`, `69_phone_land_xeno_train.png`, and `70_phone_land_xeno_hive.png`.
+
 
 
 

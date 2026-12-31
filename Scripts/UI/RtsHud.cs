@@ -10085,6 +10085,7 @@ namespace ForsakenLords.UI
             _drawerCompactBtns.Add((pb, 34f, 44f));
             _autoTrainBtn = MakeButton("AUTO: OFF", new Color(0.58f, 0.60f, 0.68f), 44, 11);
             _autoTrainBtn.CustomMinimumSize = new Vector2(82, 44);
+            _autoTrainBtn.TooltipText = "Automatically train Peasants at your Keep when Ore and Population are available";
             _drawerCompactBtns.Add((_autoTrainBtn, 34f, 44f));
             AttachHudTooltipInspector(_autoTrainBtn, () => ("Auto-Train Peasants", "Automatically trains Peasants at your Keep whenever Ore and Population are available.", SpriteVault.UnitPeasant));
             _autoTrainBtn.Pressed += () => { if (ConsumeSuppressedHudPress(_autoTrainBtn)) return; HideHudInfoPopover(); OnToggleAutoTrain?.Invoke(); };
@@ -11097,9 +11098,10 @@ namespace ForsakenLords.UI
             btn.AddThemeConstantOverride("icon_max_width", compactPortrait);
             btn.AddThemeFontOverride("font", _fontBold); btn.AddThemeFontSizeOverride("font_size", fontSize);
             btn.AddThemeColorOverride("font_color", new Color(0.96f, 0.94f, 0.88f));
-            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(col, false, false, 4, 2));
-            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(col, true, false, 4, 2));
-            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(col, false, true, 4, 2));
+            bool isXenoUnit = GameCatalog.GetUnit(ut).IsXeno;
+            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(col, false, false, 4, 2, forceXenoChitin: isXenoUnit, allowXenoCrimson: false));
+            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(col, true, false, 4, 2, forceXenoChitin: isXenoUnit, allowXenoCrimson: false));
+            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(col, false, true, 4, 2, forceXenoChitin: isXenoUnit, allowXenoCrimson: false));
             btn.TooltipText = GameCatalog.GetUnitTooltip(ut);
 
             Label? titleLbl = null;
@@ -11486,15 +11488,15 @@ namespace ForsakenLords.UI
             return ImageTexture.CreateFromImage(img);
         }
 
-        private static Texture2D? PickAaaButtonTexture(Color tint, bool primary, bool forceXenoChitin = false)
+        private static Texture2D? PickAaaButtonTexture(Color tint, bool primary, bool forceXenoChitin = false, bool allowXenoCrimson = true)
         {
             if (SpriteVault.UiBtnCrownGold == null) return null;
             bool isGold = tint.R > 0.56f && tint.G > 0.38f && tint.B < 0.38f;
             bool isCrimson = !isGold && tint.R > tint.G + 0.14f && tint.R > tint.B + 0.14f;
             bool isEmerald = tint.G > tint.R + 0.08f && tint.G > tint.B + 0.04f;
             bool isArcane = tint.B > tint.G + 0.10f && tint.R > 0.24f && tint.R > tint.G * 0.85f;
-            if (forceXenoChitin && _hudIsXeno && SpriteVault.UiBtnXenoChitin != null)
-                return isCrimson ? (SpriteVault.UiBtnCrownCrimson ?? SpriteVault.UiBtnXenoChitin) : SpriteVault.UiBtnXenoChitin;
+            if (forceXenoChitin && SpriteVault.UiBtnXenoChitin != null)
+                return (allowXenoCrimson && isCrimson) ? (SpriteVault.UiBtnCrownCrimson ?? SpriteVault.UiBtnXenoChitin) : SpriteVault.UiBtnXenoChitin;
 
             if (isGold || (primary && !isCrimson && !isEmerald && !isArcane && tint.R > tint.B + 0.08f))
                 return SpriteVault.UiBtnCrownGold;
@@ -11507,11 +11509,11 @@ namespace ForsakenLords.UI
             return SpriteVault.UiBtnCrownSteel ?? SpriteVault.UiBtnCrownGold;
         }
 
-        private static StyleBoxTexture MakeModernButtonStyle(Color tint, bool primary = false, bool hovered = false, bool pressed = false, int padH = 14, int padV = 8, bool forceXenoChitin = false)
+        private static StyleBoxTexture MakeModernButtonStyle(Color tint, bool primary = false, bool hovered = false, bool pressed = false, int padH = 14, int padV = 8, bool forceXenoChitin = false, bool allowXenoCrimson = true)
         {
-            Texture2D? aaaTex = PickAaaButtonTexture(tint, primary, forceXenoChitin);
+            Texture2D? aaaTex = PickAaaButtonTexture(tint, primary, forceXenoChitin, allowXenoCrimson);
             ulong texKey = aaaTex != null ? aaaTex.GetInstanceId() : 0UL;
-            int flags = (primary ? 1 : 0) | (hovered ? 2 : 0) | (pressed ? 4 : 0) | ((padH & 63) << 4) | ((padV & 63) << 10) | (forceXenoChitin ? (1 << 16) : 0);
+            int flags = (primary ? 1 : 0) | (hovered ? 2 : 0) | (pressed ? 4 : 0) | ((padH & 63) << 4) | ((padV & 63) << 10) | (forceXenoChitin ? (1 << 16) : 0) | (allowXenoCrimson ? (1 << 17) : 0);
             uint tintKey = aaaTex != null ? 0U : tint.ToRgba32();
             var cacheKey = (texKey, tintKey, flags);
             if (_modernBtnStyleCache.TryGetValue(cacheKey, out var cached)) return cached;
@@ -14808,9 +14810,9 @@ namespace ForsakenLords.UI
             return MakePanelStyle(new Color(0.07f, 0.08f, 0.11f, 0.92f), new Color(0.76f, 0.62f, 0.32f), 2, padH, padV);
         }
 
-        private static StyleBoxTexture MakeOrnateButtonStyle(Color tint, bool hovered = false, bool pressed = false, int padH = 8, int padV = 5)
+        private static StyleBoxTexture MakeOrnateButtonStyle(Color tint, bool hovered = false, bool pressed = false, int padH = 8, int padV = 5, bool forceXenoChitin = false, bool allowXenoCrimson = true)
         {
-            return MakeModernButtonStyle(tint, primary: false, hovered: hovered, pressed: pressed, padH: padH, padV: padV);
+            return MakeModernButtonStyle(tint, primary: false, hovered: hovered, pressed: pressed, padH: padH, padV: padV, forceXenoChitin: forceXenoChitin, allowXenoCrimson: allowXenoCrimson);
         }
 
         private static StyleBoxFlat MakePanelStyle(Color bg, Color border, int borderWidth = 2, int padH = 8, int padV = 5) => new()

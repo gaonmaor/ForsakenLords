@@ -7440,6 +7440,12 @@ namespace ForsakenLords.Rendering
                     case BuildingType.SpineCrawler:
                         {
                             var shownSpineMode = (bLive || !hasCachedB) ? b.TowerMode : cachedB.SeenTowerMode;
+                            float scNf = _world?.NightFactor ?? 0f;
+                            if (scNf > 0.15f)
+                            {
+                                float scp = 0.74f + 0.26f * MathF.Sin(_animTime * 4.2f + b.Id);
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -14f), 26f * scp, new Color(0.54f, 0.96f, 0.34f, 0.32f * scNf * scp));
+                            }
                             if (shownSpineMode == TowerUpgradeMode.VenomAcid)
                             {
                                 float p = 0.72f + 0.28f * MathF.Sin(_animTime * 5.0f + b.Id);
@@ -7464,12 +7470,14 @@ namespace ForsakenLords.Rendering
                     case BuildingType.SporeCannon:
                         {
                             var shownSporeMode = (bLive || !hasCachedB) ? b.TowerMode : cachedB.SeenTowerMode;
+                            float spcNf = _world?.NightFactor ?? 0f;
+                            float spcBoost = 1f + spcNf * 0.45f;
                             int orbs = shownSporeMode == TowerUpgradeMode.BioPlasma ? 3 : 1;
                             for (int oi = 0; oi < orbs; oi++)
                             {
                                 float ang = _animTime * 2.4f + oi * (MathF.Tau / orbs) + b.Id;
                                 Vector2 op = c + new Vector2(MathF.Cos(ang) * 28f, -24f + MathF.Sin(ang) * 14f);
-                                VisualCraft.DrawSoftGlow(ci, op, 16f, new Color(0.36f, 1f, 0.56f, 0.58f));
+                                VisualCraft.DrawSoftGlow(ci, op, 16f * (1f + spcNf * 0.22f), new Color(0.36f, 1f, 0.56f, Math.Clamp(0.58f * spcBoost, 0f, 0.92f)));
                                 ci.DrawCircle(op, 4.2f, new Color(0.54f, 1f, 0.44f));
                             }
                             if (shownSporeMode == TowerUpgradeMode.BioPlasma)
