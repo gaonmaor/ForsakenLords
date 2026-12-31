@@ -5127,12 +5127,29 @@ namespace ForsakenLords.Rendering
                 float pulse = 0.94f + 0.06f * MathF.Sin(_animTime * 2.8f + cn.PulsePhase);
                 bool hostileCreep = cn.Faction != LocalFaction;
                 Color creepGlow = ColorblindMode
-                    ? (hostileCreep ? new Color(0.84f, 0.44f, 0.10f, 0.30f) : new Color(0.14f, 0.56f, 0.78f, 0.30f))
-                    : (hostileCreep ? new Color(0.56f, 0.10f, 0.28f, 0.30f) : new Color(0.36f, 0.08f, 0.42f, 0.30f));
+                    ? (hostileCreep ? new Color(0.84f, 0.44f, 0.10f, 0.44f) : new Color(0.14f, 0.56f, 0.78f, 0.44f))
+                    : (hostileCreep ? new Color(0.48f, 0.08f, 0.24f, 0.46f) : new Color(0.28f, 0.06f, 0.36f, 0.46f));
                 Color creepLine = ColorblindMode
-                    ? (hostileCreep ? new Color(1.0f, 0.64f, 0.16f, 0.48f) : new Color(0.24f, 0.86f, 1.0f, 0.42f))
-                    : (hostileCreep ? new Color(0.96f, 0.28f, 0.42f, 0.42f) : new Color(0.66f, 0.22f, 0.78f, 0.36f));
-                VisualCraft.DrawSoftGlow(this, cp, cn.CreepRadius * 0.82f * pulse, new Color(creepGlow.R, creepGlow.G, creepGlow.B, 0.20f));
+                    ? (hostileCreep ? new Color(1.0f, 0.64f, 0.16f, 0.56f) : new Color(0.24f, 0.86f, 1.0f, 0.50f))
+                    : (hostileCreep ? new Color(0.96f, 0.28f, 0.42f, 0.50f) : new Color(0.66f, 0.22f, 0.78f, 0.48f));
+                Color creepVein = ColorblindMode
+                    ? (hostileCreep ? new Color(1.0f, 0.76f, 0.28f, 0.52f) : new Color(0.40f, 0.94f, 1.0f, 0.48f))
+                    : (hostileCreep ? new Color(0.96f, 0.36f, 0.54f, 0.48f) : new Color(0.56f, 0.98f, 0.38f, 0.42f));
+                // Layered alien Bio-Creep mat with organic lobed rim & pulsing radial fungal veins
+                VisualCraft.DrawSoftGlow(this, cp, cn.CreepRadius * 0.96f * pulse, new Color(creepGlow.R * 0.45f, creepGlow.G * 0.35f, creepGlow.B * 0.55f, 0.46f));
+                VisualCraft.DrawSoftGlow(this, cp, cn.CreepRadius * 0.68f * pulse, new Color(creepGlow.R, creepGlow.G, creepGlow.B, 0.38f));
+                DrawOrganicCreepPerimeter(this, cp, cn.CreepRadius * 0.82f * pulse, cn.PulsePhase + _animTime * 0.45f, new Color(creepLine.R, creepLine.G, creepLine.B, 0.36f), 2.0f);
+                for (int cv = 0; cv < 6; cv++)
+                {
+                    float vang = cn.PulsePhase + cv * (MathF.Tau / 6f);
+                    float vLen = cn.CreepRadius * (0.60f + 0.14f * MathF.Sin(cn.PulsePhase * 2f + cv * 1.7f));
+                    Vector2 mid = cp + new Vector2(MathF.Cos(vang + 0.14f), MathF.Sin(vang + 0.14f)) * (vLen * 0.54f);
+                    Vector2 tip = cp + new Vector2(MathF.Cos(vang), MathF.Sin(vang)) * vLen;
+                    DrawLine(cp, mid, new Color(creepLine.R, creepLine.G, creepLine.B, 0.34f), 2.2f);
+                    DrawLine(mid, tip, new Color(creepLine.R, creepLine.G, creepLine.B, 0.22f), 1.3f);
+                    float vp = 0.55f + 0.45f * MathF.Sin(_animTime * 3.1f + cv * 1.3f + cn.PulsePhase);
+                    DrawCircle(mid, 2.2f * vp, new Color(creepVein.R, creepVein.G, creepVein.B, 0.44f * vp));
+                }
                 // Breathing bioluminescent Bio-Creep spores (colorblind-safe via creepLine, zero mystery ground rings!)
                 for (int cs = 0; cs < 3; cs++)
                 {
@@ -5141,7 +5158,6 @@ namespace ForsakenLords.Rendering
                     Vector2 sp = cp + new Vector2(MathF.Cos(ang) * (12f + creepSporeT * 18f), -4f - creepSporeT * 28f);
                     DrawCircle(sp, 2.0f * (1f - creepSporeT * 0.35f), new Color(creepLine.R, creepLine.G, creepLine.B, MathF.Sin(creepSporeT * MathF.PI) * 0.68f));
                 }
-                // Keep crisp Bio-Creep perimeter hidden during calm play (shown on building placement ghost only)
             }
             for (int i = 0; i < _world.ControlBeacons.Count; i++)
             {
@@ -7230,18 +7246,40 @@ namespace ForsakenLords.Rendering
 
             if (b.Spec.IsOrganic)
             {
-                // Pulsing living Bio-Creep synced to EXACT simulation buff radius (225px Overhive / 145px organic)!
+                // Rich pulsing living Bio-Creep fungal mat synced to EXACT simulation buff radius (225px Overhive / 145px organic)!
                 float simCreepR = b.Type == BuildingType.Overhive ? 225f : 145f;
+                float visualMatR = b.Type == BuildingType.Overhive ? 164f : (b.Type == BuildingType.BroodPit ? 104f : 122f);
                 float creepPulse = 0.97f + 0.03f * MathF.Sin(_animTime * 2.2f + b.Id);
                 Vector2 creepC = new(b.Center.X, b.Center.Y + h * 0.10f);
                 bool hostileBCreep = b.Faction != LocalFaction;
                 Color bcGlow = ColorblindMode
-                    ? (hostileBCreep ? new Color(0.84f, 0.44f, 0.10f, 0.32f) : new Color(0.14f, 0.54f, 0.78f, 0.32f))
-                    : (hostileBCreep ? new Color(0.48f, 0.08f, 0.24f, 0.34f) : new Color(0.32f, 0.08f, 0.36f, 0.34f));
+                    ? (hostileBCreep ? new Color(0.84f, 0.44f, 0.10f, 0.46f) : new Color(0.14f, 0.54f, 0.78f, 0.46f))
+                    : (hostileBCreep ? new Color(0.48f, 0.08f, 0.24f, 0.48f) : new Color(0.28f, 0.05f, 0.34f, 0.48f));
                 Color bcRing = ColorblindMode
-                    ? (hostileBCreep ? new Color(1.0f, 0.64f, 0.16f, 0.46f) : new Color(0.24f, 0.86f, 1.0f, 0.42f))
-                    : (hostileBCreep ? new Color(0.92f, 0.26f, 0.40f, 0.40f) : new Color(0.58f, 0.20f, 0.68f, 0.38f));
-                VisualCraft.DrawSoftGlow(this, creepC, simCreepR * 0.85f * creepPulse, new Color(bcGlow.R, bcGlow.G, bcGlow.B, 0.22f));
+                    ? (hostileBCreep ? new Color(1.0f, 0.64f, 0.16f, 0.50f) : new Color(0.24f, 0.86f, 1.0f, 0.46f))
+                    : (hostileBCreep ? new Color(0.92f, 0.26f, 0.40f, 0.44f) : new Color(0.64f, 0.22f, 0.76f, 0.44f));
+                Color bcNode = ColorblindMode
+                    ? (hostileBCreep ? new Color(1.0f, 0.82f, 0.34f, 0.52f) : new Color(0.42f, 0.96f, 1.0f, 0.48f))
+                    : (hostileBCreep ? new Color(0.98f, 0.38f, 0.56f, 0.48f) : new Color(0.56f, 0.98f, 0.36f, 0.44f));
+                // Deep dark-violet inner mat + softer aura halo so Xeno creep pops unmistakably against sunlit emerald meadows!
+                VisualCraft.DrawSoftGlow(this, creepC, simCreepR * 0.88f * creepPulse, new Color(bcGlow.R * 0.55f, bcGlow.G * 0.45f, bcGlow.B * 0.62f, 0.34f));
+                VisualCraft.DrawSoftGlow(this, creepC, visualMatR * 1.05f * creepPulse, new Color(bcGlow.R, bcGlow.G, bcGlow.B, 0.48f));
+                if (b.IsConstructed)
+                {
+                    DrawOrganicCreepPerimeter(this, creepC, visualMatR * 0.82f * creepPulse, b.Id * 0.73f + _animTime * 0.38f, new Color(bcRing.R, bcRing.G, bcRing.B, 0.30f), 2.0f);
+                    int veinCount = b.Type == BuildingType.Overhive ? 8 : 6;
+                    for (int vi = 0; vi < veinCount; vi++)
+                    {
+                        float va = b.Id * 0.51f + vi * (MathF.Tau / veinCount);
+                        float vLen = visualMatR * (0.76f + 0.14f * MathF.Sin(b.Id * 1.3f + vi * 2.1f));
+                        Vector2 vMid = creepC + new Vector2(MathF.Cos(va + 0.12f), MathF.Sin(va + 0.12f)) * (vLen * 0.56f);
+                        Vector2 vTip = creepC + new Vector2(MathF.Cos(va), MathF.Sin(va)) * vLen;
+                        DrawLine(creepC, vMid, new Color(bcRing.R, bcRing.G, bcRing.B, 0.32f), 2.4f);
+                        DrawLine(vMid, vTip, new Color(bcRing.R, bcRing.G, bcRing.B, 0.18f), 1.4f);
+                        float vp = 0.55f + 0.45f * MathF.Sin(_animTime * 2.6f + vi * 1.1f + b.Id);
+                        DrawCircle(vMid, 2.3f * vp, new Color(bcNode.R, bcNode.G, bcNode.B, 0.42f * vp));
+                    }
+                }
             }
             VisualCraft.DrawDropShadow(this, new Vector2(b.Center.X + 4, b.Center.Y + h * 0.28f), w * 0.62f, h * 0.40f, 0.54f);
             Vector2 c = new(b.Center.X, b.Center.Y);

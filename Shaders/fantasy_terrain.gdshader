@@ -114,12 +114,20 @@ void fragment() {
     // Warm sunlit golden tint in meadow peaks & subtle mossy coolness in shaded hollows
     base_grass *= mix(vec3(0.90, 0.99, 0.96), vec3(1.09, 1.04, 0.86), clamp(lush_patch * 0.65 + (macro + 0.12) * 2.2, 0.0, 1.0) * (1.0 - u_is_lava));
     // Darkened cool mossy earth beneath forest canopies
-    vec3 col = mix(base_grass, base_grass * vec3(0.56, 0.72, 0.56), f_m * 0.88);
+    vec3 col = mix(base_grass, base_grass * vec3(0.48, 0.66, 0.50), f_m * 0.90);
     // Subtle dark mossy-root AO seam where worn dirt roads cut through living grass turf
     float dirt_ao = smoothstep(0.06, 0.24, dirt_w) * (1.0 - smoothstep(0.26, 0.54, dirt_w)) * (1.0 - u_is_lava);
-    col *= (1.0 - dirt_ao * 0.16);
-    // Worn cobblestone/earth roads & clearings (ash-tinted on Obsidian Caldera for sharp road contrast)
-    vec3 road_dirt = mix(dirt, dirt * vec3(0.60, 0.50, 0.46), u_is_lava);
+    col *= (1.0 - dirt_ao * 0.18);
+    // Pulsing living magma fissure seams inside Obsidian Caldera volcanic rock (glows warmly at Night!)
+    float caldera_vein = 0.0;
+    if (u_is_lava > 0.5) {
+        float warm_seam = clamp((g_base.r - g_base.b - 0.045) * 7.5, 0.0, 1.0);
+        float vein_pulse = 0.72 + 0.28 * sin(u_time * 1.9 + wt.x * 0.55 + wt.y * 0.42);
+        caldera_vein = warm_seam * (1.0 - d_m) * (1.0 - s_m) * (1.0 - f_m) * vein_pulse;
+        col += vec3(0.95, 0.30, 0.04) * caldera_vein * (0.48 + u_night * 0.65);
+    }
+    // Worn cobblestone/earth roads & clearings (charred basalt-ash tinted on Obsidian Caldera for crisp contrast)
+    vec3 road_dirt = mix(dirt, dirt * vec3(0.42, 0.36, 0.36), u_is_lava);
     col = mix(col, road_dirt * (0.97 + macro * 0.55), d_m);
     // Highland basalt cliffs/ridges
     col = mix(col, stone * (0.96 + macro * 0.48), s_m);
@@ -168,8 +176,8 @@ void fragment() {
         col = mix(vec3(0.028, 0.055, 0.036), col, vig);
     }
 
-    // Preserve emissive headroom for molten lava & glowing shore crusts so CanvasModulate never dulls lava to purple at Night!
-    float em = clamp(l_m + lava_foam, 0.0, 1.0);
+    // Preserve emissive headroom for molten lava, glowing shore crusts & caldera rock veins so CanvasModulate never dulls them at Night!
+    float em = clamp(l_m + lava_foam + caldera_vein * 0.62, 0.0, 1.0);
     vec3 night_comp = mix(vec3(1.0), vec3(1.0 + u_night * 1.45, 1.0 + u_night * 0.95, 1.0), em);
     COLOR = vec4(clamp(col * night_comp, vec3(0.0), mix(vec3(1.0), vec3(2.6), em)), 1.0);
 }

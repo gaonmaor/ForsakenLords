@@ -1,4 +1,4 @@
-# Forsaken Lords (`v1.95.0` — Stable Release)
+# Forsaken Lords (`v1.96.0` — Stable Release)
 
 **By Wonky Wolf Games** — A touch-first dark-fantasy & sci-fi real-time strategy game built in **Godot 4.7.2 (.NET 8 / C#; WebAssembly AOT via `.NET 10`)** targeting **Windows (Win64)**, **Android (ARM64 APK)**, and **WebAssembly (HTML5)**.
 
@@ -45,15 +45,15 @@
 | Keep / Idle Worker / Save / Load | `[H]` / `[Tab]` or `[.]` / `[F5]` / `[F9]` |
 | Pause / Close Top Modal | `` ` `` / `Pause` / `Esc` |
 
-## Automated Quality Verification (`v1.95.0`)
+## Automated Quality Verification (`v1.96.0`)
 
-- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`722 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v1.95.0` *Tactical Precision & Living Horizons* adds clickable off-screen battle edge alerts that cleanly avoid minimap/top-bar/open docks/heroes/toggles, low-HP Keep/Overhive siege edge vignette, Hero ability hover AoE/range preview rings & ready gleams, clickable multi-unit subgroup chips, clear Context Panel damage/armor/shield labels, toast-safe squad zone pills, faction-tinted building brackets & `DROP-OFF` / tower placement range guides, Tech Tree live hover highlights & `T2` gate badges, cohesive Xeno chitin Tech/Revive/Briefing/`Zzz` chrome, colored Spectator lead pill & compact mobile telemetry, active mutator timer badge, Ward Pylon tether directional chevrons, pulsing `AWAITING BUILDER`/`DRONE` pills, `UnitEvolved` light pillars, breathing Xeno hive bio-spores, riverbank reeds, causeway braziers, highland/sunken mist wisps, falling forest leaves, volcanic ash, wading wakes, forked storm bolts, and concentric rain ripples).
+- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`726 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v1.96.0` *Emerald Realms & Living Hive* introduces two seamless 512×512 hand-painted meadow grass tiles blended via ~37° rotated dual-scale FBM patches with rolling sun-dapple breeze waves, richer wildflower/tuft/shrub meadow scatter, Obsidian Caldera pulsing magma rock fissures & charred basalt-ash roads, unmistakable alien Xeno Bio-Creep fungal mats with radial pulsing veins under every organic Hive structure & Creep Node, newly formed Companies holding at their exact formation centroid without returning to base, sleek 16-dash tactical zone rings, illustrated Campaign mission cards & Xeno chrome, Bestiary tier pills & color-split Strong/Weak counters, Shrine/Merchant icons, early-campaign `BUILD` unlock hint, and automated Judge collapsed-label auditing).
 - **Autonomous Real-Player Judge v6:** `godot --path . --disable-vsync -- --judge` — **`100 / 100` S-Tier (Genre Benchmark)** across **`95` screen states / `136` captures** (`160–210+ FPS`, `0.8–1.1 ms` boot, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` button overflows, `OrphanNodeDelta=0`).
 - **Full Campaign & Feature Playtest Judge:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -- --campaign-judge` — **`94 / 100`** (`48/48` wins across all 16 missions & 3 difficulties, `Story=100`, `Feat=100`, `94.5%` GZip retrospective archive at `538.0 KB / 10 MB`).
 
 ## Build & Distribution
 
-- **Windows (Win64):** `dist/ForsakenLords_v1.95.0_Win64.zip`
-- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v1.95.0.apk`
-- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v1.95.0_Web_HTML5.zip`
+- **Windows (Win64):** `dist/ForsakenLords_v1.96.0_Win64.zip`
+- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v1.96.0.apk`
+- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v1.96.0_Web_HTML5.zip`
 - **Live Store Page:** https://gaonmaor.itch.io/forsaken-lords

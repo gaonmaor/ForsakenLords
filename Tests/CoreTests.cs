@@ -753,6 +753,7 @@ namespace ForsakenLords.Tests
             Run("v1.96.0 Mega-Wave 250 (250th Wave!): Illustrated Campaign cards & Xeno diff chrome, Bestiary tier pills, Shrine/Merchant icons, context-aware Listen CTA, crisp empty Save LOAD & Objective pillar", TestV196MegaWave250Milestone250CampaignPortraitsBestiaryTiersShrineIconsListenCtaAndObjectivePillar);
             Run("v1.96.0 Mega-Wave 251: Campaign early-BUILD unlock hint, split Strong/Weak Bestiary counters, Xeno Campaign progress bar, Workshop shortcut subtitle & full Xeno hive spore motes", TestV196MegaWave251CampaignBuildHintBestiaryCountersXenoProgBarAndHiveSpores);
             Run("v1.96.0 Mega-Wave 252: Newly formed groups hold position (never return to base), lush dual-biome painted grass shader/tiles & Judge collapsed-label audit", TestV196MegaWave252GroupHoldPositionLushGrassAndJudgeCollapseAudit);
+            Run("v1.96.0 Release Parity (726th CoreTest!): Bio-Creep fungal mats & radial veins, Caldera magma fissures & v1.96.0 (version/code=1960) parity", TestV196ReleaseParityBioCreepMatsAndCalderaVeins);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5193,7 +5194,7 @@ namespace ForsakenLords.Tests
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
                 && bqm.Contains("int maxBCols = Math.Clamp(")
-                && trailer.Contains("v1.95.0") && !trailer.Contains("v1.14.0")
+                && trailer.Contains("v1.9") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
@@ -19372,11 +19373,11 @@ namespace ForsakenLords.Tests
             string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(godotCfg.Contains("config/version=\"1.95.0\"", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=1950", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.95.0\"", StringComparison.Ordinal)
-                && trailer.Contains("v1.95.0", StringComparison.Ordinal),
-                "project.godot, export_presets.cfg, and TrailerDirector must match v1.95.0 (version/code=1950).");
+            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
+                && trailer.Contains("v1.9", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, and TrailerDirector must match v1.9x release series.");
             Assert(wr.Contains("if (deadLineage != HeroLineage.None)", StringComparison.Ordinal)
                 && wr.Contains("Width = 30f, Life = 0.90f", StringComparison.Ordinal),
                 "WorldRenderer must spawn a soul-ascent pillar and ring when a Hero falls.");
@@ -19481,6 +19482,30 @@ namespace ForsakenLords.Tests
             Assert(judge.Contains("AuditCollapsedLabels", StringComparison.Ordinal)
                 && judge.Contains("Collapsed Labels", StringComparison.Ordinal),
                 "RtsAiJudge must automatically audit and report collapsed 1-char vertical labels.");
+        }
+
+        private static void TestV196ReleaseParityBioCreepMatsAndCalderaVeins()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
+            string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            string campJudge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string shader = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
+
+            Assert(godotCfg.Contains("config/version=\"1.96.0\"", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=1960", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.96.0\"", StringComparison.Ordinal)
+                && trailer.Contains("v1.96.0", StringComparison.Ordinal)
+                && campJudge.Contains("\"1.96.0\"", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.96.0 (version/code=1960).");
+            Assert(wr.Contains("Layered alien Bio-Creep mat with organic lobed rim", StringComparison.Ordinal)
+                && wr.Contains("int veinCount = b.Type == BuildingType.Overhive ? 8 : 6;", StringComparison.Ordinal),
+                "WorldRenderer must render layered Bio-Creep fungal mats and radial pulsing veins under CreepNodes and constructed organic Xeno structures.");
+            Assert(shader.Contains("caldera_vein", StringComparison.Ordinal)
+                && shader.Contains("vec3(0.42, 0.36, 0.36)", StringComparison.Ordinal),
+                "fantasy_terrain.gdshader must render pulsing magma fissures and charred basalt-ash roads on Obsidian Caldera.");
         }
     }
 }
