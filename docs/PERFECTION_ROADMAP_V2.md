@@ -697,5 +697,13 @@
 - [x] Updated Sapper tag test & added **CoreTest #685** (`TestV192MegaWave212SwarmBtnRelicTooltipsHeroCmdCdAndRiverShimmer`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`685/685 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`173.9 FPS`**, `Avg 5.75 ms`, `P95 11.66 ms`, `P99 21.03 ms`, `Boot 1.1 ms`, `Action Pose Frames 8325`, `Walk Sheet Frames 15220`, `Slash Arcs 1652`, `Audio 15/15` with `49` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `38`, `55`, and `134`.
 
+### Mega-Wave 213 (`v1.92.0` Cycle) — Same-Column Tech Tree Bus Routing, Movie-Grade Cutscenes, Beveled Aura Pill, Dusk Fireflies & Merchant Audio (✅)
+- [x] Upgraded `RtsHud.TechTreeCanvas`: routed same-column prerequisite edges (`LUMBER MILL -> SANCTUM`, Xeno `SPAWNING POOL -> SPORE NEST / EVO CHAMBER`) cleanly along the unobstructed left bus gutter (`leftBusX = aLeft.X - 14f`) with proper `dotStart` origin highlights.
+- [x] Upgraded `WorldRenderer.cs` & `Main.cs`: added `IsCutsceneActive` synced from `_hud.IsCutsceneVisible` to suppress squad zones, selection/Company rings, Company crests, aura pills, and idle `Zzz` badges during cinematic cutscenes; upgraded tactical aura pills to font-measured beveled plaques (`WARCALLER AURA` / `RELIC AURA` / `AURA +DMG/+ARM`); added zero-GC dusk/night ambient golden-emerald fireflies in non-volcanic calm biomes.
+- [x] Added `RtsAudioEngine.PlayMerchantPurchase()` and wired it to both `OnBuyMerchantItem` and `OnHireMercenary` in `Main.cs`.
+- [x] Updated `Wave-132` guard (`auraPill`) & added **CoreTest #686** (`TestV192MegaWave213TechTreeRoutingCutsceneCleanlinessMerchantAudioAndFireflies`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`686/686 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`168.2 FPS`**, `Avg 5.94 ms`, `P95 13.8 ms`, `P99 22.05 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `24`, `26`, `64`, and `106`.
+
+
 
 

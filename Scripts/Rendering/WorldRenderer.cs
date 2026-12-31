@@ -438,6 +438,7 @@ namespace ForsakenLords.Rendering
         private float _currentWindGust = 0.35f;
         private readonly Dictionary<int, int> _lastStrideSign = new();
         public bool IsTitleDiorama { get; set; }
+        public bool IsCutsceneActive { get; set; }
         public FactionId LocalFaction { get; set; } = FactionId.Player;
         public bool RevealAllUnits { get; set; }
         private const int MaxParticles = 384;
@@ -6039,6 +6040,25 @@ namespace ForsakenLords.Rendering
                     WeatherParticlesRendered++;
                 }
             }
+
+            // Ambient dusk/night golden-emerald fireflies (zero-GC deterministic drift in non-volcanic biomes)
+            if (_world != null && nf > 0.25f && w != WeatherKind.Storm && _world.Preset is not (MapPreset.ObsidianCaldera or MapPreset.CalderaRing))
+            {
+                float ffFade = Math.Clamp((nf - 0.25f) / 0.45f, 0.25f, 1f);
+                for (int fi = 0; fi < 8; fi++)
+                {
+                    float fx = (((fi * 227f) + MathF.Sin(_animTime * 0.45f + fi * 1.7f) * 44f + _animTime * (12f + (fi & 3) * 4f)) % boxW) - halfBoxW;
+                    float fy = (((fi * 149f) + MathF.Cos(_animTime * 0.62f + fi * 2.3f) * 32f) % boxH) - halfBoxH;
+                    float blink = 0.5f + 0.5f * MathF.Sin(_animTime * (2.6f + (fi % 3) * 0.7f) + fi * 1.9f);
+                    float fa = blink * blink * ffFade;
+                    if (fa < 0.08f) continue;
+                    Vector2 fp = camPos + new Vector2(fx, fy);
+                    Color ffCol = (fi & 1) == 0 ? new Color(0.84f, 1.0f, 0.42f, 0.34f * fa) : new Color(1.0f, 0.90f, 0.36f, 0.34f * fa);
+                    VisualCraft.DrawSoftGlow(ci, fp, 7.5f + fa * 3.5f, ffCol);
+                    ci.DrawCircle(fp, 1.5f + fa * 0.6f, new Color(1.0f, 1.0f, 0.76f, 0.92f * fa));
+                    WeatherParticlesRendered++;
+                }
+            }
         }
 
         private bool IsTileExplored(int tx, int ty) => _world != null && _world.Map.GetFog(tx, ty) != FogState.Unexplored;
@@ -6781,7 +6801,7 @@ namespace ForsakenLords.Rendering
         private void DrawSquadZones()
         {
             SquadZoneCirclesDrawnLastFrame = 0;
-            if (_world == null || IsTitleDiorama) return;
+            if (_world == null || IsTitleDiorama || IsCutsceneActive) return;
             // Opt-in only: clicking a single unit must NOT pop a giant 220px zone circle!
             if (!ShowAllZones && !PendingZoneOrder.HasValue && SelectedSquadId < 0 && PendingAssignSquadId < 0) return;
             for (int i = 0; i < _world.Squads.Count; i++)
@@ -8198,21 +8218,21 @@ namespace ForsakenLords.Rendering
                 Color aCol = alreadyIn ? new Color(0.96f, 0.86f, 0.32f, 0.92f) : new Color(0.28f, 1.0f, 0.72f, pulseA);
                 DrawArc(p + new Vector2(0, 3), r + 14f, 0, Mathf.Tau, 24, aCol, 2.6f);
             }
-            else if (isSelected && !IsTitleDiorama)
+            else if (isSelected && !IsTitleDiorama && !IsCutsceneActive)
             {
                 // Single crisp selection ring (Company badge chip shows squad membership — no stacked double hoop!)
                 float selPulse = 1f + MathF.Sin(_animTime * 5.2f) * 0.06f;
                 Color selRingCol = ColorblindMode ? new Color(0.84f, 0.98f, 1.0f, 0.94f) : new Color(1f, 0.90f, 0.30f, 0.92f);
                 VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 12.5f) * selPulse, selRingCol);
             }
-            else if (u.Faction == LocalFaction && !IsTitleDiorama && u.IsCombatUnit && coNum > 0)
+            else if (u.Faction == LocalFaction && !IsTitleDiorama && !IsCutsceneActive && u.IsCombatUnit && coNum > 0)
             {
                 // Only show subtle Company ring when assigned (unassigned soldiers & working peasants stay ring-free!)
                 DrawArc(p + new Vector2(0, 3), r + 10.5f, 0, Mathf.Tau, 22, new Color(coCol.R, coCol.G, coCol.B, sameCoSelected ? 0.80f : 0.38f), sameCoSelected ? 2.2f : 1.5f);
             }
 
             // Tactical aura radius ring ONLY on single-unit selection, clearly labeled!
-            if (isSelected && SelectedUnitIds.Count <= 1 && u.Faction == LocalFaction && !IsTitleDiorama
+            if (isSelected && SelectedUnitIds.Count <= 1 && u.Faction == LocalFaction && !IsTitleDiorama && !IsCutsceneActive
                 && (u.IsLieutenant || (u.IsHero && (u.TalentTier2 == HeroTalent.WarcallerAura || u.HasRelic(RelicKind.HornOfTheAncients)))))
             {
                 float tacR = u.IsHero ? 210f : 190f;
@@ -8223,12 +8243,15 @@ namespace ForsakenLords.Rendering
                     DrawArc(p, tacR, auraRot + si * (Mathf.Tau / dSegs), auraRot + (si + 1) * (Mathf.Tau / dSegs), 4, tacCol, 1.6f);
                 if (_fontBold != null)
                 {
-                    string auraTxt = "AURA +DMG/+ARM";
-                    float pw = auraTxt.Length * 6.4f + 12f;
-                    Vector2 auraLabelPos = p + new Vector2(-pw * 0.5f, tacR + 13f);
-                    DrawRect(new Rect2(auraLabelPos.X, auraLabelPos.Y - 11f, pw, 15f), new Color(0.04f, 0.05f, 0.09f, 0.84f));
-                    DrawRect(new Rect2(auraLabelPos.X, auraLabelPos.Y - 11f, pw, 15f), new Color(tacCol.R, tacCol.G, tacCol.B, 0.72f), false, 1.0f);
-                    DrawString(_fontBold, auraLabelPos + new Vector2(6f, 0.5f), auraTxt, HorizontalAlignment.Left, -1, 10, new Color(tacCol.R, tacCol.G, tacCol.B, 0.94f));
+                    string auraTxt = u.IsHero ? (u.TalentTier2 == HeroTalent.WarcallerAura ? "WARCALLER AURA" : "RELIC AURA") : "AURA +DMG/+ARM";
+                    float tw = _fontBold.GetStringSize(auraTxt, HorizontalAlignment.Left, -1, 10).X;
+                    float pw = tw + 14f;
+                    Rect2 auraPill = new(p.X - pw * 0.5f, p.Y + tacR + 2f, pw, 16f);
+                    DrawRect(new Rect2(auraPill.Position + new Vector2(1f, 1.5f), auraPill.Size), new Color(0f, 0f, 0f, 0.48f));
+                    DrawRect(auraPill, new Color(0.05f, 0.06f, 0.10f, 0.90f));
+                    DrawLine(new Vector2(auraPill.Position.X + 2f, auraPill.Position.Y + 1f), new Vector2(auraPill.End.X - 2f, auraPill.Position.Y + 1f), new Color(tacCol.R, tacCol.G, tacCol.B, 0.34f), 1.0f);
+                    DrawRect(auraPill, new Color(tacCol.R, tacCol.G, tacCol.B, 0.78f), false, 1.1f);
+                    DrawString(_fontBold, new Vector2(auraPill.Position.X + (pw - tw) * 0.5f, auraPill.Position.Y + 11.5f), auraTxt, HorizontalAlignment.Left, -1, 10, new Color(tacCol.R, tacCol.G, tacCol.B, 0.96f));
                 }
             }
 
@@ -9087,7 +9110,7 @@ namespace ForsakenLords.Rendering
             }
 
             // Crisp high-contrast Company Number Crest beside every assigned player combat soldier (legible even at mobile zoom)
-            if (!IsTitleDiorama && u.Faction == LocalFaction && u.SquadId >= 0 && u.IsCombatUnit)
+            if (!IsTitleDiorama && !IsCutsceneActive && u.Faction == LocalFaction && u.SquadId >= 0 && u.IsCombatUnit)
             {
                 int coNum = GetPlayerCompanyNumber(u.SquadId, out Color coCol);
                 if (coNum > 0 && coNum < _coDigits.Length && _fontBold != null)
@@ -9267,7 +9290,7 @@ namespace ForsakenLords.Rendering
             }
 
             // Unmistakable pulsing golden-amber "LAZY / IDLE" marker on idle Peasants & Drones!
-            if (!IsTitleDiorama && u.Faction == LocalFaction && u.IsWorker && u.State == UnitState.Idle && !u.IsHiddenInside)
+            if (!IsTitleDiorama && !IsCutsceneActive && u.Faction == LocalFaction && u.IsWorker && u.State == UnitState.Idle && !u.IsHiddenInside)
             {
                 IdleMarkersRendered++;
                 float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.8f + u.Id * 1.1f);

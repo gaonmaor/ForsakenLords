@@ -713,6 +713,7 @@ namespace ForsakenLords.Tests
             Run("v1.91.0 Mega-Wave 210 (210th Wave!): Unambiguous train role tags, deduped Company subtitle, crisp Hero CD labels, trailing alerts, weathered stone causeways & clean world pills", TestV191MegaWave210TrainTagsHeroCdAlertsAndStoneCauseway);
             Run("v1.91.0 Mega-Wave 211: EvoChamber rally cleanup, Xeno HIDE/CMDR chrome, active upgrade verbs & v1.91.0 release parity", TestV191MegaWave211EvoRallyXenoHideAndReleaseParity);
             Run("v1.92.0 Mega-Wave 212: Xeno SWARM button, interactive empty Relic sockets, unified Hero CMD CDs, Sapper AoE chip, river shimmer & promo sky-spark", TestV192MegaWave212SwarmBtnRelicTooltipsHeroCmdCdAndRiverShimmer);
+            Run("v1.92.0 Mega-Wave 213: Tech Tree same-column bus routing, cutscene cleanliness, beveled aura pill, dusk fireflies & Merchant purchase SFX", TestV192MegaWave213TechTreeRoutingCutsceneCleanlinessMerchantAudioAndFireflies);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17056,7 +17057,7 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("Vector2 towerBeamTip =", StringComparison.Ordinal)
                 && wr.Contains("Vector2 bossRingPip =", StringComparison.Ordinal)
-                && wr.Contains("Vector2 auraLabelPos =", StringComparison.Ordinal),
+                && wr.Contains("Rect2 auraPill =", StringComparison.Ordinal),
                 "WorldRenderer must draw volumetric Watchtower searchlights, orbiting Raid-Boss diamond pips, and dark-backed rotating tactical aura pills.");
         }
 
@@ -18558,6 +18559,28 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("float curPhase = (_animTime * 0.65f", StringComparison.Ordinal)
                 && wr.Contains("if (ev.Kind == SimEventKind.Promoted && !string.IsNullOrEmpty(ev.Text)", StringComparison.Ordinal),
                 "WorldRenderer must draw flowing river current shimmer streaks and promotion sky-beams.");
+        }
+
+        private static void TestV192MegaWave213TechTreeRoutingCutsceneCleanlinessMerchantAudioAndFireflies()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+
+            Assert(hud.Contains("MathF.Abs(Nodes[fi].Pos.X - Nodes[ti].Pos.X) < 40f", StringComparison.Ordinal)
+                && hud.Contains("float leftBusX = aLeft.X - 14f;", StringComparison.Ordinal),
+                "RtsHud TechTreeCanvas must route same-column prerequisite edges along the unobstructed left bus gutter.");
+            Assert(wr.Contains("public bool IsCutsceneActive { get; set; }", StringComparison.Ordinal)
+                && wr.Contains("IsTitleDiorama || IsCutsceneActive", StringComparison.Ordinal)
+                && wr.Contains("_fontBold.GetStringSize(auraTxt, HorizontalAlignment.Left, -1, 10).X", StringComparison.Ordinal)
+                && wr.Contains("float ffFade = Math.Clamp((nf - 0.25f) / 0.45f", StringComparison.Ordinal),
+                "WorldRenderer must hide clutter during cutscenes, font-measure beveled aura pills, and draw dusk/night fireflies.");
+            Assert(main.Contains("_renderer.IsCutsceneActive = _hud.IsCutsceneVisible;", StringComparison.Ordinal)
+                && main.Contains("_audio.PlayMerchantPurchase();", StringComparison.Ordinal)
+                && aud.Contains("public void PlayMerchantPurchase()", StringComparison.Ordinal),
+                "Main.cs and RtsAudioEngine must sync IsCutsceneActive and play Merchant purchase SFX.");
         }
     }
 }

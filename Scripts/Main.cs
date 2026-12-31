@@ -1936,7 +1936,7 @@ namespace ForsakenLords
                 }
                 if (_world.BuyMerchantItem(hid, item))
                 {
-                    _audio.PlayUiClick();
+                    _audio.PlayMerchantPurchase();
                     string extra = item == MerchantItemKind.OrbOfVenom ? " (equipped)" : " [C/N to use]";
                     _hud.ShowToast($"Bought {GameCatalog.GetMerchantItemName(item)}{extra}!", new Color(0.46f, 0.94f, 0.56f));
                 }
@@ -1949,7 +1949,7 @@ namespace ForsakenLords
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.HireMercenary, EntityId = uid, IntArg = (int)kind }); _audio.PlayUiClick(); return; }
                 if (_world.HireMercenary(uid, kind, _localFaction))
                 {
-                    _audio.PlayOrderMove();
+                    _audio.PlayMerchantPurchase();
                     _hud.ShowToast($"Hired {SimulationWorld.GetMercenarySpec(kind).Name}!", new Color(1f, 0.84f, 0.34f));
                 }
                 else _hud.ShowToast(_world.GetFaction(_localFaction).Race == RaceId.XenoHive ? "Need more Ore, Supply, or Mercenary stock" : "Need more Ore, Pop, or Mercenary stock", new Color(0.94f, 0.62f, 0.38f));
@@ -4133,6 +4133,7 @@ namespace ForsakenLords
 
         public override void _Process(double delta)
         {
+            _renderer.IsCutsceneActive = _hud.IsCutsceneVisible;
             if (_inMatch && !_inReplayMode && !_inMapEditor && !_pauseMenuOpen && _world != null && !_lan.IsSpectator && !_hud.IsRadialOrQuickMenuOpen
                 && _camera.TryGetLongPressProgress(out Vector2 lpScreen, out float lpProg))
             {

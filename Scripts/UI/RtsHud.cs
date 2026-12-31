@@ -12825,7 +12825,18 @@ namespace ForsakenLords.UI
                         Color lc = hi ? new Color(1f, 0.86f, 0.34f, 0.96f) : new Color(0.66f, 0.74f, 0.88f, 0.58f);
                         float lw = hi ? 2.6f : 1.7f;
                         float midX = (a.X + b.X) * 0.5f;
-                        if (MathF.Abs(b.X - a.X) > 250f)
+                        bool sameCol = MathF.Abs(Nodes[fi].Pos.X - Nodes[ti].Pos.X) < 40f;
+                        Vector2 dotStart = a;
+                        if (sameCol)
+                        {
+                            Vector2 aLeft = Nodes[fi].Pos - new Vector2(NodeW * 0.5f, 0f);
+                            float leftBusX = aLeft.X - 14f;
+                            DrawLine(aLeft, new Vector2(leftBusX, aLeft.Y), lc, lw);
+                            DrawLine(new Vector2(leftBusX, aLeft.Y), new Vector2(leftBusX, b.Y), lc, lw);
+                            DrawLine(new Vector2(leftBusX, b.Y), b, lc, lw);
+                            dotStart = aLeft;
+                        }
+                        else if (MathF.Abs(b.X - a.X) > 250f)
                         {
                             float gutterY = 30f;
                             float stubX = a.X + 16f;
@@ -12845,7 +12856,7 @@ namespace ForsakenLords.UI
                             DrawLine(new Vector2(midX, b.Y), b, lc, lw);
                         }
                         if (hi)
-                            DrawCircle(a, 2.6f, lc);
+                            DrawCircle(dotStart, 2.6f, lc);
                         _techArrowTri[0] = b;
                         _techArrowTri[1] = b + new Vector2(-7f, -4.5f);
                         _techArrowTri[2] = b + new Vector2(-7f, 4.5f);
