@@ -16,7 +16,7 @@
 - [x] `build_windows_release.ps1` → `dist\ForsakenLords_v2.0.0_Win64.zip` (`134.30 MiB`, staged for `~20:18 +02:00` 2h itch.io window)
 - [x] `setup_and_build_apk.ps1 -SideloadRelease` → `dist\ForsakenLords_v2.0.0.apk` (`130.40 MiB`, staged for `~20:18 +02:00` 2h itch.io window)
 - [x] `build_web_release.ps1` → `dist\ForsakenLords_v2.0.0_Web_HTML5.zip` (`151.92 MiB`, `636` POSIX files, `0` backslashes, `CSPROJ_DIFF=EMPTY`, staged for `~20:18 +02:00` 2h itch.io window)
-- [ ] `butler status gaonmaor/forsaken-lords` shows `√` on `windows`, `android`, `html5` (`2.0.0`) *(scheduled for `~20:18 +02:00`)*
+- [x] `butler status gaonmaor/forsaken-lords` shows `√` on `windows`, `android`, `html5` (`2.0.0` — live `20:19 +02:00`: `windows #3006437`, `android #3006438`, `html5 #3006443`)
 - [x] Refresh `store_kit/screenshots/` & `store_kit/ITCH_STORE_PAGE.md` (zero third-party franchise terms)
 
 ## 3. Google Play Prep (AAB Release Signing)

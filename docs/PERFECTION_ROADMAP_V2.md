@@ -1063,7 +1063,10 @@
 - [x] **7. Refreshed `store_kit/screenshots/`** with **90 fresh `v2.0.0` captures** showcasing dual-biome painted grass, sunlit river caustics, Xeno Bio-Creep fungal mats & veins, Caldera magma fissures, and illustrated UI across Desktop/Tablet/Phone.
 - [x] **8. Complete 9-File `1.99.0 -> 2.0.0` (`version/code=2000`) Release Parity** + **CoreTest #730** (relaxed legacy `v1.9x` prefix checks).
 - [x] **Full Pre-Flight Gate:** all 4 configs `0W/0E`, `CoreTests` **`730/730 PASS`**, `CampaignPlaytestJudge` **`94/100`** (`48/48 W / 0 L / 0 T`, `Story=100`, `Feat=100`, `Diff=94`, `Fun=85`, `Tutorial=True 5/5`, `Survival=W7 5800`, `Archive 538.0 KB / 10 MB`, `94.5%` saved), uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (`Avg 6.48 ms / 154.2 FPS`, `P95 13.17 ms`, `P99 21.9 ms`, `Boot 1.2 ms`, `Decor Props 711`, `Idle Worker Verified=True (496)`, `Animation 15/15`, `56` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `0` collapsed labels, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
-- [ ] Build & validate all 3 `v2.0.0` packages (`Win64`, `Android APK`, `Web HTML5`) and publish at the **`~20:18 +02:00`** 2-hour itch.io release window.
+- [x] **All 3 `v2.0.0` Packages Built, Validated & Published LIVE on itch.io (`20:19 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v2.0.0_Win64.zip` (`134.30 MiB`, live build `#3006437`)
+  - `android`: `dist/ForsakenLords_v2.0.0.apk` (`130.40 MiB`, live build `#3006438`)
+  - `html5`: `dist/ForsakenLords_v2.0.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3006443`)
 
 ### **`v2.1.0` ("Hero Skins & Armory Prestige") — Staged Next Milestone** (✅ Committed & verified; queued for `~22:18 +02:00` after `v2.0.0` ships live at `~20:18 +02:00`)
 - [x] **1. 5 Campaign Mastery-Unlockable Hero Skins** (`PlayerProfile.cs`, `WorldRenderer.cs`, `Main.cs`, `RtsHud.cs`): *Classic*, *Royal Sunforged* (`3 Stars / 2W`), *Obsidian Vanguard* (`8 Stars / 5W`), *Astral Frost* (`14 Stars / Surv W4`), and *Void Sovereign* (`24 Stars / Surv W7`) — rendered live on friendly Iron Crown & Xeno Hive Heroes via multiplicative armor tints + shader emissive rim glows with zero extra texture memory and 100% zero-morph identity.
