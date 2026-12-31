@@ -1018,7 +1018,7 @@
   - `android`: `dist/ForsakenLords_v1.96.0.apk` (`130.40 MiB`, live build `#2998253`)
   - `html5`: `dist/ForsakenLords_v1.96.0_Web_HTML5.zip` (`151.91 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#2998258`)
 
-### **`v1.97.0` ("Living Roads & Relic Codex") — Single Milestone Batch & 3-Platform Release Ready** (✅ Packaged; itch.io upload scheduled `~14:11 +02:00`)
+### **`v1.97.0` ("Living Roads & Relic Codex") — LIVE 3-Platform Release (`14:13 +02:00`)** (✅)
 - [x] **1. Rotated Dual-Scale Dirt & Stone + Sunlit River Caustics** (`Shaders/fantasy_terrain.gdshader`): breaks up repeating pebbles across roads/clearings and repeating boulder grids along cliffs via ~37° rotated dual-scale blending; adds animated sunlit caustic sparkles dancing across open river & archipelago `Water`.
 - [x] **2. Golden Meadow Pollen Across Open Biomes** (`WorldRenderer.cs`): expands warm sunlit drifting pollen motes to `TwinFords`, `EmeraldDelta`, and `ShatteredArchipelago` (alongside `CrownBasin`).
 - [x] **3. Framed `48×48` Relic Icon Badges & Category Pills** (`RtsHud.cs`): upgrades all 16 Relic cards in `ITEMS & SHRINES` to match Shrine/Merchant card framing with rimmed `CONSUMABLE` / `INSTANT` / `RELIC` pills (`129_phone_port_codex_relics.png`).
@@ -1026,8 +1026,7 @@
 - [x] **5. Kept Tuned `84px` Melee Surround Ring** (`SimulationWorld.cs`): caught & reverted an experimental `112px` widen after `CampaignPlaytestJudge` flagged 1 narrow-choke loss (`M8` Forsaken), restoring **`48/48 W`**.
 - [x] **6. Complete 9-File `1.96.0 -> 1.97.0` (`version/code=1970`) Release Parity** + **CoreTest #727**.
 - [x] **Full Pre-Flight Gate:** all 4 configs `0W/0E`, `CoreTests` **`727/727 PASS`**, `CampaignPlaytestJudge` **`94/100`** (`48/48 W / 0 L / 0 T`, `Story=100`, `Feat=100`, `Diff=94`, `Fun=85`, `Tutorial=True 5/5`, `Survival=W7 5800`, `Archive 538.0 KB / 10 MB`, `94.5%` saved), uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (`Avg 6.7 ms / 149.2 FPS`, `P95 15.35 ms`, `P99 23.9 ms`, `Boot 1.1 ms`, `Decor Props 711`, `Kills 30`, `Skills 37`, `Ults 5`, `Heal Beams 36`, `Corpses 29`, `Stumps 3`, `56` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `0` collapsed labels, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `01`, `09`, `129`, and `134`.
-- [x] **All 3 Packages Built & Validated:**
-  - `windows`: `dist/ForsakenLords_v1.97.0_Win64.zip` (`134.30 MiB`)
-  - `android`: `dist/ForsakenLords_v1.97.0.apk` (`130.40 MiB`)
-  - `html5`: `dist/ForsakenLords_v1.97.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`)
-- [ ] Publish all 3 channels via `butler` at the **`~14:11 +02:00`** 2-hour itch.io release window.
+- [x] **All 3 Packages Built, Validated & Published LIVE on itch.io (`14:13 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v1.97.0_Win64.zip` (`134.30 MiB`, live build `#3000081`)
+  - `android`: `dist/ForsakenLords_v1.97.0.apk` (`130.40 MiB`, live build `#3000086`)
+  - `html5`: `dist/ForsakenLords_v1.97.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3000093`)
