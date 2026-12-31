@@ -12,10 +12,10 @@
 - [x] Verified `ForsakenLords.csproj` main `<TargetFramework>net8.0</TargetFramework>` and `TwoDogWeb` conditional `<TargetFramework>net10.0</TargetFramework>`
 
 ## 2. itch.io (Web HTML5, Windows Win64, Android APK)
-- [x] `build_windows_release.ps1` → `dist\ForsakenLords_v1.98.0_Win64.zip` (`134.30 MiB`, staged for `~16:13 +02:00` 2h itch.io window)
-- [x] `setup_and_build_apk.ps1 -SideloadRelease` → `dist\ForsakenLords_v1.98.0.apk` (`130.40 MiB`, staged for `~16:13 +02:00` 2h itch.io window)
-- [x] `build_web_release.ps1` → `dist\ForsakenLords_v1.98.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, single-threaded WASM, `487` voice MP3s, `SharedArrayBuffer` unchecked, staged for `~16:13 +02:00` 2h itch.io window)
-- [ ] `butler status gaonmaor/forsaken-lords` shows `√` on `windows`, `android`, `html5` (`1.98.0`) *(scheduled for `~16:13 +02:00`)*
+- [x] `build_windows_release.ps1` → `dist\ForsakenLords_v1.98.0_Win64.zip` (`134.30 MiB`, live `#3002204`)
+- [x] `setup_and_build_apk.ps1 -SideloadRelease` → `dist\ForsakenLords_v1.98.0.apk` (`130.40 MiB`, live `#3002206`)
+- [x] `build_web_release.ps1` → `dist\ForsakenLords_v1.98.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, single-threaded WASM, `487` voice MP3s, `SharedArrayBuffer` unchecked, live `#3002213`)
+- [x] `butler status gaonmaor/forsaken-lords` shows `√` on `windows`, `android`, `html5` (`1.98.0`)
 - [x] Refresh `store_kit/screenshots/` & `store_kit/ITCH_STORE_PAGE.md` (zero third-party franchise terms)
 
 ## 3. Google Play Prep (AAB Release Signing)
