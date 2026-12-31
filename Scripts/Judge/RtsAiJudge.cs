@@ -3576,7 +3576,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.98.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.99.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)

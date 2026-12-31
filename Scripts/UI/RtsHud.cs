@@ -6037,15 +6037,16 @@ namespace ForsakenLords.UI
             PositionSubtitleAboveDocks();
             bool won = status == MatchStatus.Victory;
             string rank = world != null ? world.ComputeMatchRating(status, LocalFaction) : (won ? "A" : "B");
+            bool endXeno = world != null && world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
             if (world != null && world.IsSurvivalMode)
             {
                 _endTitle.Text = "SURVIVAL COMPLETE";
-                _endTitle.AddThemeColorOverride("font_color", (rank == "S" || rank == "A") ? new Color(1f, 0.86f, 0.36f) : new Color(0.76f, 0.82f, 0.92f));
+                _endTitle.AddThemeColorOverride("font_color", (rank == "S" || rank == "A") ? (endXeno ? new Color(0.74f, 0.98f, 0.42f) : new Color(1f, 0.86f, 0.36f)) : new Color(0.76f, 0.82f, 0.92f));
             }
             else
             {
                 _endTitle.Text = won ? "VICTORY" : "DEFEAT";
-                _endTitle.AddThemeColorOverride("font_color", won ? new Color(1f, 0.86f, 0.36f) : CbNegativeCol);
+                _endTitle.AddThemeColorOverride("font_color", won ? (endXeno ? new Color(0.74f, 0.98f, 0.42f) : new Color(1f, 0.86f, 0.36f)) : CbNegativeCol);
             }
             if (_endRankBadgeLbl != null)
             {
@@ -14909,7 +14910,10 @@ namespace ForsakenLords.UI
                  "Use bottom-left CMD to open/hide Unit Commands and HUD for Build/Train/Elite/Tech/Duty. Tap any unit/building or double-tap ground to gather, build, enter Dojos, or attack. Hold+Drag on open terrain to box-select troops. Long-press any friendly unit, tower, or Keep for its Quick Menu, or long-press any HUD card for full stats & tooltips. Drag inside menus/codex to touch-scroll.",
                  new Color(0.56f, 0.90f, 0.64f)),
                 ("HOTKEYS, SAVES & MAP EDITOR",
-                 "WASD/Arrows pan · +/- Zoom · 1–4 / Ctrl+1–4 / Shift+1–4 Groups · Tab/Shift+Tab Subgroup · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · , / F7 Idle Army · I Wounded · / Prod · P Train Worker · T/Y/U/J HUD Tabs · M Move · V A-Move · L Patrol · F8 Hold · Backspace Stop · R Rally · Shift+RClick Queue · O Formation · Q/E Skill/Ult · C/N Items · B Burrow/Build · Alt+C Creep · Z Zones · H Keep · [.] Idle Worker · Space Alert · K/F4 Ping · Enter LAN Chat · [ / ] Speed · F5/F9 Save/Load · Alt+B/R/M Militia/Repair/Mute · ` Pause · Map Editor: pinned 3×3 / UNDO [Ctrl+Z] / REDO [Ctrl+Y].",
+                 "CAMERA & SELECT:  WASD/Arrows pan · +/- Zoom · 1–4 / Ctrl+1–4 / Shift+1–4 Groups · Tab/Shift+Tab Subgroup · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · , / F7 Idle Army · I Wounded · / Prod\n"
+                 + "ARMY & ORDERS:  M Move · V A-Move · L Patrol · F8 Hold · Backspace Stop · R Rally · Shift+RClick Queue · O Formation · Q/E Skill/Ult · C/N Items · B Burrow/Build · Alt+C Creep\n"
+                 + "BASE & UTILITY:  P Train Worker · T/Y/U/J HUD Tabs · Z Zones · H Keep · [.] Idle Worker · Space Alert · K/F4 Ping · Enter LAN Chat · [ / ] Speed · Alt+B/R/M Militia/Repair/Mute\n"
+                 + "SAVES & EDITOR:  F5/F9 Save/Load · ` Pause · Map Editor: pinned 3×3 / UNDO [Ctrl+Z] / REDO [Ctrl+Y]",
                  new Color(1f, 0.84f, 0.34f)),
                 ("HEROES, FACTIONS & 16-MISSION STORY",
                  "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore) — combat units show a dimmed 'Need Altar' / 'Need Lair' / 'Need T2+' hint tile until ready. Iron Crown cross-trains at Dojos; Xeno Hive morphs Drones on Bio-Creep with Overhive Larva (2× hatch). Includes LAN PvP & Survival 2.0.",
@@ -14921,10 +14925,10 @@ namespace ForsakenLords.UI
                 sec.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.88f), new Color(accent.R, accent.G, accent.B, 0.56f), 1, 14, 6));
                 var sb = new VBoxContainer(); sb.AddThemeConstantOverride("separation", 3);
                 var hl = new Label { Text = head };
-                hl.AddThemeFontOverride("font", _fontBold); hl.AddThemeFontSizeOverride("font_size", 13);
+                hl.AddThemeFontOverride("font", _fontBold); hl.AddThemeFontSizeOverride("font_size", 12);
                 hl.AddThemeColorOverride("font_color", accent);
                 var bl = new Label { Text = body, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                bl.AddThemeFontOverride("font", _fontSemi); bl.AddThemeFontSizeOverride("font_size", 13);
+                bl.AddThemeFontOverride("font", _fontSemi); bl.AddThemeFontSizeOverride("font_size", 11);
                 bl.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.94f));
                 sb.AddChild(hl); sb.AddChild(bl); sec.AddChild(sb); box.AddChild(sec);
             }

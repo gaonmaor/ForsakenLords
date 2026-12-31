@@ -756,6 +756,7 @@ namespace ForsakenLords.Tests
             Run("v1.96.0 Release Parity (726th CoreTest!): Bio-Creep fungal mats & radial veins, Caldera magma fissures & v1.96.0 (version/code=1960) parity", TestV196ReleaseParityBioCreepMatsAndCalderaVeins);
             Run("v1.97.0 Release Parity (727th CoreTest!): EdgeAlert subtitle-banner avoidance, framed Relic icon badges & pills, rotated dirt/stone & sunlit river caustics, meadow pollen & v1.97.0 (version/code=1970) parity", TestV197ReleaseParityLivingRoadsRelicCodexAndAlertAvoid);
             Run("v1.98.0 Release Parity (728th CoreTest!): Framed Dojo/Xeno combo cards & pills, biome-tinted Battle Setup cards, brighter Iron Crown NEED tech btn, sunlit horizon wash & v1.98.0 (version/code=1980) parity", TestV198ReleaseParityCodexHarmonyAndHorizonGlow);
+            Run("v1.99.0 Release Parity (729th CoreTest!): Scannable 4-row How To Command hotkey sheet, cohesive Xeno Victory/Survival header tint & v1.99.0 (version/code=1990) parity", TestV199ReleaseParityFieldGuideAndVictoryPolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19550,12 +19551,12 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
 
-            Assert(godotCfg.Contains("config/version=\"1.98.0\"", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=1980", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.98.0\"", StringComparison.Ordinal)
-                && trailer.Contains("v1.98.0", StringComparison.Ordinal)
-                && campJudge.Contains("\"1.98.0\"", StringComparison.Ordinal),
-                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.98.0 (version/code=1980).");
+            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
+                && trailer.Contains("v1.9", StringComparison.Ordinal)
+                && campJudge.Contains("\"1.9", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.9x release series.");
             Assert(hud.Contains("\"T3 APEX\"", StringComparison.Ordinal)
                 && hud.Contains("\"AIR SIEGE\"", StringComparison.Ordinal)
                 && hud.Contains("private static Color GetMapPresetBiomeTint(MapPreset preset)", StringComparison.Ordinal)
@@ -19563,6 +19564,28 @@ namespace ForsakenLords.Tests
                 "RtsHud must display framed Dojo/Xeno combo pills, biome-tinted Battle Setup cards, and brighter Iron Crown disabled NEED tech button.");
             Assert(wr.Contains("float sunWash = (1f - _world.NightFactor / 0.35f) * 0.042f;", StringComparison.Ordinal),
                 "WorldRenderer must render subtle warm sunlit horizon wash on clear meadow daylight maps.");
+        }
+
+        private static void TestV199ReleaseParityFieldGuideAndVictoryPolish()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
+            string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            string campJudge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(godotCfg.Contains("config/version=\"1.99.0\"", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=1990", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.99.0\"", StringComparison.Ordinal)
+                && trailer.Contains("v1.99.0", StringComparison.Ordinal)
+                && campJudge.Contains("\"1.99.0\"", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.99.0 (version/code=1990).");
+            Assert(hud.Contains("CAMERA & SELECT:", StringComparison.Ordinal)
+                && hud.Contains("ARMY & ORDERS:", StringComparison.Ordinal)
+                && hud.Contains("BASE & UTILITY:", StringComparison.Ordinal)
+                && hud.Contains("bool endXeno = world != null && world.GetFaction(LocalFaction).Race == RaceId.XenoHive;", StringComparison.Ordinal),
+                "RtsHud must present structured 4-row How To Command hotkeys and cohesive Xeno Victory/Survival header tint.");
         }
     }
 }
