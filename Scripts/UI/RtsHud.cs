@@ -1217,6 +1217,7 @@ namespace ForsakenLords.UI
         private Label? _armyBtnLbl;
         private readonly List<int> _selectedUnitIds = new();
         private Control? _radialOverlay;
+        private readonly List<(string Cmd, Button Btn, Color BaseCol)> _radialButtons = new();
         private Control? _radialMenuHost;
         private RadialCompassBackdrop? _radialCompass;
         private LongPressChargeOverlay? _longPressRing;
@@ -4322,7 +4323,7 @@ namespace ForsakenLords.UI
                     AddQuickUpgradeTile(UpgradeKind.BattleTactics, "Adrenal", new Color(0.84f, 0.42f, 0.94f));
                     break;
                 case BuildingType.EvoChamber:
-                    AddQuickUpgradeTile(UpgradeKind.Weapons, "Claws", new Color(0.86f, 0.42f, 0.34f));
+                    AddQuickUpgradeTile(UpgradeKind.Weapons, "Claws", new Color(0.68f, 0.34f, 0.88f));
                     AddQuickUpgradeTile(UpgradeKind.Armor, "Carapace", new Color(0.46f, 0.84f, 0.56f));
                     AddQuickUpgradeTile(UpgradeKind.ArcaneMastery, "Acid", new Color(0.52f, 0.94f, 0.34f));
                     AddQuickUpgradeTile(UpgradeKind.FortifiedMasonry, "Chitin", new Color(0.68f, 0.44f, 0.88f));
@@ -8235,6 +8236,10 @@ namespace ForsakenLords.UI
                     return b.Spec.IsOrganic ? "Regenerating Bio-Chitin" : "Damaged — Repairable [Alt+R]";
                 return b.Spec.IsOrganic ? "Living Defense" : "Defensive Tower";
             }
+            if (b.Type == BuildingType.EvoChamber) return "Hive Evolution Chamber • Bio-Upgrades";
+            if (b.Type == BuildingType.LumberMill) return "Timber & Masonry Economy Hall";
+            if (b.Type == BuildingType.Hovel) return "+5 Population Housing";
+            if (b.Type == BuildingType.BroodPit) return "+6 Hive Population • Living Brood";
             bool canRally = b.Type is BuildingType.Keep or BuildingType.Overhive or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Stables or BuildingType.SiegeWorkshop or BuildingType.DragonRoost or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen or BuildingType.AltarOfLords;
             if (!canRally || _world == null) return "";
             if (b.RallyTargetUnitId >= 0)
@@ -8319,22 +8324,22 @@ namespace ForsakenLords.UI
             if (lv >= max) return;
             var (t, o) = GameCatalog.GetUpgradeCost(kind, lv);
             bool active = _world.HasUpgradeInProgress(LocalFaction, kind);
+            RaceId uRace = _world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown;
             Color col = kind switch
             {
-                UpgradeKind.Weapons => new Color(0.84f, 0.50f, 0.42f),
+                UpgradeKind.Weapons => uRace == RaceId.XenoHive ? new Color(0.68f, 0.34f, 0.88f) : new Color(0.84f, 0.50f, 0.42f),
                 UpgradeKind.Armor => new Color(0.50f, 0.66f, 0.88f),
                 UpgradeKind.ArcaneMastery => new Color(0.68f, 0.48f, 0.92f),
                 UpgradeKind.SacredVigor => new Color(0.94f, 0.76f, 0.34f),
                 UpgradeKind.FortifiedMasonry => new Color(0.76f, 0.64f, 0.44f),
                 UpgradeKind.TimberAxes => new Color(0.46f, 0.76f, 0.44f),
                 UpgradeKind.WarBarding => new Color(0.86f, 0.68f, 0.36f),
-                UpgradeKind.DragonfireScale => new Color(0.94f, 0.42f, 0.24f),
+                UpgradeKind.DragonfireScale => uRace == RaceId.XenoHive ? new Color(0.62f, 0.32f, 0.90f) : new Color(0.94f, 0.42f, 0.24f),
                 UpgradeKind.SiegeEngineering => new Color(0.88f, 0.56f, 0.26f),
                 UpgradeKind.BattleTactics => new Color(0.76f, 0.42f, 0.52f),
                 UpgradeKind.KeepTierUpgrade => new Color(0.96f, 0.82f, 0.30f),
                 _ => new Color(0.6f, 0.6f, 0.7f)
             };
-            RaceId uRace = _world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown;
             string uName = kind == UpgradeKind.KeepTierUpgrade
                 ? (uRace == RaceId.XenoHive ? (lv == 0 ? "Lair" : "Apex Hive") : (lv == 0 ? "Keep T2" : "Citadel"))
                 : GameCatalog.GetUpgradeShortName(kind, uRace);
@@ -8622,6 +8627,12 @@ namespace ForsakenLords.UI
             for (int ci = 0; ci < _coBtns.Length; ci++)
                 if (_coBtns[ci] != null)
                     ApplyOrnateButtonTint(_coBtns[ci], xeno ? new Color(0.56f, 0.30f, 0.88f) : WorldRenderer.SquadColors[ci % WorldRenderer.SquadColors.Length]);
+            for (int ri = 0; ri < _radialButtons.Count; ri++)
+            {
+                var (rcmd, rbtn, rcol) = _radialButtons[ri];
+                Color rt = (xeno && rcmd != "stop") ? new Color(0.56f, 0.30f, 0.88f) : rcol;
+                ApplyOrnateButtonTint(rbtn, rt);
+            }
             if (_blessingOverlay != null)
                 _blessingOverlay.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 34 : 28, 12, 8, panelTex));
             if (_blessingHdrLbl != null)
@@ -9735,22 +9746,24 @@ namespace ForsakenLords.UI
             _radialCompass = rCompass;
             _radialMenuHost.AddChild(rCompass);
             // 7-wedge outer context ring (51.4° spacing) + center Skill/Burrow button
-            (string cmd, string lbl, Color col, Vector2 off)[] rItems =
+            (string cmd, string lbl, Color col, Vector2 off, string tip)[] rItems =
             {
-                ("amove",  "A-MOVE", new Color(0.92f, 0.40f, 0.30f), new Vector2(-38, -122)),
-                ("move",   "MOVE",   new Color(0.28f, 0.82f, 0.66f), new Vector2(43, -85)),
-                ("patrol", "PATROL", new Color(0.32f, 0.74f, 0.94f), new Vector2(63, -2)),
-                ("gather", "GATHER", new Color(0.42f, 0.84f, 0.50f), new Vector2(7, 64)),
-                ("hold",   "HOLD",   new Color(0.46f, 0.62f, 0.86f), new Vector2(-83, 64)),
-                ("stop",   "STOP",   new Color(0.70f, 0.42f, 0.40f), new Vector2(-139, -2)),
-                ("rally",  "RALLY",  new Color(0.92f, 0.72f, 0.28f), new Vector2(-119, -85)),
-                ("skill",  "SKILL",  new Color(0.66f, 0.42f, 0.96f), new Vector2(-38, -24))
+                ("amove",  "A-MOVE", new Color(0.92f, 0.40f, 0.30f), new Vector2(-38, -122), "Attack-Move selected troops toward this point [V]"),
+                ("move",   "MOVE",   new Color(0.28f, 0.82f, 0.66f), new Vector2(43, -85),   "Move selected troops to this point [M]"),
+                ("patrol", "PATROL", new Color(0.32f, 0.74f, 0.94f), new Vector2(63, -2),    "Patrol selected troops between here and current position [L]"),
+                ("gather", "GATHER", new Color(0.42f, 0.84f, 0.50f), new Vector2(7, 64),     "Order nearby idle/selected workers or squad to gather here"),
+                ("hold",   "HOLD",   new Color(0.46f, 0.62f, 0.86f), new Vector2(-83, 64),   "Hold position and defend this area [F8]"),
+                ("stop",   "STOP",   new Color(0.70f, 0.42f, 0.40f), new Vector2(-139, -2),  "Cancel current orders and halt selected troops [Backspace]"),
+                ("rally",  "RALLY",  new Color(0.92f, 0.72f, 0.28f), new Vector2(-119, -85), "Set building rally point to this location [R]"),
+                ("skill",  "SKILL",  new Color(0.66f, 0.42f, 0.96f), new Vector2(-38, -24),  "Cast selected unit or Hero active ability / burrow")
             };
-            foreach (var (cmd, lbl, col, off) in rItems)
+            foreach (var (cmd, lbl, col, off, tip) in rItems)
             {
                 var rb = MakeButton(lbl, col, 48, 11);
                 rb.CustomMinimumSize = new Vector2(76, 48);
                 rb.Position = off;
+                rb.TooltipText = tip;
+                _radialButtons.Add((cmd, rb, col));
                 string capCmd = cmd;
                 rb.Pressed += () => { Vector2 wp = _radialWorldPos; HideRadialWheel(); OnRadialCommand?.Invoke(capCmd, wp); };
                 if (cmd == "skill") _radialSkillBtn = rb;
@@ -14113,6 +14126,7 @@ namespace ForsakenLords.UI
             var close = MakeButton("GOT IT", new Color(0.28f, 0.56f, 0.32f), 44, 16);
             close.CustomMinimumSize = new Vector2(180, 44);
             close.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            close.TooltipText = "Close How to Command guide [Esc]";
             close.Pressed += () => SetHowToPlayVisible(false);
             rootBox.AddChild(close);
         }

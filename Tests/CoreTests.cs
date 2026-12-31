@@ -736,6 +736,7 @@ namespace ForsakenLords.Tests
             Run("v1.94.0 Mega-Wave 233: Clean cost CMD tiles, portrait padding, cohesive Xeno pins, Codex tab tips, Mill night lantern & 22% Bulwark docs sync", TestV194MegaWave233CmdCostTileBreathingPortraitPaddingXenoPinsCodexTipsAndDocsSync);
             Run("v1.94.0 Mega-Wave 234: Tower UPGRADE/MUTATE pills, Xeno C1-C4 & Blessing chrome, portrait pad & top-bar tips", TestV194MegaWave234TowerPillVerbXenoCoBtnsBlessingChromeAndPortraitPad);
             Run("v1.94.0 Mega-Wave 235 (235th Wave!): Xeno C1-C4 harmonize, Xeno cutscene header tint, Hero card Altar/Lair sub, UI click audio & night Relic shimmer", TestV194MegaWave235Milestone235XenoCoModCineTopTitleReviveSubAudioAndRelicNight);
+            Run("v1.94.0 Mega-Wave 236: Cohesive Xeno EvoChamber tiles, tech/pop hall subtitles, Radial Wheel tooltips/Xeno chrome & HowToPlay tip", TestV194MegaWave236EvoClawsXenoChitinSubtitlesRadialTipsAndHowToPlayTip);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19033,6 +19034,23 @@ namespace ForsakenLords.Tests
                 "Main.cs must play UI click audio on UI scale changes.");
             Assert(wr.Contains("float rdBoost = 1f + _world.NightFactor * 0.50f;", StringComparison.Ordinal),
                 "WorldRenderer must boost dropped Relic chest glow at dusk/night.");
+        }
+
+        private static void TestV194MegaWave236EvoClawsXenoChitinSubtitlesRadialTipsAndHowToPlayTip()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(hud.Contains("AddQuickUpgradeTile(UpgradeKind.Weapons, \"Claws\", new Color(0.68f, 0.34f, 0.88f));", StringComparison.Ordinal)
+                && hud.Contains("UpgradeKind.Weapons => uRace == RaceId.XenoHive ? new Color(0.68f, 0.34f, 0.88f)", StringComparison.Ordinal)
+                && hud.Contains("\"Hive Evolution Chamber • Bio-Upgrades\"", StringComparison.Ordinal)
+                && hud.Contains("\"Timber & Masonry Economy Hall\"", StringComparison.Ordinal)
+                && hud.Contains("\"+5 Population Housing\"", StringComparison.Ordinal)
+                && hud.Contains("\"+6 Hive Population • Living Brood\"", StringComparison.Ordinal)
+                && hud.Contains("_radialButtons.Add((cmd, rb, col));", StringComparison.Ordinal)
+                && hud.Contains("for (int ri = 0; ri < _radialButtons.Count; ri++)", StringComparison.Ordinal)
+                && hud.Contains("close.TooltipText = \"Close How to Command guide [Esc]\";", StringComparison.Ordinal),
+                "RtsHud must make Xeno EvoChamber Claws cohesive chitin, add tech/pop hall subtitles, theme/tooltip Radial Wheel buttons, and tooltip HowToPlay GOT IT.");
         }
     }
 }

@@ -844,6 +844,11 @@
 - [x] Added **CoreTest #708** (`TestV194MegaWave235Milestone235XenoCoModCineTopTitleReviveSubAudioAndRelicNight`).
 - [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`708/708 PASS`**, uncapped windowed `Godot Judge v6` **`98/100 S-Tier`** (transient combat RNG `Heal Beams: 16`; `172.2 FPS`, `Avg 5.81 ms`, `P95 12.08 ms`, `P99 21.88 ms`, `Boot 0.8 ms`, `Action Pose 9904`, `Walk Sheet 12330`, `Slash Arcs 813`, `Audio 15/15` with `49` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `109_desktop_tech_redesign.png` (`0/3 Altar`) and `112_phone_land_x1_surprise_build.png` (harmonized Xeno `C1`).
 
+### Mega-Wave 236 (`v1.94.0` Cycle) — Cohesive Xeno `EvoChamber` Tiles, Tech/Pop Hall Subtitles, Radial Wheel Tooltips/Xeno Chrome & `HOW TO COMMAND` Tip (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: switched Xeno `Claws` (`UpgradeKind.Weapons`) & `DragonfireScale` tiles to cohesive bio-violet chitin (`0.68, 0.34, 0.88`); added informative subtitles for `EvoChamber`, `LumberMill`, `Hovel`, and `BroodPit` in `FormatBuildingContextSubtitle`; tracked all 8 Radial Wheel buttons in `_radialButtons` with descriptive tooltips & Xeno bio-chitin tinting inside `ApplyFactionHudChrome`; added tooltip on `HOW TO COMMAND` `GOT IT` button.
+- [x] Added **CoreTest #709** (`TestV194MegaWave236EvoClawsXenoChitinSubtitlesRadialTipsAndHowToPlayTip`).
+- [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`709/709 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`168.1 FPS`**, `Avg 5.95 ms`, `P95 12.94 ms`, `P99 21.27 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified museum-grade `102_phone_land_evo_upgrades.png` and `20_radial_wheel_and_tutorial.png`.
+
 
 
 
