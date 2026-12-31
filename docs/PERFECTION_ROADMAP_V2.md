@@ -755,6 +755,13 @@
 - [x] Added **CoreTest #694** (`TestV193MegaWave221OverhiveVfxXenoAmberFixBuildingRepairAndTowerVerb`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`694/694 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`176.4 FPS`**, `Avg 5.67 ms`, `P95 11.51 ms`, `P99 21.48 ms`, `Boot 0.7 ms`, `Audio 15/15` with `49` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `37_xeno_chitin_hud_broodlord.png` and `128_desktop_building_hp_merchant.png`.
 
+### Mega-Wave 222 (`v1.93.0` Cycle) — Bioluminescent Xeno Active Tabs, Xeno Tech CTA Chrome, Centered Quick Header, Blacksmith Hearth, LumberMill Sawdust & Talent Fanfare (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: boosted Xeno active drawer tab contrast (`Modulate 1.18, 1.36, 1.12` + acid-lime label vs dimmed inactive tabs); faction-themed `_techDetailActionBtn` (enabled & disabled bio-violet panel in `ApplyFactionHudChrome`); expanded `_quickUnitTitle` / `qpV` to center Quick Menu & Hero Talent headers cleanly.
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added zero-GC Blacksmith dusk/night hearth glow and LumberMill flying golden sawdust wood-chips off the spinning sawblade.
+- [x] Upgraded `Scripts/Audio/RtsAudioEngine.cs` & `Scripts/Main.cs`: added `PlayTalentUnlock()` chime wired to `OnChooseHeroTalent` alongside a faction-colored confirmation toast.
+- [x] Added **CoreTest #695** (`TestV193MegaWave222XenoTabsTechCtaQuickCenterForgeSawdustAndTalentFx`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`695/695 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`167.3 FPS`**, `Avg 5.98 ms`, `P95 14.21 ms`, `P99 22.93 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `113_phone_land_xeno_tech_redesign.png` and `120_phone_land_longpress_talent.png`.
+
 
 
 

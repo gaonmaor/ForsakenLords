@@ -1794,9 +1794,14 @@ namespace ForsakenLords
                 }
                 if (_world.ChooseHeroTalent(hid, tal))
                 {
-                    _audio.PlayUiClick();
+                    _audio.PlayTalentUnlock();
                     var th = _world.GetUnit(hid);
-                    if (th != null) _renderer.SpawnCommandPing(new Vector2(th.Position.X, th.Position.Y), new Color(1f, 0.88f, 0.30f));
+                    if (th != null)
+                    {
+                        _renderer.SpawnCommandPing(new Vector2(th.Position.X, th.Position.Y), new Color(1f, 0.88f, 0.30f));
+                        bool isXenoT = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
+                        _hud.ShowToast($"{th.DisplayName}: {GameCatalog.GetTalentName(tal)} unlocked!", isXenoT ? new Color(0.76f, 0.98f, 0.48f) : new Color(1f, 0.88f, 0.34f));
+                    }
                 }
             };
             _hud.OnCycleSquadFormation += sqId =>

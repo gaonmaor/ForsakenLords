@@ -8656,6 +8656,14 @@ namespace ForsakenLords.UI
             }
             if (_techDetailTitle != null)
                 _techDetailTitle.AddThemeColorOverride("font_color", xeno ? new Color(0.84f, 0.98f, 0.56f) : new Color(1f, 0.88f, 0.46f));
+            if (_techDetailActionBtn != null)
+            {
+                ApplyOrnateButtonTint(_techDetailActionBtn, xeno ? new Color(0.56f, 0.30f, 0.84f) : new Color(0.84f, 0.62f, 0.22f));
+                _techDetailActionBtn.AddThemeStyleboxOverride("disabled", MakePanelStyle(
+                    xeno ? new Color(0.14f, 0.10f, 0.22f, 0.92f) : new Color(0.22f, 0.20f, 0.18f, 0.92f),
+                    xeno ? new Color(0.56f, 0.36f, 0.86f, 0.76f) : new Color(0.66f, 0.54f, 0.32f, 0.72f),
+                    1, 8, 5));
+            }
             float fVpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
             ApplyDrawerCompactSizing(_compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || fVpW < 1040f);
             SwitchDrawerTab(_activeTab);
@@ -9699,9 +9707,9 @@ namespace ForsakenLords.UI
             // Compact floating Quick-Action Popup (opens right next to long-pressed Unit or Tower!)
             _quickUnitPopup = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _quickUnitPopup.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.045f, 0.055f, 0.095f, 0.96f), new Color(0.95f, 0.78f, 0.30f, 0.94f), 2, 8, 6));
-            var qpV = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            var qpV = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
             qpV.AddThemeConstantOverride("separation", 5);
-            _quickUnitTitle = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _quickUnitTitle = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = Control.MouseFilterEnum.Ignore };
             _quickUnitTitle.AddThemeFontOverride("font", _fontTitle);
             _quickUnitTitle.AddThemeFontSizeOverride("font_size", 11);
             _quickUnitTitle.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
@@ -11218,13 +11226,21 @@ namespace ForsakenLords.UI
         private static void ApplyTabStyle(Button btn, bool active)
         {
             Color bg = _hudIsXeno
-                ? (active ? new Color(0.56f, 0.34f, 0.86f) : new Color(0.24f, 0.20f, 0.34f))
+                ? (active ? new Color(0.58f, 0.32f, 0.94f) : new Color(0.24f, 0.20f, 0.34f))
                 : (active ? new Color(0.86f, 0.68f, 0.28f) : new Color(0.28f, 0.32f, 0.42f));
             btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(bg, active, false, 6, 4));
             btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(bg, true, false, 6, 4));
             btn.Modulate = _hudIsXeno
-                ? (active ? new Color(0.96f, 1.04f, 0.94f) : new Color(0.84f, 0.80f, 0.92f))
+                ? (active ? new Color(1.18f, 1.36f, 1.12f) : new Color(0.66f, 0.62f, 0.78f))
                 : (active ? new Color(1.06f, 1.0f, 0.88f) : new Color(0.82f, 0.84f, 0.90f));
+            var lbl = btn.GetChildCount() > 0 && btn.GetChild(0).GetChildCount() > 0
+                ? btn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel") : null;
+            if (lbl != null)
+            {
+                lbl.AddThemeColorOverride("font_color", _hudIsXeno
+                    ? (active ? new Color(0.86f, 1.0f, 0.56f) : new Color(0.82f, 0.84f, 0.90f))
+                    : (active ? new Color(1.0f, 0.96f, 0.78f) : new Color(0.84f, 0.86f, 0.92f)));
+            }
         }
 
         private static StyleBox MakeAppleSheetStyle(int padH = 24, int padV = 20)

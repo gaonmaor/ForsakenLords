@@ -722,6 +722,7 @@ namespace ForsakenLords.Tests
             Run("v1.92.0 Mega-Wave 219: Persistent Xeno cutscene chitin, Survival wave tint & v1.92.0 release parity", TestV192MegaWave219CutsceneChitinPersistSurvivalXenoWaveAndReleaseParity);
             Run("v1.93.0 Mega-Wave 220 (220th Wave!): Faction Survival toast, dynamic wave preview, Codex shrine parity, Overhive/Watchtower night glows & formation SFX", TestV193MegaWave220SurvivalToastWaveTipShrineParityAndNightGlows);
             Run("v1.93.0 Mega-Wave 221: Organic Overhive tier FX, Xeno chitin amber fix, wounded building Repair tile & tower upgrade verbs", TestV193MegaWave221OverhiveVfxXenoAmberFixBuildingRepairAndTowerVerb);
+            Run("v1.93.0 Mega-Wave 222: Bioluminescent Xeno active tabs, Xeno tech CTA, centered Quick header, Blacksmith hearth, LumberMill sawdust & Talent fanfare", TestV193MegaWave222XenoTabsTechCtaQuickCenterForgeSawdustAndTalentFx);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18738,6 +18739,27 @@ namespace ForsakenLords.Tests
                 && hud.Contains("string tVerb = b.Spec.IsOrganic ? \"MUTATING\" : \"UPGRADING\";", StringComparison.Ordinal)
                 && hud.Contains("\"Upgrading fortification...\"", StringComparison.Ordinal),
                 "RtsHud must fix Xeno amber/crimson button matching, expose Repair on wounded structures, and prefix tower upgrades cleanly.");
+        }
+
+        private static void TestV193MegaWave222XenoTabsTechCtaQuickCenterForgeSawdustAndTalentFx()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(hud.Contains("new Color(1.18f, 1.36f, 1.12f)", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_techDetailActionBtn,", StringComparison.Ordinal)
+                && hud.Contains("var qpV = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill", StringComparison.Ordinal),
+                "RtsHud must highlight active Xeno tabs, theme _techDetailActionBtn for Xeno, and center Quick Popup header.");
+            Assert(wr.Contains("float bsNf = _world?.NightFactor ?? 0f;", StringComparison.Ordinal)
+                && wr.Contains("Vector2 cp = saw + new Vector2(-4f - ct * 14f", StringComparison.Ordinal),
+                "WorldRenderer must draw Blacksmith night hearth glow and LumberMill sawdust wood-chips.");
+            Assert(aud.Contains("public void PlayTalentUnlock()", StringComparison.Ordinal)
+                && main.Contains("_audio.PlayTalentUnlock();", StringComparison.Ordinal)
+                && main.Contains("GameCatalog.GetTalentName(tal)} unlocked!", StringComparison.Ordinal),
+                "RtsAudioEngine and Main must play Talent unlock fanfare and toast confirmation.");
         }
     }
 }

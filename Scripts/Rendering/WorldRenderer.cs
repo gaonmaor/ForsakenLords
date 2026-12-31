@@ -7185,6 +7185,12 @@ namespace ForsakenLords.Rendering
                             Vector2 sp = c + new Vector2(-18f + st * (10f + _currentWindGust * 14f) + MathF.Sin(_animTime * 2.2f + sm) * 2.5f, -34f - st * 26f);
                             ci.DrawCircle(sp, 4.0f + st * 4.5f, new Color(0.62f, 0.58f, 0.54f, MathF.Sin(st * MathF.PI) * 0.24f));
                         }
+                        float bsNf = _world?.NightFactor ?? 0f;
+                        if (bsNf > 0.15f)
+                        {
+                            float hf = 0.76f + 0.24f * MathF.Sin(_animTime * 8.4f + b.Id * 1.3f);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(10f, 4f), 26f * hf, new Color(1f, 0.54f, 0.14f, 0.44f * bsNf * hf));
+                        }
                         if ((IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b)) && b.WorkPulseTimer > 0f)
                         {
                             float flash = 0.5f + 0.5f * MathF.Sin(_animTime * 11f + b.Id);
@@ -7231,6 +7237,12 @@ namespace ForsakenLords.Rendering
                             {
                                 float a = spin + k * Mathf.Tau / 6f;
                                 ci.DrawLine(saw, saw + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 12.5f, new Color(0.92f, 0.95f, 1f), 2f);
+                            }
+                            for (int sc = 0; sc < 2; sc++)
+                            {
+                                float ct = (_animTime * 1.15f + sc * 0.5f + b.Id * 0.29f) % 1f;
+                                Vector2 cp = saw + new Vector2(-4f - ct * 14f, -ct * 12f + ct * ct * 16f);
+                                ci.DrawCircle(cp, 1.7f * (1f - ct * 0.35f), new Color(0.92f, 0.74f, 0.40f, MathF.Sin(ct * MathF.PI) * 0.80f));
                             }
                             break;
                         }

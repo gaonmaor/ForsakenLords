@@ -1753,6 +1753,7 @@ namespace ForsakenLords.Audio
         public void PlayBuildClick() => PlayBuildPlace();
         public void PlayUiClick() => PlayThrottled(_xenoMode ? "sfx_xeno_chitter" : "sfx_select_unit", _xenoMode ? -15.0f : -14f, 0.05f, 0.03f);
         public void PlayMerchantPurchase() => PlayThrottled("sfx_relic_pickup", -7.5f, 0.12f, 0.05f);
+        public void PlayTalentUnlock() => PlayThrottled("sfx_upgrade_complete", -5.5f, 0.15f, 0.04f);
         public void PlayHowl()
         {
             if (IsWeb || _clips.ContainsKey("sfx_wonky_wolf_howl"))
