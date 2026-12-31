@@ -712,6 +712,7 @@ namespace ForsakenLords.Tests
             Run("v1.91.0 Mega-Wave 209: Clean steel system modal buttons, stat-rich Hero Talent tiles, exact Shrine of Fury Codex copy & tower upgrade completion burst", TestV191MegaWave209SystemModalButtonsHeroTalentsShrineCopyAndTowerBurst);
             Run("v1.91.0 Mega-Wave 210 (210th Wave!): Unambiguous train role tags, deduped Company subtitle, crisp Hero CD labels, trailing alerts, weathered stone causeways & clean world pills", TestV191MegaWave210TrainTagsHeroCdAlertsAndStoneCauseway);
             Run("v1.91.0 Mega-Wave 211: EvoChamber rally cleanup, Xeno HIDE/CMDR chrome, active upgrade verbs & v1.91.0 release parity", TestV191MegaWave211EvoRallyXenoHideAndReleaseParity);
+            Run("v1.92.0 Mega-Wave 212: Xeno SWARM button, interactive empty Relic sockets, unified Hero CMD CDs, Sapper AoE chip, river shimmer & promo sky-spark", TestV192MegaWave212SwarmBtnRelicTooltipsHeroCmdCdAndRiverShimmer);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5461,7 +5462,7 @@ namespace ForsakenLords.Tests
             var world = new SimulationWorld(14509, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
             var kp = world.GetKeep(FactionId.Player)!;
             Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.Broodlord, kp.Center)) == "Broodling Spawn", "Broodlord passive tag mismatch.");
-            Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.Sapper, kp.Center)) == "2.8× Fire Splash", "Sapper passive tag mismatch.");
+            Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.Sapper, kp.Center)) == "Fire Flask AoE", "Sapper passive tag mismatch.");
             Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.RoyalGuard, kp.Center)) == "22% Reflect", "RoyalGuard passive tag mismatch.");
             Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.VoidStinger, kp.Center)) == "Chaos Ambush", "VoidStinger passive tag mismatch.");
             Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.Warden, kp.Center)) == "Blade + Bolt", "Warden hybrid tag mismatch.");
@@ -18538,6 +18539,25 @@ namespace ForsakenLords.Tests
                 && exportCfg.Contains("version/code=1910", StringComparison.Ordinal)
                 && exportCfg.Contains("version/name=\"1.91.0\"", StringComparison.Ordinal),
                 "project.godot and export_presets.cfg must match v1.91.0 (version/code=1910).");
+        }
+
+        private static void TestV192MegaWave212SwarmBtnRelicTooltipsHeroCmdCdAndRiverShimmer()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            var sapper = new UnitEntity { Id = 1, Type = UnitType.Sapper, Faction = FactionId.Player };
+            Assert(GameCatalog.GetUnitMagicShortTag(sapper) == "Fire Flask AoE", "Sapper magic short tag should avoid duplicating SIEGE 2.8x.");
+
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("ApplyOrnateButtonTint(_armyBtn,", StringComparison.Ordinal)
+                && hud.Contains("SWARM ×{armyCnt}", StringComparison.Ordinal)
+                && hud.Contains("AttachHudTooltipInspector(emptySock,", StringComparison.Ordinal)
+                && hud.Contains("FormatHeroCooldownLabel(GameCatalog.GetHeroSkillShortLabel(", StringComparison.Ordinal),
+                "RtsHud must theme Xeno SWARM button, make empty Relic sockets inspectable, and unify Hero CMD/Company cooldown labels.");
+
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float curPhase = (_animTime * 0.65f", StringComparison.Ordinal)
+                && wr.Contains("if (ev.Kind == SimEventKind.Promoted && !string.IsNullOrEmpty(ev.Text)", StringComparison.Ordinal),
+                "WorldRenderer must draw flowing river current shimmer streaks and promotion sky-beams.");
         }
     }
 }

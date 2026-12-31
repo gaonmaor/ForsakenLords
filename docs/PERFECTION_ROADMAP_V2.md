@@ -690,4 +690,12 @@
   - **Android ARM64 APK:** `ForsakenLords_v1.91.0.apk` (`129.91 MiB`, `#2990763`)
   - **WebAssembly HTML5:** `ForsakenLords_v1.91.0_Web_HTML5.zip` (`151.38 MiB`, `636` POSIX files, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `#2990769`), `net8.0` restored cleanly (`0W/0E`).
 
+### Mega-Wave 212 (`v1.92.0` Cycle Kickoff) — Xeno `SWARM` Button, Inspectable Empty Relic Sockets, Unified Hero CMD Cooldowns, Sapper AoE Chip, River Shimmer & Promotion Sky-Spark (✅)
+- [x] Upgraded `RtsHud.cs`: themed `_armyBtn` in Xeno bio-chitin purple (`SWARM ×N (idle)`) with violet idle pulse and faction-matched tooltips; made empty Hero Relic sockets interactive with desktop hover & mobile tap/long-press explanation tooltips; unified Hero Skill/Ult cooldown labels across Company & Single-Hero CMD docks via `FormatHeroCooldownLabel`.
+- [x] Updated `CoreTypes.cs`: changed Sapper `GetUnitMagicShortTag` from `"2.8× Fire Splash"` to `"Fire Flask AoE"` (eliminates duplicate `2.8×` next to `SIEGE 2.8×`).
+- [x] Upgraded `WorldRenderer.cs`: added zero-GC directional flowing river current shimmer streaks on open water tiles and Commander/Hero/Brood promotion `AddSkyBeam` bursts.
+- [x] Updated Sapper tag test & added **CoreTest #685** (`TestV192MegaWave212SwarmBtnRelicTooltipsHeroCmdCdAndRiverShimmer`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`685/685 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`173.9 FPS`**, `Avg 5.75 ms`, `P95 11.66 ms`, `P99 21.03 ms`, `Boot 1.1 ms`, `Action Pose Frames 8325`, `Walk Sheet Frames 15220`, `Slash Arcs 1652`, `Audio 15/15` with `49` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `38`, `55`, and `134`.
+
+
 

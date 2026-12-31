@@ -1681,7 +1681,7 @@ namespace ForsakenLords.Core
             if (u.Type == UnitType.BroodQueen) return "Transfuse / Larva";
             if (u.Type == UnitType.HiveLeviathan) return "Tectonic Gore";
             if (u.Type == UnitType.Broodlord) return "Broodling Spawn";
-            if (u.Type == UnitType.Sapper) return "2.8× Fire Splash";
+            if (u.Type == UnitType.Sapper) return "Fire Flask AoE";
             if (u.Type == UnitType.RoyalGuard) return "22% Reflect";
             if (u.Type == UnitType.VoidStinger) return "Chaos Ambush";
             if (u.Type == UnitType.BileBomber) return "Acid Blast";

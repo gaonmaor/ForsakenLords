@@ -2779,16 +2779,20 @@ namespace ForsakenLords.UI
             _lastIdleArmyCount = idleArmyCnt;
             bool vis = armyCnt > 0 && !phoneOpenDrawer && !shortCtxOverlap && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
             if (_armyBtn.Visible != vis) _armyBtn.Visible = vis;
-            int armyHash = HashCode.Combine(armyCnt, idleArmyCnt);
+            int armyHash = HashCode.Combine(armyCnt, idleArmyCnt, _hudIsXeno);
             if (armyHash != _lastArmyBtnHash)
             {
                 _lastArmyBtnHash = armyHash;
-                string armyTxt = idleArmyCnt > 0 ? $"ARMY ×{armyCnt} ({idleArmyCnt})" : $"ARMY ×{armyCnt}";
+                string armyTxt = _hudIsXeno
+                    ? (idleArmyCnt > 0 ? $"SWARM ×{armyCnt} ({idleArmyCnt})" : $"SWARM ×{armyCnt}")
+                    : (idleArmyCnt > 0 ? $"ARMY ×{armyCnt} ({idleArmyCnt})" : $"ARMY ×{armyCnt}");
                 if (_armyBtnLbl != null) _armyBtnLbl.Text = armyTxt;
                 else _armyBtn.Text = armyTxt;
+                string forceName = _hudIsXeno ? "Combat Swarm" : "Combat Army";
+                string idleName = _hudIsXeno ? "Idle Swarm" : "Idle Army";
                 _armyBtn.TooltipText = idleArmyCnt > 0
-                    ? $"Left-click: Select All Combat Army ({armyCnt} total, {idleArmyCnt} idle) [F6]\nRight-click: Cycle Idle Army [,]/[F7]"
-                    : $"Select All Combat Army ({armyCnt} units) • [F6]";
+                    ? $"Left-click: Select All {forceName} ({armyCnt} total, {idleArmyCnt} idle) [F6]\nRight-click: Cycle {idleName} [,]/[F7]"
+                    : $"Select All {forceName} ({armyCnt} units) • [F6]";
             }
         }
 
@@ -3287,7 +3291,9 @@ namespace ForsakenLords.UI
                 if (_lastIdleArmyCount > 0)
                 {
                     float arp = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 4.8f);
-                    _armyBtn.Modulate = new Color(1f + arp * 0.12f, 0.94f + arp * 0.10f, 0.72f + arp * 0.16f);
+                    _armyBtn.Modulate = _hudIsXeno
+                        ? new Color(0.96f + arp * 0.20f, 0.92f + arp * 0.16f, 1.08f + arp * 0.16f)
+                        : new Color(1f + arp * 0.12f, 0.94f + arp * 0.10f, 0.72f + arp * 0.16f);
                 }
                 else _armyBtn.Modulate = Colors.White;
             }
@@ -7574,17 +7580,17 @@ namespace ForsakenLords.UI
                     {
                         bool hSkR = lt.HeroSkillCooldown <= 0.05f;
                         string hSkN = GameCatalog.GetHeroSkillName(lt.HeroLineage);
-                        string hSkS = hSkN.Length > 4 ? hSkN.Substring(0, 4) : hSkN;
+                        string hSkCd = FormatHeroCooldownLabel(GameCatalog.GetHeroSkillShortLabel(lt.HeroLineage), (int)MathF.Ceiling(lt.HeroSkillCooldown));
                         int hLid = lt.Id;
-                        AddCmdTile(hSkR ? hSkN : $"{hSkS} {(int)MathF.Ceiling(lt.HeroSkillCooldown)}s", SpriteVault.IconStatMagic,
+                        AddCmdTile(hSkR ? hSkN : hSkCd, SpriteVault.IconStatMagic,
                             hSkR ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f),
                             () => OnCastHeroSkill?.Invoke(hLid), $"{hSkN} [Q] — {GameCatalog.GetUnitMagicSummary(lt)}", dimmed: !hSkR);
                         if (lt.HeroLevel >= 6)
                         {
                             bool hUlR = lt.HeroUltCooldown <= 0.05f;
                             string hUlN = GameCatalog.GetHeroUltName(lt.HeroLineage);
-                            string hUlS = hUlN.Length > 4 ? hUlN.Substring(0, 4) : hUlN;
-                            AddCmdTile(hUlR ? hUlN : $"{hUlS} {(int)MathF.Ceiling(lt.HeroUltCooldown)}s", SpriteVault.IconRelicCrown,
+                            string hUlCd = FormatHeroCooldownLabel(GameCatalog.GetHeroUltShortLabel(lt.HeroLineage), (int)MathF.Ceiling(lt.HeroUltCooldown));
+                            AddCmdTile(hUlR ? hUlN : hUlCd, SpriteVault.IconRelicCrown,
                                 hUlR ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f),
                                 () => OnCastHeroUlt?.Invoke(hLid), $"{hUlN} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(lt)}", dimmed: !hUlR);
                         }
@@ -7748,16 +7754,16 @@ namespace ForsakenLords.UI
                         {
                             bool hSkR = u.HeroSkillCooldown <= 0.05f;
                             string hSkN = GameCatalog.GetHeroSkillName(u.HeroLineage);
-                            string hSkS = hSkN.Length > 4 ? hSkN.Substring(0, 4) : hSkN;
-                            AddCmdTile(hSkR ? hSkN : $"{hSkS} {(int)MathF.Ceiling(u.HeroSkillCooldown)}s", SpriteVault.IconStatMagic,
+                            string hSkCd = FormatHeroCooldownLabel(GameCatalog.GetHeroSkillShortLabel(u.HeroLineage), (int)MathF.Ceiling(u.HeroSkillCooldown));
+                            AddCmdTile(hSkR ? hSkN : hSkCd, SpriteVault.IconStatMagic,
                                 hSkR ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f),
                                 () => OnCastHeroSkill?.Invoke(u.Id), $"{hSkN} [Q] — {GameCatalog.GetUnitMagicSummary(u)}", dimmed: !hSkR);
                             if (u.HeroLevel >= 6)
                             {
                                 bool hUlR = u.HeroUltCooldown <= 0.05f;
                                 string hUlN = GameCatalog.GetHeroUltName(u.HeroLineage);
-                                string hUlS = hUlN.Length > 4 ? hUlN.Substring(0, 4) : hUlN;
-                                AddCmdTile(hUlR ? hUlN : $"{hUlS} {(int)MathF.Ceiling(u.HeroUltCooldown)}s", SpriteVault.IconRelicCrown,
+                                string hUlCd = FormatHeroCooldownLabel(GameCatalog.GetHeroUltShortLabel(u.HeroLineage), (int)MathF.Ceiling(u.HeroUltCooldown));
+                                AddCmdTile(hUlR ? hUlN : hUlCd, SpriteVault.IconRelicCrown,
                                     hUlR ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f),
                                     () => OnCastHeroUlt?.Invoke(u.Id), $"{hUlN} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(u)}", dimmed: !hUlR);
                             }
@@ -8517,6 +8523,7 @@ namespace ForsakenLords.UI
             ApplyOrnateButtonTint(_idleBtn, xeno ? new Color(0.54f, 0.30f, 0.86f) : new Color(0.82f, 0.54f, 0.12f));
             ApplyOrnateButtonTint(_ctxHideBtn, xeno ? new Color(0.46f, 0.28f, 0.78f) : new Color(0.32f, 0.38f, 0.50f));
             ApplyOrnateButtonTint(_cmdBtn, xeno ? new Color(0.60f, 0.34f, 0.88f) : new Color(0.76f, 0.56f, 0.16f));
+            ApplyOrnateButtonTint(_armyBtn, xeno ? new Color(0.56f, 0.24f, 0.84f) : new Color(0.82f, 0.38f, 0.28f));
             if (_compactIdleBtn != null)
                 _compactIdleBtn.TooltipText = xeno ? "Find idle Drone [.]" : "Find idle Peasant [.]";
             if (_compactIdleBtnIcon != null)
@@ -9169,16 +9176,22 @@ namespace ForsakenLords.UI
                 bool filled = i < hero.Relics.Count;
                 if (!filled)
                 {
-                    var emptySock = new PanelContainer { CustomMinimumSize = portRelic ? new Vector2(44, 28) : (shortLandRelic ? new Vector2(68, 26) : new Vector2(68, 38)) };
+                    var emptySock = new PanelContainer
+                    {
+                        CustomMinimumSize = portRelic ? new Vector2(44, 28) : (shortLandRelic ? new Vector2(68, 26) : new Vector2(68, 38)),
+                        MouseFilter = Control.MouseFilterEnum.Stop,
+                        TooltipText = "Empty Relic Socket — Defeat Neutral Guardians or visit the Wandering Merchant to equip up to 4 Relics per Hero."
+                    };
                     var esStyle = MakePanelStyle(
                         isXenoHeroRelic ? new Color(0.065f, 0.045f, 0.105f, 0.90f) : new Color(0.06f, 0.07f, 0.10f, 0.88f),
                         isXenoHeroRelic ? new Color(0.48f, 0.32f, 0.66f, 0.72f) : new Color(0.54f, 0.46f, 0.30f, 0.68f),
                         1, portRelic ? 3 : 5, 2);
                     if (esStyle is StyleBoxFlat esFlat) esFlat.SetCornerRadiusAll(5);
                     emptySock.AddThemeStyleboxOverride("panel", esStyle);
-                    var eLbl = new Label { Text = portRelic ? "—" : "EMPTY", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    var eLbl = new Label { Text = portRelic ? "—" : "EMPTY", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
                     eLbl.AddThemeFontOverride("font", _fontBold); eLbl.AddThemeFontSizeOverride("font_size", portRelic ? 10 : 11); eLbl.AddThemeColorOverride("font_color", isXenoHeroRelic ? new Color(0.60f, 0.54f, 0.72f) : new Color(0.52f, 0.52f, 0.58f));
                     emptySock.AddChild(eLbl);
+                    AttachHudTooltipInspector(emptySock, () => ("Empty Relic Socket", emptySock.TooltipText, SpriteVault.IconRelicCrown));
                     _relicSocketRow.AddChild(emptySock);
                     continue;
                 }

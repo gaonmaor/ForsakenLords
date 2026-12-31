@@ -1333,6 +1333,13 @@ namespace ForsakenLords.Rendering
                             if (isXenoEv)
                                 SpawnBurst(p + new Vector2(0, -8), new Color(0.78f, 0.34f, 1f), 6, 72f, 3.2f, 0.62f, rise: true);
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 78f, Color = prPri, Life = 0.56f, MaxLife = 0.56f });
+                            if (ev.Kind == SimEventKind.Promoted && !string.IsNullOrEmpty(ev.Text)
+                                && (ev.Text.Contains("Commander", StringComparison.OrdinalIgnoreCase)
+                                    || ev.Text.Contains("Hero", StringComparison.OrdinalIgnoreCase)
+                                    || ev.Text.Contains("Brood", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                AddSkyBeam(new SkyBeamFx { Pos = p, Color = isXenoEv ? new Color(0.76f, 0.36f, 1f) : new Color(1f, 0.88f, 0.38f), Delay = 0f, Life = 0.64f, MaxLife = 0.64f });
+                            }
                             break;
                         }
                     case SimEventKind.HeroAscended:
@@ -6165,6 +6172,14 @@ namespace ForsakenLords.Rendering
                             float wAlpha = (shimmer - 0.80f) * 1.4f;
                             DrawLine(c + new Vector2(-12f + drift * 0.4f, 5f), c + new Vector2(10f + drift * 0.4f, 5f),
                                 new Color(0.76f, 0.94f, 1.0f, 0.22f * wAlpha), 1.3f);
+                        }
+                        if (((tx * 13 + ty * 29) & 3) == 1)
+                        {
+                            float curPhase = (_animTime * 0.65f + tx * 0.41f + ty * 0.27f) % 1.0f;
+                            float curAlpha = MathF.Sin(curPhase * MathF.PI) * 0.16f;
+                            float curX = -14f + curPhase * 28f;
+                            DrawLine(c + new Vector2(curX - 6f, -3f), c + new Vector2(curX + 6f, -1f),
+                                new Color(0.72f, 0.92f, 1.0f, curAlpha), 1.1f);
                         }
                         // Occasional silver leaping fish splash ripple on deterministic open water tiles
                         if (((tx * 31 + ty * 17) & 31) == 7)
