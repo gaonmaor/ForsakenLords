@@ -3956,7 +3956,7 @@ namespace ForsakenLords.UI
             if (u.Type == UnitType.SporeLurker)
                 AddQuickPopupTile(u.IsBurrowed ? "Rise" : "Burrow", SpriteVault.IconCmdHold, new Color(0.66f, 0.42f, 0.94f), () => OnToggleBurrow?.Invoke(u.Id), tooltip: "Toggle Burrow [B]: stealth ambush, +35% DMG, +30% range & rapid bio-regen.");
             if (u.CanHeal)
-                AddQuickPopupTile(u.AutoCastEnabled ? "Heal:ON" : "Heal:OFF", SpriteVault.IconStatMagic, u.AutoCastEnabled ? new Color(0.30f, 0.86f, 0.56f) : new Color(0.46f, 0.46f, 0.52f), () => OnToggleAutoCast?.Invoke(u.Id), tooltip: "Toggle automatic healing & support spell casting.");
+                AddQuickPopupTile(u.AutoCastEnabled ? "Heal: ON" : "Heal: OFF", SpriteVault.IconStatMagic, u.AutoCastEnabled ? new Color(0.30f, 0.86f, 0.56f) : new Color(0.46f, 0.46f, 0.52f), () => OnToggleAutoCast?.Invoke(u.Id), tooltip: "Toggle automatic healing & support spell casting.");
             if (u.IsHero)
             {
                 bool hsReady = u.HeroSkillCooldown <= 0.1f;
@@ -7607,7 +7607,7 @@ namespace ForsakenLords.UI
                         AddCmdTile(curDir == CommanderDirective.ExpandAndFortify ? "• Expand" : "Expand", SpriteVault.IconDutyBuild, curDir == CommanderDirective.ExpandAndFortify ? new Color(0.58f, 0.96f, 0.70f) : new Color(0.46f, 0.82f, 0.58f), () => OnCommanderDirective?.Invoke(CommanderDirective.ExpandAndFortify), "Hold expansion ore veins");
                         AddCmdTile(curDir == CommanderDirective.GrandAssault ? "• Assault" : "Assault", SpriteVault.IconCmdAttack, curDir == CommanderDirective.GrandAssault ? new Color(1.0f, 0.58f, 0.52f) : new Color(0.96f, 0.44f, 0.40f), () => OnCommanderDirective?.Invoke(CommanderDirective.GrandAssault), "Grand assault on enemy Keep");
                         AddCmdTile("Assign", SpriteVault.IconCmdAssign, new Color(0.32f, 0.84f, 0.66f), () => OnBeginAssignToSquad?.Invoke(sq.Id), "Tap soldiers on map to assign");
-                        AddCmdTile(sq.AutoRecruit ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.52f, 0.52f, 0.58f), () => OnToggleAutoRecruit?.Invoke(sq.Id), "Toggle balanced auto-recruit");
+                        AddCmdTile(sq.AutoRecruit ? "Auto: On" : "Auto: Off", SpriteVault.IconCmdEvolve, sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.52f, 0.52f, 0.58f), () => OnToggleAutoRecruit?.Invoke(sq.Id), "Toggle balanced auto-recruit");
                         AddCmdTile("Gather", SpriteVault.IconPop, new Color(0.50f, 0.82f, 0.54f), () => OnGatherToSquad?.Invoke(sq.Id), "Gather all nearby free combat units (never workers) under this banner");
                         if (sq.MemberIds.Count >= 2)
                             AddCmdTile("Split 1/2", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSquadHalf?.Invoke(sq.Id), "Split half of this company into a new Company (or detach if 4/4)");
@@ -7630,7 +7630,7 @@ namespace ForsakenLords.UI
                             if (string.IsNullOrEmpty(dstTag)) dstTag = mergeTarget.Name;
                             AddCmdTile($"Merge\n-> {dstTag}", SpriteVault.IconCmdAssign, new Color(0.40f, 0.78f, 0.58f), () => OnMergeSquad?.Invoke(srcIdCap, dstIdCap), $"Merge this company into {mergeTarget.Name}");
                         }
-                        AddCmdTile(sq.AutoRecruit ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.52f, 0.52f, 0.58f), () => OnToggleAutoRecruit?.Invoke(sq.Id), "Toggle balanced auto-recruit");
+                        AddCmdTile(sq.AutoRecruit ? "Auto: On" : "Auto: Off", SpriteVault.IconCmdEvolve, sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.52f, 0.52f, 0.58f), () => OnToggleAutoRecruit?.Invoke(sq.Id), "Toggle balanced auto-recruit");
                         if (lt != null && lt.Rank == OfficerRank.Lieutenant && cmdr == null)
                             AddCmdTile("Cmdr", SpriteVault.IconCmdCrown, new Color(0.96f, 0.78f, 0.34f), () => OnPromoteCommander?.Invoke(lt.Id), "Promote Lieutenant to Army Commander", 0, GameCatalog.CommanderPromoteCostOre);
                         else if (cmdr != null && !sq.AttachedToCommander)
@@ -7801,7 +7801,7 @@ namespace ForsakenLords.UI
                         if (u.Type == UnitType.SporeLurker)
                             AddCmdTile(u.IsBurrowed ? "Unburrow" : "Burrow", SpriteVault.IconCmdHold, u.IsBurrowed ? new Color(0.84f, 0.36f, 0.96f) : new Color(0.46f, 0.86f, 0.28f), () => OnToggleBurrow?.Invoke(u.Id), "Burrow [B]: stealth, +30% range, +35% dmg, +3 HP/s regen (immobile).");
                         if (u.CanHeal)
-                            AddCmdTile(u.AutoCastEnabled ? "Heal:ON" : "Heal:OFF", SpriteVault.IconStatMagic, u.AutoCastEnabled ? new Color(0.30f, 0.86f, 0.56f) : new Color(0.46f, 0.46f, 0.52f), () => OnToggleAutoCast?.Invoke(u.Id), "Toggle autonomous healing spell casting on nearby wounded allies.");
+                            AddCmdTile(u.AutoCastEnabled ? "Heal: ON" : "Heal: OFF", SpriteVault.IconStatMagic, u.AutoCastEnabled ? new Color(0.30f, 0.86f, 0.56f) : new Color(0.46f, 0.46f, 0.52f), () => OnToggleAutoCast?.Invoke(u.Id), "Toggle autonomous healing spell casting on nearby wounded allies.");
                         if (u.IsWorker)
                         {
                             AddCmdTile("Timber", SpriteVault.IconTimber, u.AssignedDuty == WorkerDuty.GatherTimber ? new Color(0.50f, 0.86f, 0.52f) : new Color(0.46f, 0.62f, 0.48f), () => OnSetWorkerDuty?.Invoke(u.Id, WorkerDuty.GatherTimber), "Gather Timber");
@@ -8003,7 +8003,7 @@ namespace ForsakenLords.UI
                         if (b.Type == BuildingType.Keep)
                         {
                             AddCmdTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), pf.PopFree <= 0 ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.Peasant), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre, dimmed: pf.PopFree <= 0);
-                            AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.50f, 0.62f, 0.74f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-training Peasants");
+                            AddCmdTile(b.AutoTrainPeasants ? "Auto: On" : "Auto: Off", SpriteVault.IconCmdEvolve, new Color(0.50f, 0.62f, 0.74f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-training Peasants");
                             string bellCdDock = pf.Doctrine == CommanderDoctrine.IronVanguard ? "56s" : "75s";
                             AddCmdTile(bellReady ? "Militia\nBell" : $"Bell\n{(int)MathF.Ceiling(pf.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), $"Call to Arms [Alt+B] ({bellCdDock} CD): arms nearby Peasants as Militia for 35s (+40 HP, +2 Armor).", dimmed: !bellReady);
                             AddCmdTile("Repair\nAll", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), "Repair All [Alt+R]: send up to 2 nearest Peasants to repair your most damaged structure.");
@@ -8086,7 +8086,7 @@ namespace ForsakenLords.UI
                             bool popFull = pf.PopFree <= 0;
                             string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
                             AddCmdTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre, dimmed: popFull);
-                            AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.46f, 0.72f, 0.58f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-spawning Drones");
+                            AddCmdTile(b.AutoTrainPeasants ? "Auto: On" : "Auto: Off", SpriteVault.IconCmdEvolve, new Color(0.46f, 0.72f, 0.58f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-spawning Drones");
                             if (pf.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Cerebrate))
                                 AddCmdTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre, dimmed: popFull);
                             else if (_world.ActiveMissionId <= 0 || _world.ActiveMaxKeepTier >= 2)
@@ -8770,8 +8770,11 @@ namespace ForsakenLords.UI
             bool large = IsLargeTouchActionMode;
             bool shortLandTile = large && (GetViewport()?.GetVisibleRect().Size.Y ?? 720f) < 520f;
             bool multiLine = label.Contains('\n');
+            bool dualBigCost = costTimber > 0 && costOre > 0 && (costTimber >= 100 || costOre >= 100);
             bool wideLabel = multiLine || costTimber > 0 || costOre > 0 || label.Length >= 8;
-            int tileW = large ? ((wideLabel && !shortLandTile) ? 84 : 78) : (wideLabel ? 74 : 66);
+            int tileW = dualBigCost
+                ? (large ? (shortLandTile ? 86 : 92) : 84)
+                : (large ? ((wideLabel && !shortLandTile) ? 84 : 78) : (wideLabel ? 74 : 66));
             if (!large && label.StartsWith("->Co.", StringComparison.Ordinal)) tileW = 56;
             bool compactIcon = multiLine || costTimber > 0 || costOre > 0;
             int tileH = large ? (multiLine ? 66 : 62) : (compactIcon ? 56 : 52);
@@ -9546,6 +9549,7 @@ namespace ForsakenLords.UI
             topRow.AddChild(_manualBtn);
             var menuBtn = MakeButton("MENU", new Color(0.62f, 0.30f, 0.28f), 44, 11);
             menuBtn.CustomMinimumSize = new Vector2(48, 44);
+            menuBtn.TooltipText = "Open Pause & Settings menu [Esc / Pause]";
             _menuTopBtn = menuBtn;
             menuBtn.Pressed += () => OnTogglePauseMenu?.Invoke(); topRow.AddChild(menuBtn);
 

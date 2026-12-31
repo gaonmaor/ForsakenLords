@@ -855,6 +855,12 @@
 - [x] Added **CoreTest #710** (`TestV194MegaWave237Milestone710XenoTrainHiveChitinCardsAutoTrainTipAndXenoTurretNight`).
 - [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`710/710 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`168.8 FPS`**, `Avg 5.92 ms`, `P95 13.58 ms`, `P99 22.05 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified AAA Xeno chitin cohesion across `117_phone_port_xeno_train_430x932.png`, `69_phone_land_xeno_train.png`, and `70_phone_land_xeno_hive.png`.
 
+### Mega-Wave 238 (`v1.94.0` Cycle) — Wide Dual-3-Digit Cost CMD Tiles, Spaced `Auto`/`Heal` Labels, Top-Bar `MENU` Tip & Night Construction/Cocoon Glow (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: widened dual-cost CMD tiles when either cost `>= 100` (`dualBigCost`, `tileW 84/86/92`) so `Citadel 210 240` and `Wing Chitin 95 120` breathe cleanly; unified spaced toggle labels (`"Auto: On" : "Auto: Off"`, `"Heal: ON" : "Heal: OFF"`); added tooltip on top-bar `MENU`.
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added zero-GC dusk/night construction work-lantern & morphing cocoon glow (`if (!awaiting && _world.NightFactor > 0.15f)`).
+- [x] Updated historical `Wave-185` `tileW` assertion & added **CoreTest #711** (`TestV194MegaWave238WideDualCostTilesSpacedToggleLabelsMenuTipAndNightBuildGlow`).
+- [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`711/711 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`167.7 FPS`**, `Avg 5.96 ms`, `P95 13.52 ms`, `P99 22.17 ms`, `Boot 0.7 ms`, `Audio 15/15` with `56` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `73_desktop_hud_1920x1080.png` (`Citadel 210 240`, `Auto: Off`) and `102_phone_land_evo_upgrades.png` (`Wing Chitin 95 120`).
+
 
 
 

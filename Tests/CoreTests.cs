@@ -738,6 +738,7 @@ namespace ForsakenLords.Tests
             Run("v1.94.0 Mega-Wave 235 (235th Wave!): Xeno C1-C4 harmonize, Xeno cutscene header tint, Hero card Altar/Lair sub, UI click audio & night Relic shimmer", TestV194MegaWave235Milestone235XenoCoModCineTopTitleReviveSubAudioAndRelicNight);
             Run("v1.94.0 Mega-Wave 236: Cohesive Xeno EvoChamber tiles, tech/pop hall subtitles, Radial Wheel tooltips/Xeno chrome & HowToPlay tip", TestV194MegaWave236EvoClawsXenoChitinSubtitlesRadialTipsAndHowToPlayTip);
             Run("v1.94.0 Mega-Wave 237 (710th CoreTest!): Cohesive Xeno chitin TRAIN/HIVE cards, Auto-Train tooltip & Xeno turret night bioluminescence", TestV194MegaWave237Milestone710XenoTrainHiveChitinCardsAutoTrainTipAndXenoTurretNight);
+            Run("v1.94.0 Mega-Wave 238: Wide 3-digit cost CMD tiles, spaced Auto/Heal labels, MENU tooltip & night construction/cocoon glow", TestV194MegaWave238WideDualCostTilesSpacedToggleLabelsMenuTipAndNightBuildGlow);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17970,7 +17971,8 @@ namespace ForsakenLords.Tests
             string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("bool shortLandTile = large && (GetViewport()?.GetVisibleRect().Size.Y ?? 720f) < 520f;", StringComparison.Ordinal)
-                && hud.Contains("int tileW = large ? ((wideLabel && !shortLandTile) ? 84 : 78) : (wideLabel ? 74 : 66);", StringComparison.Ordinal)
+                && (hud.Contains("int tileW = large ? ((wideLabel && !shortLandTile) ? 84 : 78) : (wideLabel ? 74 : 66);", StringComparison.Ordinal)
+                    || hud.Contains(": (large ? ((wideLabel && !shortLandTile) ? 84 : 78) : (wideLabel ? 74 : 66));", StringComparison.Ordinal))
                 && hud.Contains("if (hasProg) top -= twoRows ? 34 : (hasRelics ? 22 : 34);", StringComparison.Ordinal)
                 && hud.Contains("_fontBold.GetStringSize(_lassoBadge.Text", StringComparison.Ordinal)
                 && hud.Contains("if (lbStyle is StyleBoxFlat lbFlat) lbFlat.SetCornerRadiusAll(4);", StringComparison.Ordinal)
@@ -19068,6 +19070,23 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("float scNf = _world?.NightFactor ?? 0f;", StringComparison.Ordinal)
                 && wr.Contains("float spcBoost = 1f + spcNf * 0.45f;", StringComparison.Ordinal),
                 "WorldRenderer must draw dusk/night bioluminescence on SpineCrawler and SporeCannon.");
+        }
+
+        private static void TestV194MegaWave238WideDualCostTilesSpacedToggleLabelsMenuTipAndNightBuildGlow()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("bool dualBigCost = costTimber > 0 && costOre > 0 && (costTimber >= 100 || costOre >= 100);", StringComparison.Ordinal)
+                && hud.Contains("\"Auto: On\" : \"Auto: Off\"", StringComparison.Ordinal)
+                && hud.Contains("\"Heal: ON\" : \"Heal: OFF\"", StringComparison.Ordinal)
+                && !hud.Contains("\"Auto:On\"", StringComparison.Ordinal)
+                && !hud.Contains("\"Heal:ON\"", StringComparison.Ordinal)
+                && hud.Contains("menuBtn.TooltipText = \"Open Pause & Settings menu [Esc / Pause]\";", StringComparison.Ordinal),
+                "RtsHud must widen dual-3-digit cost CMD tiles, use spaced Auto/Heal labels, and tooltip top-bar MENU.");
+            Assert(wr.Contains("if (!awaiting && _world.NightFactor > 0.15f)", StringComparison.Ordinal),
+                "WorldRenderer must draw zero-GC dusk/night construction work-lantern and morphing cocoon glow.");
         }
     }
 }

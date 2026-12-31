@@ -8123,6 +8123,15 @@ namespace ForsakenLords.Rendering
                         _bldgPillTextCache[b.Id * 8] = bEnt;
                     }
                     Color col = b.Spec.IsOrganic ? new Color(0.46f, 0.94f, 0.34f) : new Color(0.95f, 0.74f, 0.26f);
+                    if (!awaiting && _world.NightFactor > 0.15f)
+                    {
+                        float cnNf = _world.NightFactor;
+                        float cnp = 0.74f + 0.26f * MathF.Sin(_animTime * (b.Spec.IsOrganic ? 4.4f : 8.6f) + b.Id);
+                        Color cnCol = b.Spec.IsOrganic
+                            ? new Color(0.48f, 0.96f, 0.36f, 0.34f * cnNf * cnp)
+                            : new Color(1f, 0.70f, 0.24f, 0.36f * cnNf * cnp);
+                        VisualCraft.DrawSoftGlow(ci, c + new Vector2(0f, -4f), 32f * cnp, cnCol);
+                    }
                     DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(104f, rect.Size.X * 0.76f), b.BuildRatio, bEnt.Text, col, col);
                     continue;
                 }
