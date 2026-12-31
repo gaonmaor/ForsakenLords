@@ -721,6 +721,7 @@ namespace ForsakenLords.Tests
             Run("v1.92.0 Mega-Wave 218: Portrait Survival pill trim, Xeno cutscene framing & zero-GC building damage smoke/ichor", TestV192MegaWave218PortraitSurvivalTrimXenoCutsceneFrameAndDamageSmoke);
             Run("v1.92.0 Mega-Wave 219: Persistent Xeno cutscene chitin, Survival wave tint & v1.92.0 release parity", TestV192MegaWave219CutsceneChitinPersistSurvivalXenoWaveAndReleaseParity);
             Run("v1.93.0 Mega-Wave 220 (220th Wave!): Faction Survival toast, dynamic wave preview, Codex shrine parity, Overhive/Watchtower night glows & formation SFX", TestV193MegaWave220SurvivalToastWaveTipShrineParityAndNightGlows);
+            Run("v1.93.0 Mega-Wave 221: Organic Overhive tier FX, Xeno chitin amber fix, wounded building Repair tile & tower upgrade verbs", TestV193MegaWave221OverhiveVfxXenoAmberFixBuildingRepairAndTowerVerb);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18720,6 +18721,23 @@ namespace ForsakenLords.Tests
                 && wr.Contains("float ovNf = _world?.NightFactor ?? 0f;", StringComparison.Ordinal)
                 && wr.Contains("float bFlick = 0.76f + 0.24f * MathF.Sin(_animTime * 9.8f + b.Id * 1.7f);", StringComparison.Ordinal),
                 "WorldRenderer.cs must match Codex shrine hover copy and render Overhive & base Watchtower night glows.");
+        }
+
+        private static void TestV193MegaWave221OverhiveVfxXenoAmberFixBuildingRepairAndTowerVerb()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(!wr.Contains("DrawTri(ci, c + new Vector2(-52, -26)", StringComparison.Ordinal)
+                && wr.Contains("Lair tier: twin pulsing violet psychic spire glows & rising bio-plasma wisps", StringComparison.Ordinal)
+                && wr.Contains("Apex Overhive: translucent pulsing emerald-cyan crown halo", StringComparison.Ordinal),
+                "WorldRenderer must replace flat Overhive placeholder geometry with organic bioluminescent glows & wisps.");
+            Assert(hud.Contains("bool isCrimson = !isGold && tint.R > tint.G + 0.14f && tint.R > tint.B + 0.14f;", StringComparison.Ordinal)
+                && hud.Contains("b.IsConstructed && !b.Spec.IsOrganic && b.Hp < b.MaxHp && b.Type != BuildingType.Keep", StringComparison.Ordinal)
+                && hud.Contains("string tVerb = b.Spec.IsOrganic ? \"MUTATING\" : \"UPGRADING\";", StringComparison.Ordinal)
+                && hud.Contains("\"Upgrading fortification...\"", StringComparison.Ordinal),
+                "RtsHud must fix Xeno amber/crimson button matching, expose Repair on wounded structures, and prefix tower upgrades cleanly.");
         }
     }
 }

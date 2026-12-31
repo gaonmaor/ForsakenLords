@@ -7280,22 +7280,33 @@ namespace ForsakenLords.Rendering
                             }
                             if (kTier >= 2)
                             {
-                                // Lair tier: twin pulsing violet psychic spires
+                                // Lair tier: twin pulsing violet psychic spire glows & rising bio-plasma wisps (preserves painted sprite)
                                 float p = 0.7f + 0.3f * MathF.Sin(_animTime * 4.5f + b.Id);
                                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(-46f, -38f), 22f * p, new Color(0.76f, 0.28f, 1f, 0.50f));
                                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(46f, -38f), 22f * p, new Color(0.76f, 0.28f, 1f, 0.50f));
-                                DrawTri(ci, c + new Vector2(-52, -26), c + new Vector2(-46, -54), c + new Vector2(-40, -26), new Color(0.68f, 0.26f, 0.92f));
-                                DrawTri(ci, c + new Vector2(40, -26), c + new Vector2(46, -54), c + new Vector2(52, -26), new Color(0.68f, 0.26f, 0.92f));
+                                for (int sp = 0; sp < 2; sp++)
+                                {
+                                    float st = (_animTime * 0.58f + sp * 0.5f + b.Id * 0.23f) % 1f;
+                                    float sa = MathF.Sin(st * MathF.PI) * 0.82f;
+                                    float sx = MathF.Sin(_animTime * 3.0f + sp * 2.4f + b.Id) * 4.5f;
+                                    ci.DrawCircle(c + new Vector2(-46f + sx, -38f - st * 22f), 2.5f * (1f - st * 0.4f), new Color(0.84f, 0.46f, 1f, sa));
+                                    ci.DrawCircle(c + new Vector2(46f - sx, -38f - st * 22f), 2.5f * (1f - st * 0.4f), new Color(0.84f, 0.46f, 1f, sa));
+                                }
                             }
                             if (kTier >= 3)
                             {
-                                // Apex Overhive: glowing emerald Overmind Eye-Core crown (no permanent ground circle!)
+                                // Apex Overhive: translucent pulsing emerald-cyan crown halo & orbiting psychic motes (preserves painted art)
                                 float p = 0.72f + 0.28f * MathF.Sin(_animTime * 3.8f + b.Id);
-                                Vector2 eye = c + new Vector2(0, -68f);
-                                VisualCraft.DrawSoftGlow(ci, eye, 28f * p, new Color(0.50f, 1f, 0.28f, 0.65f));
-                                ci.DrawCircle(eye, 9.5f, new Color(0.18f, 0.06f, 0.26f));
-                                ci.DrawCircle(eye, 6.2f, new Color(0.52f, 1f, 0.24f));
-                                ci.DrawCircle(eye, 2.8f, Colors.Black);
+                                Vector2 eye = c + new Vector2(0, -64f);
+                                VisualCraft.DrawSoftGlow(ci, eye, 30f * p, new Color(0.46f, 1f, 0.34f, 0.52f * p));
+                                VisualCraft.DrawSoftGlow(ci, eye, 14f * p, new Color(0.76f, 1f, 0.62f, 0.44f * p));
+                                for (int em = 0; em < 3; em++)
+                                {
+                                    float ang = _animTime * 2.1f + em * (MathF.Tau / 3f) + b.Id;
+                                    Vector2 ep = eye + new Vector2(MathF.Cos(ang) * 16f, MathF.Sin(ang) * 7f);
+                                    ci.DrawCircle(ep, 2.2f, new Color(0.62f, 1f, 0.44f, 0.86f));
+                                    ci.DrawCircle(ep, 1.0f, new Color(0.92f, 1f, 0.84f, 0.92f));
+                                }
                             }
                             if (b.Faction == LocalFaction && CosmeticKeepBanner > 0)
                             {

@@ -7950,7 +7950,7 @@ namespace ForsakenLords.UI
                     bool bellReady = pf.CallToArmsCooldown <= 0.1f;
                     int bellSec = (int)MathF.Ceiling(pf.CallToArmsCooldown);
                     int availWorkers = _world.CountAvailableWorkersForDojo(LocalFaction);
-                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{b.TowerMode}_{b.PendingTowerUpgrade}_{b.ActiveTraineeIds.Count > 0}_{b.LarvaCharges}_{pf.PopCap}_{pf.PopFree > 0}_{availWorkers}_{pf.KeepTier}_{bellSec}_{pf.Timber / 25}_{pf.Ore / 25}_{pf.AutoRepairEnabled}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}_{b.RallyTargetUnitId}_{(int)b.RallyResourceKind}_{(int)b.RallyPoint.X}_{(int)b.RallyPoint.Y}";
+                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{b.TowerMode}_{b.PendingTowerUpgrade}_{b.ActiveTraineeIds.Count > 0}_{b.LarvaCharges}_{pf.PopCap}_{pf.PopFree > 0}_{availWorkers}_{pf.KeepTier}_{bellSec}_{pf.Timber / 25}_{pf.Ore / 25}_{pf.AutoRepairEnabled}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}_{b.RallyTargetUnitId}_{(int)b.RallyResourceKind}_{(int)b.RallyPoint.X}_{(int)b.RallyPoint.Y}_{(b.Hp < b.MaxHp ? 1 : 0)}";
                     if (!force && key == _lastContextKey)
                     {
                         if (_contextHpChipLbl != null && IsInstanceValid(_contextHpChipLbl))
@@ -8185,6 +8185,8 @@ namespace ForsakenLords.UI
                         }
                         if (b.TrainQueue.Count > 0)
                             AddCmdTile($"Cancel\nQueue ({b.TrainQueue.Count})", SpriteVault.IconCmdLeave, new Color(0.88f, 0.34f, 0.30f), () => OnCancelQueue?.Invoke(b.Id), "Cancel last queued unit (100% resource refund)");
+                        if (b.IsConstructed && !b.Spec.IsOrganic && b.Hp < b.MaxHp && b.Type != BuildingType.Keep)
+                            AddCmdTile("Repair", SpriteVault.IconDutyBuild, new Color(0.32f, 0.72f, 0.44f), () => OnRepairAll?.Invoke(), "Dispatch nearby Peasants to repair damaged structures [Alt+R]");
                         if (b.SupportsRallyPoint)
                             AddCmdTile("Rally", SpriteVault.IconCmdRally, new Color(0.38f, 0.68f, 0.94f), () => OnBeginSetRally?.Invoke(b.Id), "Set building rally point [R]");
                     }
@@ -8203,6 +8205,16 @@ namespace ForsakenLords.UI
             if (!b.IsConstructed)
                 return b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
             if (b.Spec.EvolvesTo.HasValue) return $"Idle/Surplus Peasants: {availWorkers}";
+            if (b.Type is BuildingType.Watchtower or BuildingType.SpineCrawler or BuildingType.SporeCannon)
+            {
+                if (b.PendingTowerUpgrade != TowerUpgradeMode.None)
+                    return b.Spec.IsOrganic ? "Mutating bio-defense..." : "Upgrading fortification...";
+                if (b.TowerMode != TowerUpgradeMode.None)
+                    return GameCatalog.GetTowerUpgradeName(b.TowerMode);
+                if (b.Hp < b.MaxHp)
+                    return b.Spec.IsOrganic ? "Regenerating Bio-Chitin" : "Damaged — Repairable [Alt+R]";
+                return b.Spec.IsOrganic ? "Living Defense" : "Defensive Tower";
+            }
             bool canRally = b.Type is BuildingType.Keep or BuildingType.Overhive or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Stables or BuildingType.SiegeWorkshop or BuildingType.DragonRoost or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen or BuildingType.AltarOfLords;
             if (!canRally || _world == null) return "";
             if (b.RallyTargetUnitId >= 0)
@@ -9167,7 +9179,8 @@ namespace ForsakenLords.UI
             {
                 string tn = GameCatalog.GetTowerUpgradeName(b.PendingTowerUpgrade).ToUpperInvariant();
                 _buildingProgRow.Visible = true;
-                _buildingProgLbl.Text = $"{tn} {(int)(b.TowerUpgradeRatio * 100)}% • {b.TowerUpgradeTimer:F1}s";
+                string tVerb = b.Spec.IsOrganic ? "MUTATING" : "UPGRADING";
+                _buildingProgLbl.Text = $"{tVerb} {tn} {(int)(b.TowerUpgradeRatio * 100)}% • {b.TowerUpgradeTimer:F1}s";
                 _buildingProgBar.Value = b.TowerUpgradeRatio * 100f;
                 return;
             }
@@ -11375,7 +11388,7 @@ namespace ForsakenLords.UI
         {
             if (SpriteVault.UiBtnCrownGold == null) return null;
             bool isGold = tint.R > 0.56f && tint.G > 0.38f && tint.B < 0.38f;
-            bool isCrimson = tint.R > tint.G + 0.14f && tint.R > tint.B + 0.14f;
+            bool isCrimson = !isGold && tint.R > tint.G + 0.14f && tint.R > tint.B + 0.14f;
             bool isEmerald = tint.G > tint.R + 0.08f && tint.G > tint.B + 0.04f;
             bool isArcane = tint.B > tint.G + 0.10f && tint.R > 0.24f && tint.R > tint.G * 0.85f;
             if (forceXenoChitin && _hudIsXeno && SpriteVault.UiBtnXenoChitin != null)

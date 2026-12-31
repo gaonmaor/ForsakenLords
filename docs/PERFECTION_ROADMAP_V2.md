@@ -749,6 +749,12 @@
 - [x] Updated `Wayfarer Merchant` guard & added **CoreTest #693** (`TestV193MegaWave220SurvivalToastWaveTipShrineParityAndNightGlows`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`693/693 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`162.7 FPS`**, `Avg 6.15 ms`, `P95 14.15 ms`, `P99 22.67 ms`, `Boot 1 ms`, `Audio 15/15` with `56` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `19_survival_and_shrines.png` and `07_night_battle_lighting.png`.
 
+### Mega-Wave 221 (`v1.93.0` Cycle) — Organic Overhive Tier FX, Xeno Chitin Amber Fix, Wounded Building Repair Tile & Tower Upgrade Verbs (✅)
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: replaced flat magenta Lair `DrawTri` placeholders with twin pulsing violet spire glows & rising bio-plasma wisps, and replaced the flat cartoon Apex Overhive eye circles with a translucent emerald-cyan crown halo & 3 orbiting psychic motes so the hand-painted Overhive artwork shines cleanly.
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: fixed Xeno chitin amber-as-crimson mismatch (`!isGold` guard in `PickAaaButtonTexture`) so `New Co.`/`->Co.1`/`Bombard` render in cohesive Xeno chitin; added 1-tap `Repair` tile (`SpriteVault.IconDutyBuild` / `OnRepairAll`) on wounded non-Keep Iron Crown structures with HP-state cache invalidation; prefixed tower upgrade bars with `UPGRADING` / `MUTATING`; added informative tower/defense subtitles in `FormatBuildingContextSubtitle`.
+- [x] Added **CoreTest #694** (`TestV193MegaWave221OverhiveVfxXenoAmberFixBuildingRepairAndTowerVerb`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`694/694 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`176.4 FPS`**, `Avg 5.67 ms`, `P95 11.51 ms`, `P99 21.48 ms`, `Boot 0.7 ms`, `Audio 15/15` with `49` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `37_xeno_chitin_hud_broodlord.png` and `128_desktop_building_hp_merchant.png`.
+
 
 
 
