@@ -742,6 +742,7 @@ namespace ForsakenLords.Tests
             Run("v1.94.0 Mega-Wave 239: Desktop Survival PREP trim, Xeno subtitle chrome, Pause tab/slider tooltips & night ore shimmer", TestV194MegaWave239SurvivalPrepTrimXenoSubtitlePauseTooltipsAndNightOreGlow);
             Run("v1.94.0 Mega-Wave 240 (v1.94.0!): Persistent battle scars, building flames/bleed, high-ground badge, off-screen alerts, live tab badges, corpse telemetry & release parity", TestV194MegaWave240LivingBattlefieldsTacticalCommandAndReleaseParity);
             Run("v1.95.0 Mega-Wave 241: EdgeAlert modal/minimap fix, clickable subgroup bar, talent pulse, supply breakdown, reeds, causeway braziers, relay banners & build pillar", TestV195MegaWave241EdgeAlertFixSubgroupBarTalentPulseShoreReedsCausewayLanternsAndRelayBanners);
+            Run("v1.95.0 Mega-Wave 242: Faction-tinted brackets, wading ripples, forked storm bolts, concentric rain rings, bow/glaive FX, shrine motes, smart Tech/weather tooltips & pylon toast", TestV195MegaWave242FactionBracketsWadingRipplesStormForksShrineMotesTechTipsAndPylonToast);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19181,6 +19182,29 @@ namespace ForsakenLords.Tests
                 && wr.Contains("float reedSway = MathF.Sin(_animTime * (2.6f + _currentWindGust * 1.8f)", StringComparison.Ordinal)
                 && wr.Contains("Color brazierGlow = volcanicStone", StringComparison.Ordinal),
                 "WorldRenderer must draw captured Relay war-pennants, swaying riverbank reeds/cattails, and night causeway braziers.");
+        }
+
+        private static void TestV195MegaWave242FactionBracketsWadingRipplesStormForksShrineMotesTechTipsAndPylonToast()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(wr.Contains("Color bCornerGem = b.Spec.IsOrganic && b.Faction == LocalFaction", StringComparison.Ordinal)
+                && wr.Contains("bool wading = _world.Map.GetTile(wt.X, wt.Y) == TileKind.Water;", StringComparison.Ordinal)
+                && wr.Contains("Vector2 forkEnd = stormBoltMid + new Vector2(46f, 52f);", StringComparison.Ordinal)
+                && wr.Contains("Color shMoteCol = sh.Kind == ShrineKind.HealingFountain", StringComparison.Ordinal)
+                && wr.Contains("ev.Text is \"ARROW\" or \"BOLT\"", StringComparison.Ordinal)
+                && wr.Contains("for (int gs = 1; gs <= 2; gs++)", StringComparison.Ordinal),
+                "WorldRenderer must render faction-colored building brackets, wading ripples, forked storm bolts, concentric rain ripples, shrine motes, and arrow/glaive sparks.");
+            Assert(hud.Contains("_dayNightWell.TooltipText = $\"{tod} • {wn}", StringComparison.Ordinal)
+                && hud.Contains("_timerWell.TooltipText = $\"Match Time:", StringComparison.Ordinal)
+                && hud.Contains("in the BUILD tab to unlock {upgName}.", StringComparison.Ordinal),
+                "RtsHud must provide live Day/Night/Weather & Match Time tooltips and smart TECH detail action tooltips.");
+            Assert(main.Contains("Ward Pylon shattered! Shield weakened!", StringComparison.Ordinal)
+                && main.Contains("Builder finished & is now idle [.]", StringComparison.Ordinal),
+                "Main must toast Ward Pylon shatters and chime idle finished builders.");
         }
     }
 }

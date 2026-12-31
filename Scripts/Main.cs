@@ -4511,6 +4511,8 @@ namespace ForsakenLords
                             Int2 bTile = _world.Map.WorldToTile(ev.Position);
                             if (ev.Faction == _localFaction || _world.Map.GetFog(bTile.X, bTile.Y) == FogState.Visible)
                                 _camera.AddShake(9f);
+                            if (!string.IsNullOrEmpty(ev.Text) && ev.Text.Contains("WARD_PYLON", StringComparison.Ordinal))
+                                _hud.ShowToast(ev.Faction == _localFaction ? "Ward Pylon lost!" : "Ward Pylon shattered! Shield weakened!", ev.Faction == _localFaction ? new Color(1f, 0.34f, 0.28f) : new Color(0.42f, 0.94f, 1f));
                         }
                         else if (ev.Kind == SimEventKind.HeroAbilityCast || (ev.Kind == SimEventKind.AttackRanged && ev.Text == "BOULDER_HIT"))
                         {
@@ -4597,7 +4599,10 @@ namespace ForsakenLords
                             RecordAlertHistory(ev.Position, ev.Text);
                         }
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == _localFaction)
+                        {
                             _hud.ShowToast("Builder finished & is now idle [.]", new Color(1f, 0.84f, 0.28f));
+                            _audio.PlayUiClick();
+                        }
                         else if (ev.Kind == SimEventKind.OrderIssued && (ev.Text == "ORE_DEPLETED" || ev.Text == "TIMBER_DEPLETED") && ev.Faction == _localFaction)
                         {
                             string depMsg = ev.Text == "ORE_DEPLETED" ? "Ore vein exhausted! Seek expansion" : "Forest grove cleared! Reassign workers";

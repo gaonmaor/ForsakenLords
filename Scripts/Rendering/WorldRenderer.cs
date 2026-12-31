@@ -1016,6 +1016,10 @@ namespace ForsakenLords.Rendering
                             SpawnBurst(p + new Vector2(0, -4f), new Color(0.76f, 0.72f, 0.64f, 0.82f), 10, 88f, 6.2f, 0.90f, rise: true);
                             SpawnBurst(p + new Vector2(0, -8f), new Color(1f, 0.64f, 0.20f), 10, 128f, 3.2f, 0.36f);
                         }
+                        else if (string.IsNullOrEmpty(ev.Text) || ev.Text is "ARROW" or "BOLT")
+                        {
+                            SpawnBurst(p + new Vector2(0, -10f), new Color(1f, 0.96f, 0.82f, 0.86f), 2, 54f, 2.0f, 0.18f, ambient: true);
+                        }
                         break;
                     case SimEventKind.AttackMagic:
                         if (ev.Text != null && ev.Text.StartsWith("FIRE", StringComparison.Ordinal))
@@ -2511,11 +2515,22 @@ namespace ForsakenLords.Rendering
                     if (stepHit)
                     {
                         _unitAmbientTimers[u.Id] = retreating ? 0.14f : 0.22f;
-                        Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
-                        Color stepCol = GetGroundStepDustColor(u.Position, u.OnCreep, 0.62f, out bool volcanic);
-                        SpawnBurst(p + back * 8f + new Vector2(0, 8), stepCol, retreating ? 2 : 1, 24f, 2.8f, 0.38f, ambient: true);
-                        if (volcanic && _fxRng.Next(4) == 0)
-                            SpawnBurst(p + back * 8f + new Vector2(0, 6f), new Color(1f, 0.56f, 0.16f, 0.78f), 1, 18f, 2.1f, 0.44f, rise: true, ambient: true);
+                        Int2 wt = _world.Map.WorldToTile(u.Position);
+                        bool wading = _world.Map.GetTile(wt.X, wt.Y) == TileKind.Water;
+                        if (wading)
+                        {
+                            if (_rainRipples.Count < 32)
+                                _rainRipples.Add(new RainRippleFx { Pos = p + new Vector2(0f, 8f), Life = 0.48f, MaxLife = 0.48f });
+                            SpawnBurst(p + new Vector2(0f, 6f), new Color(0.78f, 0.94f, 1.0f, 0.78f), 2, 34f, 2.2f, 0.34f, rise: true, ambient: true);
+                        }
+                        else
+                        {
+                            Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
+                            Color stepCol = GetGroundStepDustColor(u.Position, u.OnCreep, 0.62f, out bool volcanic);
+                            SpawnBurst(p + back * 8f + new Vector2(0, 8), stepCol, retreating ? 2 : 1, 24f, 2.8f, 0.38f, ambient: true);
+                            if (volcanic && _fxRng.Next(4) == 0)
+                                SpawnBurst(p + back * 8f + new Vector2(0, 6f), new Color(1f, 0.56f, 0.16f, 0.78f), 1, 18f, 2.1f, 0.44f, rise: true, ambient: true);
+                        }
                     }
                     else _unitAmbientTimers[u.Id] = 0.05f;
                 }
@@ -5045,6 +5060,16 @@ namespace ForsakenLords.Rendering
                     DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, ringCol, 1.8f);
                 }
                 VisualCraft.DrawDropShadow(this, sp + new Vector2(2f, 20f), sh.Kind == ShrineKind.MerchantCamp ? 44f : 40f, 18f, 0.46f);
+                // Ambient daylight POI motes (healing aqua wisps, fury embers, merchant gold dust)
+                Color shMoteCol = sh.Kind == ShrineKind.HealingFountain ? new Color(0.46f, 0.96f, 1f)
+                    : (sh.Kind == ShrineKind.ShrineOfFury ? new Color(1f, 0.52f, 0.16f) : new Color(1f, 0.88f, 0.42f));
+                for (int sm = 0; sm < 2; sm++)
+                {
+                    float smt = (_animTime * 0.48f + sm * 0.5f + sh.Id * 0.29f) % 1.0f;
+                    float smx = MathF.Sin(_animTime * 2.2f + sm * 3.1f + sh.Id) * 14f;
+                    Vector2 smp = sp + new Vector2(smx, -6f - smt * 36f);
+                    DrawCircle(smp, 2.1f * (1f - smt * 0.3f), new Color(shMoteCol.R, shMoteCol.G, shMoteCol.B, MathF.Sin(smt * MathF.PI) * 0.68f));
+                }
             }
 
             RebuildLocalSquadLookup();
@@ -5965,13 +5990,15 @@ namespace ForsakenLords.Rendering
                     ci.DrawLine(p0, p1, rainCol, w == WeatherKind.Storm ? 1.8f : 1.4f);
                     WeatherParticlesRendered++;
                 }
-                // Expanding elliptical rain puddle splash ripples
+                // Expanding double concentric elliptical rain puddle splash ripples
                 for (int i = 0; i < _rainRipples.Count; i++)
                 {
                     var rr = _rainRipples[i];
                     float t = 1f - Math.Clamp(rr.Life / rr.MaxLife, 0f, 1f);
                     float r = 4f + t * 18f;
                     ci.DrawArc(rr.Pos, r, 0, Mathf.Tau, 14, new Color(0.78f, 0.90f, 1.0f, (1f - t) * 0.38f * wi), 1.3f);
+                    if (t > 0.22f)
+                        ci.DrawArc(rr.Pos, (t - 0.22f) * 16f + 2f, 0, Mathf.Tau, 12, new Color(0.84f, 0.95f, 1.0f, (1f - t) * 0.26f * wi), 1.0f);
                 }
                 if (_lightningAlpha > 0.01f)
                 {
@@ -5981,14 +6008,20 @@ namespace ForsakenLords.Rendering
                     {
                         float bx = (((int)(_animTime * 3.7f) * 197) % 640) - 320f;
                         Vector2 boltTop = camPos + new Vector2(bx, -halfBoxH + 8f);
-                        Vector2 stormBoltMid = boltTop + new Vector2(28f * MathF.Sin(_animTime * 19f), 92f);
-                        Vector2 boltEnd = stormBoltMid + new Vector2(-22f, 88f);
+                        Vector2 stormBoltMid = boltTop + new Vector2(28f * MathF.Sin(_animTime * 19f), 74f);
+                        Vector2 stormBoltLow = stormBoltMid + new Vector2(-24f, 68f);
+                        Vector2 boltEnd = stormBoltLow + new Vector2(18f, 58f);
+                        Vector2 forkEnd = stormBoltMid + new Vector2(46f, 52f);
                         Color bGlow = new(0.68f, 0.88f, 1.0f, _lightningAlpha * 0.42f);
                         Color bCore = new(0.95f, 0.98f, 1.0f, _lightningAlpha * 0.88f);
                         ci.DrawLine(boltTop, stormBoltMid, bGlow, 6.5f);
-                        ci.DrawLine(stormBoltMid, boltEnd, bGlow, 5.0f);
+                        ci.DrawLine(stormBoltMid, stormBoltLow, bGlow, 5.2f);
+                        ci.DrawLine(stormBoltLow, boltEnd, bGlow, 3.8f);
+                        ci.DrawLine(stormBoltMid, forkEnd, bGlow, 3.4f);
                         ci.DrawLine(boltTop, stormBoltMid, bCore, 2.2f);
-                        ci.DrawLine(stormBoltMid, boltEnd, bCore, 1.8f);
+                        ci.DrawLine(stormBoltMid, stormBoltLow, bCore, 1.8f);
+                        ci.DrawLine(stormBoltLow, boltEnd, bCore, 1.4f);
+                        ci.DrawLine(stormBoltMid, forkEnd, bCore, 1.2f);
                     }
                 }
             }
@@ -7070,15 +7103,22 @@ namespace ForsakenLords.Rendering
                 Vector2 b1 = rect.End + new Vector2(pad, pad);
                 float len = MathF.Min(22f, MathF.Min(rect.Size.X, rect.Size.Y) * 0.28f);
                 Color shadow = new(0.06f, 0.04f, 0.02f, pulse * 0.85f);
-                Color gold = new(1f, 0.88f, 0.34f, pulse);
-                // Four ornate golden corner L-brackets (zero per-frame array allocations!)
+                Color bAccent = b.Faction == FactionId.Ally
+                    ? new Color(0.28f, 0.94f, 0.72f, pulse)
+                    : (b.Faction != LocalFaction && b.Faction != FactionId.Neutral
+                        ? (ColorblindMode ? new Color(1f, 0.70f, 0.16f, pulse) : new Color(1f, 0.28f, 0.24f, pulse))
+                        : (b.Spec.IsOrganic ? new Color(0.54f, 0.98f, 0.34f, pulse) : new Color(1f, 0.88f, 0.34f, pulse)));
+                Color bCornerGem = b.Spec.IsOrganic && b.Faction == LocalFaction
+                    ? new Color(0.80f, 0.38f, 1.0f, pulse)
+                    : bAccent;
+                // Four ornate faction-colored corner L-brackets (zero per-frame array allocations!)
                 void DrawBracket(Vector2 cr, float ox, float oy)
                 {
                     DrawLine(cr, cr + new Vector2(ox, 0), shadow, 5.4f);
                     DrawLine(cr, cr + new Vector2(0, oy), shadow, 5.4f);
-                    DrawLine(cr, cr + new Vector2(ox, 0), gold, 3.0f);
-                    DrawLine(cr, cr + new Vector2(0, oy), gold, 3.0f);
-                    DrawCircle(cr, 2.8f, gold);
+                    DrawLine(cr, cr + new Vector2(ox, 0), bAccent, 3.0f);
+                    DrawLine(cr, cr + new Vector2(0, oy), bAccent, 3.0f);
+                    DrawCircle(cr, 3.0f, bCornerGem);
                 }
                 DrawBracket(b0, len, len);
                 DrawBracket(new Vector2(b1.X, b0.Y), -len, len);
@@ -9918,6 +9958,7 @@ namespace ForsakenLords.Rendering
                         float hHalf = isTower ? 3.8f : 2.9f;
                         DrawTri(ci, arrowTipPt, airPos + tang * 4.2f + perp * hHalf, airPos + tang * 4.2f - perp * hHalf,
                             isTower ? new Color(1f, 0.90f, 0.46f) : new Color(0.95f, 0.97f, 1f));
+                        ci.DrawCircle(airPos + tang * 7.5f, 1.4f, new Color(1f, 0.99f, 0.90f, 0.88f));
                         break;
                     }
                 case ProjectileKind.ArcaneBolt:
@@ -10117,6 +10158,12 @@ namespace ForsakenLords.Rendering
                         ci.DrawArc(pos, 10.5f, spin, spin + 2.1f, 8, new Color(0.46f, 1f, 0.34f, 0.96f), 3.2f);
                         ci.DrawArc(pos, 10.5f, spin + MathF.PI, spin + MathF.PI + 2.1f, 8, new Color(0.84f, 0.34f, 1f, 0.92f), 2.8f);
                         ci.DrawArc(pos, 7.2f, spin + 0.4f, spin + 2.2f, 6, new Color(0.86f, 1f, 0.72f, 0.85f), 1.8f);
+                        for (int gs = 1; gs <= 2; gs++)
+                        {
+                            float swayG = MathF.Sin(animTime * 22f + p.Id + gs * 2.3f) * 3.8f;
+                            Vector2 perpG = new(-d.Y, d.X);
+                            ci.DrawCircle(pos - d * (gs * 11f + 4f) + perpG * swayG, 2.3f - gs * 0.5f, gs == 1 ? new Color(0.52f, 1f, 0.34f, 0.78f) : new Color(0.82f, 0.38f, 1f, 0.68f));
+                        }
                         ci.DrawCircle(pos, 3.2f, Colors.White);
                         break;
                     }

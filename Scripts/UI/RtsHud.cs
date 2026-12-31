@@ -6095,12 +6095,26 @@ namespace ForsakenLords.UI
                     _ => _world.IsNight ? new Color(0.68f, 0.80f, 1f) : new Color(1f, 0.90f, 0.50f)
                 };
                 _dayNightLbl.AddThemeColorOverride("font_color", dnc);
+                if (_dayNightWell != null)
+                {
+                    string wxFx = _world.CurrentWeather switch
+                    {
+                        WeatherKind.Storm => "Heavy storm — crackling lightning & wind-swept rain.",
+                        WeatherKind.Rain => "Steady rain — softened dust & puddle ripples.",
+                        WeatherKind.Misty => "Drifting mist — atmospheric low-visibility shroud.",
+                        _ => "Clear skies — crisp battlefield visibility."
+                    };
+                    string todFx = _world.IsNight ? "Night — torches lit & Stealth/Ambush bonus active!" : "Day — full sunlight visibility.";
+                    _dayNightWell.TooltipText = $"{tod} • {wn}\n{todFx}\n{wxFx}";
+                }
             }
             int timerSec = (int)_world.ElapsedTime;
             if (timerSec != _lastTimerSec)
             {
                 _lastTimerSec = timerSec;
                 _timerLabel.Text = $"{timerSec / 60:00}:{timerSec % 60:00}";
+                if (_timerWell != null)
+                    _timerWell.TooltipText = $"Match Time: {_timerLabel.Text}\nSpeed: {(simSpeed <= 0.01f ? "Paused" : $"{simSpeed:0.##}×")}";
             }
             int idleCnt = _world.CountIdleWorkers(LocalFaction);
             _lastIdleCount = idleCnt;
@@ -11118,6 +11132,9 @@ namespace ForsakenLords.UI
                     _techDetailEffect.Text = "Restores fallen Hero keeping level, XP & Relics.";
                     _techDetailActionBtn.Text = hasAltar ? "REVIVE" : (p.Race == RaceId.XenoHive ? "NEED LAIR" : "NEED ALTAR");
                     _techDetailActionBtn.Disabled = !canRev;
+                    _techDetailActionBtn.TooltipText = !hasAltar
+                        ? (p.Race == RaceId.XenoHive ? "Evolve your Overhive to Lair (T2) to revive fallen Heroes." : "Build an Altar of Lords in the BUILD tab to revive fallen Heroes.")
+                        : (canRev ? $"Revive {fh.Name} for {fh.ReviveCostOre} Ore keeping level, XP & Relics." : $"Need {fh.ReviveCostOre} Ore to revive {fh.Name}.");
                     _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.96f, 0.90f, 0.78f));
                     _techDetailActionBtn.Modulate = canRev ? Colors.White : new Color(0.90f, 0.82f, 0.80f);
                 }
@@ -11129,6 +11146,9 @@ namespace ForsakenLords.UI
                         : "Ascend T2+ veteran soldiers into Heroes (100 Ore, max 3).";
                     _techDetailActionBtn.Text = hasAltar ? "READY" : (p.Race == RaceId.XenoHive ? "NEED LAIR" : "NEED ALTAR");
                     _techDetailActionBtn.Disabled = true;
+                    _techDetailActionBtn.TooltipText = hasAltar
+                        ? "Select any Tier 2+ veteran soldier to ascend them into a Hero (100 Ore)."
+                        : (p.Race == RaceId.XenoHive ? "Evolve your Overhive to Lair (T2) to unlock Hero ascension." : "Build an Altar of Lords in the BUILD tab to unlock Hero ascension.");
                     _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.94f, 0.90f, 0.82f));
                     _techDetailActionBtn.Modulate = hasAltar ? new Color(0.86f, 0.96f, 1f) : new Color(0.92f, 0.82f, 0.78f);
                 }
@@ -11151,6 +11171,7 @@ namespace ForsakenLords.UI
                 _techDetailTitle.Text = $"{upgName} (Lv.{curLv}->{curLv + 1}/{maxLv})  •  {bName}";
                 _techDetailActionBtn.Text = $"{pct}% ({activeB.UpgradeTimer:F0}s)";
                 _techDetailActionBtn.Disabled = true;
+                _techDetailActionBtn.TooltipText = $"{upgName} is currently {pct}% complete at your {bName}.";
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(1f, 0.92f, 0.56f));
                 _techDetailActionBtn.Modulate = Colors.White;
             }
@@ -11159,6 +11180,7 @@ namespace ForsakenLords.UI
                 _techDetailTitle.Text = $"{upgName}  •  MAX (Lv.{maxLv}/{maxLv})";
                 _techDetailActionBtn.Text = "MAX";
                 _techDetailActionBtn.Disabled = true;
+                _techDetailActionBtn.TooltipText = $"{upgName} has reached maximum level (Lv.{maxLv}).";
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.68f, 0.98f, 0.74f));
                 _techDetailActionBtn.Modulate = Colors.White;
             }
@@ -11184,6 +11206,9 @@ namespace ForsakenLords.UI
                     : $"{upgName} {curLv}/{maxLv} • {costStr} • Needs {bName}";
                 _techDetailActionBtn.Text = $"NEED {needTag}";
                 _techDetailActionBtn.Disabled = true;
+                _techDetailActionBtn.TooltipText = p.Race == RaceId.XenoHive
+                    ? $"Morph a {bName} in the BUILD tab to unlock {upgName}."
+                    : $"Build a {bName} in the BUILD tab to unlock {upgName}.";
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.88f, 0.78f));
                 _techDetailActionBtn.Modulate = new Color(0.94f, 0.84f, 0.80f);
             }
@@ -11197,6 +11222,9 @@ namespace ForsakenLords.UI
                     : $"{upgName} {curLv}->{curLv + 1}/{maxLv} • {costStr} • {GameCatalog.GetUpgradeTime(k, curLv):F0}s";
                 _techDetailActionBtn.Text = p.Race == RaceId.XenoHive ? "EVOLVE" : "RESEARCH";
                 _techDetailActionBtn.Disabled = !afford;
+                _techDetailActionBtn.TooltipText = afford
+                    ? $"{(p.Race == RaceId.XenoHive ? "Evolve" : "Research")} {upgName} ({ut} Timb, {uo} Ore)"
+                    : $"Need more resources for {upgName}: {ut} Timb, {uo} Ore";
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.76f, 0.72f));
                 _techDetailActionBtn.Modulate = afford ? new Color(0.76f, 1f, 0.80f) : new Color(0.94f, 0.78f, 0.76f);
             }
