@@ -5021,10 +5021,16 @@ namespace ForsakenLords.UI
             int crownUnlocked = Math.Max(1, profile.HighestCampaignMissionUnlocked);
             int xenoUnlocked = Math.Max(9, profile.HighestXenoCampaignUnlocked);
             int clearedTotal = 0;
+            int starsTotal = 0;
             foreach (var cm in CampaignCatalog.Missions)
-                if ((profile.CompletedMissionMask & (1 << (cm.Id - 1))) != 0) clearedTotal++;
+            {
+                bool cmDone = (profile.CompletedMissionMask & (1 << (cm.Id - 1))) != 0;
+                if (cmDone) clearedTotal++;
+                int cmDiff = (profile.MissionBestDifficulty != null && cm.Id < profile.MissionBestDifficulty.Length) ? Math.Clamp(profile.MissionBestDifficulty[cm.Id], 0, 3) : 0;
+                starsTotal += cmDiff > 0 ? cmDiff : (cmDone ? 1 : 0);
+            }
             if (_campProgressLbl != null)
-                _campProgressLbl.Text = $"{clearedTotal} / {CampaignCatalog.Missions.Length} Missions Cleared  •  Dual-Arc Storyline";
+                _campProgressLbl.Text = $"{clearedTotal} / {CampaignCatalog.Missions.Length} Missions Cleared  •  {starsTotal} / {CampaignCatalog.Missions.Length * 3} Mastery Stars";
             if (_campProgBar != null)
             {
                 _campProgBar.MaxValue = CampaignCatalog.Missions.Length;
@@ -9852,8 +9858,10 @@ namespace ForsakenLords.UI
             rpBox.AddChild(vsFrame); rpBox.AddChild(_replayVsLabel);
             var rpCtrls = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rpCtrls.AddThemeConstantOverride("h_separation", 6); rpCtrls.AddThemeConstantOverride("v_separation", 4);
             _replayPlayBtn = MakeButton("||", new Color(0.32f, 0.62f, 0.36f), 44, 14); _replayPlayBtn.CustomMinimumSize = new Vector2(56, 44);
+            _replayPlayBtn.TooltipText = "Play or pause replay playback [Space]";
             _replayPlayBtn.Pressed += () => OnReplayPlayPause?.Invoke();
             _replaySpeedBtn = MakeButton("1×", new Color(0.34f, 0.48f, 0.68f), 44, 13); _replaySpeedBtn.CustomMinimumSize = new Vector2(58, 44);
+            _replaySpeedBtn.TooltipText = "Cycle replay playback speed (1x / 2x / 4x)";
             _replaySpeedBtn.Pressed += () => OnReplayCycleSpeed?.Invoke();
             var sliderCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
             sliderCol.AddThemeConstantOverride("separation", 2);
@@ -9869,6 +9877,7 @@ namespace ForsakenLords.UI
             _replayFollowBtn.TooltipText = "Auto-pan camera to active combat & bookmark events.";
             _replayFollowBtn.Pressed += () => OnReplayToggleFollow?.Invoke();
             _replayFogBtn = MakeButton("FOG: ALL", new Color(0.42f, 0.38f, 0.62f), 44, 11); _replayFogBtn.CustomMinimumSize = new Vector2(84, 44);
+            _replayFogBtn.TooltipText = "Cycle Fog of War perspective (All / Player / Enemy)";
             _replayFogBtn.Pressed += () => OnReplayCycleFog?.Invoke();
             var rpExit = MakeButton("EXIT", new Color(0.72f, 0.36f, 0.34f), 44, 12); rpExit.CustomMinimumSize = new Vector2(68, 44);
             rpExit.TooltipText = "Exit Replay Theater and return to the previous screen.";
@@ -9925,10 +9934,13 @@ namespace ForsakenLords.UI
             edRedo.Pressed += () => OnMapEditorRedo?.Invoke();
             _editorRedoBtn = edRedo;
             var edHeal = MakeButton("+HEAL", new Color(0.22f, 0.58f, 0.52f), 44, 11); edHeal.CustomMinimumSize = new Vector2(66, 44);
+            edHeal.TooltipText = "Stamp a Healing Fountain (+9 HP/s) on the map";
             edHeal.Pressed += () => OnMapEditorStampSelect?.Invoke(0);
             var edShop = MakeButton("+SHOP", new Color(0.66f, 0.52f, 0.22f), 44, 11); edShop.CustomMinimumSize = new Vector2(66, 44);
+            edShop.TooltipText = "Stamp a Wayfarer Merchant (Wares & Mercenaries) on the map";
             edShop.Pressed += () => OnMapEditorStampSelect?.Invoke(1);
             var edRelay = MakeButton("+RELAY", new Color(0.26f, 0.56f, 0.76f), 44, 11); edRelay.CustomMinimumSize = new Vector2(72, 44);
+            edRelay.TooltipText = "Stamp a contested Starwarden Relay (+8 Ore / +5 Timb) on the map";
             edRelay.Pressed += () => OnMapEditorStampSelect?.Invoke(2);
             _editorStampBtns[0] = edHeal; _editorStampBtns[1] = edShop; _editorStampBtns[2] = edRelay;
             edRow1.AddChild(edPreset); edRow1.AddChild(edSeed); edRow1.AddChild(edHeal); edRow1.AddChild(edShop); edRow1.AddChild(edRelay);
@@ -9948,13 +9960,16 @@ namespace ForsakenLords.UI
             _editorCodeEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.56f, 0.72f, 0.54f, 0.80f), 1, 8, 6));
             _editorCodeEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 8, 6));
             _editorCopyBtn = MakeButton("COPY", new Color(0.36f, 0.56f, 0.68f), 44, 11); _editorCopyBtn.CustomMinimumSize = new Vector2(54, 44);
+            _editorCopyBtn.TooltipText = "Copy shareable FLMAP2 map code to clipboard";
             _editorCopyBtn.Pressed += () => OnMapEditorCopyCode?.Invoke();
             _editorLoadBtn = MakeButton("LOAD", new Color(0.68f, 0.54f, 0.28f), 44, 11); _editorLoadBtn.CustomMinimumSize = new Vector2(54, 44);
+            _editorLoadBtn.TooltipText = "Load map terrain & stamps from the code field";
             _editorLoadBtn.Pressed += () => OnMapEditorLoadCode?.Invoke(_editorCodeEdit.Text);
             _editorPlayBtn = MakeButton("PLAY MAP", new Color(0.28f, 0.64f, 0.34f), 44, 11); _editorPlayBtn.CustomMinimumSize = new Vector2(88, 44);
             _editorPlayBtn.TooltipText = "Validate and play this custom map";
             _editorPlayBtn.Pressed += () => OnMapEditorPlay?.Invoke(_editorCodeEdit.Text);
             _editorBackBtn = MakeButton("BACK", new Color(0.62f, 0.34f, 0.32f), 44, 11); _editorBackBtn.CustomMinimumSize = new Vector2(56, 44);
+            _editorBackBtn.TooltipText = "Return to the Title screen";
             _editorBackBtn.Pressed += () => OnMapEditorExit?.Invoke();
             edRow2.AddChild(_editorCodeEdit); edRow2.AddChild(_editorCopyBtn); edRow2.AddChild(_editorLoadBtn); edRow2.AddChild(_editorPlayBtn); edRow2.AddChild(_editorBackBtn);
             edBox.AddChild(edRow2);
@@ -12725,7 +12740,12 @@ namespace ForsakenLords.UI
                 }
                 if (_pts.Count < 2)
                 {
-                    if (_font != null) DrawString(_font, new Vector2(w * 0.5f - 62f, padT + ph * 0.55f), "Collecting battle telemetry...", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.72f, 0.82f));
+                    if (_font != null)
+                    {
+                        const string shortMsg = "Short match — timeline records longer battles";
+                        float tw = _font.GetStringSize(shortMsg, HorizontalAlignment.Left, -1, 11).X;
+                        DrawString(_font, new Vector2(MathF.Max(padL, (w - tw) * 0.5f), padT + ph * 0.55f), shortMsg, HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.72f, 0.82f));
+                    }
                     return;
                 }
                 // Normalize Army and Eco on independent scales so live Army power isn't squashed under lifetime Eco!

@@ -724,6 +724,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 221: Organic Overhive tier FX, Xeno chitin amber fix, wounded building Repair tile & tower upgrade verbs", TestV193MegaWave221OverhiveVfxXenoAmberFixBuildingRepairAndTowerVerb);
             Run("v1.93.0 Mega-Wave 222: Bioluminescent Xeno active tabs, Xeno tech CTA, centered Quick header, Blacksmith hearth, LumberMill sawdust & Talent fanfare", TestV193MegaWave222XenoTabsTechCtaQuickCenterForgeSawdustAndTalentFx);
             Run("v1.93.0 Mega-Wave 223: ELITE cost margin, clean Save subtitle, Hero consumable hotkeys, Xeno strip parity, Salve AoE FX & Xeno night glow", TestV193MegaWave223EliteMarginSaveSubConsumableKeysSalveFxAndXenoNight);
+            Run("v1.93.0 Mega-Wave 224: Centered short-match timeline, Campaign Mastery Stars readout, Map Editor & Replay tooltips & ArcheryRange night torch", TestV193MegaWave224ShortTimelineCampaignStarsEditorReplayTipsAndArcheryNight);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -17502,7 +17503,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("_areaQuad", StringComparison.Ordinal)
                 && hud.Contains("DrawColoredPolygon(_areaQuad", StringComparison.Ordinal)
                 && hud.Contains("FormatAxisTime", StringComparison.Ordinal)
-                && hud.Contains("Collecting battle telemetry...", StringComparison.Ordinal)
+                && hud.Contains("Short match — timeline records longer battles", StringComparison.Ordinal)
                 && !hud.Contains("Collecting battle telemetry…", StringComparison.Ordinal),
                 "MatchTimelineGraph must use zero-GC _areaQuad fills, FormatAxisTime labels, and pure ASCII ellipsis.");
         }
@@ -18779,6 +18780,23 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("ev.Text.Contains(\"SALVE\", StringComparison.Ordinal)", StringComparison.Ordinal)
                 && wr.Contains("float xnBoost = 1f + xnNf * 0.65f;", StringComparison.Ordinal),
                 "WorldRenderer must draw Healing Salve AoE burst FX and boost Xeno living building bioluminescence at night.");
+        }
+
+        private static void TestV193MegaWave224ShortTimelineCampaignStarsEditorReplayTipsAndArcheryNight()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("const string shortMsg = \"Short match — timeline records longer battles\";", StringComparison.Ordinal)
+                && hud.Contains("{starsTotal} / {CampaignCatalog.Missions.Length * 3} Mastery Stars", StringComparison.Ordinal)
+                && hud.Contains("Stamp a Healing Fountain (+9 HP/s) on the map", StringComparison.Ordinal)
+                && hud.Contains("Copy shareable FLMAP2 map code to clipboard", StringComparison.Ordinal)
+                && hud.Contains("Play or pause replay playback [Space]", StringComparison.Ordinal)
+                && hud.Contains("Cycle Fog of War perspective (All / Player / Enemy)", StringComparison.Ordinal),
+                "RtsHud must center short-match timeline label, display Campaign Mastery Stars, and complete Map Editor & Replay tooltips.");
+            Assert(wr.Contains("float arNf = _world?.NightFactor ?? 0f;", StringComparison.Ordinal),
+                "WorldRenderer must draw ArcheryRange night sentry torch glow.");
         }
     }
 }

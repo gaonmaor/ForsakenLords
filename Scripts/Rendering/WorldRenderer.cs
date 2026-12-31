@@ -7267,15 +7267,23 @@ namespace ForsakenLords.Rendering
                             break;
                         }
                     case BuildingType.ArcheryRange:
-                        if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction)
                         {
-                            float u = (_animTime * 1.4f + b.Id) % 1f;
-                            Vector2 s = c + new Vector2(-42, 10);
-                            Vector2 e = c + new Vector2(32, -8);
-                            Vector2 pos = s.Lerp(e, u) + new Vector2(0, -MathF.Sin(u * MathF.PI) * 24f);
-                            ci.DrawLine(pos - new Vector2(8, -2), pos + new Vector2(8, 2), new Color(1f, 0.92f, 0.62f, 0.9f), 2.2f);
+                            float arNf = _world?.NightFactor ?? 0f;
+                            if (arNf > 0.15f)
+                            {
+                                float arf = 0.75f + 0.25f * MathF.Sin(_animTime * 8.9f + b.Id * 1.4f);
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(-24f, 4f), 22f * arf, new Color(1f, 0.68f, 0.22f, 0.42f * arNf * arf));
+                            }
+                            if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction)
+                            {
+                                float u = (_animTime * 1.4f + b.Id) % 1f;
+                                Vector2 s = c + new Vector2(-42, 10);
+                                Vector2 e = c + new Vector2(32, -8);
+                                Vector2 pos = s.Lerp(e, u) + new Vector2(0, -MathF.Sin(u * MathF.PI) * 24f);
+                                ci.DrawLine(pos - new Vector2(8, -2), pos + new Vector2(8, 2), new Color(1f, 0.92f, 0.62f, 0.9f), 2.2f);
+                            }
+                            break;
                         }
-                        break;
                     case BuildingType.Overhive:
                         {
                             int kTier = (bLive || !hasCachedB) ? (_world?.GetFaction(b.Faction).KeepTier ?? 1) : Math.Max(1, cachedB.SeenKeepTier);
