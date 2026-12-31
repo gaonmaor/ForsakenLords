@@ -6207,8 +6207,10 @@ namespace ForsakenLords.Rendering
                     else if (kind == TileKind.OreVein && hasOreTex)
                     {
                         VisualCraft.DrawDropShadow(this, c + new Vector2(3, 10), 30f, 14f, 0.52f);
-                        float shimmer = 0.20f + 0.12f * MathF.Sin(_animTime * 2.8f + tx * 1.9f + ty);
-                        VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -4), 34f, new Color(1f, 0.84f, 0.30f, shimmer));
+                        float oreNf = _world != null ? _world.NightFactor : 0f;
+                        float oreNightBoost = 1f + oreNf * 0.55f;
+                        float shimmer = MathF.Min(0.56f, (0.20f + 0.12f * MathF.Sin(_animTime * 2.8f + tx * 1.9f + ty)) * oreNightBoost);
+                        VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -4), 34f + oreNf * 8f, new Color(1f, 0.84f, 0.30f, shimmer));
                         float glint = MathF.Sin(_animTime * 3.7f + tx * 4.3f + ty * 2.9f);
                         if (glint > 0.72f)
                         {

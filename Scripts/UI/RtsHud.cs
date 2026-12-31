@@ -6076,7 +6076,7 @@ namespace ForsakenLords.UI
                         string progTxt = (_world.IsSurvivalMode && _world.SurvivalWave == 0)
                             ? _world.GetMissionProgressText().Replace("W0", "PREP", StringComparison.Ordinal)
                             : _world.GetMissionProgressText();
-                        if (IsPortraitPhoneLayout && _world.IsSurvivalMode && _world.SurvivalScore == 0)
+                        if (_world.IsSurvivalMode && _world.SurvivalScore == 0 && (IsPortraitPhoneLayout || _world.SurvivalWave == 0))
                             progTxt = progTxt.Replace("  •  0 PTS", "", StringComparison.Ordinal).Replace(" • 0 PTS", "", StringComparison.Ordinal);
                         string pText = (_world.IsSurvivalMode && IsPortraitPhoneLayout)
                             ? $"SURVIVAL  •  {progTxt}"
@@ -8729,6 +8729,13 @@ namespace ForsakenLords.UI
                     xeno ? new Color(0.56f, 0.36f, 0.86f, 0.76f) : new Color(0.66f, 0.54f, 0.32f, 0.72f),
                     1, 8, 5));
             }
+            if (_subtitlePanel != null)
+                _subtitlePanel.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                    xeno ? new Color(0.045f, 0.032f, 0.080f, 0.90f) : new Color(0.03f, 0.04f, 0.07f, 0.86f),
+                    xeno ? new Color(0.70f, 0.40f, 0.96f, 0.78f) : new Color(0.88f, 0.74f, 0.34f, 0.65f),
+                    1, 14, 6));
+            if (_subtitleLbl != null)
+                _subtitleLbl.AddThemeColorOverride("font_color", xeno ? new Color(0.88f, 0.98f, 0.72f) : new Color(0.98f, 0.94f, 0.80f));
             float fVpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
             ApplyDrawerCompactSizing(_compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || fVpW < 1040f);
             SwitchDrawerTab(_activeTab);
@@ -13843,6 +13850,12 @@ namespace ForsakenLords.UI
             _pauseSubLbl = pHdr.Sub;
 
             _pauseTabTray = CreateSegmentedControl(PauseTabLabels, SelectPauseTab, out _pauseTabBtns, 46, 14);
+            if (_pauseTabBtns.Length >= 3)
+            {
+                _pauseTabBtns[0].TooltipText = "Match actions: Save/Load, Lore Codex, How to Play & Restart";
+                _pauseTabBtns[1].TooltipText = "Adjust Music, SFX, Ambience, Voice volume & subtitle captions";
+                _pauseTabBtns[2].TooltipText = "Configure UI Scale, HUD Layout, Colorblind Palette, Screen Shake & Medals";
+            }
             rootBox.AddChild(_pauseTabTray);
 
             // Pinned quick-action bar strictly outside scroll container so RESUME & END GAME are always 1-tap visible
@@ -13946,6 +13959,7 @@ namespace ForsakenLords.UI
             _musicToggleBtn.TooltipText = "Mute or unmute orchestral & Xeno Hive music tracks [Alt+M]";
             _musicToggleBtn.Pressed += () => OnToggleMusic?.Invoke();
             _musicSlider = CreateTouchSlider(0, 100, 5, 85, 110, 44);
+            _musicSlider.TooltipText = "Drag to adjust background music volume (0%–100%)";
             _musicSlider.ValueChanged += v => { if (_syncingSliders) return; _musicVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnMusicVolumeChanged?.Invoke((float)v / 100f); };
             _musicVolLbl = MakeStatLabel("85%", new Color(0.98f, 0.90f, 0.62f)); _musicVolLbl.CustomMinimumSize = new Vector2(50, 0); _musicVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             musicRow.AddChild(_musicToggleBtn); musicRow.AddChild(_musicSlider); musicRow.AddChild(_musicVolLbl); audioBox.AddChild(musicRow);
@@ -13957,6 +13971,7 @@ namespace ForsakenLords.UI
             _sfxToggleBtn.TooltipText = "Mute or unmute combat sound effects and unit voices";
             _sfxToggleBtn.Pressed += () => OnToggleSfx?.Invoke();
             _sfxSlider = CreateTouchSlider(0, 100, 5, 90, 110, 44);
+            _sfxSlider.TooltipText = "Drag to adjust combat & UI sound effects volume (0%–100%)";
             _sfxSlider.ValueChanged += v =>
             {
                 if (_syncingSliders) return;
@@ -13972,6 +13987,7 @@ namespace ForsakenLords.UI
             var ambRow = new HBoxContainer(); ambRow.AddThemeConstantOverride("separation", 12);
             var ambTag = MakeStatLabel("AMBIENCE", new Color(0.68f, 0.88f, 0.96f)); ambTag.CustomMinimumSize = new Vector2(118, 44); ambTag.VerticalAlignment = VerticalAlignment.Center; ambTag.AddThemeFontSizeOverride("font_size", 14);
             _ambSlider = CreateTouchSlider(0, 100, 5, 70, 110, 44);
+            _ambSlider.TooltipText = "Drag to adjust map weather & ambient environment volume (0%–100%)";
             _ambSlider.ValueChanged += v => { if (_syncingSliders) return; _ambVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnAmbienceVolumeChanged?.Invoke((float)v / 100f); };
             _ambVolLbl = MakeStatLabel("70%", new Color(0.98f, 0.90f, 0.62f)); _ambVolLbl.CustomMinimumSize = new Vector2(50, 0); _ambVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             ambRow.AddChild(ambTag); ambRow.AddChild(_ambSlider); ambRow.AddChild(_ambVolLbl); audioBox.AddChild(ambRow);
@@ -13980,6 +13996,7 @@ namespace ForsakenLords.UI
             var vocRow = new HBoxContainer(); vocRow.AddThemeConstantOverride("separation", 12);
             var vocTag = MakeStatLabel("VOICES", new Color(0.98f, 0.84f, 0.56f)); vocTag.CustomMinimumSize = new Vector2(118, 44); vocTag.VerticalAlignment = VerticalAlignment.Center; vocTag.AddThemeFontSizeOverride("font_size", 14);
             _voiceSlider = CreateTouchSlider(0, 100, 5, 95, 110, 44);
+            _voiceSlider.TooltipText = "Drag to adjust unit voice lines & cutscene narration volume (0%–100%)";
             _voiceSlider.ValueChanged += v =>
             {
                 if (_syncingSliders) return;
@@ -14016,6 +14033,7 @@ namespace ForsakenLords.UI
             var scaleTag = MakeStatLabel("UI SCALE", new Color(0.66f, 0.94f, 0.76f)); scaleTag.CustomMinimumSize = new Vector2(96, 44); scaleTag.VerticalAlignment = VerticalAlignment.Center; scaleTag.AddThemeFontSizeOverride("font_size", 14);
             var scaleSlider = CreateTouchSlider(UiScalePolicy.MinScalePct, UiScalePolicy.MaxScalePct, 5, 100, 110, 44);
             _uiScaleSlider = scaleSlider;
+            _uiScaleSlider.TooltipText = "Drag to scale the HUD and menus (75%–150%)";
             scaleSlider.ValueChanged += v => { if (_syncingSliders) return; int pct = UiScalePolicy.SnapScalePct((int)MathF.Round((float)v)); if (_uiScaleVolLbl != null) _uiScaleVolLbl.Text = $"{pct}%"; };
             scaleSlider.OnCommitValue += v => { if (_syncingSliders) return; int pct = UiScalePolicy.SnapScalePct((int)MathF.Round((float)v)); OnUiScalePctChanged?.Invoke(pct); };
             _uiScaleVolLbl = MakeStatLabel("100%", new Color(0.66f, 0.96f, 0.78f)); _uiScaleVolLbl.CustomMinimumSize = new Vector2(82, 0); _uiScaleVolLbl.HorizontalAlignment = HorizontalAlignment.Right;

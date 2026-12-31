@@ -869,3 +869,9 @@
 
 
 
+
+### Mega-Wave 239 (`v1.94.0` Cycle) — Desktop Survival `PREP` Trim, Xeno Subtitle Chrome, Pause Tab/Slider Tooltips & Night Ore Shimmer (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: trimmed redundant `• 0 PTS` from the Survival `PREP` (Wave 0) pill on desktop/landscape too (matching Wave 218 portrait cleanup); themed `_subtitlePanel` & `_subtitleLbl` in cohesive Xeno bio-violet chitin inside `ApplyFactionHudChrome`; added tooltips to all 3 Pause/Settings tabs (`GAME`, `AUDIO`, `DISPLAY`) and all 5 touch sliders (`MUSIC`, `SFX`, `AMBIENCE`, `VOICES`, `UI SCALE`).
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: boosted dusk/night `OreVein` soft shimmer glow (`oreNightBoost = 1f + oreNf * 0.55f` with `oreNf` guard, zero `CS8602`).
+- [x] Added **CoreTest #712** (`TestV194MegaWave239SurvivalPrepTrimXenoSubtitlePauseTooltipsAndNightOreGlow`).
+- [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`712/712 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`167.4 FPS`**, `Avg 5.97 ms`, `P95 13.74 ms`, `P99 21.71 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `19_survival_and_shrines.png` (`ENDLESS SURVIVAL • PREP • NEXT: SWARM RUSH (16s)`).

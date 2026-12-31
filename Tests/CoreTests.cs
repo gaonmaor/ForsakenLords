@@ -739,6 +739,7 @@ namespace ForsakenLords.Tests
             Run("v1.94.0 Mega-Wave 236: Cohesive Xeno EvoChamber tiles, tech/pop hall subtitles, Radial Wheel tooltips/Xeno chrome & HowToPlay tip", TestV194MegaWave236EvoClawsXenoChitinSubtitlesRadialTipsAndHowToPlayTip);
             Run("v1.94.0 Mega-Wave 237 (710th CoreTest!): Cohesive Xeno chitin TRAIN/HIVE cards, Auto-Train tooltip & Xeno turret night bioluminescence", TestV194MegaWave237Milestone710XenoTrainHiveChitinCardsAutoTrainTipAndXenoTurretNight);
             Run("v1.94.0 Mega-Wave 238: Wide 3-digit cost CMD tiles, spaced Auto/Heal labels, MENU tooltip & night construction/cocoon glow", TestV194MegaWave238WideDualCostTilesSpacedToggleLabelsMenuTipAndNightBuildGlow);
+            Run("v1.94.0 Mega-Wave 239: Desktop Survival PREP trim, Xeno subtitle chrome, Pause tab/slider tooltips & night ore shimmer", TestV194MegaWave239SurvivalPrepTrimXenoSubtitlePauseTooltipsAndNightOreGlow);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19087,6 +19088,29 @@ namespace ForsakenLords.Tests
                 "RtsHud must widen dual-3-digit cost CMD tiles, use spaced Auto/Heal labels, and tooltip top-bar MENU.");
             Assert(wr.Contains("if (!awaiting && _world.NightFactor > 0.15f)", StringComparison.Ordinal),
                 "WorldRenderer must draw zero-GC dusk/night construction work-lantern and morphing cocoon glow.");
+        }
+
+        private static void TestV194MegaWave239SurvivalPrepTrimXenoSubtitlePauseTooltipsAndNightOreGlow()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("if (_world.IsSurvivalMode && _world.SurvivalScore == 0 && (IsPortraitPhoneLayout || _world.SurvivalWave == 0))", StringComparison.Ordinal)
+                && hud.Contains("if (_subtitlePanel != null)", StringComparison.Ordinal)
+                && hud.Contains("xeno ? new Color(0.88f, 0.98f, 0.72f) : new Color(0.98f, 0.94f, 0.80f)", StringComparison.Ordinal)
+                && hud.Contains("_pauseTabBtns[0].TooltipText = \"Match actions: Save/Load, Lore Codex, How to Play & Restart\";", StringComparison.Ordinal)
+                && hud.Contains("_pauseTabBtns[1].TooltipText = \"Adjust Music, SFX, Ambience, Voice volume & subtitle captions\";", StringComparison.Ordinal)
+                && hud.Contains("_pauseTabBtns[2].TooltipText = \"Configure UI Scale, HUD Layout, Colorblind Palette, Screen Shake & Medals\";", StringComparison.Ordinal)
+                && hud.Contains("_musicSlider.TooltipText = \"Drag to adjust background music volume (0%–100%)\";", StringComparison.Ordinal)
+                && hud.Contains("_sfxSlider.TooltipText = \"Drag to adjust combat & UI sound effects volume (0%–100%)\";", StringComparison.Ordinal)
+                && hud.Contains("_ambSlider.TooltipText = \"Drag to adjust map weather & ambient environment volume (0%–100%)\";", StringComparison.Ordinal)
+                && hud.Contains("_voiceSlider.TooltipText = \"Drag to adjust unit voice lines & cutscene narration volume (0%–100%)\";", StringComparison.Ordinal)
+                && hud.Contains("_uiScaleSlider.TooltipText = \"Drag to scale the HUD and menus (75%–150%)\";", StringComparison.Ordinal),
+                "RtsHud must trim desktop Survival PREP 0 PTS, theme Xeno voice subtitles, and add Pause tab & slider tooltips.");
+            Assert(wr.Contains("float oreNf = _world != null ? _world.NightFactor : 0f;", StringComparison.Ordinal)
+                && wr.Contains("float oreNightBoost = 1f + oreNf * 0.55f;", StringComparison.Ordinal),
+                "WorldRenderer must boost Ore Vein shimmer glow at dusk/night.");
         }
     }
 }
