@@ -8789,7 +8789,10 @@ namespace ForsakenLords.Rendering
             if (u.IsHero && u.HeroLevel >= 10)
             {
                 float mPulse = 0.72f + 0.28f * MathF.Sin(_animTime * 3.4f + u.Id);
-                Color mCol = u.Spec.IsXeno ? new Color(0.76f, 0.44f, 1.0f) : new Color(1.0f, 0.88f, 0.36f);
+                int heroSkin = u.Faction == LocalFaction ? CosmeticHeroSkin : 0;
+                Color mCol = heroSkin > 0
+                    ? new Color(PlayerProfileData.GetHeroSkinEmissive(heroSkin).R, PlayerProfileData.GetHeroSkinEmissive(heroSkin).G, PlayerProfileData.GetHeroSkinEmissive(heroSkin).B)
+                    : (u.Spec.IsXeno ? new Color(0.76f, 0.44f, 1.0f) : new Color(1.0f, 0.88f, 0.36f));
                 VisualCraft.DrawSoftGlow(this, p + new Vector2(0f, -6f), 26f * mPulse, new Color(mCol.R, mCol.G, mCol.B, 0.24f * mPulse));
             }
             if (u.Faction == FactionId.Ally)

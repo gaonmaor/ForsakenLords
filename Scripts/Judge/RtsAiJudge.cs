@@ -3597,7 +3597,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "2.2.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "2.3.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)
@@ -4579,7 +4579,6 @@ namespace ForsakenLords.Judge
             if (totalScore >= 100 && _mapEditorVerified && _replayTheaterVerified)
             {
                 sb.AppendLine("- Add cloud replay library & tournament brackets.");
-                sb.AppendLine("- Add custom hero skin cosmetics unlocked via Campaign mastery.");
                 sb.AppendLine("- Publish dedicated Steam/Google Play store builds.");
             }
             else

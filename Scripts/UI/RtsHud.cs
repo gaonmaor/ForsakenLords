@@ -6782,6 +6782,7 @@ namespace ForsakenLords.UI
                         card.CostRow.Visible = false;
                         card.CostLabel.Visible = true;
                         card.CostLabel.Text = shortReq.Length > 14 ? shortReq.Replace("Need Stronghold", "T2") : shortReq;
+                        card.CostLabel.AddThemeFontSizeOverride("font_size", (vpTopW < 560f && card.CostLabel.Text.Length >= 10) ? 9 : 10);
                         card.CostLabel.AddThemeColorOverride("font_color", laterMission ? new Color(1f, 0.62f, 0.42f) : new Color(0.90f, 0.66f, 0.50f));
                         string unlockTip = GameCatalog.GetBuildingUnlocksSummary(card.Type);
                         card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} Timb • {spec.CostOre} Ore{(unlockTip.Length > 0 ? $"\nUnlocks: {unlockTip}" : "")}";
@@ -7334,11 +7335,20 @@ namespace ForsakenLords.UI
                         TooltipText = $"{h.DisplayName} (Lv.{h.HeroLevel} {h.Spec.Name}) — Tap to focus; skills in Quick Menu & CMD"
                     };
                     bool isHeroSel = h.Id == _selectedUnitId;
-                    Color hNormCol = isXenoHero
-                        ? (isHeroSel ? new Color(0.62f, 1f, 0.36f) : new Color(0.66f, 0.36f, 0.88f))
-                        : (isHeroSel ? new Color(1.0f, 0.88f, 0.36f) : new Color(0.84f, 0.68f, 0.34f));
-                    Color hHovCol = isXenoHero ? new Color(0.74f, 0.96f, 0.48f) : new Color(1f, 0.86f, 0.46f);
-                    Color hPrsCol = isXenoHero ? new Color(0.48f, 0.26f, 0.66f) : new Color(0.72f, 0.56f, 0.24f);
+                    int activeSkin = _lastSyncedProfile != null ? Math.Clamp(_lastSyncedProfile.SelectedHeroSkin, 0, 4) : 0;
+                    var skinEm = PlayerProfileData.GetHeroSkinEmissive(activeSkin);
+                    var skinTint = PlayerProfileData.GetHeroSkinTint(activeSkin);
+                    Color hNormCol = activeSkin > 0
+                        ? new Color(skinEm.R, skinEm.G, skinEm.B).Lerp(isHeroSel ? Colors.White : Colors.Black, isHeroSel ? 0.14f : 0.10f)
+                        : (isXenoHero
+                            ? (isHeroSel ? new Color(0.62f, 1f, 0.36f) : new Color(0.66f, 0.36f, 0.88f))
+                            : (isHeroSel ? new Color(1.0f, 0.88f, 0.36f) : new Color(0.84f, 0.68f, 0.34f)));
+                    Color hHovCol = activeSkin > 0
+                        ? new Color(skinEm.R, skinEm.G, skinEm.B).Lightened(0.18f)
+                        : (isXenoHero ? new Color(0.74f, 0.96f, 0.48f) : new Color(1f, 0.86f, 0.46f));
+                    Color hPrsCol = activeSkin > 0
+                        ? new Color(skinEm.R, skinEm.G, skinEm.B).Darkened(0.24f)
+                        : (isXenoHero ? new Color(0.48f, 0.26f, 0.66f) : new Color(0.72f, 0.56f, 0.24f));
                     btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(hNormCol, isHeroSel, false, 3, 3));
                     btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(hHovCol, true, false, 3, 3));
                     btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(hPrsCol, false, true, 3, 3));
@@ -7349,7 +7359,8 @@ namespace ForsakenLords.UI
                             Texture = portrait,
                             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                            MouseFilter = Control.MouseFilterEnum.Ignore
+                            MouseFilter = Control.MouseFilterEnum.Ignore,
+                            Modulate = activeSkin > 0 ? new Color(skinTint.R, skinTint.G, skinTint.B, 1f) : Colors.White
                         };
                         tr.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
                         tr.OffsetLeft = 3; tr.OffsetRight = -3; tr.OffsetTop = 3; tr.OffsetBottom = -6;

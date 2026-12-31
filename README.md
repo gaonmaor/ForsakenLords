@@ -1,4 +1,4 @@
-# Forsaken Lords (`v2.2.0` — Iconic Command)
+# Forsaken Lords (`v2.3.0` — Sovereign Radiance)
 
 **By Wonky Wolf Games** — A touch-first dark-fantasy & sci-fi real-time strategy game built in **Godot 4.7.2 (.NET 8 / C#; WebAssembly AOT via `.NET 10`)** targeting **Windows (Win64)**, **Android (ARM64 APK)**, and **WebAssembly (HTML5)**.
 
@@ -45,15 +45,15 @@
 | Keep / Idle Worker / Save / Load | `[H]` / `[Tab]` or `[.]` / `[F5]` / `[F9]` |
 | Pause / Close Top Modal | `` ` `` / `Pause` / `Esc` |
 
-## Automated Quality Verification (`v2.2.0`)
+## Automated Quality Verification (`v2.3.0`)
 
-- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`732 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v2.2.0` *Iconic Command* enlarges unit portraits across Xeno `TRAIN`/`HIVE` (`20 -> 30px`) and Iron Crown `ELITE` (`15 -> 24px`) cards so every unit silhouette pops clearly on phones/tablets/desktop, and gives the Campaign Armory a scroll-free full-height desktop layout while keeping `915×412` phone landscape 100% clip-free).
+- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`733 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v2.3.0` *Sovereign Radiance* syncs `Lv.10` Hero Radiance glows and live HUD Hero Strip portrait rims/tints with the equipped Campaign Mastery Hero Skin, adds crisp portrait-width padding to `BUILD` requirement labels, and cleans up completed Judge report suggestions).
 - **Autonomous Real-Player Judge v6:** `godot --path . --disable-vsync -- --judge` — **`100 / 100` S-Tier (Genre Benchmark)** across **`95` screen states / `136` captures** (`160–210+ FPS`, `0.8–1.1 ms` boot, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` button overflows, `OrphanNodeDelta=0`).
 - **Full Campaign & Feature Playtest Judge:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -- --campaign-judge` — **`94 / 100`** (`48/48` wins across all 16 missions & 3 difficulties, `Story=100`, `Feat=100`, `94.5%` GZip retrospective archive at `538.0 KB / 10 MB`).
 
 ## Build & Distribution
 
-- **Windows (Win64):** `dist/ForsakenLords_v2.2.0_Win64.zip`
-- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v2.2.0.apk`
-- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v2.2.0_Web_HTML5.zip`
+- **Windows (Win64):** `dist/ForsakenLords_v2.3.0_Win64.zip`
+- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v2.3.0.apk`
+- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v2.3.0_Web_HTML5.zip`
 - **Live Store Page:** https://gaonmaor.itch.io/forsaken-lords

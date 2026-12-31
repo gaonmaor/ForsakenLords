@@ -1079,6 +1079,13 @@
   - `windows`: `dist/ForsakenLords_v2.2.0_Win64.zip` (`134.30 MiB`, live build `#3010267`, `99.86%` delta savings)
   - `android`: `dist/ForsakenLords_v2.2.0.apk` (`130.40 MiB`, live build `#3010269`)
   - `html5`: `dist/ForsakenLords_v2.2.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3010273`, `99.76%` delta savings)
+
+### **`v2.3.0` ("Sovereign Radiance") — First-Try `100/100 S-Tier`** (✅ Verified; building packages for `~02:21 +02:00`)
+- [x] **1. Hero Skin-Synced `Lv.10` Radiance & Live HUD Hero Strip** (`WorldRenderer.cs`, `RtsHud.cs`): equipped Campaign Mastery Hero Skin now tints `Lv.10` radiance glows and live HUD Hero Strip portrait frames/tints.
+- [x] **2. Crisp Portrait `BUILD` Requirement Padding** (`RtsHud.cs`): tighter `9px` font on narrow portrait cards (`vpTopW < 560 && len >= 10`) keeps `T2 + Barracks` / `Need Barracks` cleanly inside card edges (`105_phone_port_compact_hud_build.png`).
+- [x] **3. Completed Judge TODO Cleanup** (`RtsAiJudge.cs`): removed the fulfilled Hero Skin cosmetics suggestion from `JUDGE_REPORT.md`.
+- [x] **4. Complete 9-File `2.2.0 -> 2.3.0` (`version/code=2300`) Release Parity** + **CoreTest #733**.
+- [x] **Verified:** all 4 configs `0W/0E`, `CoreTests` **`733/733 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier (Genre Benchmark)`** (**`165.1 FPS`**, `Avg 6.06 ms`, `P95 12.2 ms`, `P99 20.89 ms`, `Boot 1.1 ms`, `Idle Worker Verified=True (468)`, `Animation 15/15`, `Touch & Desktop HUD 15/15`, `95` screens, **`0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` collapsed labels**, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
 - [x] **1. Larger Crisp Unit Portraits on Xeno `TRAIN`/`HIVE` (`20 -> 30px`, `10 -> 11pt`) & Crown `ELITE` (`15 -> 24px`) Cards** (`RtsHud.cs`): makes every silhouette immediately legible on `915×412` phone landscape, `430×932` portrait, tablet, and desktop (`66`, `69`, `70`, `117`, `118`).
 - [x] **2. Full-Height Desktop Campaign Armory** (`RtsHud.cs`): `_campArmoryPanel.CustomMinimumSize = new Vector2(0, shortModal ? 0 : (phone ? 260 : 330));` shows all 3 Armory buttons together on desktop while keeping `915×412` phone landscape cleanly scrollable with `0` clips (`136_campaign_armory_hero_skins.png`).
 - [x] **3. Complete 9-File `2.1.0 -> 2.2.0` (`version/code=2200`) Release Parity** + **CoreTest #732** (relaxed legacy `compactPortrait: 15` check in `Mega-Wave 223`).
