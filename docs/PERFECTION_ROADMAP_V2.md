@@ -780,6 +780,12 @@
 - [x] Added **CoreTest #698** (`TestV193MegaWave225SpectatorChromeAiTipsWorkshopTipsAndBossMotes`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`698/698 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`166.9 FPS`**, `Avg 5.99 ms`, `P95 13.05 ms`, `P99 21.37 ms`, `Boot 0.7 ms`, `Audio 15/15` with `56` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `84_desktop_spectator_delta.png`.
 
+### Mega-Wave 226 (`v1.93.0` Cycle) — Skirmish `MODE` Card Fix, Zero-Duration Timeline Guard, Codex Footer Tooltips & Replay Toggle Audio (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: changed Skirmish End Modal KPI card from `BONUS QUEST: SKIRMISH` to clean `MODE: SKIRMISH`; guarded `WarTimelineCanvas._Draw` against sub-second timelines (`< 1f`) to show centered `"Short match — timeline records longer battles"`; added tooltips to all 3 Field Manual footer buttons (`LISTEN TO CHRONICLE`, `ZOOM: FIT`, `CLOSE`).
+- [x] Upgraded `Scripts/Main.cs`: added tactile `_audio.PlayUiClick()` feedback in `OnReplayCycleSpeed` and `OnReplayCycleFog`.
+- [x] Added **CoreTest #699** (`TestV193MegaWave226SkirmishModeCardTimelineGuardCodexTipsAndReplayAudio`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`699/699 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`164.9 FPS`**, `Avg 6.06 ms`, `P95 14.09 ms`, `P99 22.87 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `119_live_organic_victory.png`.
+
 
 
 

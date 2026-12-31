@@ -1573,6 +1573,7 @@ namespace ForsakenLords
             {
                 if (_replayPlayer == null) return;
                 _replayPlayer.Speed = _replayPlayer.Speed < 0.75f ? 1.0f : (_replayPlayer.Speed < 1.5f ? 2.0f : (_replayPlayer.Speed < 3.0f ? 4.0f : 0.5f));
+                _audio.PlayUiClick();
             };
             _hud.OnReplaySeek += sec => { if (_replayPlayer != null && _world != null) { _replayPlayer.Seek(sec, _world); _renderer.ClearTransientFx(); } };
             _hud.OnReplayNextBookmark += () =>
@@ -1591,6 +1592,7 @@ namespace ForsakenLords
                 _replayFogMode = (_replayFogMode + 1) % 3;
                 _hud.SetReplayFogModeLabel(_replayFogMode);
                 if (_replayPlayer != null) _replayPlayer.AutoRevealFog = _replayFogMode == 0;
+                _audio.PlayUiClick();
                 if (_world != null)
                 {
                     if (_replayFogMode == 0) { _renderer.LocalFaction = FactionId.Player; _hud.LocalFaction = FactionId.Player; _world.Map.RevealAll(); }

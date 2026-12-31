@@ -726,6 +726,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 223: ELITE cost margin, clean Save subtitle, Hero consumable hotkeys, Xeno strip parity, Salve AoE FX & Xeno night glow", TestV193MegaWave223EliteMarginSaveSubConsumableKeysSalveFxAndXenoNight);
             Run("v1.93.0 Mega-Wave 224: Centered short-match timeline, Campaign Mastery Stars readout, Map Editor & Replay tooltips & ArcheryRange night torch", TestV193MegaWave224ShortTimelineCampaignStarsEditorReplayTipsAndArcheryNight);
             Run("v1.93.0 Mega-Wave 225 (225th Wave!): Royal Spectator bar, AI personality tooltips/popovers, Workshop tooltips & elemental world-boss motes", TestV193MegaWave225SpectatorChromeAiTipsWorkshopTipsAndBossMotes);
+            Run("v1.93.0 Mega-Wave 226: Skirmish MODE card fix, zero-duration timeline guard, Codex footer tooltips & Replay toggle audio", TestV193MegaWave226SkirmishModeCardTimelineGuardCodexTipsAndReplayAudio);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18815,6 +18816,25 @@ namespace ForsakenLords.Tests
                 "RtsHud must style Spectator bar cohesively and provide AI personality & Workshop tooltips/popovers.");
             Assert(wr.Contains("float mt = (_animTime * 0.62f + bm * 0.5f + u.Id * 0.23f) % 1f;", StringComparison.Ordinal),
                 "WorldRenderer must draw rising elemental motes around neutral World Bosses.");
+        }
+
+        private static void TestV193MegaWave226SkirmishModeCardTimelineGuardCodexTipsAndReplayAudio()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(hud.Contains("(world != null && world.SideQuestActive) ? \"BONUS QUEST\" : \"MODE\"", StringComparison.Ordinal)
+                && hud.Contains("_pts.Count < 2 || _pts[_pts.Count - 1].TimeSec - _pts[0].TimeSec < 1f", StringComparison.Ordinal)
+                && hud.Contains("Play or stop voiced narration for the active Chronicle", StringComparison.Ordinal)
+                && hud.Contains("Toggle Tech Tree zoom between Fit-to-View and 100% scrollable", StringComparison.Ordinal)
+                && hud.Contains("Close the Field Manual & Lore Codex [Esc]", StringComparison.Ordinal),
+                "RtsHud must show MODE: SKIRMISH, guard zero-duration timelines, and tooltip all Codex footer buttons.");
+            int spdIdx = main.IndexOf("_hud.OnReplayCycleSpeed += () =>", StringComparison.Ordinal);
+            int fogIdx = main.IndexOf("_hud.OnReplayCycleFog += () =>", StringComparison.Ordinal);
+            Assert(spdIdx > 0 && main.Substring(spdIdx, 400).Contains("_audio.PlayUiClick();", StringComparison.Ordinal)
+                && fogIdx > 0 && main.Substring(fogIdx, 400).Contains("_audio.PlayUiClick();", StringComparison.Ordinal),
+                "Main.cs must play tactile UI click audio when cycling Replay speed or fog mode.");
         }
     }
 }

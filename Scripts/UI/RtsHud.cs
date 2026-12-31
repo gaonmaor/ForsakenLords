@@ -5673,7 +5673,7 @@ namespace ForsakenLords.UI
                 string mvpLabel = mvp.Level > 0 ? "HERO MVP" : (mvp.Kills > 0 ? "VETERAN MVP" : "HERO MVP");
                 string mvpVal = mvp.Level > 0 ? $"{mvp.Name} • Lv.{mvp.Level}" : (mvp.Kills > 0 ? $"{mvp.Name} • {mvp.Kills}K" : "No Hero Ascended");
                 AddCell(mvpLabel, mvpVal, new Color(0.98f, 0.82f, 0.32f));
-                string sqLabel = (world != null && world.IsSurvivalMode) ? "SURVIVAL RUN" : ((world != null && world.IsTutorialMode) ? "MODE" : "BONUS QUEST");
+                string sqLabel = (world != null && world.IsSurvivalMode) ? "SURVIVAL RUN" : ((world != null && world.SideQuestActive) ? "BONUS QUEST" : "MODE");
                 string sqTxt = (world != null && world.IsSurvivalMode)
                     ? $"W{world.SurvivalWave} • {world.SurvivalScore} PTS"
                     : ((world != null && world.IsTutorialMode) ? "TUTORIAL"
@@ -12746,7 +12746,7 @@ namespace ForsakenLords.UI
                         DrawString(_font, new Vector2(w - 64f, 15f), "• Foe Eco", HorizontalAlignment.Left, -1, 10, foeEcoCol);
                     }
                 }
-                if (_pts.Count < 2)
+                if (_pts.Count < 2 || _pts[_pts.Count - 1].TimeSec - _pts[0].TimeSec < 1f)
                 {
                     if (_font != null)
                     {
@@ -13090,13 +13090,16 @@ namespace ForsakenLords.UI
             footRow.AddThemeConstantOverride("v_separation", 6);
             _loreListenBtn = MakeAppleButton("LISTEN TO CHRONICLE", new Color(0.46f, 0.28f, 0.68f), 46, 14, primary: true, SpriteVault.IconStatMagic, 18);
             _loreListenBtn.CustomMinimumSize = new Vector2(236, 46);
+            _loreListenBtn.TooltipText = "Play or stop voiced narration for the active Chronicle";
             _loreListenBtn.Pressed += () => OnPlayLoreVoice?.Invoke(_activeLoreVoiceId);
             _loreZoomBtn = MakeAppleButton("ZOOM: FIT", new Color(0.24f, 0.34f, 0.50f), 46, 13);
             _loreZoomBtn.CustomMinimumSize = new Vector2(138, 46);
             _loreZoomBtn.Visible = false;
+            _loreZoomBtn.TooltipText = "Toggle Tech Tree zoom between Fit-to-View and 100% scrollable";
             _loreZoomBtn.Pressed += () => { _techTreeFitPhone = !_techTreeFitPhone; PopulateLoreCodex(); };
             var closeBtn = MakeAppleButton("CLOSE", new Color(0.18f, 0.20f, 0.26f), 46, 14);
             closeBtn.CustomMinimumSize = new Vector2(150, 46);
+            closeBtn.TooltipText = "Close the Field Manual & Lore Codex [Esc]";
             closeBtn.Pressed += () => CloseLoreCodex();
             _loreCloseBtn = closeBtn;
             footRow.AddChild(_loreListenBtn);
