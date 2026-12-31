@@ -1043,13 +1043,12 @@
   - `android`: `dist/ForsakenLords_v1.98.0.apk` (`130.40 MiB`, live build `#3002206`)
   - `html5`: `dist/ForsakenLords_v1.98.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3002213`)
 
-### **`v1.99.0` ("Field Guide & Victory Polish") — Single Milestone Batch & 3-Platform Release Ready** (✅ Packaged; itch.io upload scheduled `~18:15 +02:00`)
+### **`v1.99.0` ("Field Guide & Victory Polish") — LIVE 3-Platform Release (`18:18 +02:00`)** (✅)
 - [x] **1. Structured 4-Row `HOW TO COMMAND` Hotkey Sheet** (`RtsHud.cs`): split dense wall of hotkeys into crisp `CAMERA & SELECT`, `ARMY & ORDERS`, `BASE & UTILITY`, and `SAVES & EDITOR` rows with tightened typography (`12px` head / `11px` body — visually confirmed unclipped with zero scrollbar on `10_how_to_play_modal.png`!).
 - [x] **2. Cohesive Bio-Lime Xeno Victory/Survival Header Tint** (`RtsHud.cs`): tints `VICTORY` / `SURVIVAL COMPLETE` bio-lime for Xeno Hive victories.
 - [x] **3. Complete 9-File `1.98.0 -> 1.99.0` (`version/code=1990`) Release Parity** + **CoreTest #729**.
 - [x] **Full Pre-Flight Gate:** all 4 configs `0W/0E`, `CoreTests` **`729/729 PASS`**, `CampaignPlaytestJudge` **`94/100`** (`48/48 W / 0 L / 0 T`, `Story=100`, `Feat=100`, `Diff=94`, `Fun=85`, `Tutorial=True 5/5`, `Survival=W7 5800`, `Archive 538.0 KB / 10 MB`, `94.5%` saved), uncapped windowed `Godot Judge v6` **`98/100 S-Tier`** (`Avg 6.89 ms / 145.2 FPS`, `P95 13.62 ms`, `P99 22.04 ms`, `Boot 0.9 ms`, `Decor Props 711`, `Animation 15/15`, `56` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `0` collapsed labels, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `01`, `10`, and `32`.
-- [x] **All 3 Packages Built & Validated:**
-  - `windows`: `dist/ForsakenLords_v1.99.0_Win64.zip` (`134.30 MiB`)
-  - `android`: `dist/ForsakenLords_v1.99.0.apk` (`130.40 MiB`)
-  - `html5`: `dist/ForsakenLords_v1.99.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`)
-- [ ] Publish all 3 channels via `butler` at the **`~18:15 +02:00`** 2-hour itch.io release window.
+- [x] **All 3 Packages Built, Validated & Published LIVE on itch.io (`18:18 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v1.99.0_Win64.zip` (`134.30 MiB`, live build `#3004256`)
+  - `android`: `dist/ForsakenLords_v1.99.0.apk` (`130.40 MiB`, live build `#3004258`)
+  - `html5`: `dist/ForsakenLords_v1.99.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3004263`)
