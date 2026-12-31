@@ -1839,6 +1839,7 @@ namespace ForsakenLords.Rendering
                             bool isXenoObj = _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
                             Color objCol = isXenoObj ? new Color(0.52f, 0.98f, 0.34f) : new Color(1f, 0.88f, 0.34f);
                             AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 115f, Color = objCol, Life = 0.78f, MaxLife = 0.78f });
+                            AddLightPillar(new LightPillarFx { Pos = p, Color = objCol, Width = 36f, Life = 0.78f, MaxLife = 0.78f });
                             SpawnBurst(p + new Vector2(0, -10), objCol, 14, 108f, 3.8f, 0.72f, rise: true);
                             break;
                         }

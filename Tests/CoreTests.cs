@@ -750,6 +750,7 @@ namespace ForsakenLords.Tests
             Run("v1.95.0 Mega-Wave 247: EdgeAlert dock/hero avoidance, clear stat labels, toast-safe squad pills, Xeno Zzz/Briefing cohesion, Spectator diff pill, CMD/Quick hover radii & Pylon chevrons", TestV195MegaWave247EdgeAlertDockAvoidanceStatLabelsToastClearanceXenoContrastAndPylonChevrons);
             Run("v1.95.0 Mega-Wave 248: EdgeAlert left-toggle avoidance, active mutator timer badge, compact mobile Spectator bar, pulsing awaiting-builder pills & Xeno breathing hive spores", TestV195MegaWave248EdgeAlertLeftToggleMutatorBadgeCompactSpectatorAwaitingPulseAndHiveSpores);
             Run("v1.95.0 Mega-Wave 249 (v1.95.0!): Release parity across project.godot, export_presets.cfg & TrailerDirector (version/code=1950), Hero fall VFX & Xeno Hero minimap diamond", TestV195MegaWave249ReleaseParityHeroFallVfxAndXenoHeroMinimap);
+            Run("v1.96.0 Mega-Wave 250 (250th Wave!): Illustrated Campaign cards & Xeno diff chrome, Bestiary tier pills, Shrine/Merchant icons, context-aware Listen CTA, crisp empty Save LOAD & Objective pillar", TestV196MegaWave250Milestone250CampaignPortraitsBestiaryTiersShrineIconsListenCtaAndObjectivePillar);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19379,6 +19380,26 @@ namespace ForsakenLords.Tests
                 "WorldRenderer must spawn a soul-ascent pillar and ring when a Hero falls.");
             Assert(hud.Contains("u.Spec.IsXeno ? new Color(0.74f, 0.98f, 0.36f)", StringComparison.Ordinal),
                 "MinimapControl must render Xeno Hero diamonds in bio-lime with dark-violet outline.");
+        }
+
+        private static void TestV196MegaWave250Milestone250CampaignPortraitsBestiaryTiersShrineIconsListenCtaAndObjectivePillar()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("Texture2D? mPort = SpriteVault.ForUnitPortrait(m.PortraitUnit)", StringComparison.Ordinal)
+                && hud.Contains("useXenoChitin: xArc", StringComparison.Ordinal)
+                && hud.Contains("string tTxt = isWrk ? \"WRK\" :", StringComparison.Ordinal)
+                && hud.Contains("SpriteVault.PropShrineFountain", StringComparison.Ordinal)
+                && hud.Contains("SpriteVault.PropMerchantCamp", StringComparison.Ordinal)
+                && hud.Contains("SpriteVault.PropShrineFury", StringComparison.Ordinal)
+                && hud.Contains("\"LISTEN: CROWN\"", StringComparison.Ordinal)
+                && hud.Contains("\"LISTEN: XENO\"", StringComparison.Ordinal)
+                && hud.Contains("loadBtn.AddThemeColorOverride(\"font_disabled_color\", new Color(0.70f, 0.74f, 0.82f));", StringComparison.Ordinal),
+                "RtsHud must display Campaign portraits & Xeno diff chrome, Bestiary tier pills, Shrine/Merchant icons, context-aware Listen CTA, and crisper empty Save LOAD buttons.");
+            Assert(wr.Contains("Width = 36f, Life = 0.78f, MaxLife = 0.78f", StringComparison.Ordinal),
+                "WorldRenderer must add a vertical celebration light pillar on ObjectiveUpdated.");
         }
     }
 }

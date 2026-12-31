@@ -979,3 +979,14 @@
   - `windows`: `dist/ForsakenLords_v1.95.0_Win64.zip` (`133.85 MiB`, build `#2996788`)
   - `android`: `dist/ForsakenLords_v1.95.0.apk` (`129.95 MiB`, build `#2996790`)
   - `html5`: `dist/ForsakenLords_v1.95.0_Web_HTML5.zip` (`151.47 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, build `#2996793`)
+
+### Mega-Wave 250 (`v1.96.0` Cycle — **250th Wave Milestone!**) — **Illustrated Campaign Cards, Xeno Campaign Diff Chrome, Bestiary Tier Pills, Shrine/Merchant Icons, Context-Aware `LISTEN:` CTA, Crisp Empty Save `LOAD` & Objective Pillar** (✅)
+- [x] **1. Illustrated Campaign Mission Cards** (`RtsHud.cs`): added framed `48×48` showcase unit portraits (`SpriteVault.ForUnitPortrait(m.PortraitUnit)`) with state-tinted rims (emerald cleared, gold/violet unlocked, muted locked) and clean wrapped title/subtitle rows (`41_phone_land_campaign.png`).
+- [x] **2. Cohesive Xeno Hive Campaign Difficulty Styling** (`RtsHud.cs`): `_campDiffBtns` switch to cohesive Xeno bio-chitin colors via `useXenoChitin: xArc` when browsing the Xeno Hive arc.
+- [x] **3. 39-Unit Bestiary Colored Tier Pills** (`RtsHud.cs`): sleek rimmed pills (`WRK`, `T1`, `T2`, `T3`, `BOSS`/`CREEP`) on every Bestiary card header (`27_field_manual_bestiary.png`).
+- [x] **4. Illustrated Neutral Shrine & Merchant Cards** (`RtsHud.cs`): framed painted icons (`PropShrineFountain`, `PropMerchantCamp`, `PropShrineFury`) on all 3 shrine/merchant cards in `ITEMS & SHRINES` (`129_phone_port_codex_relics.png`).
+- [x] **5. Context-Aware Narration CTA** (`RtsHud.cs`): `_loreListenBtn` updates dynamically per active tab (`LISTEN: CROWN`, `LISTEN: XENO`, `LISTEN: CALDERA`, `LISTEN: CHRONICLE`).
+- [x] **6. Crisp Empty Save-Slot `LOAD` Buttons** (`RtsHud.cs`): brighter disabled text (`0.70, 0.74, 0.82`) and rim (`0.42, 0.46, 0.56, 0.65`) (`131_phone_port_replay_save_confirm.png`).
+- [x] **7. Vertical Celebration Light Pillar on `SimEventKind.ObjectiveUpdated`** (`WorldRenderer.cs`): `Width = 36f, Life = 0.78f` pillar alongside ring & rising sparks.
+- [x] **8. CoreTest #723** (`TestV196MegaWave250Milestone250CampaignPortraitsBestiaryTiersShrineIconsListenCtaAndObjectivePillar`).
+- [x] Verified in ONE combined pass: Debug/Release/Tests `0W/0E`, `CoreTests` **`723/723 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`161.2 FPS`**, `Avg 6.2 ms`, `P95 14.92 ms`, `P99 24.39 ms`, `Boot 1.5 ms`, `Kills 37`, `Skills 38`, `Ults 6`, `Heal Beams 32`, `Corpses 37`, `Stumps 3`, `55` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `41`, `27`, `129`, and `131`.
