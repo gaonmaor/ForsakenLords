@@ -8,6 +8,7 @@ shader_type canvas_item;
 uniform sampler2D u_splat_tex : filter_linear, repeat_disable;
 uniform sampler2D u_lava_mask : filter_linear, repeat_disable;
 uniform sampler2D u_grass_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D u_grass_lush_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D u_dirt_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D u_water_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D u_lava_tex : filter_linear_mipmap, repeat_enable;
@@ -44,16 +45,31 @@ void fragment() {
     float forest_w = splat.a;
     float lava_w = texture(u_lava_mask, UV).r;
 
-    // Dual-scale sampling eliminates visible tiling repetition across wide camera zooms
-    vec2 uv_a = wt * 0.27;
-    vec2 uv_b = wt * 0.11 + vec2(3.7, 1.9);
+    // Dual-scale & rotated sampling eliminates tiling repetition while preserving crisp painted grass blades!
+    vec2 uv_a = wt * 0.34;
+    vec2 uv_b = wt * 0.14 + vec2(3.7, 1.9);
+    // Rotate secondary grass sample by ~37° so blade clusters never lock to a horizontal/vertical grid
+    vec2 wt_r = vec2(wt.x * 0.7986 - wt.y * 0.6018, wt.x * 0.6018 + wt.y * 0.7986);
+    vec2 uv_gr = wt_r * 0.24 + vec2(5.1, 2.3);
     // Precompute UV derivatives outside non-uniform splat branches for GLSL ES 3.00 mipmap safety
     vec2 dx_a = dFdx(uv_a);
     vec2 dy_a = dFdy(uv_a);
     vec2 dx_b = dFdx(uv_b);
     vec2 dy_b = dFdy(uv_b);
+    vec2 dx_gr = dFdx(uv_gr);
+    vec2 dy_gr = dFdy(uv_gr);
 
-    vec3 grass = mix(textureGrad(u_grass_tex, uv_a, dx_a, dy_a).rgb, textureGrad(u_grass_tex, uv_b, dx_b, dy_b).rgb, 0.26);
+    // Organic dual-biome meadow grass: lush emerald turf blended across sweeping sunlit wildflower patches
+    vec3 g_primary = textureGrad(u_grass_tex, uv_a, dx_a, dy_a).rgb;
+    vec3 g_rot = textureGrad(u_grass_tex, uv_gr, dx_gr, dy_gr).rgb;
+    vec3 g_lush_a = textureGrad(u_grass_lush_tex, uv_a * 0.92 + vec2(1.4, 2.7), dx_a * 0.92, dy_a * 0.92).rgb;
+    vec3 g_lush_b = textureGrad(u_grass_lush_tex, uv_gr * 0.85, dx_gr * 0.85, dy_gr * 0.85).rgb;
+    float lush_patch = smoothstep(0.32, 0.70, fl_noise(wt * 0.16 + vec2(4.3, 8.1)) * 0.68 + fl_noise(wt * 0.44 + vec2(11.7, 2.9)) * 0.32);
+    vec3 g_base = mix(g_primary, g_rot, 0.28);
+    vec3 g_meadow = mix(g_lush_a, g_lush_b, 0.30);
+    // Gentle painterly blade-contrast lift so grass reads crisply instead of flat olive-green wash
+    vec3 grass = mix(g_base, g_meadow, lush_patch * (1.0 - u_is_lava) * 0.82);
+    grass = mix(grass, smoothstep(vec3(0.05), vec3(0.92), grass), 0.24 * (1.0 - u_is_lava));
     vec3 dirt = vec3(0.0);
     if (dirt_w > 0.04) {
         dirt = mix(textureGrad(u_dirt_tex, uv_a * 1.15, dx_a * 1.15, dy_a * 1.15).rgb, textureGrad(u_dirt_tex, uv_b * 1.1, dx_b * 1.1, dy_b * 1.1).rgb, 0.24);
@@ -91,16 +107,22 @@ void fragment() {
     float w_m = smoothstep(0.24, 0.56, water_w + seam_n * 0.35);
     float l_m = smoothstep(0.24, 0.56, lava_w + seam_n * 0.35);
 
-    // Rich meadow macro dappling (sunlit vs mossy glades)
-    float macro = fl_noise(wt * 0.20) * 0.14 + fl_noise(wt * 0.58 + vec2(12.3, 5.7)) * 0.07 - 0.105;
-    vec3 base_grass = grass * (0.94 + macro * 1.25);
+    // Rich meadow macro dappling (sunlit emerald glades vs cool mossy hollows + gentle cloud-shadow breeze drift)
+    float macro = fl_noise(wt * 0.20) * 0.16 + fl_noise(wt * 0.58 + vec2(12.3, 5.7)) * 0.08 - 0.12;
+    float sun_dapple = sin(wt.x * 0.22 + wt.y * 0.15 + u_time * 0.24) * 0.032 + (fl_noise(wt * 0.12 + vec2(u_time * 0.035, u_time * 0.018)) - 0.5) * 0.095;
+    vec3 base_grass = grass * (1.02 + macro * 1.35 + sun_dapple * (1.0 - u_is_lava));
+    // Warm sunlit golden tint in meadow peaks & subtle mossy coolness in shaded hollows
+    base_grass *= mix(vec3(0.90, 0.99, 0.96), vec3(1.09, 1.04, 0.86), clamp(lush_patch * 0.65 + (macro + 0.12) * 2.2, 0.0, 1.0) * (1.0 - u_is_lava));
     // Darkened cool mossy earth beneath forest canopies
     vec3 col = mix(base_grass, base_grass * vec3(0.56, 0.72, 0.56), f_m * 0.88);
+    // Subtle dark mossy-root AO seam where worn dirt roads cut through living grass turf
+    float dirt_ao = smoothstep(0.06, 0.24, dirt_w) * (1.0 - smoothstep(0.26, 0.54, dirt_w)) * (1.0 - u_is_lava);
+    col *= (1.0 - dirt_ao * 0.16);
     // Worn cobblestone/earth roads & clearings (ash-tinted on Obsidian Caldera for sharp road contrast)
     vec3 road_dirt = mix(dirt, dirt * vec3(0.60, 0.50, 0.46), u_is_lava);
-    col = mix(col, road_dirt * (0.96 + macro * 0.6), d_m);
+    col = mix(col, road_dirt * (0.97 + macro * 0.55), d_m);
     // Highland basalt cliffs/ridges
-    col = mix(col, stone * (0.95 + macro * 0.5), s_m);
+    col = mix(col, stone * (0.96 + macro * 0.48), s_m);
 
     // Independent wet shoreline sand (Water) & charred basalt crust (Lava)
     float water_shore = smoothstep(0.05, 0.28, water_w) * (1.0 - smoothstep(0.32, 0.62, water_w));
@@ -135,8 +157,8 @@ void fragment() {
     // Biome tint for TwinFords / ShatteredHighland / CrownBasin / SunkenCitadel
     col *= u_biome_tint;
 
-    // Slight darkening on non-lava ground so bright sprites/projectiles/UI pop effortlessly; keep molten lava glowing!
-    col *= mix(0.82, 1.05, l_m);
+    // Balanced ground exposure so lush painted blades & wildflowers read clearly while bright units/rings pop effortlessly
+    col *= mix(0.94, 1.06, l_m);
 
     // Smooth outer 2.6-tile deep-forest vignette edge (never a hard void border)
     float edge_d = min(min(wt.x, u_map_tiles.x - wt.x), min(wt.y, u_map_tiles.y - wt.y));

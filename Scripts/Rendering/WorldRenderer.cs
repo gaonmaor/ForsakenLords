@@ -2941,7 +2941,8 @@ namespace ForsakenLords.Rendering
                             || map.GetTile(tx + 1, ty) is TileKind.Forest or TileKind.Stone or TileKind.Dirt or TileKind.Lava
                             || map.GetTile(tx, ty - 1) is TileKind.Forest or TileKind.Stone or TileKind.Dirt or TileKind.Lava
                             || map.GetTile(tx, ty + 1) is TileKind.Forest or TileKind.Stone or TileKind.Dirt or TileKind.Lava;
-                        int chance = nearFeature ? 24 : 3;
+                        float areaScale = Math.Clamp((64f * 44f) / Math.Max(1f, map.Width * map.Height), 0.45f, 1.0f);
+                        int chance = (int)MathF.Round((nearFeature ? 38f : 16f) * areaScale);
                         if ((h % 100) < chance)
                         {
                             Texture2D? gTex = null;
@@ -2960,11 +2961,13 @@ namespace ForsakenLords.Rendering
                                 int mp = (h >> 8) % 100;
                                 if (_world.Preset == MapPreset.ShatteredHighland && mp < 14 && SpriteVault.PropHighlandCairn != null)
                                     gTex = SpriteVault.PropHighlandCairn;
-                                else if (mp < 8 && SpriteVault.PropXenoRibcage != null)
+                                else if (mp < 7 && SpriteVault.PropXenoRibcage != null)
                                     gTex = SpriteVault.PropXenoRibcage;
+                                else if (!nearFeature && mp >= 86 && mp < 93 && SpriteVault.PropShrubBerry != null)
+                                    gTex = SpriteVault.PropShrubBerry;
                                 else
                                 {
-                                    bool isFlower = flowerTex != null && mp < (nearFeature ? 36 : 45);
+                                    bool isFlower = flowerTex != null && mp < (nearFeature ? 40 : 48);
                                     gTex = isFlower ? flowerTex : (grassTex ?? flowerTex);
                                 }
                             }
@@ -4366,6 +4369,7 @@ namespace ForsakenLords.Rendering
                 }
                 bool isCaldera = map.Preset == MapPreset.ObsidianCaldera;
                 Texture2D grassTex = (isCaldera && SpriteVault.TileVolcanicRock != null) ? SpriteVault.TileVolcanicRock : SpriteVault.TileGrass;
+                Texture2D grassLushTex = (!isCaldera && SpriteVault.TileGrassLush != null) ? SpriteVault.TileGrassLush : grassTex;
                 Texture2D dirtTex = SpriteVault.TileDirt;
                 Texture2D waterTex = SpriteVault.TileWater;
                 Texture2D lavaTex = SpriteVault.TileLava ?? SpriteVault.TileWater;
@@ -4373,6 +4377,7 @@ namespace ForsakenLords.Rendering
                 _terrainMat.SetShaderParameter("u_splat_tex", _splatTex);
                 _terrainMat.SetShaderParameter("u_lava_mask", _lavaMaskTex);
                 _terrainMat.SetShaderParameter("u_grass_tex", grassTex);
+                _terrainMat.SetShaderParameter("u_grass_lush_tex", grassLushTex);
                 _terrainMat.SetShaderParameter("u_dirt_tex", dirtTex);
                 _terrainMat.SetShaderParameter("u_water_tex", waterTex);
                 _terrainMat.SetShaderParameter("u_lava_tex", lavaTex);
@@ -7123,9 +7128,22 @@ namespace ForsakenLords.Rendering
 
                 SquadZoneCirclesDrawnLastFrame++;
                 Color col = GetSquadPaletteColor(sq.ColorIndex);
-                float alpha = isSel ? 0.80f : 0.28f;
+                float alpha = isSel ? 0.62f : 0.22f;
                 Vector2 zc = new(sq.ZoneCenter.X, sq.ZoneCenter.Y);
-                DrawArc(zc, sq.ZoneRadius, 0, Mathf.Tau, 44, new Color(col.R, col.G, col.B, alpha), isSel ? 3.0f : 1.6f);
+                Color ringCol = new(col.R, col.G, col.B, alpha);
+                float lw = isSel ? 2.4f : 1.4f;
+                if (isSel && !PendingZoneOrder.HasValue)
+                {
+                    // Sleek 16-dash tactical zone perimeter (less visual clutter than a solid bright ring!)
+                    const int segs = 16;
+                    float segStep = Mathf.Tau / segs;
+                    for (int sg = 0; sg < segs; sg++)
+                        DrawArc(zc, sq.ZoneRadius, sg * segStep + 0.05f, sg * segStep + segStep * 0.68f, 4, ringCol, lw);
+                }
+                else
+                {
+                    DrawArc(zc, sq.ZoneRadius, 0, Mathf.Tau, 44, ringCol, lw);
+                }
                 for (int st = 0; st < 4; st++)
                 {
                     float ang = st * MathF.PI * 0.5f;
@@ -7152,9 +7170,9 @@ namespace ForsakenLords.Rendering
                         };
                         float pw = MathF.Max(56f, sqOrderLbl.Length * 6.8f + 12f);
                         Vector2 olp = squadZoneAnchor + new Vector2(-pw * 0.5f, -24f);
-                        DrawRect(new Rect2(olp.X, olp.Y - 11f, pw, 15f), new Color(0.04f, 0.05f, 0.09f, 0.86f));
-                        DrawRect(new Rect2(olp.X, olp.Y - 11f, pw, 15f), new Color(col.R, col.G, col.B, 0.78f), false, 1.1f);
-                        DrawString(_fontBold, olp + new Vector2(6f, 0.5f), sqOrderLbl, HorizontalAlignment.Left, -1, 10, col);
+                        DrawRect(new Rect2(olp.X, olp.Y - 11f, pw, 15f), new Color(0.04f, 0.05f, 0.09f, 0.74f));
+                        DrawRect(new Rect2(olp.X, olp.Y - 11f, pw, 15f), new Color(col.R, col.G, col.B, 0.62f), false, 1.0f);
+                        DrawString(_fontBold, olp + new Vector2(6f, 0.5f), sqOrderLbl, HorizontalAlignment.Left, -1, 10, new Color(col.R, col.G, col.B, 0.90f));
                     }
                     var lt = _world.GetUnit(sq.LieutenantUnitId);
                     if (lt != null && lt.IsAlive)

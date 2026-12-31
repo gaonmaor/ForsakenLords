@@ -752,6 +752,7 @@ namespace ForsakenLords.Tests
             Run("v1.95.0 Mega-Wave 249 (v1.95.0!): Release parity across project.godot, export_presets.cfg & TrailerDirector (version/code=1950), Hero fall VFX & Xeno Hero minimap diamond", TestV195MegaWave249ReleaseParityHeroFallVfxAndXenoHeroMinimap);
             Run("v1.96.0 Mega-Wave 250 (250th Wave!): Illustrated Campaign cards & Xeno diff chrome, Bestiary tier pills, Shrine/Merchant icons, context-aware Listen CTA, crisp empty Save LOAD & Objective pillar", TestV196MegaWave250Milestone250CampaignPortraitsBestiaryTiersShrineIconsListenCtaAndObjectivePillar);
             Run("v1.96.0 Mega-Wave 251: Campaign early-BUILD unlock hint, split Strong/Weak Bestiary counters, Xeno Campaign progress bar, Workshop shortcut subtitle & full Xeno hive spore motes", TestV196MegaWave251CampaignBuildHintBestiaryCountersXenoProgBarAndHiveSpores);
+            Run("v1.96.0 Mega-Wave 252: Newly formed groups hold position (never return to base), lush dual-biome painted grass shader/tiles & Judge collapsed-label audit", TestV196MegaWave252GroupHoldPositionLushGrassAndJudgeCollapseAudit);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19420,6 +19421,66 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen", StringComparison.Ordinal)
                 && wr.Contains("Color sporeCol = b.Type switch", StringComparison.Ordinal),
                 "WorldRenderer must draw faction-tinted rising bio-spore motes on all 6 Xeno hive producer structures.");
+        }
+
+        private static void TestV196MegaWave252GroupHoldPositionLushGrassAndJudgeCollapseAudit()
+        {
+            // 1. Functional simulation check: creating a group (near OR far from Keep) or promoting a Lieutenant MUST hold where created (never march back to base or attach to Commander!).
+            var sim = new SimulationWorld(2026, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            sim.Player.Ore = 2000;
+            var keep = sim.GetKeep(FactionId.Player)!;
+
+            Vec2 nearPos = keep.Center + new Vec2(190f, 30f);
+            var n1 = sim.SpawnUnit(FactionId.Player, UnitType.Footman, nearPos);
+            var n2 = sim.SpawnUnit(FactionId.Player, UnitType.Footman, nearPos + new Vec2(28f, 0f));
+            Vec2 nearActualCentroid = new Vec2((n1.Position.X + n2.Position.X) * 0.5f, (n1.Position.Y + n2.Position.Y) * 0.5f);
+            var nearSq = sim.FormCompanyFromUnits(FactionId.Player, new[] { n1.Id, n2.Id }, out int nCnt);
+            Assert(nearSq != null && nCnt == 2, "Should form near-base group.");
+            Assert(nearSq!.Order == SquadOrderType.HoldZone, $"Near-base new group must default to HoldZone, got {nearSq.Order}.");
+            Assert(!nearSq.AttachedToCommander, "Near-base new group must NOT auto-attach to Commander.");
+            Assert(Vec2.Distance(nearSq.ZoneCenter, nearActualCentroid) < 40f, $"Near-base group ZoneCenter should stay at formation centroid, got dist={Vec2.Distance(nearSq.ZoneCenter, nearActualCentroid):F1}.");
+            Assert(Vec2.Distance(nearSq.ZoneCenter, keep.Center) > 120f, "Near-base group must NOT snap back to Keep.Center.");
+
+            Vec2 farPos = new Vec2(sim.Map.WorldWidth * 0.50f, sim.Map.WorldHeight * 0.50f);
+            var f1 = sim.SpawnUnit(FactionId.Player, UnitType.Footman, farPos);
+            var f2 = sim.SpawnUnit(FactionId.Player, UnitType.Archer, farPos + new Vec2(26f, 0f));
+            var farSq = sim.FormCompanyFromUnits(FactionId.Player, new[] { f1.Id, f2.Id }, out int fCnt);
+            Assert(farSq != null && fCnt == 2, "Should form midfield group.");
+            Assert(farSq!.Order == SquadOrderType.HoldZone && !farSq.AttachedToCommander, "Midfield new group must HoldZone unattached.");
+            Assert(Vec2.Distance(farSq.ZoneCenter, farPos) < 48f, "Midfield group ZoneCenter must stay at centroid.");
+
+            // Direct PromoteToLieutenant must also hold in place (never return to Keep)
+            Vec2 promoPos = farPos + new Vec2(140f, -60f);
+            var p1 = sim.SpawnUnit(FactionId.Player, UnitType.Templar, promoPos);
+            Assert(sim.PromoteToLieutenant(p1.Id, out var pSq) && pSq != null, "PromoteToLieutenant must succeed.");
+            Assert(pSq!.Order == SquadOrderType.HoldZone && !pSq.AttachedToCommander && Vec2.Distance(pSq.ZoneCenter, p1.Position) < 1f,
+                $"Directly promoted Lieutenant squad must HoldZone at unit position without attaching or returning to base (dist={Vec2.Distance(pSq.ZoneCenter, p1.Position):F1}).");
+
+            StepSeconds(sim, 6.0f);
+            Assert(Vec2.Distance(f1.Position, farPos) < 160f, $"Midfield group leader must NOT march back to base after 6s (moved {Vec2.Distance(f1.Position, farPos):F1}px).");
+            Assert(Vec2.Distance(n1.Position, nearPos) < 120f, $"Near-base group leader must hold near formation spot after 6s (moved {Vec2.Distance(n1.Position, nearPos):F1}px).");
+
+            // 2. Lush dual-biome grass shader, tile asset, and Judge collapsed-label audit wiring
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string shader = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
+            string vault = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "tiles", "tile_grass_lush.png")),
+                "tile_grass_lush.png seamless meadow variant must exist.");
+            Assert(shader.Contains("u_grass_lush_tex", StringComparison.Ordinal)
+                && shader.Contains("wt_r", StringComparison.Ordinal)
+                && shader.Contains("sun_dapple", StringComparison.Ordinal),
+                "fantasy_terrain.gdshader must blend rotated dual-biome grass with sun dapple.");
+            Assert(vault.Contains("TileGrassLush", StringComparison.Ordinal)
+                && wr.Contains("u_grass_lush_tex", StringComparison.Ordinal)
+                && wr.Contains("nearFeature ? 38f : 16f", StringComparison.Ordinal)
+                && wr.Contains("const int segs = 16;", StringComparison.Ordinal),
+                "SpriteVault/WorldRenderer must load/bind TileGrassLush, boost meadow scatter density, and draw segmented HoldZone rings.");
+            Assert(judge.Contains("AuditCollapsedLabels", StringComparison.Ordinal)
+                && judge.Contains("Collapsed Labels", StringComparison.Ordinal),
+                "RtsAiJudge must automatically audit and report collapsed 1-char vertical labels.");
         }
     }
 }

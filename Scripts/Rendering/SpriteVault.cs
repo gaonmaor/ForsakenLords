@@ -355,6 +355,7 @@ namespace ForsakenLords.Rendering
 
         // Seamless Hand-Painted Terrain Tiles (512x512 opaque)
         public static Texture2D? TileGrass { get; private set; }
+        public static Texture2D? TileGrassLush { get; private set; }
         public static Texture2D? TileDirt { get; private set; }
         public static Texture2D? TileWater { get; private set; }
         public static Texture2D? TileStone { get; private set; }
@@ -811,6 +812,7 @@ namespace ForsakenLords.Rendering
             UnitXenoDroneAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_attack.png");
 
             TileGrass = LoadTex("res://Assets/Sprites/tiles/tile_grass.png");
+            TileGrassLush = LoadTex("res://Assets/Sprites/tiles/tile_grass_lush.png");
             TileDirt = LoadTex("res://Assets/Sprites/tiles/tile_dirt.png");
             TileWater = LoadTex("res://Assets/Sprites/tiles/tile_water.png");
             TileStone = LoadTex("res://Assets/Sprites/tiles/tile_stone.png");

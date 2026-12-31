@@ -4372,7 +4372,7 @@ namespace ForsakenLords.UI
             {
                 var qSquads = _world.GetFactionSquads(LocalFaction);
                 if (qSquads.Count < 4)
-                    AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), tooltip: "Create a new Group (Company) from selected troops");
+                    AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), tooltip: "Create a new Group (Company) holding right here — won't return to base");
                 int addedTargets = 0;
                 for (int si = 0; si < qSquads.Count && addedTargets < 4; si++)
                 {
@@ -4418,7 +4418,7 @@ namespace ForsakenLords.UI
             {
                 var qSquads = _world.GetFactionSquads(LocalFaction);
                 if (qSquads.Count < 4)
-                    AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), tooltip: "Create a new Group (Company) from selected troops");
+                    AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), tooltip: "Create a new Group (Company) holding right here — won't return to base");
                 int addedTargets = 0;
                 for (int si = 0; si < qSquads.Count && addedTargets < 3; si++)
                 {
@@ -8044,7 +8044,7 @@ namespace ForsakenLords.UI
                     if (hasCombat)
                     {
                         bool canFormNew = pSquads.Count < 4;
-                        AddCmdTile("New Co.", SpriteVault.IconCmdCrown, canFormNew ? new Color(0.94f, 0.76f, 0.32f) : new Color(0.44f, 0.44f, 0.48f), () => OnFormCompanyFromSelection?.Invoke(), canFormNew ? "Form a new Company from selected troops (workers excluded)" : "Max 4/4 companies active — assign to an existing Co. or Split", dimmed: !canFormNew);
+                        AddCmdTile("New Co.", SpriteVault.IconCmdCrown, canFormNew ? new Color(0.94f, 0.76f, 0.32f) : new Color(0.44f, 0.44f, 0.48f), () => OnFormCompanyFromSelection?.Invoke(), canFormNew ? "Form a new Company holding right here (workers excluded, won't return to base)" : "Max 4/4 companies active — assign to an existing Co. or Split", dimmed: !canFormNew);
                         int addedAssign = 0;
                         for (int si = 0; si < pSquads.Count && addedAssign < 4; si++)
                         {

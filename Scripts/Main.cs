@@ -3105,7 +3105,7 @@ namespace ForsakenLords
                     Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode);
                     _audio.PlayOrderHorn();
                     _renderer.SpawnCommandPing(new Vector2(sq.ZoneCenter.X, sq.ZoneCenter.Y), sc);
-                    _hud.ShowToast($"Formed {sq.Name} ({cnt} troop{(cnt == 1 ? "" : "s")})!", sc);
+                    _hud.ShowToast($"Formed {sq.Name} ({cnt} troop{(cnt == 1 ? "" : "s")}) — Holding here!", sc);
                     SelectSquad(sq.Id);
                     SyncControlGroupPinsToHud();
                 }

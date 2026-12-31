@@ -91,6 +91,8 @@ namespace ForsakenLords.Judge
         // Judge v3 UI overflow, AAA art & v1.1.4 showcase fields
         private int _buttonTextOverflows;
         private readonly List<string> _buttonOverflowSamples = new();
+        private int _collapsedLabels;
+        private readonly List<string> _collapsedLabelSamples = new();
         private bool _aaaUiArtLoaded;
         private bool _newUnitsSpritesLoaded;
         private bool _campaign16Verified;
@@ -260,6 +262,7 @@ namespace ForsakenLords.Judge
                 {
                     _titleShotDone = true;
                     AuditButtonTextOverflow(rootNode, "Title");
+                    AuditCollapsedLabels(rootNode, "Title");
                     QueueShot("01_title_screen.png", 0.08f);
                     return;
                 }
@@ -613,6 +616,7 @@ namespace ForsakenLords.Judge
                 {
                     setPauseMenu(true);
                     AuditButtonTextOverflow(rootNode, "Pause");
+                    AuditCollapsedLabels(rootNode, "Pause");
                     QueueShot("08_pause_and_train_menu.png", 0.22f);
                     return;
                 }
@@ -738,6 +742,7 @@ namespace ForsakenLords.Judge
                     };
                     hud.ShowCampaignModal(demoProf);
                     AuditButtonTextOverflow(rootNode, "Campaign");
+                    AuditCollapsedLabels(rootNode, "Campaign");
                     QueueShot("15_campaign_modal.png", 0.20f);
                     return;
                 }
@@ -1437,6 +1442,7 @@ namespace ForsakenLords.Judge
                 if (_stageWallTimer > 0.35f && !_shots.Contains("34_battle_setup_ai_styles.png"))
                 {
                     AuditButtonTextOverflow(rootNode, "BattleSetup");
+                    AuditCollapsedLabels(rootNode, "BattleSetup");
                     QueueShot("34_battle_setup_ai_styles.png", 0.20f);
                     return;
                 }
@@ -1477,6 +1483,7 @@ namespace ForsakenLords.Judge
                 if (_stageWallTimer > 0.30f && !_shots.Contains("37_xeno_chitin_hud_broodlord.png"))
                 {
                     AuditButtonTextOverflow(rootNode, "XenoChitinHud");
+                    AuditCollapsedLabels(rootNode, "XenoChitinHud");
                     QueueShot("37_xeno_chitin_hud_broodlord.png", 0.20f);
                     return;
                 }
@@ -1520,6 +1527,7 @@ namespace ForsakenLords.Judge
                 if (_stageWallTimer > 0.30f && !_shots.Contains("38_sunken_citadel_sapper_monsters.png"))
                 {
                     AuditButtonTextOverflow(rootNode, "SunkenCitadelHud");
+                    AuditCollapsedLabels(rootNode, "SunkenCitadelHud");
                     QueueShot("38_sunken_citadel_sapper_monsters.png", 0.20f);
                     return;
                 }
@@ -3839,6 +3847,7 @@ namespace ForsakenLords.Judge
                 }
                 AuditViewportLayoutHealth(rootNode, hud, tag, requiredVisibleButtons, checkTitleOverlap, allowTechHScroll);
                 AuditButtonTextOverflow(rootNode, tag);
+                AuditCollapsedLabels(rootNode, tag);
                 QueueShot(shotName, 0.22f);
                 return;
             }
@@ -4130,6 +4139,34 @@ namespace ForsakenLords.Judge
             GD.Print($"[RtsAiJudge] MultiRes Audit {tag} actualVp={vp.X:F0}x{vp.Y:F0} reqFound={foundReq.Count}/{requiredVisibleButtons.Length} stageClips={sClips} stageOverlaps={sOverlaps} stageHidden={sHidden} (totClips={_multiResClips})");
         }
 
+        private void AuditCollapsedLabels(Node root, string screenTag)
+        {
+            if (root == null) return;
+            var stack = new Stack<Node>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                var n = stack.Pop();
+                if (n is CanvasItem ci && !ci.Visible) continue;
+                if (n is Label lbl && lbl.IsVisibleInTree() && lbl.AutowrapMode != TextServer.AutowrapMode.Off)
+                {
+                    string txt = lbl.Text?.Trim() ?? "";
+                    if (txt.Length >= 8)
+                    {
+                        var lr = lbl.GetGlobalRect();
+                        if (lr.Size.X > 1f && lr.Size.X < 28f && lr.Size.Y > 60f)
+                        {
+                            _collapsedLabels++;
+                            if (_collapsedLabelSamples.Count < 8)
+                                _collapsedLabelSamples.Add($"[{screenTag}] CollapsedLabel '{txt.Substring(0, Math.Min(24, txt.Length))}' ({lr.Size.X:F0}x{lr.Size.Y:F0}px)");
+                        }
+                    }
+                }
+                int cc = n.GetChildCount();
+                for (int i = 0; i < cc; i++) stack.Push(n.GetChild(i));
+            }
+        }
+
         private void AuditButtonTextOverflow(Node root, string screenTag)
         {
             if (root == null) return;
@@ -4352,7 +4389,7 @@ namespace ForsakenLords.Judge
             bool liveTacticsOk = _liveVictoryVerified && _armyMoveStabilityVerified && _armyCombatParticipationVerified
                 && _realLongPressVerified && _dojoDoorStressVerified && _voiceLeakAuditVerified && _multiModeVictoryVerified;
             int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (_campaign16Verified ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0) - (liveTacticsOk ? 0 : 4), 0, 15);
-            int sHud = Math.Clamp((!_hudHasOverlap ? 3 : 0) + (_hudMinBtnHeight >= 44f ? 2 : 1) + (!_hudCompactOverlap ? 1 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0) + (_buttonTextOverflows == 0 ? 2 : 0) + ((_multiResClips == 0 && _multiResOverlaps == 0 && _multiResHiddenFooters == 0 && _multiResBadHScrolls == 0) ? 3 : 0), 0, 15);
+            int sHud = Math.Clamp((!_hudHasOverlap ? 3 : 0) + (_hudMinBtnHeight >= 44f ? 2 : 1) + (!_hudCompactOverlap ? 1 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0) + ((_buttonTextOverflows == 0 && _collapsedLabels == 0) ? 2 : 0) + ((_multiResClips == 0 && _multiResOverlaps == 0 && _multiResHiddenFooters == 0 && _multiResBadHScrolls == 0) ? 3 : 0), 0, 15);
             long orphanEnd = (long)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
             _orphanNodeDelta = _orphanNodesAtMultiResStart >= 0 ? Math.Max(0L, orphanEnd - _orphanNodesAtMultiResStart) : 0L;
             int sPerf = Math.Clamp((fps >= 90f ? 4 : (fps >= 60f ? 3 : 1)) + (_calderaAvgFps >= 90f ? 3 : (_calderaAvgFps >= 60f ? 2 : 0)) + (p99Ms <= 28f ? 2 : 1) + (_startBootMs <= 500f ? 1 : 0) - (_orphanNodeDelta > 5 ? 1 : 0), 0, 10);
@@ -4419,6 +4456,8 @@ namespace ForsakenLords.Judge
                 HudBuildIconsValid = _hudBuildIconsValid,
                 ButtonTextOverflows = _buttonTextOverflows,
                 ButtonOverflowSamples = _buttonOverflowSamples.ToArray(),
+                CollapsedLabels = _collapsedLabels,
+                CollapsedLabelSamples = _collapsedLabelSamples.ToArray(),
                 MultiResViewportsTested = _multiResTested.ToArray(),
                 MultiResClips = _multiResClips,
                 MultiResOverlaps = _multiResOverlaps,
@@ -4487,7 +4526,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine("| Metric | Value |");
             sb.AppendLine("| :--- | :--- |");
             sb.AppendLine($"| Frame Pacing | Avg `{telemetry.AvgFrameMs} ms` (`{telemetry.AvgFps} FPS`), P95 `{telemetry.P95FrameMs} ms`, P99 `{telemetry.P99FrameMs} ms` |");
-            sb.AppendLine($"| HUD Audit | `{telemetry.HudButtonCount}` buttons, Min Height `{telemetry.HudMinButtonHeightPx} px`, Overlap `{telemetry.HudOverlapDetected}`, Text Overflows `{telemetry.ButtonTextOverflows}`, Build Icons Valid `{telemetry.HudBuildIconsValid}` |");
+            sb.AppendLine($"| HUD Audit | `{telemetry.HudButtonCount}` buttons, Min Height `{telemetry.HudMinButtonHeightPx} px`, Overlap `{telemetry.HudOverlapDetected}`, Text Overflows `{telemetry.ButtonTextOverflows}`, Collapsed Labels `{telemetry.CollapsedLabels}`, Build Icons Valid `{telemetry.HudBuildIconsValid}` |");
             sb.AppendLine($"| Multi-Res QA (`Judge v6`) | Tested `{telemetry.MultiResViewportsTested.Length}` screens (`844×390`, `915×412`, `430×932`, `1024×600`, `1280×720`, `1920×1080`) • Clips `{telemetry.MultiResClips}`, Overlaps `{telemetry.MultiResOverlaps}`, Hidden Footers `{telemetry.MultiResHiddenFooters}`, Bad HScrolls `{telemetry.MultiResBadHScrolls}` |");
             sb.AppendLine($"| AAA UI & v1.1.4 Content | 15/15 UI Kit `{telemetry.AaaUiArtLoaded}`, 14/14 New Sprites `{telemetry.NewUnitsSpritesLoaded}`, 16-Mission Arcs `{telemetry.Campaign16Verified}` |");
             sb.AppendLine($"| Economy & Base | Peak `{telemetry.PeakTimber} T / {telemetry.PeakOre} O`, `{telemetry.BuildingsPlaced}` placed, Max Pop `{telemetry.MaxPopUsed}`, Enemy Bldgs `{telemetry.EnemyBuildingsCount}`, Enemy Hero `{telemetry.EnemyHeroActive}` |");

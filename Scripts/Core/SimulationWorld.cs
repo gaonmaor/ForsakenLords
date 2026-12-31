@@ -4475,10 +4475,10 @@ namespace ForsakenLords.Core
                 Faction = u.Faction,
                 Name = customSquadName ?? defaultSquadName,
                 LieutenantUnitId = u.Id,
-                Order = SquadOrderType.GuardCamp,
-                ZoneCenter = GetKeep(u.Faction)?.Center ?? u.Position,
+                Order = SquadOrderType.HoldZone,
+                ZoneCenter = u.Position,
                 ZoneRadius = 220f,
-                AttachedToCommander = true,
+                AttachedToCommander = false,
                 ColorIndex = (_nextSquadNumber - 1) % 4
             };
             _nextSquadNumber++;
@@ -4906,8 +4906,9 @@ namespace ForsakenLords.Core
                     var a = Units[i];
                     if (!a.IsAlive || a.IsHiddenInside || a.Faction != u.Faction) continue;
                     bool inRange = Vec2.DistanceSquared(u.Position, a.Position) <= r2;
-                    bool inAttached = cmdr != null && a.SquadId >= 0 && (GetSquad(a.SquadId)?.AttachedToCommander ?? false);
-                    if (inRange || inAttached)
+                    // Warhorn / Hive Pulse rallies nearby troops AND every active friendly Company across the realm (even detached field squads holding position!)
+                    bool inSquad = cmdr != null && a.SquadId >= 0 && GetSquad(a.SquadId) != null;
+                    if (inRange || inSquad)
                     {
                         a.BuffTimer = Math.Max(a.BuffTimer, 9f);
                         a.ShieldHp = Math.Max(a.ShieldHp, 35f);
@@ -6180,13 +6181,15 @@ namespace ForsakenLords.Core
             RemoveUnitFromSquad(leader);
             ClearTransientOrders(leader);
             var squad = PromoteUnitInternal(leader);
-            var ownKeep = GetKeep(faction);
-            if (ownKeep != null && Vec2.Distance(leader.Position, ownKeep.Center) > 300f)
-            {
-                squad.Order = SquadOrderType.HoldZone;
-                squad.ZoneCenter = leader.Position;
-                SetSquadAttachedToCommander(squad, false);
-            }
+            // Hold right where the player formed this group (centroid of selected units if walkable, else leader position) — never yank back to base!
+            float sumX = 0f, sumY = 0f;
+            for (int i = 0; i < candidates.Count; i++) { sumX += candidates[i].Position.X; sumY += candidates[i].Position.Y; }
+            Vec2 centroid = candidates.Count > 0 ? new Vec2(sumX / candidates.Count, sumY / candidates.Count) : leader.Position;
+            Int2 cTile = Map.WorldToTile(centroid);
+            Vec2 formCenter = Map.IsWalkable(cTile.X, cTile.Y) ? centroid : leader.Position;
+            squad.Order = SquadOrderType.HoldZone;
+            squad.ZoneCenter = new Vec2(Math.Clamp(formCenter.X, 96f, Map.WorldWidth - 96f), Math.Clamp(formCenter.Y, 96f, Map.WorldHeight - 96f));
+            SetSquadAttachedToCommander(squad, false);
             assignedCount = 1;
             for (int i = 0; i < candidates.Count && squad.MemberIds.Count < GameCatalog.MaxSquadMembers; i++)
             {
