@@ -718,6 +718,7 @@ namespace ForsakenLords.Tests
             Run("v1.92.0 Mega-Wave 215: Unified Xeno HIVE count tags, DUTY tab Xeno parity, clean Title badge & elemental turret muzzle flashes", TestV192MegaWave215XenoHiveCountsDutyParityTitleBadgeAndTurretMuzzle);
             Run("v1.92.0 Mega-Wave 216: Deduped class badges, portrait corner clearance, live Warband formation tile & Relic sky-beam", TestV192MegaWave216ClassBadgeDedupPortraitClearanceLiveFormationAndRelicFx);
             Run("v1.92.0 Mega-Wave 217 (690th CoreTest!): Keep T2 quick tile, Survival PREP banner, Campaign tip & Crystal Basilisk frost death ring", TestV192MegaWave217MilestoneKeepT2SurvivalPrepCampaignTipAndCrystalDeath);
+            Run("v1.92.0 Mega-Wave 218: Portrait Survival pill trim, Xeno cutscene framing & zero-GC building damage smoke/ichor", TestV192MegaWave218PortraitSurvivalTrimXenoCutsceneFrameAndDamageSmoke);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18661,6 +18662,21 @@ namespace ForsakenLords.Tests
                 && wr.Contains("else if (isSiegeDeath)", StringComparison.Ordinal)
                 && wr.Contains("if (dut == UnitType.MagmaBehemoth)", StringComparison.Ordinal),
                 "WorldRenderer must draw bespoke frost death ring for Crystal Basilisk alongside siege and Magma Behemoth death FX.");
+        }
+
+        private static void TestV192MegaWave218PortraitSurvivalTrimXenoCutsceneFrameAndDamageSmoke()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("progTxt.Replace(\"  •  0 PTS\", \"\", StringComparison.Ordinal)", StringComparison.Ordinal)
+                && hud.Contains("bool isXenoCine = GameCatalog.GetUnit(portrait).IsXeno;", StringComparison.Ordinal)
+                && hud.Contains("isXenoCine ? SpriteVault.UiPanelXeno : SpriteVault.UiPanelStone", StringComparison.Ordinal),
+                "RtsHud must trim portrait Survival 0 PTS during prep and faction-theme _cineBotPanel for Xeno cutscenes.");
+            Assert(wr.Contains("if (b.IsConstructed && b.HpRatio < 0.60f && !IsTitleDiorama", StringComparison.Ordinal)
+                && wr.Contains("new Color(0.46f, 0.96f, 0.26f, sa)", StringComparison.Ordinal),
+                "WorldRenderer must draw zero-GC battle-damage smoke/flames and Xeno ichor spores below 60% HP.");
         }
     }
 }

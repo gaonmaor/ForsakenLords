@@ -7757,6 +7757,43 @@ namespace ForsakenLords.Rendering
                 }
             }
 
+            // Zero-GC battle-damage smoke/flames (Iron Crown) & rising bio-ichor/spores (Xeno Hive) below 60% HP
+            if (b.IsConstructed && b.HpRatio < 0.60f && !IsTitleDiorama && (b.Faction == LocalFaction || IsBuildingFootprintVisible(b)))
+            {
+                float dmgSev = Math.Clamp((0.60f - b.HpRatio) / 0.45f, 0.25f, 1.0f);
+                if (b.Spec.IsOrganic)
+                {
+                    for (int si = 0; si < 3; si++)
+                    {
+                        float st = (_animTime * 0.58f + si * 0.333f + b.Id * 0.19f) % 1.0f;
+                        float sa = MathF.Sin(st * MathF.PI) * 0.56f * dmgSev;
+                        Vector2 sp = c + new Vector2((si - 1) * (w * 0.20f) + MathF.Sin(_animTime * 2.4f + si * 1.9f + b.Id) * 6f, -h * 0.18f - st * 34f);
+                        Color icCol = (si & 1) == 0 ? new Color(0.46f, 0.96f, 0.26f, sa) : new Color(0.76f, 0.34f, 0.98f, sa);
+                        ci.DrawCircle(sp, 3.0f + st * 2.8f, icCol);
+                    }
+                }
+                else
+                {
+                    for (int si = 0; si < 3; si++)
+                    {
+                        float st = (_animTime * 0.46f + si * 0.333f + b.Id * 0.17f) % 1.0f;
+                        float sa = MathF.Sin(st * MathF.PI) * 0.42f * dmgSev;
+                        Vector2 sp = c + new Vector2((si - 1) * (w * 0.22f) + st * (14f + _currentWindGust * 16f), -h * 0.20f - st * 42f);
+                        ci.DrawCircle(sp, 5.2f + st * 6.5f, new Color(0.14f, 0.13f, 0.14f, sa));
+                    }
+                    if (b.HpRatio < 0.35f)
+                    {
+                        for (int fi = 0; fi < 2; fi++)
+                        {
+                            float ft = (_animTime * 1.15f + fi * 0.5f + b.Id * 0.23f) % 1.0f;
+                            float fa = MathF.Sin(ft * MathF.PI) * 0.88f;
+                            Vector2 fp = c + new Vector2((fi == 0 ? -1f : 1f) * (w * 0.16f) + MathF.Sin(_animTime * 7.5f + fi * 2.3f) * 3.5f, -h * 0.10f - ft * 24f);
+                            ci.DrawCircle(fp, 2.4f + (1f - ft) * 1.8f, new Color(1.0f, 0.56f + ft * 0.28f, 0.14f, fa));
+                        }
+                    }
+                }
+            }
+
             // Critical Keep/Overhive distress pulse when below 40% HP
             if (b.Faction == LocalFaction && b.Type is BuildingType.Keep or BuildingType.Overhive && b.IsConstructed && b.HpRatio < 0.40f)
             {

@@ -729,6 +729,13 @@
 - [x] Updated portrait Survival pill guard & added **CoreTest #690** (`TestV192MegaWave217MilestoneKeepT2SurvivalPrepCampaignTipAndCrystalDeath`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`690/690 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`169.3 FPS`**, `Avg 5.91 ms`, `P95 13.44 ms`, `P99 21.45 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `19`, `90`, and `132`.
 
+### Mega-Wave 218 (`v1.92.0` Cycle) — Zero-Ellipsis Portrait Survival Pill, Xeno Cutscene Framing & Building Battle-Damage Smoke/Ichor (✅)
+- [x] Upgraded `RtsHud.cs`: trimmed redundant `" • 0 PTS"` on `430×932` portrait Survival pre-wave pill (`SURVIVAL • PREP • NEXT: SWARM RUSH (16s)`); added faction-themed Xeno bio-chitin framing (`SpriteVault.UiPanelXeno` + purple border) for Xeno speakers in `DisplayCutsceneLineImmediate`.
+- [x] Upgraded `WorldRenderer.cs`: added strictly zero-GC deterministic battle-damage signifiers on constructed structures below `60% HP` (drifting dark smoke + low-HP flickering flames for Iron Crown; rising green/violet bio-ichor droplets for Xeno Hive).
+- [x] Added **CoreTest #691** (`TestV192MegaWave218PortraitSurvivalTrimXenoCutsceneFrameAndDamageSmoke`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`691/691 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`167.6 FPS`**, `Avg 5.97 ms`, `P95 13.84 ms`, `P99 22.14 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `132` and `24`.
+
+
 
 
 

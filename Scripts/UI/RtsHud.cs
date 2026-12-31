@@ -4598,7 +4598,13 @@ namespace ForsakenLords.UI
             ClearSubtitle();
             _cineActiveDialogue = dialogue;
             _cineSpeakerLbl.Text = string.IsNullOrWhiteSpace(title) ? speaker : $"{speaker}  •  {title}";
-            bool isXeno = GameCatalog.GetUnit(portrait).IsXeno;
+            bool isXenoCine = GameCatalog.GetUnit(portrait).IsXeno;
+            bool isXeno = isXenoCine;
+            if (_cineBotPanel != null)
+            {
+                Texture2D? cineTex = isXenoCine ? SpriteVault.UiPanelXeno : SpriteVault.UiPanelStone;
+                _cineBotPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(isXenoCine ? new Color(0.96f, 0.90f, 1.0f, 0.98f) : new Color(0.90f, 0.88f, 0.84f, 0.98f), 40, 18, 12, cineTex));
+            }
             Color accent = isXeno ? new Color(0.76f, 0.48f, 0.98f)
                 : (faction == FactionId.Ally ? new Color(0.28f, 0.92f, 0.68f)
                     : (faction == FactionId.Rogue ? new Color(0.98f, 0.62f, 0.20f)
@@ -4635,8 +4641,7 @@ namespace ForsakenLords.UI
                         _cineTopTitleLbl.Text = "FORSAKEN LORDS  •  CHRONICLES OF VALENREACH";
                     }
                 }
-                Color topRim = accent.Lerp(new Color(0.84f, 0.68f, 0.30f), 0.45f);
-                topRim.A = 0.58f;
+                Color topRim = isXenoCine ? new Color(0.72f, 0.36f, 0.96f, 0.72f) : new Color(0.92f, 0.76f, 0.30f, 0.65f);
                 _cineTopBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.01f, 0.012f, 0.022f, 0.96f), topRim, 1, 12, 0));
                 _cineTopBar.Visible = hideHud;
             }
@@ -6050,6 +6055,8 @@ namespace ForsakenLords.UI
                         string progTxt = (_world.IsSurvivalMode && _world.SurvivalWave == 0)
                             ? _world.GetMissionProgressText().Replace("W0", "PREP", StringComparison.Ordinal)
                             : _world.GetMissionProgressText();
+                        if (IsPortraitPhoneLayout && _world.IsSurvivalMode && _world.SurvivalScore == 0)
+                            progTxt = progTxt.Replace("  •  0 PTS", "", StringComparison.Ordinal).Replace(" • 0 PTS", "", StringComparison.Ordinal);
                         string pText = (_world.IsSurvivalMode && IsPortraitPhoneLayout)
                             ? $"SURVIVAL  •  {progTxt}"
                             : $"{stagePrefix}{_world.ActiveMissionTitle}  •  {progTxt}";
