@@ -1165,10 +1165,26 @@ namespace ForsakenLords.Rendering
                         BuildingFxPulses++;
                         break;
                     case SimEventKind.TowerFired:
-                        if (ev.Text == "ACID" || ev.Text == "PLASMA")
-                            SpawnBurst(p, ev.Text == "PLASMA" ? new Color(0.76f, 0.38f, 1f) : new Color(0.46f, 0.98f, 0.30f), 7, 74f, 3.2f, 0.32f);
+                        if (ev.Text == "CANNON")
+                        {
+                            SpawnBurst(p, new Color(0.76f, 0.72f, 0.66f, 0.80f), 8, 66f, 4.4f, 0.44f, rise: true);
+                            SpawnBurst(p, new Color(1f, 0.80f, 0.28f), 9, 108f, 3.4f, 0.30f);
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 32f, Color = new Color(1f, 0.72f, 0.24f), Life = 0.24f, MaxLife = 0.24f });
+                        }
+                        else if (ev.Text == "FROST")
+                        {
+                            SpawnBurst(p, new Color(0.46f, 0.90f, 1f), 8, 80f, 3.2f, 0.34f);
+                            SpawnBurst(p, new Color(0.86f, 0.98f, 1f), 4, 54f, 2.2f, 0.28f, rise: true);
+                        }
+                        else if (ev.Text == "PLASMA")
+                        {
+                            SpawnBurst(p, new Color(0.78f, 0.38f, 1f), 9, 88f, 3.4f, 0.34f);
+                            SpawnBurst(p, new Color(0.94f, 0.74f, 1f), 4, 62f, 2.2f, 0.26f);
+                        }
+                        else if (ev.Text == "ACID")
+                            SpawnBurst(p, new Color(0.46f, 0.98f, 0.30f), 8, 78f, 3.2f, 0.32f);
                         else
-                            SpawnBurst(p, new Color(1f, 0.78f, 0.28f), 7, 74f, 3.2f, 0.30f);
+                            SpawnBurst(p, new Color(1f, 0.84f, 0.36f), 6, 70f, 2.8f, 0.28f);
                         break;
                     case SimEventKind.OrderIssued:
                         {

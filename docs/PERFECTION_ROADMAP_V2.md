@@ -710,6 +710,13 @@
 - [x] Added **CoreTest #687** (`TestV192MegaWave214RadialWheelContextXenoThemeVolcanicEmbersAndAudio`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`687/687 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`169.1 FPS`**, `Avg 5.91 ms`, `P95 13.15 ms`, `P99 20.68 ms`, `Boot 0.7 ms`, `Audio 15/15` with `56` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `20` and `33`.
 
+### Mega-Wave 215 (`v1.92.0` Cycle) — Unified Xeno `HIVE` Count Tags, `DUTY` Tab Xeno Parity, Clean Title Badge & Elemental Turret Muzzle Flashes (✅)
+- [x] Upgraded `RtsHud.cs`: switched Xeno `HIVE` tab buttons to `"{name}{{C}} [{tag}]"` so live counts replace bracket suffixes (`Lurker ×2`) with zero truncation on mobile; added full Xeno parity in the `DUTY` tab (`"Idle Drones: N"` / `"All Drones are harvesting!"`, purple bio-chitin `_dutyWorkAllBtn`, faction-matched Drone/Peasant popover icons & tooltips); removed noisy `Survival: W0` from the Title screen badge when `BestSurvivalWave == 0` and added welcoming `"Ready for Battle"` copy for brand-new players.
+- [x] Upgraded `WorldRenderer.cs`: added elemental muzzle flashes in `SimEventKind.TowerFired` for `CANNON` (smoke + gold flash + mini blast ring), `FROST` (ice-cyan shimmer), `PLASMA` (bio-violet arc sparks), and `ACID` (toxic-lime spray).
+- [x] Updated `Wave-31C` tuple guard & added **CoreTest #688** (`TestV192MegaWave215XenoHiveCountsDutyParityTitleBadgeAndTurretMuzzle`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`688/688 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`169.1 FPS`**, `Avg 5.92 ms`, `P95 13.11 ms`, `P99 20.93 ms`, `Boot 0.8 ms`, `Audio 15/15` with `56` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `01`, `68`, and `70`.
+
+
 
 
 

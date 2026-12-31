@@ -4421,7 +4421,10 @@ namespace ForsakenLords.UI
             }
             string appVer = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
             string bestSeg = profile.BestWinSeconds >= 1f ? $"  •  Best: {(int)(profile.BestWinSeconds / 60f):00}:{(int)(profile.BestWinSeconds % 60f):00}" : "";
-            _profileStatsLbl.Text = $"v{appVer}  •  Wins: {profile.Wins}/{profile.MatchesPlayed}{bestSeg}  •  Survival: W{profile.BestSurvivalWave}";
+            string survSeg = profile.BestSurvivalWave > 0 ? $"  •  Survival: W{profile.BestSurvivalWave}" : "";
+            _profileStatsLbl.Text = profile.MatchesPlayed > 0
+                ? $"v{appVer}  •  Wins: {profile.Wins}/{profile.MatchesPlayed}{bestSeg}{survSeg}"
+                : $"v{appVer}  •  Wonky Wolf Games  •  Ready for Battle";
             _musicToggleBtn.Text = profile.MusicMuted ? "MUSIC: OFF" : "MUSIC: ON";
             _sfxToggleBtn.Text = profile.SfxMuted ? "SFX: OFF" : "SFX: ON";
             _syncingSliders = true;
@@ -5947,10 +5950,13 @@ namespace ForsakenLords.UI
                     _spectatorLbl.Text = $"LIVE  •  {pt}: {_world.Player.Timber} Timb / {_world.Player.Ore} Ore  Army {pArmy} ({_world.Player.PopUsed}/{_world.Player.PopCap})  {pInc}/m   |   {et}: {_world.Enemy.Timber} Timb / {_world.Enemy.Ore} Ore  Army {eArmy} ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})  {eInc}/m   •  DIFF {aTag} / {iTag}";
                 }
             }
-            if (_dutyIdleLbl != null && _lastDutyUiHash != idleCnt + 1)
+            int dutyHash = HashCode.Combine(idleCnt, _hudIsXeno);
+            if (_dutyIdleLbl != null && _lastDutyUiHash != dutyHash)
             {
-                _lastDutyUiHash = idleCnt + 1;
-                _dutyIdleLbl.Text = idleCnt > 0 ? $"Lazy / Idle Workers: {idleCnt}" : "All workers are busy!";
+                _lastDutyUiHash = dutyHash;
+                _dutyIdleLbl.Text = _hudIsXeno
+                    ? (idleCnt > 0 ? $"Idle Drones: {idleCnt}" : "All Drones are harvesting!")
+                    : (idleCnt > 0 ? $"Lazy / Idle Peasants: {idleCnt}" : "All Peasants are busy!");
                 _dutyIdleLbl.AddThemeColorOverride("font_color", idleCnt > 0 ? new Color(1f, 0.86f, 0.28f) : new Color(0.58f, 0.94f, 0.68f));
                 _dutyFindIdleBtn.Disabled = idleCnt == 0;
                 _dutyWorkAllBtn.Disabled = idleCnt == 0;
@@ -8594,6 +8600,7 @@ namespace ForsakenLords.UI
                     xeno ? new Color(0.64f, 0.38f, 0.94f, 0.86f) : new Color(0.92f, 0.72f, 0.22f, 0.80f),
                     1, 8, 3));
             ApplyOrnateButtonTint(_dutyFindIdleBtn, xeno ? new Color(0.54f, 0.30f, 0.86f) : new Color(0.92f, 0.68f, 0.18f));
+            ApplyOrnateButtonTint(_dutyWorkAllBtn, xeno ? new Color(0.46f, 0.28f, 0.78f) : new Color(0.32f, 0.68f, 0.36f));
             for (int di = 0; di < _dutyCardPanels.Count; di++)
             {
                 var (dc, dt) = _dutyCardPanels[di];
@@ -10105,19 +10112,19 @@ namespace ForsakenLords.UI
             xApexRow.AddThemeConstantOverride("h_separation", 6);
             xApexRow.AddThemeConstantOverride("v_separation", 6);
             _drawerCompactGrids.Add((xApexRow, 3, 6));
-            (string lbl, UnitType ut, Color col)[] xApex =
+            (string name, string tag, UnitType ut, Color col)[] xApex =
             {
-                ("Lurker [BUR]", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
-                ("V.Stinger [CHA]", UnitType.VoidStinger, new Color(0.58f, 0.28f, 0.94f)),
-                ("Synapse [PSI]", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
-                ("Queen [BIO]", UnitType.BroodQueen, new Color(0.42f, 0.88f, 0.44f)),
-                ("Broodlord [AIR]", UnitType.Broodlord, new Color(0.62f, 0.92f, 0.28f)),
-                ("Leviathan [T3]", UnitType.HiveLeviathan, new Color(0.86f, 0.34f, 0.28f)),
+                ("Lurker", "BUR", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
+                ("V.Stinger", "CHA", UnitType.VoidStinger, new Color(0.58f, 0.28f, 0.94f)),
+                ("Synapse", "PSI", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
+                ("Queen", "BIO", UnitType.BroodQueen, new Color(0.42f, 0.88f, 0.44f)),
+                ("Broodlord", "AIR", UnitType.Broodlord, new Color(0.62f, 0.92f, 0.28f)),
+                ("Leviathan", "T3", UnitType.HiveLeviathan, new Color(0.86f, 0.34f, 0.28f)),
             };
-            foreach (var (lbl, ut, col) in xApex)
+            foreach (var (name, tag, ut, col) in xApex)
             {
-                string aTpl = $"{lbl}{{C}}";
-                var ab = MakePortraitButton(lbl, ut, col, 52, 10, aTpl, showIconCost: true, compactPortrait: 20);
+                string aTpl = $"{name}{{C}} [{tag}]";
+                var ab = MakePortraitButton($"{name} [{tag}]", ut, col, 52, 10, aTpl, showIconCost: true, compactPortrait: 20);
                 ab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 ab.Pressed += () => { if (ConsumeSuppressedHudPress(ab)) return; HideHudInfoPopover(); OnQueueXenoUnit?.Invoke(capUt); };
@@ -10218,12 +10225,12 @@ namespace ForsakenLords.UI
             _dutyFindIdleBtn = MakeButton("FIND [.]", new Color(0.92f, 0.68f, 0.18f), 44, 11);
             _dutyFindIdleBtn.CustomMinimumSize = new Vector2(82, 44);
             _drawerCompactBtns.Add((_dutyFindIdleBtn, 34f, 44f));
-            AttachHudTooltipInspector(_dutyFindIdleBtn, () => ("Find Idle Worker [.]", "Centers camera and selects your next idle Peasant or Drone.", SpriteVault.UnitPeasant));
+            AttachHudTooltipInspector(_dutyFindIdleBtn, () => (_hudIsXeno ? "Find Idle Drone [.]" : "Find Idle Peasant [.]", _hudIsXeno ? "Centers camera and selects your next idle Drone." : "Centers camera and selects your next idle Peasant.", _hudIsXeno ? SpriteVault.UnitXenoDrone : SpriteVault.UnitPeasant));
             _dutyFindIdleBtn.Pressed += () => { if (ConsumeSuppressedHudPress(_dutyFindIdleBtn)) return; HideHudInfoPopover(); OnCycleIdleWorker?.Invoke(); };
             _dutyWorkAllBtn = MakeButton("WORK ALL", new Color(0.32f, 0.68f, 0.36f), 44, 11);
             _dutyWorkAllBtn.CustomMinimumSize = new Vector2(92, 44);
             _drawerCompactBtns.Add((_dutyWorkAllBtn, 34f, 44f));
-            AttachHudTooltipInspector(_dutyWorkAllBtn, () => ("Assign All Idle Workers", "Immediately sends every idle worker to harvest Timber, mine Ore, or repair structures.", SpriteVault.IconDutyBuild));
+            AttachHudTooltipInspector(_dutyWorkAllBtn, () => (_hudIsXeno ? "Assign All Idle Drones" : "Assign All Idle Peasants", _hudIsXeno ? "Immediately sends every idle Drone to harvest Biomass & Minerals." : "Immediately sends every idle Peasant to harvest Timber, mine Ore, or repair structures.", SpriteVault.IconDutyBuild));
             _dutyWorkAllBtn.Pressed += () => { if (ConsumeSuppressedHudPress(_dutyWorkAllBtn)) return; HideHudInfoPopover(); OnAssignAllIdleToWork?.Invoke(); };
             idleRow.AddChild(_dutyIdleLbl); idleRow.AddChild(_dutyFindIdleBtn); idleRow.AddChild(_dutyWorkAllBtn);
             idleCard.AddChild(idleRow);

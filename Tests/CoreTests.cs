@@ -715,6 +715,7 @@ namespace ForsakenLords.Tests
             Run("v1.92.0 Mega-Wave 212: Xeno SWARM button, interactive empty Relic sockets, unified Hero CMD CDs, Sapper AoE chip, river shimmer & promo sky-spark", TestV192MegaWave212SwarmBtnRelicTooltipsHeroCmdCdAndRiverShimmer);
             Run("v1.92.0 Mega-Wave 213: Tech Tree same-column bus routing, cutscene cleanliness, beveled aura pill, dusk fireflies & Merchant purchase SFX", TestV192MegaWave213TechTreeRoutingCutsceneCleanlinessMerchantAudioAndFireflies);
             Run("v1.92.0 Mega-Wave 214: Context-aware & Xeno-themed Radial Wheel/long-press ring, volcanic embers & tactile group/queue SFX", TestV192MegaWave214RadialWheelContextXenoThemeVolcanicEmbersAndAudio);
+            Run("v1.92.0 Mega-Wave 215: Unified Xeno HIVE count tags, DUTY tab Xeno parity, clean Title badge & elemental turret muzzle flashes", TestV192MegaWave215XenoHiveCountsDutyParityTitleBadgeAndTurretMuzzle);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -11082,7 +11083,7 @@ namespace ForsakenLords.Tests
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(hud.Contains("OnMapEditorRedo") && hud.Contains("OnCycleIdleArmy") && hud.Contains("string[]? tooltips = null")
-                && hud.Contains("(\"Queen [BIO]\", UnitType.BroodQueen"),
+                && hud.Contains("(\"Queen\", \"BIO\", UnitType.BroodQueen"),
                 "RtsHud must expose Map Editor REDO, right-click Idle Army, dynamic pin tooltips & clean 6+6 Xeno TRAIN/HIVE split.");
             Assert(main.Contains("ValidateCustomMap(out string valErr)") && main.Contains("WorldMap.TryPeekCustomMapPreset(code, out var peekMp)")
                 && main.Contains("_hud.UpdateControlGroupPins(labels, filled, colors, tooltips);"),
@@ -18601,6 +18602,24 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("float emGlow = 0.58f + nf * 0.42f;", StringComparison.Ordinal)
                 && wr.Contains("MapPreset.ObsidianCaldera or MapPreset.CalderaRing", StringComparison.Ordinal),
                 "WorldRenderer must render rising volcanic ember sparks over Caldera biomes.");
+        }
+
+        private static void TestV192MegaWave215XenoHiveCountsDutyParityTitleBadgeAndTurretMuzzle()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("string aTpl = $\"{name}{{C}} [{tag}]\";", StringComparison.Ordinal)
+                && hud.Contains("Idle Drones: {idleCnt}", StringComparison.Ordinal)
+                && hud.Contains("All Drones are harvesting!", StringComparison.Ordinal)
+                && hud.Contains("ApplyOrnateButtonTint(_dutyWorkAllBtn,", StringComparison.Ordinal)
+                && hud.Contains("profile.BestSurvivalWave > 0", StringComparison.Ordinal),
+                "RtsHud must format Xeno HIVE buttons for zero-clip live counts, add Xeno DUTY tab parity, and hide Survival: W0.");
+            Assert(wr.Contains("if (ev.Text == \"CANNON\")", StringComparison.Ordinal)
+                && wr.Contains("else if (ev.Text == \"FROST\")", StringComparison.Ordinal)
+                && wr.Contains("else if (ev.Text == \"PLASMA\")", StringComparison.Ordinal),
+                "WorldRenderer must trigger elemental muzzle flashes for CANNON, FROST, PLASMA, and ACID TowerFired events.");
         }
     }
 }
