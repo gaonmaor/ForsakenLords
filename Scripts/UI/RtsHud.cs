@@ -5235,7 +5235,7 @@ namespace ForsakenLords.UI
             if (_saveLoadModal == null) return;
             _saveLoadAllowSave = allowSave;
             _saveLoadHintLbl.Text = allowSave
-                ? "Save your current match or resume a saved slot  •  Quick Save [F5]  •  Quick Load [F9]"
+                ? "Save or resume a match • [F5] Quick Save • [F9] Quick Load"
                 : "Select a saved battle to resume  •  Auto-Save runs every 2 minutes in solo play";
             PopulateSaveLoadSlots(metas);
             OpenTopModal(_saveLoadModal);
@@ -6981,7 +6981,7 @@ namespace ForsakenLords.UI
                         skReady ? (isXenoHero ? new Color(0.26f, 0.68f, 0.34f) : new Color(0.28f, 0.56f, 0.84f)) : new Color(0.32f, 0.34f, 0.42f), 44, skReady ? 12 : 11);
                     skBtn.CustomMinimumSize = new Vector2(82, 44);
                     skBtn.TooltipText = $"{skName} [Q] — {GameCatalog.GetUnitMagicSummary(h)}";
-                    var bar = new ColorRect { Visible = !skReady, Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
+                    var bar = new ColorRect { Visible = !skReady, Color = isXenoHero ? new Color(0.46f, 0.98f, 0.36f, 0.92f) : new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                     bar.AnchorLeft = 0; bar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f); bar.AnchorTop = 1; bar.AnchorBottom = 1;
                     bar.OffsetTop = -4; bar.OffsetBottom = 0;
                     skBtn.AddChild(bar);
@@ -7001,7 +7001,7 @@ namespace ForsakenLords.UI
                             uReady ? (isXenoHero ? new Color(0.64f, 0.24f, 0.84f) : new Color(0.84f, 0.52f, 0.16f)) : new Color(0.32f, 0.34f, 0.42f), 44, uReady ? 12 : 11);
                         uBtn.CustomMinimumSize = new Vector2(86, 44);
                         uBtn.TooltipText = $"{uName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(h)}";
-                        uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
+                        uBar = new ColorRect { Visible = !uReady, Color = isXenoHero ? new Color(0.80f, 0.42f, 1.0f, 0.92f) : new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                         uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / GameCatalog.GetHeroUltBaseCooldown(h.HeroLineage), 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
                         uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
                         uBtn.AddChild(uBar);
@@ -7018,8 +7018,9 @@ namespace ForsakenLords.UI
                             : (ck == HeroConsumableKind.TownPortal ? new Color(0.24f, 0.52f, 0.80f) : new Color(0.60f, 0.40f, 0.78f));
                         var cBtn = MakeButton(GameCatalog.GetConsumableShort(ck), cCol, 44, 12, SpriteVault.ForConsumable(ck), 20);
                         cBtn.CustomMinimumSize = new Vector2(MathF.Max(cBtn.CustomMinimumSize.X, 102f), 44);
-                        cBtn.TooltipText = $"{GameCatalog.GetConsumableName(ck)}: {GameCatalog.GetConsumableSummary(ck)}";
-                        AttachHudTooltipInspector(cBtn, () => (GameCatalog.GetConsumableName(ck), GameCatalog.GetConsumableSummary(ck), SpriteVault.ForConsumable(ck)));
+                        string cHot = slotIdx == 0 ? "[C]" : "[N]";
+                        cBtn.TooltipText = $"{GameCatalog.GetConsumableName(ck)} {cHot}: {GameCatalog.GetConsumableSummary(ck)}";
+                        AttachHudTooltipInspector(cBtn, () => ($"{GameCatalog.GetConsumableName(ck)} {cHot}", GameCatalog.GetConsumableSummary(ck), SpriteVault.ForConsumable(ck)));
                         cBtn.Pressed += () => { if (ConsumeSuppressedHudPress(cBtn)) return; OnUseHeroConsumable?.Invoke(hid, slotIdx); };
                         row.AddChild(cBtn);
                     }
@@ -7028,7 +7029,7 @@ namespace ForsakenLords.UI
                     bool pendTalent2 = h.HeroLevel >= 6 && h.TalentTier2 == HeroTalent.None;
                     if (pendTalent1 || pendTalent2)
                     {
-                        tBtn = MakeButton("+TALENT", new Color(0.96f, 0.74f, 0.18f), 44, 11, SpriteVault.IconCmdCrown, 16);
+                        tBtn = MakeButton("+TALENT", isXenoHero ? new Color(0.66f, 0.32f, 0.94f) : new Color(0.96f, 0.74f, 0.18f), 44, 11, SpriteVault.IconCmdCrown, 16);
                         tBtn.CustomMinimumSize = new Vector2(96, 44);
                         tBtn.TooltipText = pendTalent1
                             ? $"Choose {h.Name}'s Level 3 Hero Talent!"
@@ -10113,31 +10114,31 @@ namespace ForsakenLords.UI
             legRow.AddThemeConstantOverride("v_separation", 4);
             _drawerCompactGrids.Add((legRow, 3, 4));
             _legGridRef = legRow;
-            var ballBtn = MakePortraitButton("Ballista", UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 44, 10, "Ballista{C}", showIconCost: true, compactPortrait: 20);
+            var ballBtn = MakePortraitButton("Ballista", UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 44, 10, "Ballista{C}", showIconCost: true, compactPortrait: 15);
             ballBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             ballBtn.Pressed += () => { if (ConsumeSuppressedHudPress(ballBtn)) return; HideHudInfoPopover(); OnQueueBallista?.Invoke(); };
             _drawerCompactBtns.Add((ballBtn, 38f, 44f));
             legRow.AddChild(ballBtn);
 
-            var sapBtn = MakePortraitButton("Sapper", UnitType.Sapper, new Color(0.96f, 0.62f, 0.22f), 44, 10, "Sapper{C}", showIconCost: true, compactPortrait: 20);
+            var sapBtn = MakePortraitButton("Sapper", UnitType.Sapper, new Color(0.96f, 0.62f, 0.22f), 44, 10, "Sapper{C}", showIconCost: true, compactPortrait: 15);
             sapBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             sapBtn.Pressed += () => { if (ConsumeSuppressedHudPress(sapBtn)) return; HideHudInfoPopover(); OnQueueSapper?.Invoke(); };
             _drawerCompactBtns.Add((sapBtn, 38f, 44f));
             legRow.AddChild(sapBtn);
 
-            var trebBtn = MakePortraitButton("Trebuchet", UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 44, 10, "Trebuchet{C}", showIconCost: true, compactPortrait: 20);
+            var trebBtn = MakePortraitButton("Trebuchet", UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 44, 10, "Trebuchet{C}", showIconCost: true, compactPortrait: 15);
             trebBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             trebBtn.Pressed += () => { if (ConsumeSuppressedHudPress(trebBtn)) return; HideHudInfoPopover(); OnQueueCatapult?.Invoke(); };
             _drawerCompactBtns.Add((trebBtn, 38f, 44f));
             legRow.AddChild(trebBtn);
 
-            var grifBtn = MakePortraitButton("Griffin", UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 44, 10, "Griffin{C}", showIconCost: true, compactPortrait: 20);
+            var grifBtn = MakePortraitButton("Griffin", UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 44, 10, "Griffin{C}", showIconCost: true, compactPortrait: 15);
             grifBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             grifBtn.Pressed += () => { if (ConsumeSuppressedHudPress(grifBtn)) return; HideHudInfoPopover(); OnQueueGryphon?.Invoke(); };
             _drawerCompactBtns.Add((grifBtn, 38f, 44f));
             legRow.AddChild(grifBtn);
 
-            var drgBtn = MakePortraitButton("Dragon", UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 44, 10, "Dragon{C}", showIconCost: true, compactPortrait: 20);
+            var drgBtn = MakePortraitButton("Dragon", UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 44, 10, "Dragon{C}", showIconCost: true, compactPortrait: 15);
             drgBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             drgBtn.Pressed += () => { if (ConsumeSuppressedHudPress(drgBtn)) return; HideHudInfoPopover(); OnQueueDragon?.Invoke(); };
             _drawerCompactBtns.Add((drgBtn, 38f, 44f));

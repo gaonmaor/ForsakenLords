@@ -762,6 +762,12 @@
 - [x] Added **CoreTest #695** (`TestV193MegaWave222XenoTabsTechCtaQuickCenterForgeSawdustAndTalentFx`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`695/695 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`167.3 FPS`**, `Avg 5.98 ms`, `P95 14.21 ms`, `P99 22.93 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `113_phone_land_xeno_tech_redesign.png` and `120_phone_land_longpress_talent.png`.
 
+### Mega-Wave 223 (`v1.93.0` Cycle) — ELITE Cost Margin, Clean Save Subtitle, Hero Consumable Hotkeys, Xeno Strip Parity, Salve AoE FX & Xeno Night Glow (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: tightened `legRow` compact portraits (`20 -> 15`) so 3-digit `Trebuchet`/`Dragon` costs breathe cleanly; cleaned Save/Load subtitle to single-line `"Save or resume a match • [F5] Quick Save • [F9] Quick Load"`; added `[C]`/`[N]` hotkey hints to Hero Strip consumable tooltips/popovers; Xeno-themed Hero Strip skill/ult cooldown bars and `+TALENT` button.
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added emerald AoE spell ring & light-pillar burst for `SALVE` heals in `SimEventKind.Heal`; boosted dusk/night bioluminescence (`1f + xnNf * 0.65f`) on `BroodPit`, `SporeNest`, and `SpawningPool`.
+- [x] Added **CoreTest #696** (`TestV193MegaWave223EliteMarginSaveSubConsumableKeysSalveFxAndXenoNight`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`696/696 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`167.9 FPS`**, `Avg 5.96 ms`, `P95 13.41 ms`, `P99 21.76 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `121_desktop_dojo_voice_modes.png` and `131_phone_port_replay_save_confirm.png`.
+
 
 
 

@@ -723,6 +723,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 220 (220th Wave!): Faction Survival toast, dynamic wave preview, Codex shrine parity, Overhive/Watchtower night glows & formation SFX", TestV193MegaWave220SurvivalToastWaveTipShrineParityAndNightGlows);
             Run("v1.93.0 Mega-Wave 221: Organic Overhive tier FX, Xeno chitin amber fix, wounded building Repair tile & tower upgrade verbs", TestV193MegaWave221OverhiveVfxXenoAmberFixBuildingRepairAndTowerVerb);
             Run("v1.93.0 Mega-Wave 222: Bioluminescent Xeno active tabs, Xeno tech CTA, centered Quick header, Blacksmith hearth, LumberMill sawdust & Talent fanfare", TestV193MegaWave222XenoTabsTechCtaQuickCenterForgeSawdustAndTalentFx);
+            Run("v1.93.0 Mega-Wave 223: ELITE cost margin, clean Save subtitle, Hero consumable hotkeys, Xeno strip parity, Salve AoE FX & Xeno night glow", TestV193MegaWave223EliteMarginSaveSubConsumableKeysSalveFxAndXenoNight);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18760,6 +18761,24 @@ namespace ForsakenLords.Tests
                 && main.Contains("_audio.PlayTalentUnlock();", StringComparison.Ordinal)
                 && main.Contains("GameCatalog.GetTalentName(tal)} unlocked!", StringComparison.Ordinal),
                 "RtsAudioEngine and Main must play Talent unlock fanfare and toast confirmation.");
+        }
+
+        private static void TestV193MegaWave223EliteMarginSaveSubConsumableKeysSalveFxAndXenoNight()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("Save or resume a match • [F5] Quick Save • [F9] Quick Load", StringComparison.Ordinal)
+                && hud.Contains("\"Trebuchet{C}\", showIconCost: true, compactPortrait: 15", StringComparison.Ordinal)
+                && hud.Contains("\"Dragon{C}\", showIconCost: true, compactPortrait: 15", StringComparison.Ordinal)
+                && hud.Contains("string cHot = slotIdx == 0 ? \"[C]\" : \"[N]\";", StringComparison.Ordinal)
+                && hud.Contains("isXenoHero ? new Color(0.46f, 0.98f, 0.36f, 0.92f)", StringComparison.Ordinal)
+                && hud.Contains("isXenoHero ? new Color(0.66f, 0.32f, 0.94f)", StringComparison.Ordinal),
+                "RtsHud must tighten ELITE cost icons, clean Save subtitle, show [C]/[N] consumable hotkeys, and Xeno-theme Hero strip bars/talents.");
+            Assert(wr.Contains("ev.Text.Contains(\"SALVE\", StringComparison.Ordinal)", StringComparison.Ordinal)
+                && wr.Contains("float xnBoost = 1f + xnNf * 0.65f;", StringComparison.Ordinal),
+                "WorldRenderer must draw Healing Salve AoE burst FX and boost Xeno living building bioluminescence at night.");
         }
     }
 }

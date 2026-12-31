@@ -1304,7 +1304,15 @@ namespace ForsakenLords.Rendering
                         }
                     case SimEventKind.Heal:
                         SpawnFloatingText(p + new Vector2(0, -18), ev.Text, new Color(0.42f, 1f, 0.72f), 0.95f);
-                        SpawnBurst(p + new Vector2(0, -10), new Color(0.42f, 1f, 0.74f), 6, 36f, 3.0f, 0.56f, rise: true);
+                        if (!string.IsNullOrEmpty(ev.Text) && ev.Text.Contains("SALVE", StringComparison.Ordinal))
+                        {
+                            Color svCol = new(0.32f, 0.98f, 0.62f);
+                            AddSpellRing(new SpellRingFx { Pos = p, MaxRadius = 158f, Color = svCol, Life = 0.65f, MaxLife = 0.65f });
+                            AddLightPillar(new LightPillarFx { Pos = p, Color = svCol, Width = 40f, Life = 0.62f, MaxLife = 0.62f });
+                            SpawnBurst(p + new Vector2(0, -10), svCol, 16, 92f, 3.6f, 0.66f, rise: true);
+                        }
+                        else
+                            SpawnBurst(p + new Vector2(0, -10), new Color(0.42f, 1f, 0.74f), 6, 36f, 3.0f, 0.56f, rise: true);
                         break;
                     case SimEventKind.UnitEvolved:
                     case SimEventKind.UpgradeComplete:
@@ -7503,7 +7511,9 @@ namespace ForsakenLords.Rendering
                     case BuildingType.BroodPit:
                         {
                             float bpulse = 0.68f + 0.32f * MathF.Sin(_animTime * 3.6f + b.Id);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 2f), 22f * bpulse, new Color(0.46f, 0.94f, 0.36f, 0.24f * bpulse));
+                            float xnNf = _world?.NightFactor ?? 0f;
+                            float xnBoost = 1f + xnNf * 0.65f;
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 2f), 22f * bpulse * (1f + xnNf * 0.25f), new Color(0.46f, 0.94f, 0.36f, 0.24f * bpulse * xnBoost));
                             for (int bm = 0; bm < 2; bm++)
                             {
                                 float bt = (_animTime * 0.44f + bm * 0.5f + b.Id * 0.31f) % 1f;
@@ -7516,7 +7526,9 @@ namespace ForsakenLords.Rendering
                         {
                             bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
                             float sp = 0.68f + 0.32f * MathF.Sin(_animTime * (ownTr ? 7.2f : 3.9f) + b.Id);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -14f), (ownTr ? 32f : 24f) * sp, new Color(0.48f, 1f, 0.26f, (ownTr ? 0.38f : 0.24f) * sp));
+                            float xnNf = _world?.NightFactor ?? 0f;
+                            float xnBoost = 1f + xnNf * 0.65f;
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -14f), (ownTr ? 32f : 24f) * sp * (1f + xnNf * 0.25f), new Color(0.48f, 1f, 0.26f, (ownTr ? 0.38f : 0.24f) * sp * xnBoost));
                             for (int sn = 0; sn < 2; sn++)
                             {
                                 float st = (_animTime * (ownTr ? 0.78f : 0.46f) + sn * 0.5f + b.Id * 0.23f) % 1f;
@@ -7541,7 +7553,9 @@ namespace ForsakenLords.Rendering
                     case BuildingType.SpawningPool:
                         {
                             float p = 0.65f + 0.35f * MathF.Sin(_animTime * 3.8f + b.Id);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 4f), 28f * p, new Color(0.42f, 0.96f, 0.24f, 0.26f));
+                            float xnNf = _world?.NightFactor ?? 0f;
+                            float xnBoost = 1f + xnNf * 0.65f;
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 4f), 28f * p * (1f + xnNf * 0.25f), new Color(0.42f, 0.96f, 0.24f, 0.26f * xnBoost));
                             for (int sb = 0; sb < 2; sb++)
                             {
                                 float bt = (_animTime * 0.52f + sb * 0.5f + b.Id * 0.29f) % 1f;
