@@ -804,6 +804,13 @@
 - [x] Added **CoreTest #702** (`TestV193MegaWave229TitleDisplayTipsHeroLv10RadianceAndAltarNight`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`702/702 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`174.4 FPS`**, `Avg 5.73 ms`, `P95 11.65 ms`, `P99 20.02 ms`, `Boot 0.7 ms`, `Audio 15/15` with `50` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `01_title_screen.png` and `07_night_battle_lighting.png` (`RANK [S] VICTORY` War Timeline).
 
+### Mega-Wave 230 (230th Wave Milestone!) — **`v1.93.0` LIVE 3-Platform Release** (`06:27 +02:00`, `2026-12-31`) (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: added crisp `TooltipText` to all 4 Battle Setup footer buttons (`LAUNCH SKIRMISH`, `SURVIVAL`, `MULTIPLAYER`, `BACK`).
+- [x] Bumped `1.92.0 -> 1.93.0` (`version/code=1930`) across all 9 versioned files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`, `README.md`, `store_kit/ITCH_STORE_PAGE.md`, `store_kit/RELEASE_CHECKLIST.md`), relaxed historical `TestV192MegaWave219` version assertion to `1.9`/`19`, and added **CoreTest #703** (`TestV193MegaWave230BattleSetupTooltipsAndReleaseParity`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`703/703 PASS`**, `CampaignPlaytestJudge` **`94/100`** (`48/48 W`, `Story=100`, `Feat=100`, `Diff=94`, `Fun=85`, `Tutorial=True 5/5`, `Survival=W7 5800`, `Archive 538.0 KB / 10 MB`, `94.5%` saved), uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`169.8 FPS`**, `Avg 5.89 ms`, `P95 13.4 ms`, `P99 21.49 ms`, `Boot 0.7 ms`, `Audio 15/15` with `56` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `01_title_screen.png` (`v1.93.0`) and `34_battle_setup_ai_styles.png`.
+- [x] Built & verified all 3 release packages: `ForsakenLords_v1.93.0_Win64.zip` (`133.83 MiB`), `ForsakenLords_v1.93.0.apk` (`129.92 MiB`), `ForsakenLords_v1.93.0_Web_HTML5.zip` (`151.40 MiB`, `636` POSIX files `< 1000`, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`).
+- [x] Published to itch.io via `butler`: `windows #2993984`, `android #2993987`, `html5 #2993992` (`1.93.0`).
+
 
 
 

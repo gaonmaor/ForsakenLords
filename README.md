@@ -1,4 +1,4 @@
-# Forsaken Lords (`v1.92.0` — Stable Release)
+# Forsaken Lords (`v1.93.0` — Stable Release)
 
 **By Wonky Wolf Games** — A touch-first dark-fantasy & sci-fi real-time strategy game built in **Godot 4.7.2 (.NET 8 / C#; WebAssembly AOT via `.NET 10`)** targeting **Windows (Win64)**, **Android (ARM64 APK)**, and **WebAssembly (HTML5)**.
 
@@ -45,15 +45,15 @@
 | Keep / Idle Worker / Save / Load | `[H]` / `[Tab]` or `[.]` / `[F5]` / `[F9]` |
 | Pause / Close Top Modal | `` ` `` / `Pause` / `Esc` |
 
-## Automated Quality Verification (`v1.92.0`)
+## Automated Quality Verification (`v1.93.0`)
 
-- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`692 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v1.92.0` adds complete Xeno HUD/Radial/Cutscene/Survival chrome parity, unified Xeno HIVE count tags & DUTY tab, Tech Tree same-column bus routing, flowing river shimmer, dusk fireflies, volcanic embers, elemental turret muzzle flashes, zero-GC building damage smoke/ichor, Relic/promotion sky-beams, Merchant purchase SFX, interactive empty Relic sockets, live Warband formation tiles, and clean portrait/title polish).
+- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`703 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v1.93.0` adds organic Overhive bioluminescent tiers, bioluminescent Xeno active drawer tabs & tech/strip chrome parity, 1-tap Repair on wounded Iron Crown structures, dynamic Survival wave tooltips, Campaign Mastery Stars readout, Royal Spectator bar chrome, Skirmish MODE card & short-timeline polish, exact Keep/Hive tier dock labels, airborne flight wakes, world-boss & Tier-3 pinnacle motes, Hero Lv.10 radiance, Blacksmith/LumberMill/Archery/Altar night glows, Talent unlock fanfare, and complete menu/modal/popover tooltip coverage including all Battle Setup footer buttons).
 - **Autonomous Real-Player Judge v6:** `godot --path . --disable-vsync -- --judge` — **`100 / 100` S-Tier (Genre Benchmark)** across **`95` screen states / `136` captures** (`160–210+ FPS`, `0.8–1.1 ms` boot, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` button overflows, `OrphanNodeDelta=0`).
 - **Full Campaign & Feature Playtest Judge:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -- --campaign-judge` — **`94 / 100`** (`48/48` wins across all 16 missions & 3 difficulties, `Story=100`, `Feat=100`, `94.5%` GZip retrospective archive at `538.0 KB / 10 MB`).
 
 ## Build & Distribution
 
-- **Windows (Win64):** `dist/ForsakenLords_v1.92.0_Win64.zip`
-- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v1.92.0.apk`
-- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v1.92.0_Web_HTML5.zip`
+- **Windows (Win64):** `dist/ForsakenLords_v1.93.0_Win64.zip`
+- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v1.93.0.apk`
+- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v1.93.0_Web_HTML5.zip`
 - **Live Store Page:** https://gaonmaor.itch.io/forsaken-lords

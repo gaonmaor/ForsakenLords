@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.92.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.93.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.92.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.93.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -730,6 +730,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 227 (700th CoreTest!): Mobile Map Preset popovers, Campaign/Briefing diff tooltips, Duty quota tooltips & airborne flight wakes", TestV193MegaWave227Milestone700MapPopoversCampDiffTipsDutyTipsAndAirWakes);
             Run("v1.93.0 Mega-Wave 228: Exact Keep/Hive tier dock labels, clean -> Dawnblade, Pause tooltips & Tier-3 pinnacle motes", TestV193MegaWave228TierDockLabelsDawnbladePauseTipsAndPinnacleMotes);
             Run("v1.93.0 Mega-Wave 229: Complete Title & Accessibility tooltips, Hero Lv.10 radiance & Altar/AbyssalDen night boost", TestV193MegaWave229TitleDisplayTipsHeroLv10RadianceAndAltarNight);
+            Run("v1.93.0 Mega-Wave 230 (230th Wave!): Battle Setup footer tooltips & v1.93.0 release parity", TestV193MegaWave230BattleSetupTooltipsAndReleaseParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5170,7 +5171,7 @@ namespace ForsakenLords.Tests
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
                 && bqm.Contains("int maxBCols = Math.Clamp(")
-                && trailer.Contains("v1.92.0") && !trailer.Contains("v1.14.0")
+                && trailer.Contains("v1.93.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
@@ -18703,10 +18704,10 @@ namespace ForsakenLords.Tests
 
             string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
             string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
-            Assert(godotCfg.Contains("config/version=\"1.92.0\"", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=1920", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.92.0\"", StringComparison.Ordinal),
-                "project.godot and export_presets.cfg must match v1.92.0 (version/code=1920).");
+            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal),
+                "project.godot and export_presets.cfg must be on the v1.9x line (version/code=19xx).");
         }
 
         private static void TestV193MegaWave220SurvivalToastWaveTipShrineParityAndNightGlows()
@@ -18888,6 +18889,26 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("if (u.IsHero && u.HeroLevel >= 10)", StringComparison.Ordinal)
                 && wr.Contains("float anBoost = 1f + anNf * 0.55f;", StringComparison.Ordinal),
                 "WorldRenderer must render mythic Lv.10 Hero radiance and dusk/night glow boosts on AltarOfLords & AbyssalDen.");
+        }
+
+        private static void TestV193MegaWave230BattleSetupTooltipsAndReleaseParity()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("playBtn.TooltipText = \"Start a custom Skirmish match with the selected map, factions, AI & mutators\";", StringComparison.Ordinal)
+                && hud.Contains("_survivalTitleBtn.TooltipText = \"Launch Endless Survival 2.0 against themed waves, bosses & War Blessings\";", StringComparison.Ordinal)
+                && hud.Contains("lanBtn.TooltipText = \"Host or join a Direct-IP / LAN multiplayer match or Spectator lobby\";", StringComparison.Ordinal)
+                && hud.Contains("backBtn.TooltipText = \"Return to the Title Screen [Esc]\";", StringComparison.Ordinal),
+                "RtsHud must provide tooltips on all 4 Battle Setup footer buttons.");
+
+            string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
+            string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            Assert(godotCfg.Contains("config/version=\"1.93.0\"", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=1930", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.93.0\"", StringComparison.Ordinal)
+                && trailer.Contains("v1.93.0", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, and TrailerDirector must match v1.93.0 (version/code=1930).");
         }
     }
 }
