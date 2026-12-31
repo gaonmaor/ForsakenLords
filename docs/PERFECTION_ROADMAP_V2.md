@@ -1068,7 +1068,11 @@
   - `android`: `dist/ForsakenLords_v2.0.0.apk` (`130.40 MiB`, live build `#3006438`)
   - `html5`: `dist/ForsakenLords_v2.0.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3006443`)
 
-### **`v2.1.0` ("Hero Skins & Armory Prestige") — Staged Next Milestone** (✅ Committed & verified; queued for `~22:18 +02:00` after `v2.0.0` ships live at `~20:18 +02:00`)
+### **`v2.1.0` ("Hero Skins & Armory Prestige") — LIVE 3-Platform Release (`22:20 +02:00`)** (✅)
+- [x] **All 3 `v2.1.0` Packages Built, Validated & Published LIVE on itch.io (`22:20 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v2.1.0_Win64.zip` (`134.30 MiB`, live build `#3008458`)
+  - `android`: `dist/ForsakenLords_v2.1.0.apk` (`130.40 MiB`, live build `#3008461`)
+  - `html5`: `dist/ForsakenLords_v2.1.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3008466`)
 - [x] **1. 5 Campaign Mastery-Unlockable Hero Skins** (`PlayerProfile.cs`, `WorldRenderer.cs`, `Main.cs`, `RtsHud.cs`): *Classic*, *Royal Sunforged* (`3 Stars / 2W`), *Obsidian Vanguard* (`8 Stars / 5W`), *Astral Frost* (`14 Stars / Surv W4`), and *Void Sovereign* (`24 Stars / Surv W7`) — rendered live on friendly Iron Crown & Xeno Hive Heroes via multiplicative armor tints + shader emissive rim glows with zero extra texture memory and 100% zero-morph identity.
 - [x] **2. Live Crown + Xeno Armory Portrait Preview & Scroll-Safe Container** (`RtsHud.cs`): side-by-side framed `PortraitAldric` + `PortraitKraxthul` previews tinted live with the active Hero Skin inside a `ScrollContainer` (fixing the `915×412` landscape-phone clip caught by `Judge v6`!).
 - [x] **3. Survival Wave-0 Header Parity** (`RtsHud.cs`): `bool survWon = won && world.SurvivalWave > 0;` ensures `133_phone_land_end_rewards_ledger.png` cleanly displays `SURVIVAL ENDED` alongside `Fell on Wave 1`.
