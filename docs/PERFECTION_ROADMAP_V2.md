@@ -811,6 +811,13 @@
 - [x] Built & verified all 3 release packages: `ForsakenLords_v1.93.0_Win64.zip` (`133.83 MiB`), `ForsakenLords_v1.93.0.apk` (`129.92 MiB`), `ForsakenLords_v1.93.0_Web_HTML5.zip` (`151.40 MiB`, `636` POSIX files `< 1000`, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`).
 - [x] Published to itch.io via `butler`: `windows #2993984`, `android #2993987`, `html5 #2993992` (`1.93.0`).
 
+### Mega-Wave 231 (`v1.94.0` Cycle Kickoff) — Replay Fog-Cache Bug Fix, Xeno Replay Bar Chrome, Modal Tooltips & Late-Game Night Glows (✅)
+- [x] **Major bug fix in `Scripts/Rendering/WorldRenderer.cs`:** Fixed stale `_fogBytes` cache suppressing fog texture upload after switching between same-size worlds (`InitFogOverlay` now resets `_fogBytes = Array.Empty<byte>();`, `SyncFogTexture(bool force = false)` called with `force: true` inside `BindWorld`). Turned Replay Theater (`18_replay_theater_scrubber.png`) from pitch-black into crystal-clear daylight!
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added zero-GC dusk/night glow boosts (`1f + nf * 0.55f`) on `SiegeWorkshop`, `EvoChamber`, and `BioSpire`.
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: themed `_replayBar` & `_replayVsFrame` in Xeno bio-chitin chrome inside `ApplyFactionHudChrome`; added crisp tooltips across Map Editor brushes/preset, Settings audio & display toggles, End Modal tabs/actions, Campaign Armory, and Mission Briefing footer.
+- [x] Added **CoreTest #704** (`TestV194MegaWave231ReplayFogCacheFixXenoReplayChromeModalTipsAndNightBoost`).
+- [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`704/704 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`167.4 FPS`**, `Avg 5.97 ms`, `P95 13.25 ms`, `P99 22.06 ms`, `Boot 1.1 ms`, `Audio 15/15` with `56` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified crystal-clear `18_replay_theater_scrubber.png` (matching Xeno chitin Replay bar) and `07_night_battle_lighting.png`.
+
 
 
 

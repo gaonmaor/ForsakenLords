@@ -1116,6 +1116,7 @@ namespace ForsakenLords.UI
         private Label? _compactIdleBtnLbl;
         private TextureRect? _compactIdleBtnIcon;
         private PanelContainer _replayBar = null!;
+        private PanelContainer? _replayVsFrame;
         private Button _replayFogBtn = null!;
         private ColorRect _replayVsPlayer = null!;
         private ColorRect _replayVsEnemy = null!;
@@ -8567,6 +8568,16 @@ namespace ForsakenLords.UI
                 _minimapFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 34 : 28, 12, 12, panelTex));
             if (_drawerPanel != null)
                 _drawerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, 12, 9, panelTex));
+            if (_replayBar != null)
+                _replayBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, 18, 12, panelTex));
+            if (_replayVsFrame != null)
+            {
+                var rvFb = MakePanelStyle(
+                    xeno ? new Color(0.06f, 0.04f, 0.10f, 0.96f) : new Color(0.05f, 0.06f, 0.10f, 0.96f),
+                    xeno ? new Color(0.68f, 0.40f, 0.96f, 0.90f) : new Color(0.84f, 0.68f, 0.30f, 0.88f), 1, 2, 2);
+                if (rvFb is StyleBoxFlat rvFbF) rvFbF.SetCornerRadiusAll(5);
+                _replayVsFrame.AddThemeStyleboxOverride("panel", rvFb);
+            }
             if (_contextPanel != null)
                 _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, isNarrowPortChrome ? 16 : 12, isNarrowPortChrome ? 10 : 8, panelTex));
             if (_portraitFrame != null)
@@ -9847,6 +9858,7 @@ namespace ForsakenLords.UI
             _replayTimeLbl.AddThemeFontSizeOverride("font_size", 13);
             rpInfo.AddChild(_replayEconLbl); rpInfo.AddChild(_replayTimeLbl); rpBox.AddChild(rpInfo);
             var vsFrame = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _replayVsFrame = vsFrame;
             var vsFb = MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.84f, 0.68f, 0.30f, 0.88f), 1, 2, 2);
             if (vsFb is StyleBoxFlat vsFbF) vsFbF.SetCornerRadiusAll(5);
             vsFrame.AddThemeStyleboxOverride("panel", vsFb);
@@ -9916,6 +9928,7 @@ namespace ForsakenLords.UI
             {
                 var bb = MakeButton(bl, new Color(0.28f, 0.40f, 0.36f), 44, 12);
                 bb.CustomMinimumSize = new Vector2(76, 44);
+                bb.TooltipText = $"Paint {bl} terrain — click or drag across the map";
                 TileKind capTk = tk;
                 bb.Pressed += () => { SetActiveBrush(capTk, _activeEditorRadius); OnMapEditorBrushChanged?.Invoke(capTk, _activeEditorRadius); };
                 _editorBrushBtns[tk] = bb;
@@ -9925,6 +9938,7 @@ namespace ForsakenLords.UI
             _editorBrushSizeBtn.TooltipText = "Cycle brush size: 1×1 / 3×3 / 5×5";
             _editorBrushSizeBtn.Pressed += () => { int nr = (_activeEditorRadius + 1) % 3; SetActiveBrush(_activeEditorBrush, nr); OnMapEditorBrushChanged?.Invoke(_activeEditorBrush, nr); };
             var edPreset = MakeButton("PRESET", new Color(0.32f, 0.48f, 0.64f), 44, 12); edPreset.CustomMinimumSize = new Vector2(78, 44);
+            edPreset.TooltipText = "Cycle base map terrain preset (11 handcrafted battlefields)";
             edPreset.Pressed += () => OnMapEditorPresetCycle?.Invoke();
             var edSeed = MakeButton("SEED", new Color(0.54f, 0.44f, 0.72f), 44, 12); edSeed.CustomMinimumSize = new Vector2(68, 44);
             edSeed.TooltipText = "Generate a new random map seed.";
@@ -13852,6 +13866,7 @@ namespace ForsakenLords.UI
             var musicRow = new HBoxContainer(); musicRow.AddThemeConstantOverride("separation", 12);
             _musicToggleBtn = MakeAppleButton("MUSIC: ON", new Color(0.18f, 0.28f, 0.42f), 44, 13);
             _musicToggleBtn.CustomMinimumSize = new Vector2(118, 44);
+            _musicToggleBtn.TooltipText = "Mute or unmute orchestral & Xeno Hive music tracks [Alt+M]";
             _musicToggleBtn.Pressed += () => OnToggleMusic?.Invoke();
             _musicSlider = CreateTouchSlider(0, 100, 5, 85, 110, 44);
             _musicSlider.ValueChanged += v => { if (_syncingSliders) return; _musicVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnMusicVolumeChanged?.Invoke((float)v / 100f); };
@@ -13862,6 +13877,7 @@ namespace ForsakenLords.UI
             var sfxRow = new HBoxContainer(); sfxRow.AddThemeConstantOverride("separation", 12);
             _sfxToggleBtn = MakeAppleButton("SFX: ON", new Color(0.18f, 0.28f, 0.42f), 44, 13);
             _sfxToggleBtn.CustomMinimumSize = new Vector2(118, 44);
+            _sfxToggleBtn.TooltipText = "Mute or unmute combat sound effects and unit voices";
             _sfxToggleBtn.Pressed += () => OnToggleSfx?.Invoke();
             _sfxSlider = CreateTouchSlider(0, 100, 5, 90, 110, 44);
             _sfxSlider.ValueChanged += v =>
@@ -13903,6 +13919,7 @@ namespace ForsakenLords.UI
             capCard.AddThemeStyleboxOverride("panel", MakeAppleGroupCardStyle(14, 10));
             _subtitlesBtn = MakeAppleButton("SUBS: ON", new Color(0.20f, 0.34f, 0.40f), 48, 15);
             _subtitlesBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _subtitlesBtn.TooltipText = "Toggle on-screen voice subtitle captions for unit lines and cutscenes";
             _subtitlesBtn.Pressed += () => OnToggleSubtitles?.Invoke();
             capCard.AddChild(_subtitlesBtn);
             tabAudio.AddChild(capCard);
@@ -13934,12 +13951,14 @@ namespace ForsakenLords.UI
             _pauseTierLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.80f, 0.94f));
             _hudScaleBtn = MakeAppleButton("SCALE: DEFAULT", new Color(0.24f, 0.28f, 0.38f), 44, 13);
             _hudScaleBtn.CustomMinimumSize = new Vector2(146, 44);
+            _hudScaleBtn.TooltipText = "Reset interface scale back to the automatic 100% default";
             _hudScaleBtn.Pressed += () => OnUiScalePctChanged?.Invoke(100);
             infoRow.AddChild(_pauseTierLbl); infoRow.AddChild(_hudScaleBtn);
             screenBox.AddChild(infoRow);
             screenBox.AddChild(MakeAppleDivider());
 
             _compactHudBtn = MakeAppleButton("LAYOUT: AUTO (DESKTOP)", new Color(0.22f, 0.32f, 0.46f), 48, 14);
+            _compactHudBtn.TooltipText = "Switch HUD layout between Auto, Compact Phone, and Desktop modes";
             _compactHudBtn.Pressed += () =>
             {
                 if (OnCycleUiLayoutOverride != null) OnCycleUiLayoutOverride.Invoke();
@@ -13979,6 +13998,7 @@ namespace ForsakenLords.UI
             _pauseDoneBtn.Visible = false;
             _pauseDoneBtn.CustomMinimumSize = new Vector2(180, 48);
             _pauseDoneBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            _pauseDoneBtn.TooltipText = "Save settings and close [Esc]";
             _pauseDoneBtn.Pressed += () => { _pauseSettingsOnly = false; CloseTopModal(_pauseModal); };
             rootBox.AddChild(_pauseDoneBtn);
 
@@ -14277,9 +14297,11 @@ namespace ForsakenLords.UI
             var endTabRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; endTabRow.AddThemeConstantOverride("separation", 4);
             _endTabOverviewBtn = MakeAppleButton("OVERVIEW", new Color(0.24f, 0.38f, 0.58f), 44, 13);
             _endTabOverviewBtn.CustomMinimumSize = new Vector2(146, 44);
+            _endTabOverviewBtn.TooltipText = "View match KPI summary, rank badge, and War Timeline graph";
             _endTabOverviewBtn.Pressed += () => SetEndModalTab(false);
             _endTabLedgerBtn = MakeAppleButton("WAR LEDGER", new Color(0.20f, 0.22f, 0.28f), 44, 13);
             _endTabLedgerBtn.CustomMinimumSize = new Vector2(146, 44);
+            _endTabLedgerBtn.TooltipText = "Inspect detailed per-unit Trained, Kills, Losses, and K/D table";
             _endTabLedgerBtn.Pressed += () => SetEndModalTab(true);
             endTabRow.AddChild(_endTabOverviewBtn); endTabRow.AddChild(_endTabLedgerBtn);
             endTabTray.AddChild(endTabRow);
@@ -14314,14 +14336,16 @@ namespace ForsakenLords.UI
             _nextMissionBtn = MakeButton("NEXT MISSION", new Color(0.86f, 0.64f, 0.24f), 46, 15);
             _nextMissionBtn.CustomMinimumSize = new Vector2(150, 46);
             _nextMissionBtn.Visible = false;
+            _nextMissionBtn.TooltipText = "Continue directly to the next Campaign mission briefing";
             _nextMissionBtn.Pressed += () => OnNextMission?.Invoke();
             var watchReplay = MakeButton("WATCH REPLAY", new Color(0.56f, 0.42f, 0.72f), 46, 14);
             watchReplay.CustomMinimumSize = new Vector2(144, 46);
+            watchReplay.TooltipText = "Open Replay Theater to scrub and review this match";
             watchReplay.Pressed += () => { _endModal.Visible = false; OnOpenReplay?.Invoke(); };
-            var replay = MakeButton("PLAY AGAIN", new Color(0.28f, 0.56f, 0.32f), 46, 15); replay.CustomMinimumSize = new Vector2(126, 46); replay.Pressed += () => (OnRestartCurrentMode ?? OnStartMatch)?.Invoke();
-            var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 46, 15); menu.CustomMinimumSize = new Vector2(126, 46); menu.Pressed += () => OnReturnToTitle?.Invoke();
+            var replay = MakeButton("PLAY AGAIN", new Color(0.28f, 0.56f, 0.32f), 46, 15); replay.CustomMinimumSize = new Vector2(126, 46); replay.TooltipText = "Restart this mission or skirmish immediately"; replay.Pressed += () => (OnRestartCurrentMode ?? OnStartMatch)?.Invoke();
+            var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 46, 15); menu.CustomMinimumSize = new Vector2(126, 46); menu.TooltipText = "Return to the Title Screen"; menu.Pressed += () => OnReturnToTitle?.Invoke();
             btnRow.AddChild(_nextMissionBtn); btnRow.AddChild(watchReplay); btnRow.AddChild(replay); btnRow.AddChild(menu);
-            if (!IsWeb) { var exit = MakeButton("EXIT", new Color(0.56f, 0.20f, 0.20f), 46, 15); exit.CustomMinimumSize = new Vector2(96, 46); exit.Pressed += () => OnExitGame?.Invoke(); btnRow.AddChild(exit); }
+            if (!IsWeb) { var exit = MakeButton("EXIT", new Color(0.56f, 0.20f, 0.20f), 46, 15); exit.CustomMinimumSize = new Vector2(96, 46); exit.TooltipText = "Exit Forsaken Lords to desktop"; exit.Pressed += () => OnExitGame?.Invoke(); btnRow.AddChild(exit); }
             endRootBox.AddChild(btnRow);
 
             // Campaign Mission Select Modal (Apple-inspired 3-tab sheet: IRON CROWN | XENO HIVE | ARMORY)
@@ -14401,10 +14425,12 @@ namespace ForsakenLords.UI
             armBox.AddChild(MakeAppleDivider());
             _armoryAuraBtn = MakeAppleButton("Aura: Classic Gold", new Color(0.26f, 0.22f, 0.38f), 52, 15);
             _armoryAuraBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _armoryAuraBtn.TooltipText = "Cycle unlocked Campaign Mastery Hero Aura cosmetics";
             _armoryAuraBtn.Pressed += () => OnCycleHeroAura?.Invoke();
             armBox.AddChild(_armoryAuraBtn);
             _armoryBannerBtn = MakeAppleButton("Banner: Royal Blue", new Color(0.18f, 0.28f, 0.44f), 52, 15);
             _armoryBannerBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _armoryBannerBtn.TooltipText = "Cycle unlocked Keep & Overhive Banner cosmetics";
             _armoryBannerBtn.Pressed += () => OnCycleKeepBanner?.Invoke();
             armBox.AddChild(_armoryBannerBtn);
             _armoryHintLbl = new Label { Text = "Next Aura: Solar Halo (3 Stars)  •  Next Banner: Gilded Sun (2 Wins)", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -14417,6 +14443,7 @@ namespace ForsakenLords.UI
 
             var cClose = MakeAppleButton("CLOSE", new Color(0.18f, 0.20f, 0.26f), 48, 15);
             cClose.CustomMinimumSize = new Vector2(156, 48); cClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            cClose.TooltipText = "Close Campaign Mission Select [Esc]";
             _campCloseBtn = cClose;
             cClose.Pressed += () => CloseTopModal(_campaignModal); cBox.AddChild(cClose);
             RegisterResponsiveModal(cCard, new Vector2(620, 560), 24, 20, cScroll, 290f);
@@ -14504,9 +14531,11 @@ namespace ForsakenLords.UI
             var bGo = MakeButton("LAUNCH MISSION", new Color(0.86f, 0.62f, 0.22f), 44, 15);
             _briefLaunchBtn = bGo;
             bGo.CustomMinimumSize = new Vector2(182, 44);
+            bGo.TooltipText = "Launch this campaign mission at the selected difficulty";
             bGo.Pressed += () => { OnStopLoreVoice?.Invoke(); CloseTopModal(_briefingModal); OnStartCampaignMission?.Invoke(_pendingMissionId); };
             var bBack = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 44, 14);
             bBack.CustomMinimumSize = new Vector2(114, 44);
+            bBack.TooltipText = "Return to Campaign Mission Select [Esc]";
             bBack.Pressed += () =>
             {
                 OnStopLoreVoice?.Invoke();

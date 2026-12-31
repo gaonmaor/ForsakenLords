@@ -731,6 +731,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 228: Exact Keep/Hive tier dock labels, clean -> Dawnblade, Pause tooltips & Tier-3 pinnacle motes", TestV193MegaWave228TierDockLabelsDawnbladePauseTipsAndPinnacleMotes);
             Run("v1.93.0 Mega-Wave 229: Complete Title & Accessibility tooltips, Hero Lv.10 radiance & Altar/AbyssalDen night boost", TestV193MegaWave229TitleDisplayTipsHeroLv10RadianceAndAltarNight);
             Run("v1.93.0 Mega-Wave 230 (230th Wave!): Battle Setup footer tooltips & v1.93.0 release parity", TestV193MegaWave230BattleSetupTooltipsAndReleaseParity);
+            Run("v1.94.0 Mega-Wave 231: Replay fog-cache fix, Xeno Replay bar chrome, modal tooltips & late-game night glows", TestV194MegaWave231ReplayFogCacheFixXenoReplayChromeModalTipsAndNightBoost);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18909,6 +18910,31 @@ namespace ForsakenLords.Tests
                 && exportCfg.Contains("version/name=\"1.93.0\"", StringComparison.Ordinal)
                 && trailer.Contains("v1.93.0", StringComparison.Ordinal),
                 "project.godot, export_presets.cfg, and TrailerDirector must match v1.93.0 (version/code=1930).");
+        }
+
+        private static void TestV194MegaWave231ReplayFogCacheFixXenoReplayChromeModalTipsAndNightBoost()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(wr.Contains("_fogBytes = Array.Empty<byte>();", StringComparison.Ordinal)
+                && wr.Contains("private void SyncFogTexture(bool force = false)", StringComparison.Ordinal)
+                && wr.Contains("SyncFogTexture(force: true);", StringComparison.Ordinal)
+                && wr.Contains("float swBoost = 1f + swNf * 0.55f;", StringComparison.Ordinal)
+                && wr.Contains("float ecBoost = 1f + ecNf * 0.55f;", StringComparison.Ordinal)
+                && wr.Contains("float bsBoost = 1f + bsNf2 * 0.55f;", StringComparison.Ordinal),
+                "WorldRenderer must reset _fogBytes in InitFogOverlay, force fog upload in BindWorld, and boost late-game night glows.");
+            Assert(hud.Contains("private PanelContainer? _replayVsFrame;", StringComparison.Ordinal)
+                && hud.Contains("_replayVsFrame = vsFrame;", StringComparison.Ordinal)
+                && hud.Contains("if (_replayBar != null)", StringComparison.Ordinal)
+                && hud.Contains("bb.TooltipText = $\"Paint {bl} terrain — click or drag across the map\";", StringComparison.Ordinal)
+                && hud.Contains("edPreset.TooltipText = \"Cycle base map terrain preset (11 handcrafted battlefields)\";", StringComparison.Ordinal)
+                && hud.Contains("_musicToggleBtn.TooltipText = \"Mute or unmute orchestral & Xeno Hive music tracks [Alt+M]\";", StringComparison.Ordinal)
+                && hud.Contains("_endTabOverviewBtn.TooltipText = \"View match KPI summary, rank badge, and War Timeline graph\";", StringComparison.Ordinal)
+                && hud.Contains("_armoryAuraBtn.TooltipText = \"Cycle unlocked Campaign Mastery Hero Aura cosmetics\";", StringComparison.Ordinal)
+                && hud.Contains("bGo.TooltipText = \"Launch this campaign mission at the selected difficulty\";", StringComparison.Ordinal),
+                "RtsHud must theme Replay Bar for Xeno Hive and provide complete Map Editor, Settings, End Modal, Armory & Briefing tooltips.");
         }
     }
 }

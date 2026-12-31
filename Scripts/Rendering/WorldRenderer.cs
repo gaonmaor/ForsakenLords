@@ -646,7 +646,7 @@ namespace ForsakenLords.Rendering
             RebuildPropSprites();
             InitAmbientCritters();
             InitFogOverlay();
-            SyncFogTexture();
+            SyncFogTexture(force: true);
         }
 
         public void ClearTransientFx()
@@ -4520,6 +4520,7 @@ namespace ForsakenLords.Rendering
             var map = _world.Map;
             _fogImage = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.R8);
             _fogTex = ImageTexture.CreateFromImage(_fogImage);
+            _fogBytes = Array.Empty<byte>();
 
             _fogSprite = new Sprite2D
             {
@@ -4839,13 +4840,13 @@ namespace ForsakenLords.Rendering
             }
         }
 
-        private void SyncFogTexture()
+        private void SyncFogTexture(bool force = false)
         {
             if (_world == null || _fogImage == null || _fogTex == null) return;
             var map = _world.Map;
             map.FogDirty = false;
             int total = map.Width * map.Height;
-            bool forceUpload = _fogBytes.Length != total;
+            bool forceUpload = force || _fogBytes.Length != total;
             if (forceUpload) _fogBytes = new byte[total];
             bool changed = forceUpload;
             int idx = 0;
@@ -7551,7 +7552,9 @@ namespace ForsakenLords.Rendering
                         {
                             bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
                             float p = 0.68f + 0.32f * MathF.Sin(_animTime * (ownTr ? 9f : 4.2f) + b.Id);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(10f, -2f), 28f * p, new Color(1f, 0.50f, 0.14f, 0.36f * p));
+                            float swNf = _world?.NightFactor ?? 0f;
+                            float swBoost = 1f + swNf * 0.55f;
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(10f, -2f), 28f * p * (1f + swNf * 0.20f), new Color(1f, 0.50f, 0.14f, 0.36f * p * swBoost));
                             for (int sm = 0; sm < 2; sm++)
                             {
                                 float st = (_animTime * (ownTr ? 0.72f : 0.42f) + sm * 0.5f + b.Id * 0.21f) % 1f;
@@ -7578,7 +7581,9 @@ namespace ForsakenLords.Rendering
                         {
                             bool upg = b.ActiveUpgrade != UpgradeKind.None;
                             float p = 0.70f + 0.30f * MathF.Sin(_animTime * (upg ? 6.2f : 3.2f) + b.Id);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -8f), (upg ? 30f : 24f) * p, new Color(0.32f, 0.94f, 0.70f, upg ? 0.36f : 0.24f));
+                            float ecNf = _world?.NightFactor ?? 0f;
+                            float ecBoost = 1f + ecNf * 0.55f;
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -8f), (upg ? 30f : 24f) * p * (1f + ecNf * 0.22f), new Color(0.32f, 0.94f, 0.70f, (upg ? 0.36f : 0.24f) * ecBoost));
                             for (int em = 0; em < 2; em++)
                             {
                                 float wt = (_animTime * (upg ? 0.85f : 0.45f) + em * 0.5f + b.Id * 0.27f) % 1f;
@@ -7591,7 +7596,9 @@ namespace ForsakenLords.Rendering
                     case BuildingType.BioSpire:
                         {
                             float p = 0.72f + 0.28f * MathF.Sin(_animTime * 4.6f + b.Id);
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -40f), 24f * p, new Color(0.76f, 0.34f, 1f, 0.48f * p));
+                            float bsNf2 = _world?.NightFactor ?? 0f;
+                            float bsBoost = 1f + bsNf2 * 0.55f;
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -40f), 24f * p * (1f + bsNf2 * 0.22f), new Color(0.76f, 0.34f, 1f, 0.48f * p * bsBoost));
                             for (int bs = 0; bs < 2; bs++)
                             {
                                 float bt = (_animTime * 0.46f + bs * 0.5f + b.Id * 0.31f) % 1f;
