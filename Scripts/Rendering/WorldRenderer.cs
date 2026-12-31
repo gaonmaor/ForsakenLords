@@ -6131,6 +6131,12 @@ namespace ForsakenLords.Rendering
             }
             else if (_world.Preset is MapPreset.CrownBasin or MapPreset.TwinFords or MapPreset.EmeraldDelta or MapPreset.ShatteredArchipelago && w == WeatherKind.Clear)
             {
+                // Subtle warm sunlight horizon wash along top edge during clear meadow daylight
+                if (_world.NightFactor < 0.35f)
+                {
+                    float sunWash = (1f - _world.NightFactor / 0.35f) * 0.042f;
+                    ci.DrawRect(new Rect2(camPos.X - halfBoxW, camPos.Y - halfBoxH, boxW, 130f), new Color(1.0f, 0.94f, 0.72f, sunWash));
+                }
                 // Warm drifting golden meadow pollen & sunlit breeze motes across bright open meadows
                 for (int i = 0; i < 14; i++)
                 {

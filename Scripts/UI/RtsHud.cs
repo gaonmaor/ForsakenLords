@@ -4723,7 +4723,7 @@ namespace ForsakenLords.UI
             _selectedCampDiff = (SkirmishDifficulty)Math.Clamp(profile.CampaignDifficulty, 0, 2);
             SyncMasteryArmory(profile);
             foreach (var kv in _mapBtns)
-                ApplyToggleStyle(kv.Value, new Color(0.20f, 0.30f, 0.40f), (int)kv.Key == profile.LastMapPreset);
+                ApplyToggleStyle(kv.Value, GetMapPresetBiomeTint(kv.Key), (int)kv.Key == profile.LastMapPreset);
             foreach (var kv in _diffBtns)
                 ApplyToggleStyle(kv.Value, new Color(0.28f, 0.24f, 0.36f), (int)kv.Key == profile.LastDifficulty);
             foreach (var kv in _aiStyleBtns)
@@ -11598,8 +11598,8 @@ namespace ForsakenLords.UI
                 _techDetailActionBtn.TooltipText = p.Race == RaceId.XenoHive
                     ? $"Morph a {bName} in the BUILD tab to unlock {upgName}."
                     : $"Build a {bName} in the BUILD tab to unlock {upgName}.";
-                _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", p.Race == RaceId.XenoHive ? new Color(0.92f, 0.86f, 1.0f) : new Color(0.98f, 0.88f, 0.78f));
-                _techDetailActionBtn.Modulate = p.Race == RaceId.XenoHive ? new Color(0.94f, 0.90f, 1.0f) : new Color(0.94f, 0.84f, 0.80f);
+                _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", p.Race == RaceId.XenoHive ? new Color(0.92f, 0.86f, 1.0f) : new Color(1.0f, 0.92f, 0.80f));
+                _techDetailActionBtn.Modulate = p.Race == RaceId.XenoHive ? new Color(0.94f, 0.90f, 1.0f) : new Color(1.0f, 0.94f, 0.86f);
             }
             else
             {
@@ -14038,26 +14038,38 @@ namespace ForsakenLords.UI
                 int mCols = vpSz.X < 520f ? 1 : (vpSz.X < 880f ? 2 : 3);
                 var mGrid = new GridContainer { Columns = mCols, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 mGrid.AddThemeConstantOverride("h_separation", 6); mGrid.AddThemeConstantOverride("v_separation", 6);
-                (string formula, string result, UnitType ut)[] combos =
+                (string formula, string result, string tag, Color accent, UnitType ut)[] combos =
                 {
-                    ("Combat + Archery", "Bladewarden (Hybrid)", UnitType.Warden),
-                    ("Combat + Arcane", "Dawnblade (Holy Melee)", UnitType.Templar),
-                    ("Archery + Arcane", "Starweaver (Frost)", UnitType.Spellbow),
-                    ("All 3 Arts", "Grand Archon (T3)", UnitType.Champion),
-                    ("Stables + Shieldguard", "Sunlance (Cavalry)", UnitType.KnightRider),
-                    ("Stables + Longbow/Priest", "Windstrider / Dawnstrider", UnitType.HorseArcher)
+                    ("Combat + Archery", "Bladewarden (Hybrid)", "HYBRID", new Color(0.42f, 0.80f, 1f), UnitType.Warden),
+                    ("Combat + Arcane", "Dawnblade (Holy Melee)", "HOLY", new Color(1f, 0.84f, 0.34f), UnitType.Templar),
+                    ("Archery + Arcane", "Starweaver (Frost)", "FROST", new Color(0.36f, 0.94f, 1f), UnitType.Spellbow),
+                    ("All 3 Arts", "Grand Archon (T3)", "T3 APEX", new Color(1f, 0.56f, 0.32f), UnitType.Champion),
+                    ("Stables + Shieldguard", "Sunlance (Cavalry)", "CAVALRY", new Color(0.54f, 0.92f, 0.58f), UnitType.KnightRider),
+                    ("Stables + Longbow/Priest", "Windstrider / Dawnstrider", "MOUNTED", new Color(0.96f, 0.78f, 0.44f), UnitType.HorseArcher)
                 };
-                foreach (var (fm, rs, ut) in combos)
+                foreach (var (fm, rs, tag, ac, ut) in combos)
                 {
                     var cc = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                    cc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.08f, 0.14f, 0.92f), new Color(0.68f, 0.76f, 0.94f, 0.44f), 1, 8, 5));
-                    var rr = new HBoxContainer(); rr.AddThemeConstantOverride("separation", 6);
+                    cc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.08f, 0.14f, 0.94f), new Color(ac.R, ac.G, ac.B, 0.58f), 1, 8, 6));
+                    var rr = new HBoxContainer(); rr.AddThemeConstantOverride("separation", 8);
                     var ic = SpriteVault.ForUnitPortrait(ut) ?? SpriteVault.ForUnitType(ut);
-                    if (ic != null) rr.AddChild(new TextureRect { Texture = ic, CustomMinimumSize = new Vector2(36, 36), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
-                    var vc = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                    var fl = new Label { Text = fm, AutowrapMode = TextServer.AutowrapMode.WordSmart }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.76f, 0.84f, 0.96f));
-                    var rl = new Label { Text = rs, AutowrapMode = TextServer.AutowrapMode.WordSmart }; rl.AddThemeFontOverride("font", _fontBold); rl.AddThemeFontSizeOverride("font_size", 11); rl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
-                    vc.AddChild(fl); vc.AddChild(rl); rr.AddChild(vc); cc.AddChild(rr); mGrid.AddChild(cc);
+                    if (ic != null)
+                    {
+                        var icFrame = new PanelContainer { CustomMinimumSize = new Vector2(40, 40), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                        icFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.09f, 0.94f), new Color(ac.R, ac.G, ac.B, 0.65f), 1, 2, 2));
+                        icFrame.AddChild(new TextureRect { Texture = ic, CustomMinimumSize = new Vector2(36, 36), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
+                        rr.AddChild(icFrame);
+                    }
+                    var vc = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; vc.AddThemeConstantOverride("separation", 2);
+                    var hd = new HBoxContainer(); hd.AddThemeConstantOverride("separation", 6);
+                    var fl = new Label { Text = fm, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.80f, 0.86f, 0.96f));
+                    var tp = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                    tp.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(ac.R * 0.16f, ac.G * 0.16f, ac.B * 0.20f, 0.94f), new Color(ac.R, ac.G, ac.B, 0.72f), 1, 5, 1));
+                    var tl = new Label { Text = tag }; tl.AddThemeFontOverride("font", _fontBold); tl.AddThemeFontSizeOverride("font_size", 9); tl.AddThemeColorOverride("font_color", ac.Lightened(0.22f));
+                    tp.AddChild(tl);
+                    hd.AddChild(fl); hd.AddChild(tp);
+                    var rl = new Label { Text = rs, AutowrapMode = TextServer.AutowrapMode.WordSmart }; rl.AddThemeFontOverride("font", _fontBold); rl.AddThemeFontSizeOverride("font_size", 11); rl.AddThemeColorOverride("font_color", ac.Lightened(0.18f));
+                    vc.AddChild(hd); vc.AddChild(rl); rr.AddChild(vc); cc.AddChild(rr); mGrid.AddChild(cc);
                 }
                 _loreContentBox.AddChild(mGrid);
             }
@@ -14118,26 +14130,38 @@ namespace ForsakenLords.UI
                 int xCols = vpSz.X < 520f ? 1 : (vpSz.X < 880f ? 2 : 3);
                 var xGrid = new GridContainer { Columns = xCols, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 xGrid.AddThemeConstantOverride("h_separation", 6); xGrid.AddThemeConstantOverride("v_separation", 6);
-                (string formula, string result, UnitType ut)[] xMutations =
+                (string formula, string result, string tag, Color accent, UnitType ut)[] xMutations =
                 {
-                    ("Spawning Pool (T2+)", "Void Stinger (Chaos)", UnitType.VoidStinger),
-                    ("Spore Nest (T2)", "Spore Lurker ([B] Burrow)", UnitType.SporeLurker),
-                    ("Spawning Pool", "Bile Bomber (3× Siege)", UnitType.BileBomber),
-                    ("Bio-Spire (T2 Overhive + Pool)", "Vesperwing (Bio-Glaive)", UnitType.Mutalisk),
-                    ("Abyssal Den (T2 Overhive + Pool)", "Spore Broodlord (Siege Air)", UnitType.Broodlord),
-                    ("Abyssal Den (T2 Overhive + Pool)", "Hive Leviathan (Behemoth)", UnitType.HiveLeviathan)
+                    ("Spawning Pool (T2+)", "Void Stinger (Chaos)", "CHAOS", new Color(0.86f, 0.36f, 0.98f), UnitType.VoidStinger),
+                    ("Spore Nest (T2)", "Spore Lurker ([B] Burrow)", "SIEGE", new Color(0.56f, 0.98f, 0.42f), UnitType.SporeLurker),
+                    ("Spawning Pool", "Bile Bomber (3× Siege)", "BLAST", new Color(0.82f, 0.96f, 0.32f), UnitType.BileBomber),
+                    ("Bio-Spire (T2 Overhive + Pool)", "Vesperwing (Bio-Glaive)", "AIR", new Color(0.46f, 0.88f, 1f), UnitType.Mutalisk),
+                    ("Abyssal Den (T2 Overhive + Pool)", "Spore Broodlord (Siege Air)", "AIR SIEGE", new Color(0.78f, 0.56f, 1f), UnitType.Broodlord),
+                    ("Abyssal Den (T2 Overhive + Pool)", "Hive Leviathan (Behemoth)", "APEX", new Color(1f, 0.42f, 0.62f), UnitType.HiveLeviathan)
                 };
-                foreach (var (fm, rs, ut) in xMutations)
+                foreach (var (fm, rs, tag, ac, ut) in xMutations)
                 {
                     var cc = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                    cc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.12f, 0.92f), new Color(0.72f, 0.42f, 0.96f, 0.48f), 1, 8, 5));
-                    var rr = new HBoxContainer(); rr.AddThemeConstantOverride("separation", 6);
+                    cc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.12f, 0.94f), new Color(ac.R, ac.G, ac.B, 0.60f), 1, 8, 6));
+                    var rr = new HBoxContainer(); rr.AddThemeConstantOverride("separation", 8);
                     var ic = SpriteVault.ForUnitPortrait(ut) ?? SpriteVault.ForUnitType(ut);
-                    if (ic != null) rr.AddChild(new TextureRect { Texture = ic, CustomMinimumSize = new Vector2(36, 36), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
-                    var vc = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                    var fl = new Label { Text = fm, AutowrapMode = TextServer.AutowrapMode.WordSmart }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.78f, 0.92f, 0.72f));
-                    var rLbl = new Label { Text = rs, AutowrapMode = TextServer.AutowrapMode.WordSmart }; rLbl.AddThemeFontOverride("font", _fontBold); rLbl.AddThemeFontSizeOverride("font_size", 11); rLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.72f, 1f));
-                    vc.AddChild(fl); vc.AddChild(rLbl); rr.AddChild(vc); cc.AddChild(rr); xGrid.AddChild(cc);
+                    if (ic != null)
+                    {
+                        var icFrame = new PanelContainer { CustomMinimumSize = new Vector2(40, 40), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                        icFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.025f, 0.08f, 0.94f), new Color(ac.R, ac.G, ac.B, 0.68f), 1, 2, 2));
+                        icFrame.AddChild(new TextureRect { Texture = ic, CustomMinimumSize = new Vector2(36, 36), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
+                        rr.AddChild(icFrame);
+                    }
+                    var vc = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; vc.AddThemeConstantOverride("separation", 2);
+                    var hd = new HBoxContainer(); hd.AddThemeConstantOverride("separation", 6);
+                    var fl = new Label { Text = fm, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.80f, 0.92f, 0.74f));
+                    var tp = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                    tp.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(ac.R * 0.16f, ac.G * 0.12f, ac.B * 0.22f, 0.94f), new Color(ac.R, ac.G, ac.B, 0.74f), 1, 5, 1));
+                    var tl = new Label { Text = tag }; tl.AddThemeFontOverride("font", _fontBold); tl.AddThemeFontSizeOverride("font_size", 9); tl.AddThemeColorOverride("font_color", ac.Lightened(0.24f));
+                    tp.AddChild(tl);
+                    hd.AddChild(fl); hd.AddChild(tp);
+                    var rLbl = new Label { Text = rs, AutowrapMode = TextServer.AutowrapMode.WordSmart }; rLbl.AddThemeFontOverride("font", _fontBold); rLbl.AddThemeFontSizeOverride("font_size", 11); rLbl.AddThemeColorOverride("font_color", ac.Lightened(0.20f));
+                    vc.AddChild(hd); vc.AddChild(rLbl); rr.AddChild(vc); cc.AddChild(rr); xGrid.AddChild(cc);
                 }
                 _loreContentBox.AddChild(xGrid);
             }
@@ -14443,10 +14467,21 @@ namespace ForsakenLords.UI
             rootBox.AddChild(closeBtn);
         }
 
+        private static Color GetMapPresetBiomeTint(MapPreset preset) => preset switch
+        {
+            MapPreset.ObsidianCaldera or MapPreset.CalderaRing => new Color(0.36f, 0.17f, 0.17f),
+            MapPreset.ShatteredArchipelago or MapPreset.SunkenCitadel => new Color(0.14f, 0.28f, 0.38f),
+            MapPreset.EmeraldDelta or MapPreset.TwinContinents => new Color(0.15f, 0.31f, 0.22f),
+            MapPreset.ShatteredHighland or MapPreset.BastionHighlands => new Color(0.24f, 0.26f, 0.36f),
+            MapPreset.SunkenRuinsCrossroads => new Color(0.32f, 0.25f, 0.16f),
+            _ => new Color(0.18f, 0.26f, 0.36f)
+        };
+
         private void AddMapBtn(Container row, string label, MapPreset preset)
         {
             var meta = WorldMap.GetPresetMeta(preset);
-            var b = MakeAppleButton(label, new Color(0.16f, 0.22f, 0.30f), 54, 11);
+            Color mapTint = GetMapPresetBiomeTint(preset);
+            var b = MakeAppleButton(label, mapTint, 54, 11);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.CustomMinimumSize = new Vector2(128, 54);
             b.TooltipText = $"{meta.Name} ({meta.Width}x{meta.Height} · {meta.Tag}): {meta.Summary}";

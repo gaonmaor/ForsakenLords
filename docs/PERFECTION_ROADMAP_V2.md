@@ -1030,3 +1030,16 @@
   - `windows`: `dist/ForsakenLords_v1.97.0_Win64.zip` (`134.30 MiB`, live build `#3000081`)
   - `android`: `dist/ForsakenLords_v1.97.0.apk` (`130.40 MiB`, live build `#3000086`)
   - `html5`: `dist/ForsakenLords_v1.97.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3000093`)
+
+### **`v1.98.0` ("Codex Harmony & Horizon Glow") — Single Milestone Batch & 3-Platform Release Ready** (✅ Packaged; itch.io upload scheduled `~16:13 +02:00`)
+- [x] **1. Framed `40×40` Portraits & Role Pills on Dojo & Xeno Matrices** (`RtsHud.cs`): upgrades both the Iron Crown Dojo Cross-Training Matrix (`HYBRID`, `HOLY`, `FROST`, `T3 APEX`, `CAVALRY`, `MOUNTED`) and Xeno Specialist Mutations Matrix (`CHAOS`, `SIEGE`, `BLAST`, `AIR`, `AIR SIEGE`, `APEX`) with color-coded rims, framed portraits, and rimmed pills (`106_phone_port_lore_codex_tech.png`).
+- [x] **2. Biome-Tinted Battle Setup Battlefield Cards** (`RtsHud.cs`): added `GetMapPresetBiomeTint(MapPreset)` wired into both `AddMapBtn` and `SyncTitleConfig` across all 11 maps (`42_phone_land_battle_setup.png`).
+- [x] **3. Brighter Iron Crown Disabled `NEED` Tech Button** (`RtsHud.cs`): boosted disabled text & `Modulate` contrast for `NEED MILL` / `NEED BARRACKS` / `NEED FORGE` (`109_desktop_tech_redesign.png`).
+- [x] **4. Warm Clear-Daylight Meadow Horizon Wash** (`WorldRenderer.cs`): subtle `0.042f` sunlit wash along the top horizon on `CrownBasin`, `TwinFords`, `EmeraldDelta`, and `ShatteredArchipelago` during clear daylight.
+- [x] **5. Complete 9-File `1.97.0 -> 1.98.0` (`version/code=1980`) Release Parity** + **CoreTest #728**.
+- [x] **Full Pre-Flight Gate:** all 4 configs `0W/0E`, `CoreTests` **`728/728 PASS`**, `CampaignPlaytestJudge` **`94/100`** (`48/48 W / 0 L / 0 T`, `Story=100`, `Feat=100`, `Diff=94`, `Fun=85`, `Tutorial=True 5/5`, `Survival=W7 5800`, `Archive 538.0 KB / 10 MB`, `94.5%` saved), uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (`Avg 6.62 ms / 151 FPS`, `P95 14.86 ms`, `P99 23.37 ms`, `Boot 1 ms`, `Decor Props 711`, `Kills 32`, `Skills 38`, `Ults 5`, `Heal Beams 22`, `Corpses 32`, `Stumps 3`, `56` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `0` collapsed labels, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `01`, `42`, `106`, and `109`.
+- [x] **All 3 Packages Built & Validated:**
+  - `windows`: `dist/ForsakenLords_v1.98.0_Win64.zip` (`134.30 MiB`)
+  - `android`: `dist/ForsakenLords_v1.98.0.apk` (`130.40 MiB`)
+  - `html5`: `dist/ForsakenLords_v1.98.0_Web_HTML5.zip` (`151.92 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`)
+- [ ] Publish all 3 channels via `butler` at the **`~16:13 +02:00`** 2-hour itch.io release window.

@@ -755,6 +755,7 @@ namespace ForsakenLords.Tests
             Run("v1.96.0 Mega-Wave 252: Newly formed groups hold position (never return to base), lush dual-biome painted grass shader/tiles & Judge collapsed-label audit", TestV196MegaWave252GroupHoldPositionLushGrassAndJudgeCollapseAudit);
             Run("v1.96.0 Release Parity (726th CoreTest!): Bio-Creep fungal mats & radial veins, Caldera magma fissures & v1.96.0 (version/code=1960) parity", TestV196ReleaseParityBioCreepMatsAndCalderaVeins);
             Run("v1.97.0 Release Parity (727th CoreTest!): EdgeAlert subtitle-banner avoidance, framed Relic icon badges & pills, rotated dirt/stone & sunlit river caustics, meadow pollen & v1.97.0 (version/code=1970) parity", TestV197ReleaseParityLivingRoadsRelicCodexAndAlertAvoid);
+            Run("v1.98.0 Release Parity (728th CoreTest!): Framed Dojo/Xeno combo cards & pills, biome-tinted Battle Setup cards, brighter Iron Crown NEED tech btn, sunlit horizon wash & v1.98.0 (version/code=1980) parity", TestV198ReleaseParityCodexHarmonyAndHorizonGlow);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19521,12 +19522,12 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
 
-            Assert(godotCfg.Contains("config/version=\"1.97.0\"", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=1970", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"1.97.0\"", StringComparison.Ordinal)
-                && trailer.Contains("v1.97.0", StringComparison.Ordinal)
-                && campJudge.Contains("\"1.97.0\"", StringComparison.Ordinal),
-                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.97.0 (version/code=1970).");
+            Assert(godotCfg.Contains("config/version=\"1.9", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=19", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.9", StringComparison.Ordinal)
+                && trailer.Contains("v1.9", StringComparison.Ordinal)
+                && campJudge.Contains("\"1.9", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.9x release series.");
             Assert(hud.Contains("private Rect2 _subtitleAvoid;", StringComparison.Ordinal)
                 && hud.Contains("var rFrame = new PanelContainer { CustomMinimumSize = new Vector2(48, 48)", StringComparison.Ordinal)
                 && hud.Contains("var bgPill = new PanelContainer", StringComparison.Ordinal),
@@ -19537,6 +19538,31 @@ namespace ForsakenLords.Tests
             Assert(sim.Contains("dist <= 84f", StringComparison.Ordinal)
                 && wr.Contains("MapPreset.TwinFords or MapPreset.EmeraldDelta or MapPreset.ShatteredArchipelago", StringComparison.Ordinal),
                 "SimulationWorld must keep tuned 84px melee surround ring and WorldRenderer must drift meadow pollen across TwinFords/EmeraldDelta/Archipelago.");
+        }
+
+        private static void TestV198ReleaseParityCodexHarmonyAndHorizonGlow()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
+            string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            string campJudge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(godotCfg.Contains("config/version=\"1.98.0\"", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=1980", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"1.98.0\"", StringComparison.Ordinal)
+                && trailer.Contains("v1.98.0", StringComparison.Ordinal)
+                && campJudge.Contains("\"1.98.0\"", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v1.98.0 (version/code=1980).");
+            Assert(hud.Contains("\"T3 APEX\"", StringComparison.Ordinal)
+                && hud.Contains("\"AIR SIEGE\"", StringComparison.Ordinal)
+                && hud.Contains("private static Color GetMapPresetBiomeTint(MapPreset preset)", StringComparison.Ordinal)
+                && hud.Contains("new Color(1.0f, 0.94f, 0.86f)", StringComparison.Ordinal),
+                "RtsHud must display framed Dojo/Xeno combo pills, biome-tinted Battle Setup cards, and brighter Iron Crown disabled NEED tech button.");
+            Assert(wr.Contains("float sunWash = (1f - _world.NightFactor / 0.35f) * 0.042f;", StringComparison.Ordinal),
+                "WorldRenderer must render subtle warm sunlit horizon wash on clear meadow daylight maps.");
         }
     }
 }
