@@ -7259,6 +7259,12 @@ namespace ForsakenLords.Rendering
                                 Vector2 cp = saw + new Vector2(-4f - ct * 14f, -ct * 12f + ct * ct * 16f);
                                 ci.DrawCircle(cp, 1.7f * (1f - ct * 0.35f), new Color(0.92f, 0.74f, 0.40f, MathF.Sin(ct * MathF.PI) * 0.80f));
                             }
+                            float lmNf = _world?.NightFactor ?? 0f;
+                            if (lmNf > 0.15f)
+                            {
+                                float lmf = 0.76f + 0.24f * MathF.Sin(_animTime * 8.4f + b.Id * 1.3f);
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(-18f, 6f), 22f * lmf, new Color(1f, 0.70f, 0.24f, 0.42f * lmNf * lmf));
+                            }
                             break;
                         }
                     case BuildingType.ArcaneSanctum:

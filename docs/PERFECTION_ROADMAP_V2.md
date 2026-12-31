@@ -824,6 +824,13 @@
 - [x] Added **CoreTest #705** (`TestV194MegaWave232XenoReplayButtonsSaveLanTipsAndNightBeacons`).
 - [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`705/705 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`168.4 FPS`**, `Avg 5.94 ms`, `P95 13.05 ms`, `P99 21.84 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified cohesive Xeno chitin buttons in `18_replay_theater_scrubber.png` and clean `22_save_load_modal.png`.
 
+### Mega-Wave 233 (`v1.94.0` Cycle) — Clean Cost CMD Tiles, Portrait Corner Clearance, Cohesive Xeno Pins, Codex Tab Tips, Mill Night Lantern & 22% Bulwark Docs Sync (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: gave cost-row CMD tiles clean vertical breathing room (`compactIcon = multiLine || costTimber > 0 || costOre > 0`, `tileH 56`, `iconSz 15`); widened portrait `_contextPanel` filigree padding (`18/14`); kept active Xeno control-group pins 100% pure `SpriteVault.UiBtnXenoChitin` with vibrant highlight tint; added tooltips to all 6 Codex tabs and all 4 Bestiary filter buttons.
+- [x] Upgraded `Scripts/Rendering/WorldRenderer.cs`: added zero-GC dusk/night timber-lantern glow on `LumberMill`.
+- [x] Synced `README.md` and `store_kit/ITCH_STORE_PAGE.md` to actual **22% melee reflect** for Sunshield Bulwark (matching `SimulationWorld.cs`).
+- [x] Updated `TestV192MegaWave216` padding check & added **CoreTest #706** (`TestV194MegaWave233CmdCostTileBreathingPortraitPaddingXenoPinsCodexTipsAndDocsSync`).
+- [x] Verified: Debug/Release `0W/0E`, `CoreTests` **`706/706 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`166.7 FPS`**, `Avg 6 ms`, `P95 13.58 ms`, `P99 22.28 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `61_v150_bulwark_vs_stinger.png`, `110_phone_port_cmd_open.png`, and `114_phone_port_xeno_build.png`.
+
 
 
 

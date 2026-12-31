@@ -8592,7 +8592,7 @@ namespace ForsakenLords.UI
             if (_replayEventBtn != null)
                 ApplyOrnateButtonTint(_replayEventBtn, xeno ? new Color(0.64f, 0.34f, 0.92f) : new Color(0.86f, 0.64f, 0.24f));
             if (_contextPanel != null)
-                _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, isNarrowPortChrome ? 16 : 12, isNarrowPortChrome ? 10 : 8, panelTex));
+                _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, isNarrowPortChrome ? 18 : 12, isNarrowPortChrome ? 14 : 8, panelTex));
             if (_portraitFrame != null)
                 _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(xeno ? new Color(0.92f, 1.0f, 0.92f, 1f) : new Color(1f, 0.94f, 0.80f, 1f), 20, 6, 6, panelTex));
             ApplyOrnateButtonTint(_drawerToggleBtn, xeno ? new Color(0.58f, 0.34f, 0.86f) : new Color(0.86f, 0.64f, 0.24f));
@@ -8741,8 +8741,9 @@ namespace ForsakenLords.UI
             bool wideLabel = multiLine || costTimber > 0 || costOre > 0 || label.Length >= 8;
             int tileW = large ? ((wideLabel && !shortLandTile) ? 84 : 78) : (wideLabel ? 74 : 66);
             if (!large && label.StartsWith("->Co.", StringComparison.Ordinal)) tileW = 56;
-            int tileH = large ? (multiLine ? 66 : 62) : (multiLine ? 56 : 52);
-            int iconSz = large ? (multiLine ? 18 : 24) : (multiLine ? 16 : 20);
+            bool compactIcon = multiLine || costTimber > 0 || costOre > 0;
+            int tileH = large ? (multiLine ? 66 : 62) : (compactIcon ? 56 : 52);
+            int iconSz = large ? (compactIcon ? 18 : 24) : (compactIcon ? 15 : 20);
             int fontSz = large ? 11 : 10;
 
             var btn = new Button
@@ -11678,14 +11679,14 @@ namespace ForsakenLords.UI
                 bool isPurple = baseTint.R > baseTint.G + 0.10f && baseTint.B > baseTint.G + 0.14f && baseTint.B >= baseTint.R;
                 bool isCrimson = !isPurple && baseTint.R > baseTint.G + 0.16f && baseTint.R > baseTint.B + 0.08f;
                 Texture2D tex = (useXenoChitin && SpriteVault.UiBtnXenoChitin != null)
-                    ? ((selected && isCrimson && SpriteVault.UiBtnCrownCrimson != null) ? SpriteVault.UiBtnCrownCrimson : SpriteVault.UiBtnXenoChitin)
+                    ? SpriteVault.UiBtnXenoChitin
                     : (selected
                         ? (isPurple
                             ? (SpriteVault.UiBtnCrownArcane ?? SpriteVault.UiBtnXenoChitin ?? SpriteVault.UiBtnCrownGold)
                             : (isCrimson ? (SpriteVault.UiBtnCrownCrimson ?? SpriteVault.UiBtnCrownGold) : SpriteVault.UiBtnCrownGold))
                         : (SpriteVault.UiBtnCrownSteel ?? SpriteVault.UiBtnCrownGold));
                 Color normMod = (useXenoChitin && SpriteVault.UiBtnXenoChitin != null)
-                    ? (selected ? (isCrimson ? new Color(1.06f, 1.03f, 0.98f, 1f) : new Color(1.16f, 1.08f, 1.24f, 1f)) : new Color(0.66f, 0.62f, 0.74f, 0.95f))
+                    ? (selected ? (isCrimson ? new Color(1.32f, 0.88f, 1.18f, 1f) : new Color(1.18f, 1.10f, 1.28f, 1f)) : new Color(0.66f, 0.62f, 0.74f, 0.95f))
                     : (selected ? new Color(1.06f, 1.03f, 0.98f, 1f) : new Color(0.62f, 0.66f, 0.74f, 0.95f));
                 var normal = MakeDirectAaaStyle(tex, normMod, 12, 4);
                 var hover = MakeDirectAaaStyle(tex, selected ? new Color(1.16f, 1.12f, 1.04f, 1f) : new Color(0.86f, 0.90f, 0.98f, 1f), 12, 4);
@@ -13104,11 +13105,21 @@ namespace ForsakenLords.UI
             var tabRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
             tabRow.AddThemeConstantOverride("h_separation", 6); tabRow.AddThemeConstantOverride("v_separation", 6);
             string[] tabLabels = { "HOW TO PLAY", "IRON CROWN", "XENO HIVE", "BESTIARY", "ITEMS & SHRINES", "CHRONICLES" };
+            string[] tabTips =
+            {
+                "Controls, gestures, economy, Dojo evolution & combat guides",
+                "Interactive Iron Crown building & unit evolution tree",
+                "Interactive Xeno Hive bio-structure & brood evolution tree",
+                "Full 39-unit & boss Bestiary with stats, counters & abilities",
+                "Neutral Shrines, Wayfarer Merchant wares & all 16 World Relics",
+                "Voiced 4-chapter Valenreach story chronicles & faction lore"
+            };
             for (int i = 0; i < 6; i++)
             {
                 int ti = i;
                 var tb = MakeAppleButton(tabLabels[i], new Color(0.18f, 0.22f, 0.30f), 44, 12);
                 tb.CustomMinimumSize = new Vector2(138, 44);
+                tb.TooltipText = tabTips[i];
                 tb.Pressed += () => { _activeLoreTab = ti; PopulateLoreCodex(); };
                 _loreTabBtns[i] = tb;
                 tabRow.AddChild(tb);
@@ -13399,12 +13410,20 @@ namespace ForsakenLords.UI
                     else crownCnt++;
                 }
                 string[] fNames = { $"ALL ({totCnt})", $"IRON CROWN ({crownCnt})", $"XENO HIVE ({xenoCnt})", $"BOSSES ({bossCnt})" };
+                string[] fTips =
+                {
+                    "Show all 39 units, heroes, and world bosses",
+                    "Filter Bestiary to the 20 Iron Crown human & dragon units",
+                    "Filter Bestiary to the 12 Xeno Hive alien brood organisms",
+                    "Filter Bestiary to the 7 neutral World Monsters & Bosses"
+                };
                 float fBtnW = bVpSz.X < 520f ? 124f : 146f;
                 for (int fi = 0; fi < 4; fi++)
                 {
                     int idx = fi;
                     var fb = MakeButton(fNames[fi], fi == 2 ? new Color(0.46f, 0.24f, 0.56f) : (fi == 3 ? new Color(0.62f, 0.28f, 0.24f) : new Color(0.28f, 0.40f, 0.58f)), 44, bVpSz.X < 520f ? 10 : 11);
                     fb.CustomMinimumSize = new Vector2(fBtnW, 44);
+                    fb.TooltipText = fTips[fi];
                     ApplyToggleStyle(fb, fi == 2 ? new Color(0.46f, 0.24f, 0.56f) : (fi == 3 ? new Color(0.62f, 0.28f, 0.24f) : new Color(0.28f, 0.40f, 0.58f)), _manualBestiaryFilter == fi);
                     fb.Pressed += () => { _manualBestiaryFilter = idx; PopulateLoreCodex(); };
                     filterRow.AddChild(fb);

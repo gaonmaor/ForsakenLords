@@ -733,6 +733,7 @@ namespace ForsakenLords.Tests
             Run("v1.93.0 Mega-Wave 230 (230th Wave!): Battle Setup footer tooltips & v1.93.0 release parity", TestV193MegaWave230BattleSetupTooltipsAndReleaseParity);
             Run("v1.94.0 Mega-Wave 231: Replay fog-cache fix, Xeno Replay bar chrome, modal tooltips & late-game night glows", TestV194MegaWave231ReplayFogCacheFixXenoReplayChromeModalTipsAndNightBoost);
             Run("v1.94.0 Mega-Wave 232: Xeno Replay buttons, Save/Load & LAN modal tooltips & night Relay/Shrine/Wyrmspire beacons", TestV194MegaWave232XenoReplayButtonsSaveLanTipsAndNightBeacons);
+            Run("v1.94.0 Mega-Wave 233: Clean cost CMD tiles, portrait padding, cohesive Xeno pins, Codex tab tips, Mill night lantern & 22% Bulwark docs sync", TestV194MegaWave233CmdCostTileBreathingPortraitPaddingXenoPinsCodexTipsAndDocsSync);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -18650,7 +18651,8 @@ namespace ForsakenLords.Tests
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
 
-            Assert(hud.Contains("isNarrowPortChrome ? 16 : 12, isNarrowPortChrome ? 10 : 8", StringComparison.Ordinal)
+            Assert((hud.Contains("isNarrowPortChrome ? 16 : 12, isNarrowPortChrome ? 10 : 8", StringComparison.Ordinal)
+                    || hud.Contains("isNarrowPortChrome ? 18 : 12, isNarrowPortChrome ? 14 : 8", StringComparison.Ordinal))
                 && hud.Contains("public FormationKind GroupFormation { get; set; } = FormationKind.Line;", StringComparison.Ordinal)
                 && hud.Contains("_fm{(int)GroupFormation}_", StringComparison.Ordinal),
                 "RtsHud must clear portrait ornate filigree and show live GroupFormation on the Warband dock.");
@@ -18966,6 +18968,27 @@ namespace ForsakenLords.Tests
                 && wr.Contains("float shBoost = 1f + shNf * 0.45f;", StringComparison.Ordinal)
                 && wr.Contains("float drBoost = 1f + drNf * 0.55f;", StringComparison.Ordinal),
                 "WorldRenderer must boost dusk/night glows on Starwarden Relays, Shrines, and Wyrmspire.");
+        }
+
+        private static void TestV194MegaWave233CmdCostTileBreathingPortraitPaddingXenoPinsCodexTipsAndDocsSync()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string readme = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "README.md"));
+            string itch = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "store_kit", "ITCH_STORE_PAGE.md"));
+
+            Assert(hud.Contains("bool compactIcon = multiLine || costTimber > 0 || costOre > 0;", StringComparison.Ordinal)
+                && hud.Contains("isNarrowPortChrome ? 18 : 12, isNarrowPortChrome ? 14 : 8", StringComparison.Ordinal)
+                && hud.Contains("new Color(1.32f, 0.88f, 1.18f, 1f)", StringComparison.Ordinal)
+                && hud.Contains("tb.TooltipText = tabTips[i];", StringComparison.Ordinal)
+                && hud.Contains("fb.TooltipText = fTips[fi];", StringComparison.Ordinal),
+                "RtsHud must give cost-row CMD tiles breathing room, pad portrait headers, keep active Xeno pins chitin, and tooltip Codex tabs/filters.");
+            Assert(wr.Contains("float lmNf = _world?.NightFactor ?? 0f;", StringComparison.Ordinal),
+                "WorldRenderer must draw a zero-GC dusk/night lantern glow on LumberMill.");
+            Assert(readme.Contains("22% melee reflect", StringComparison.Ordinal) && !readme.Contains("18% melee reflect", StringComparison.Ordinal)
+                && itch.Contains("22% melee reflect", StringComparison.Ordinal) && !itch.Contains("18% melee reflect", StringComparison.Ordinal),
+                "README.md and ITCH_STORE_PAGE.md must match actual 22% Sunshield Bulwark melee reflect.");
         }
     }
 }
