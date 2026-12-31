@@ -681,3 +681,13 @@
 - [x] Updated alert guard & added **CoreTest #683** (`TestV191MegaWave210TrainTagsHeroCdAlertsAndStoneCauseway`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`683/683 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`166.7 FPS`**, `Avg 6 ms`, `P95 12.96 ms`, `P99 21.45 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX played, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`), visually verified `89`, `122`, `134`, and `135`.
 
+### Mega-Wave 211 — **`v1.91.0` LIVE 3-Platform Release** (`02:20 +02:00`, `2026-12-31`) (✅)
+- [x] Removed phantom `Rally` tile from upgrade-only `EvoChamber` (`SupportsRallyPoint`), turning `102_phone_land_evo_upgrades.png` into a crisp single-row 8-upgrade dock; added faction-themed Xeno chitin tinting for `_ctxHideBtn` and `_cmdBtn` in `RtsHud.ApplyFactionHudChrome`; prefixed active upgrade progress bars with `"EVOLVING"` / `"RESEARCHING"`; refined Relic popover showcase copy to pure in-world fantasy flavor.
+- [x] Bumped `1.90.0 -> 1.91.0` (`version/code=1910`) across `project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `CoreTests.cs`, `README.md`, `store_kit/ITCH_STORE_PAGE.md`, and `store_kit/RELEASE_CHECKLIST.md`; added **CoreTest #684** (`TestV191MegaWave211EvoRallyXenoHideAndReleaseParity`).
+- [x] Full Release Verification: Debug/Release/Tests `0W/0E`, `CoreTests` **`684/684 PASS`**, `CampaignPlaytestJudge` **`94/100`** (`48/48 W`, `Story=100`, `Feat=100`, `Diff=94`, `Tutorial 5/5`, `Survival W7 5800`, `Archive 538.0 KB / 10 MB`), uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`174 FPS`**, `Avg 5.75 ms`, `P95 11.42 ms`, `P99 20.03 ms`, `Boot 0.8 ms`, `Action Pose Frames 8094`, `Walk Sheet Frames 14593`, `Slash Arcs 788`, `Audio 15/15` with `49` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `102` and `130`.
+- [x] Built & published **all 3 platforms LIVE on itch.io** (`gaonmaor/forsaken-lords` `√ 1.91.0`):
+  - **Windows Win64:** `ForsakenLords_v1.91.0_Win64.zip` (`133.83 MiB`, `#2990758`)
+  - **Android ARM64 APK:** `ForsakenLords_v1.91.0.apk` (`129.91 MiB`, `#2990763`)
+  - **WebAssembly HTML5:** `ForsakenLords_v1.91.0_Web_HTML5.zip` (`151.38 MiB`, `636` POSIX files, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `#2990769`), `net8.0` restored cleanly (`0W/0E`).
+
+

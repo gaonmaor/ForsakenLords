@@ -3532,7 +3532,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateSelection(hc.Id, -1, -1);
                             hud.Refresh(1f, false);
                             hud.RefreshResponsiveLayoutForJudge();
-                            hud.TriggerHudTooltipPopoverForJudge("Crown of Valor", "Hero Relic: +15% Attack Damage & +60 Max HP.\nLong-press Relic sockets, Stat Chips, or Queue slots to inspect.", fromTouch: false);
+                            hud.TriggerHudTooltipPopoverForJudge("Crown of Valor", "Hero Relic: +15% Attack Damage & +60 Max HP.\nForged for the champions of the Iron Reach.", fromTouch: false);
                             camera.FocusWorldPosition(new Vector2(hc.Position.X, hc.Position.Y));
                             camera.Zoom = new Vector2(1.06f, 1.06f);
                             // Also verify FLMAP2 custom objective encode/decode round-trip cleanly on guaranteed walkable tiles
@@ -3566,7 +3566,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.90.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.91.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)

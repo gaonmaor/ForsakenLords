@@ -8515,6 +8515,8 @@ namespace ForsakenLords.UI
             ApplyOrnateButtonTint(_lassoBtn, xeno ? new Color(0.46f, 0.28f, 0.76f) : new Color(0.24f, 0.48f, 0.62f));
             ApplyOrnateButtonTint(_manualBtn, xeno ? new Color(0.52f, 0.30f, 0.84f) : new Color(0.42f, 0.28f, 0.66f));
             ApplyOrnateButtonTint(_idleBtn, xeno ? new Color(0.54f, 0.30f, 0.86f) : new Color(0.82f, 0.54f, 0.12f));
+            ApplyOrnateButtonTint(_ctxHideBtn, xeno ? new Color(0.46f, 0.28f, 0.78f) : new Color(0.32f, 0.38f, 0.50f));
+            ApplyOrnateButtonTint(_cmdBtn, xeno ? new Color(0.60f, 0.34f, 0.88f) : new Color(0.76f, 0.56f, 0.16f));
             if (_compactIdleBtn != null)
                 _compactIdleBtn.TooltipText = xeno ? "Find idle Drone [.]" : "Find idle Peasant [.]";
             if (_compactIdleBtnIcon != null)
@@ -9122,7 +9124,8 @@ namespace ForsakenLords.UI
             {
                 string un = GameCatalog.GetUpgradeShortName(b.ActiveUpgrade, b.Spec.IsOrganic ? RaceId.XenoHive : RaceId.IronCrown).ToUpperInvariant();
                 _buildingProgRow.Visible = true;
-                _buildingProgLbl.Text = $"{un} {(int)(b.UpgradeRatio * 100)}% • {b.UpgradeTimer:F1}s";
+                string verb = b.Spec.IsOrganic ? "EVOLVING" : "RESEARCHING";
+                _buildingProgLbl.Text = $"{verb} {un} {(int)(b.UpgradeRatio * 100)}% • {b.UpgradeTimer:F1}s";
                 _buildingProgBar.Value = b.UpgradeRatio * 100f;
                 return;
             }
