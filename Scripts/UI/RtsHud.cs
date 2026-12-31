@@ -959,6 +959,7 @@ namespace ForsakenLords.UI
         private PanelContainer _cineBotPanel = null!;
         private HBoxContainer _cineRow = null!;
         private Button _cineSkipBtn = null!;
+        private bool _cineIsXeno;
         private PanelContainer _cinePortFrame = null!;
         private TextureRect _cinePortrait = null!;
         private Label _cineSpeakerLbl = null!;
@@ -4599,12 +4600,14 @@ namespace ForsakenLords.UI
             _cineActiveDialogue = dialogue;
             _cineSpeakerLbl.Text = string.IsNullOrWhiteSpace(title) ? speaker : $"{speaker}  •  {title}";
             bool isXenoCine = GameCatalog.GetUnit(portrait).IsXeno;
+            _cineIsXeno = isXenoCine;
             bool isXeno = isXenoCine;
             if (_cineBotPanel != null)
             {
                 Texture2D? cineTex = isXenoCine ? SpriteVault.UiPanelXeno : SpriteVault.UiPanelStone;
                 _cineBotPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(isXenoCine ? new Color(0.96f, 0.90f, 1.0f, 0.98f) : new Color(0.90f, 0.88f, 0.84f, 0.98f), 40, 18, 12, cineTex));
             }
+            ApplyOrnateButtonTint(_cineSkipBtn, isXenoCine ? new Color(0.56f, 0.30f, 0.78f) : new Color(0.32f, 0.34f, 0.42f));
             Color accent = isXeno ? new Color(0.76f, 0.48f, 0.98f)
                 : (faction == FactionId.Ally ? new Color(0.28f, 0.92f, 0.68f)
                     : (faction == FactionId.Rogue ? new Color(0.98f, 0.62f, 0.20f)
@@ -4679,11 +4682,13 @@ namespace ForsakenLords.UI
             bool narrowPort = vpW < 560f;
             if (_cineTopTitleLbl != null)
                 _cineTopTitleLbl.AddThemeFontSizeOverride("font_size", narrowPort ? 11 : 13);
+            Texture2D? cineTex = _cineIsXeno ? SpriteVault.UiPanelXeno : SpriteVault.UiPanelStone;
+            Color cineTint = _cineIsXeno ? new Color(0.96f, 0.90f, 1.0f, 0.98f) : new Color(0.90f, 0.88f, 0.84f, 0.98f);
             if (narrowPort)
             {
                 _cineBotPanel.OffsetLeft = 8; _cineBotPanel.OffsetRight = -8;
                 _cineBotPanel.OffsetTop = -148; _cineBotPanel.OffsetBottom = -10;
-                _cineBotPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.88f, 0.84f, 0.98f), 28, 10, 10));
+                _cineBotPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(cineTint, 28, 10, 10, cineTex));
                 _cineRow.AddThemeConstantOverride("separation", 10);
                 _cinePortFrame.CustomMinimumSize = new Vector2(58, 58);
                 _cinePortrait.CustomMinimumSize = new Vector2(46, 46);
@@ -4696,7 +4701,7 @@ namespace ForsakenLords.UI
             {
                 _cineBotPanel.OffsetLeft = 14; _cineBotPanel.OffsetRight = -14;
                 _cineBotPanel.OffsetTop = -126; _cineBotPanel.OffsetBottom = -12;
-                _cineBotPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.88f, 0.84f, 0.98f), 40, 18, 12));
+                _cineBotPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(cineTint, 40, 18, 12, cineTex));
                 _cineRow.AddThemeConstantOverride("separation", 14);
                 _cinePortFrame.CustomMinimumSize = new Vector2(82, 82);
                 _cinePortrait.CustomMinimumSize = new Vector2(68, 68);
@@ -8548,6 +8553,8 @@ namespace ForsakenLords.UI
             ApplyOrnateButtonTint(_ctxHideBtn, xeno ? new Color(0.46f, 0.28f, 0.78f) : new Color(0.32f, 0.38f, 0.50f));
             ApplyOrnateButtonTint(_cmdBtn, xeno ? new Color(0.60f, 0.34f, 0.88f) : new Color(0.76f, 0.56f, 0.16f));
             ApplyOrnateButtonTint(_armyBtn, xeno ? new Color(0.56f, 0.24f, 0.84f) : new Color(0.82f, 0.38f, 0.28f));
+            if (_callWaveBtn != null)
+                ApplyOrnateButtonTint(_callWaveBtn, xeno ? new Color(0.68f, 0.28f, 0.88f) : new Color(0.76f, 0.36f, 0.18f));
             if (_radialCompass != null && _radialCompass.IsXenoTheme != xeno) { _radialCompass.IsXenoTheme = xeno; _radialCompass.QueueRedraw(); }
             if (_longPressRing != null) _longPressRing.IsXenoTheme = xeno;
             if (_compactIdleBtn != null)

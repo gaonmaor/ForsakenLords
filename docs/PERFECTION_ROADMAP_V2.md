@@ -735,6 +735,13 @@
 - [x] Added **CoreTest #691** (`TestV192MegaWave218PortraitSurvivalTrimXenoCutsceneFrameAndDamageSmoke`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`691/691 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`167.6 FPS`**, `Avg 5.97 ms`, `P95 13.84 ms`, `P99 22.14 ms`, `Boot 0.7 ms`, `Audio 15/15` with `55` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `132` and `24`.
 
+### Mega-Wave 219 — `v1.92.0` LIVE 3-Platform Release (✅)
+- [x] Upgraded `Scripts/UI/RtsHud.cs`: persisted `_cineIsXeno` across `LayoutCutsceneBar()` so Xeno cutscenes retain `SpriteVault.UiPanelXeno` across resizes, faction-tinted `_cineSkipBtn` in `DisplayCutsceneLineImmediate`, and faction-tinted Survival `_callWaveBtn` in `ApplyFactionHudChrome`.
+- [x] Bumped `1.91.0 -> 1.92.0` (`version/code=1920`) across all 9 versioned files (`project.godot`, `export_presets.cfg`, `CampaignPlaytestJudge.cs`, `RtsAiJudge.cs`, `TrailerDirector.cs`, `Tests/CoreTests.cs`, `README.md`, `store_kit/ITCH_STORE_PAGE.md`, `store_kit/RELEASE_CHECKLIST.md`), relaxed historical Wave-211 version assertion, and added **CoreTest #692** (`TestV192MegaWave219CutsceneChitinPersistSurvivalXenoWaveAndReleaseParity`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`692/692 PASS`**, `CampaignPlaytestJudge` **`94/100`** (`48/48 W`, `Story=100`, `Feat=100`, `Diff=94`, `Fun=85`, `Tutorial=True 5/5`, `Survival=W7 5800`, `Archive 538.0 KB / 10 MB`, `94.5%` saved), uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`166.9 FPS`**, `Avg 5.99 ms`, `P95 13.75 ms`, `P99 22.17 ms`, `Boot 0.8 ms`, `Audio 15/15` with `55` SFX, `95` screens / `136` captures, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `24`, `116`, `132`, and `19`. *(Noted minor Survival banner border tint follow-up for Mega-Wave 220.)*
+- [x] Built & verified all 3 release packages: `ForsakenLords_v1.92.0_Win64.zip` (`133.83 MiB`), `ForsakenLords_v1.92.0.apk` (`129.92 MiB`), `ForsakenLords_v1.92.0_Web_HTML5.zip` (`151.39 MiB`, `636` POSIX files, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`).
+- [x] Published to itch.io via `butler`: `windows #2992486`, `android #2992492`, `html5 #2992503` (`1.92.0`).
+
 
 
 
