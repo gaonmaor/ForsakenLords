@@ -1713,6 +1713,7 @@ namespace ForsakenLords
             _hud.OnGroupCycleFormation += () =>
             {
                 _groupFormation = _groupFormation switch { FormationKind.Line => FormationKind.Wedge, FormationKind.Wedge => FormationKind.Box, _ => FormationKind.Line };
+                _hud.GroupFormation = _groupFormation;
                 _audio.PlayUiClick();
                 _hud.ShowToast($"Formation: {GameCatalog.GetFormationName(_groupFormation)}", new Color(0.56f, 0.92f, 1f));
                 SyncSelectionToViews();
@@ -6914,6 +6915,7 @@ namespace ForsakenLords
 
         private void SyncSelectionToViews()
         {
+            _hud.GroupFormation = _groupFormation;
             if (_world != null && _activeSubgroupType.HasValue)
             {
                 var ids = CollectActiveSelectionUnitIds();

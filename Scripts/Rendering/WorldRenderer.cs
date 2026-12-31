@@ -1595,6 +1595,7 @@ namespace ForsakenLords.Rendering
                         SpawnFloatingText(p + new Vector2(0, -34), ev.Text, new Color(1f, 0.84f, 0.28f), 1.75f, 17);
                         SpawnBurst(p, new Color(1f, 0.88f, 0.36f), 16, 95f, 3.8f, 0.72f);
                         AddLightPillar(new LightPillarFx { Pos = p, Color = new Color(1f, 0.88f, 0.30f), Width = 32f, Life = 0.65f, MaxLife = 0.65f });
+                        AddSkyBeam(new SkyBeamFx { Pos = p, Color = new Color(1f, 0.88f, 0.36f), Delay = 0f, Life = 0.62f, MaxLife = 0.62f });
                         var relicClaimRing = new SpellRingFx { Pos = p, MaxRadius = 92f, Color = new Color(1f, 0.88f, 0.34f), Life = 0.58f, MaxLife = 0.58f };
                         AddSpellRing(relicClaimRing);
                         break;

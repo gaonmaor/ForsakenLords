@@ -716,6 +716,14 @@
 - [x] Updated `Wave-31C` tuple guard & added **CoreTest #688** (`TestV192MegaWave215XenoHiveCountsDutyParityTitleBadgeAndTurretMuzzle`).
 - [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`688/688 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`169.1 FPS`**, `Avg 5.92 ms`, `P95 13.11 ms`, `P99 20.93 ms`, `Boot 0.8 ms`, `Audio 15/15` with `56` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `01`, `68`, and `70`.
 
+### Mega-Wave 216 (`v1.92.0` Cycle) — Deduped Class Badges, Portrait Corner Clearance, Live Warband Formation Tile & Relic Sky-Beam (✅)
+- [x] Deduplicated `GameCatalog.GetUnitClassBadge` in `CoreTypes.cs`: `Champion` → `"Tri-Art Master"`, `Sapper` → `"Demolition Siege"`, `AcidSpitter` → `"Venom Ranged"`.
+- [x] Upgraded `RtsHud.cs` & `Main.cs`: increased portrait `_contextPanel` padding (`isNarrowPortChrome ? 16 : 12, isNarrowPortChrome ? 10 : 8`) for ornate corner filigree clearance; added `GroupFormation` property synced from `Main.cs` so Warband docks display live `Form: Line` / `Wedge` / `Box` tiles and Quick Menu tooltips show active formation state.
+- [x] Added celebratory golden `AddSkyBeam` on `SimEventKind.RelicCollected` in `WorldRenderer.cs`.
+- [x] Updated `v1.56.0 M2` & `Line/Box` guards and added **CoreTest #689** (`TestV192MegaWave216ClassBadgeDedupPortraitClearanceLiveFormationAndRelicFx`).
+- [x] Verified: Debug/Release/Tests `0W/0E`, `CoreTests` **`689/689 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier`** (**`177.8 FPS`**, `Avg 5.62 ms`, `P95 11.21 ms`, `P99 19.59 ms`, `Boot 0.7 ms`, `Action Pose Frames 10778`, `Walk Sheet Frames 12251`, `Slash Arcs 827`, `Heal Beams 937`, `Audio 15/15` with `49` SFX, `95` screens, `0` clips/overlaps/hidden footers/bad HScrolls, `OrphanNodeDelta=0`, `STDERR_BYTES=0`); visually verified `38`, `86`, `96`, and `110`.
+
+
 
 
 

@@ -1387,6 +1387,7 @@ namespace ForsakenLords.UI
             for (int i = 0; i < node.GetChildCount(); i++) ScanButtons(node.GetChild(i), ref count, ref minH);
         }
 
+        public FormationKind GroupFormation { get; set; } = FormationKind.Line;
         public bool IsIdleWorkerBadgeVisible => _idleBtn != null && _idleBtn.Visible;
         public void CloseCampaignModal()
         {
@@ -4034,7 +4035,7 @@ namespace ForsakenLords.UI
                 }
                 if (anySelInSquad)
                     AddQuickPopupTile("Split", SpriteVault.IconCmdLeave, new Color(0.76f, 0.46f, 0.38f), () => OnSplitSelectionFromCompanies?.Invoke(), tooltip: "Detach selected troops from their Companies");
-                AddQuickPopupTile("Formation", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnGroupCycleFormation?.Invoke(), tooltip: "Cycle Line / Wedge / Box battle formation [O]");
+                AddQuickPopupTile("Formation", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnGroupCycleFormation?.Invoke(), tooltip: $"{GameCatalog.GetFormationTooltip(GroupFormation)} [O]");
             }
             else if ((u.IsLieutenant || u.IsCommander) && u.SquadId >= 0)
             {
@@ -7340,7 +7341,7 @@ namespace ForsakenLords.UI
                         var wu = _world.GetUnit(_selectedUnitIds[wi]);
                         if (wu != null && wu.IsAlive && wu.IsBurrowed) burCount++;
                     }
-                    key = $"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_bur{burCount}_sg{(ActiveSubgroupType.HasValue ? (int)ActiveSubgroupType.Value : -1)}";
+                    key = $"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_bur{burCount}_fm{(int)GroupFormation}_sg{(ActiveSubgroupType.HasValue ? (int)ActiveSubgroupType.Value : -1)}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -7443,7 +7444,7 @@ namespace ForsakenLords.UI
                         if (anyInSquad)
                             AddCmdTile("Split", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSelectionFromCompanies?.Invoke(), "Detach selected troops from their company");
                     }
-                    AddCmdTile("Line/Box\n[O]", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnGroupCycleFormation?.Invoke(), "Cycle Line / Wedge / Box battle formation [O].");
+                    AddCmdTile($"Form:\n{GameCatalog.GetFormationName(GroupFormation)}", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnGroupCycleFormation?.Invoke(), $"{GameCatalog.GetFormationTooltip(GroupFormation)} [O]");
                     AutoFitContextDockHeight();
                     return;
                 }
@@ -8521,7 +8522,7 @@ namespace ForsakenLords.UI
             if (_drawerPanel != null)
                 _drawerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, 12, 9, panelTex));
             if (_contextPanel != null)
-                _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, isNarrowPortChrome ? 8 : 12, 8, panelTex));
+                _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, isNarrowPortChrome ? 16 : 12, isNarrowPortChrome ? 10 : 8, panelTex));
             if (_portraitFrame != null)
                 _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(xeno ? new Color(0.92f, 1.0f, 0.92f, 1f) : new Color(1f, 0.94f, 0.80f, 1f), 20, 6, 6, panelTex));
             ApplyOrnateButtonTint(_drawerToggleBtn, xeno ? new Color(0.58f, 0.34f, 0.86f) : new Color(0.86f, 0.64f, 0.24f));

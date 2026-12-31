@@ -716,6 +716,7 @@ namespace ForsakenLords.Tests
             Run("v1.92.0 Mega-Wave 213: Tech Tree same-column bus routing, cutscene cleanliness, beveled aura pill, dusk fireflies & Merchant purchase SFX", TestV192MegaWave213TechTreeRoutingCutsceneCleanlinessMerchantAudioAndFireflies);
             Run("v1.92.0 Mega-Wave 214: Context-aware & Xeno-themed Radial Wheel/long-press ring, volcanic embers & tactile group/queue SFX", TestV192MegaWave214RadialWheelContextXenoThemeVolcanicEmbersAndAudio);
             Run("v1.92.0 Mega-Wave 215: Unified Xeno HIVE count tags, DUTY tab Xeno parity, clean Title badge & elemental turret muzzle flashes", TestV192MegaWave215XenoHiveCountsDutyParityTitleBadgeAndTurretMuzzle);
+            Run("v1.92.0 Mega-Wave 216: Deduped class badges, portrait corner clearance, live Warband formation tile & Relic sky-beam", TestV192MegaWave216ClassBadgeDedupPortraitClearanceLiveFormationAndRelicFx);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9639,7 +9640,7 @@ namespace ForsakenLords.Tests
             string root = FindRepoRoot()!;
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
-            Assert(hud.Contains("key = $\"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_bur{burCount}_sg")
+            Assert(hud.Contains("key = $\"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}_bur{burCount}_fm{(int)GroupFormation}_sg")
                 && hud.Contains("curDir == CommanderDirective.GrandAssault ? \"• Assault\" : \"Assault\"")
                 && hud.Contains("GetBuildingUnlocksSummary(card.Type)")
                 && hud.Contains("if (_hudLayer != null && hideHud) _hudLayer.Visible = false;")
@@ -10472,7 +10473,7 @@ namespace ForsakenLords.Tests
                 && main.Contains("labels[i] = $\"{i + 1}+\";")
                 && main.Contains("var newSq = _world.FormCompanyFromUnits(_localFaction, selCombatIds, out int cnt);"),
                 "Main.cs must unify [1..4] pins with live Companies (G1..G4) and 1-tap [N+] group creation.");
-            Assert(hud.Contains("AddCmdTile(\"Line/Box\\n[O]\"")
+            Assert(hud.Contains("AddCmdTile($\"Form:\\n{GameCatalog.GetFormationName(GroupFormation)}\"")
                 && hud.Contains("AddQuickPopupTile($\"->Co.{si + 1}\""),
                 "RtsHud must rename ambiguous 'Form [O]' to 'Line/Box [O]' and expose '->Co.#' in ShowUnitQuickMenu.");
         }
@@ -18620,6 +18621,27 @@ namespace ForsakenLords.Tests
                 && wr.Contains("else if (ev.Text == \"FROST\")", StringComparison.Ordinal)
                 && wr.Contains("else if (ev.Text == \"PLASMA\")", StringComparison.Ordinal),
                 "WorldRenderer must trigger elemental muzzle flashes for CANNON, FROST, PLASMA, and ACID TowerFired events.");
+        }
+
+        private static void TestV192MegaWave216ClassBadgeDedupPortraitClearanceLiveFormationAndRelicFx()
+        {
+            Assert(GameCatalog.GetUnitClassBadge(UnitType.Champion) == "Tri-Art Master", "Champion badge should not duplicate Archon.");
+            Assert(GameCatalog.GetUnitClassBadge(UnitType.Sapper) == "Demolition Siege", "Sapper badge should not duplicate Alchemist.");
+            Assert(GameCatalog.GetUnitClassBadge(UnitType.AcidSpitter) == "Venom Ranged", "AcidSpitter badge should not duplicate Acid.");
+
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            Assert(hud.Contains("isNarrowPortChrome ? 16 : 12, isNarrowPortChrome ? 10 : 8", StringComparison.Ordinal)
+                && hud.Contains("public FormationKind GroupFormation { get; set; } = FormationKind.Line;", StringComparison.Ordinal)
+                && hud.Contains("_fm{(int)GroupFormation}_", StringComparison.Ordinal),
+                "RtsHud must clear portrait ornate filigree and show live GroupFormation on the Warband dock.");
+            Assert(main.Contains("_hud.GroupFormation = _groupFormation;", StringComparison.Ordinal),
+                "Main.cs must keep _hud.GroupFormation synchronized with _groupFormation.");
+            Assert(wr.Contains("AddSkyBeam(new SkyBeamFx { Pos = p, Color = new Color(1f, 0.88f, 0.36f), Delay = 0f, Life = 0.62f, MaxLife = 0.62f });", StringComparison.Ordinal),
+                "WorldRenderer must trigger a celebratory sky-beam on RelicCollected.");
         }
     }
 }
