@@ -100,7 +100,7 @@
 
 ### Wave-86 — Flagship Iron Crown Zero-Morph Guards (`fe46ce1` ✅)
 - [x] Guarded off-model `UnitIronbreakerBack` (horned viking/red fur cape), `UnitPyromancerBack` (winged demon), `UnitDragonBack` (black obsidian dragon) & `UnitDragonBreathBack` (black obsidian cropped dragon) in `SpriteVault.cs` (both Hero & unit paths; `UnitDragonFlyDownBack` and `UnitArbalestBack` visually verified clean and kept).
-- [ ] Solo Nano Banana regeneration of `unit_ironbreaker_back.png` deferred after HTTP 503 capacity error (queued next; **7/25** priority poses complete).
+- [x] Solo Nano Banana regeneration of `unit_ironbreaker_back.png` completed in Wave-87 (`61.7 KB`, verified & imported).
 - [x] CoreTests Wave-86 zero-morph audit + live windowed Judge v6 `100/100 S-Tier`.
 
 ### Wave-87 — 100% Visually-Audited Zero-Morph Roster Guarantee & Ironbreaker Back (✅)
@@ -116,7 +116,7 @@
 
 ### Wave-89 — Biome-Unique Living Atmosphere Across All 11 Maps (`4b71353` ✅)
 - [x] Extended teal arcane ruin dust motes to `SunkenRuinsCrossroads`, added sunlit coastal sea-spray sparkles & breeze wisps to `ShatteredArchipelago`/`TwinContinents`/`EmeraldDelta`, and added wind-swept golden breeze seeds to `BastionHighlands`.
-- [ ] Solo Nano Banana regeneration of `unit_ironbreaker_attack_back.png` deferred after HTTP 503 capacity error (queued next; **9/25** priority poses complete).
+- [x] Solo Nano Banana regeneration of `unit_ironbreaker_attack_back.png` completed in Wave-90 (`64.8 KB`, verified & imported).
 - [x] CoreTests Wave-89 atmosphere test + live windowed Judge v6 `98–100/100 S-Tier`.
 
 ### Wave-90 — 100% Multi-Stage Campaign Radio Banter, Lore Map Parity & Complete Ironbreaker Suite (`76809b5` ✅)
@@ -1103,6 +1103,13 @@
   - `windows`: `dist/ForsakenLords_v2.6.0_Win64.zip` (`134.30 MiB`, live build `#3016954`, `99.63%` delta savings)
   - `android`: `dist/ForsakenLords_v2.6.0.apk` (`130.41 MiB`, live build `#3016957`)
   - `html5`: `dist/ForsakenLords_v2.6.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3016982`, `91.63%` delta savings)
+
+### **`v2.7.0` ("Caldera Fire & Complete Audit") — `100/100 S-Tier`** (✅ Verified; building packages for `~10:43 +02:00`)
+- [x] **1. Procedural Pulsing Molten Magma Crack Fissures** (`Shaders/fantasy_terrain.gdshader`): replaced weak rock-delta seam detection with a procedural FBM `crack_line` network pulsing fiery orange-amber veins across Obsidian Caldera even during `NIGHT • RAIN`, with `0.90` emissive headroom (`33_caldera_96x64_ai_stress.png`).
+- [x] **2. Warmer Basalt-Ash Caldera Night Roads** (`Shaders/fantasy_terrain.gdshader`): raised road contrast from `vec3(0.42, 0.36, 0.36)` to `vec3(0.56, 0.44, 0.40)`.
+- [x] **3. Complete Roadmap Audit**: checked off stale unchecked `unit_ironbreaker_back.png` (Wave-87) and `unit_ironbreaker_attack_back.png` (Wave-90) entries.
+- [x] **4. Complete 9-File `2.6.0 -> 2.7.0` (`version/code=2700`) Release Parity** + **CoreTest #737** (relaxed legacy `v1.96.0` road-tint string).
+- [x] **Verified:** all 4 configs `0W/0E`, `CoreTests` **`737/737 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier (Genre Benchmark)`** (**`165.8 FPS`**, `Avg 6.03 ms`, `P95 13.05 ms`, `P99 21.86 ms`, `Boot 1 ms`, `Idle Worker Verified=True (468)`, `Animation 15/15`, `Touch & Desktop HUD 15/15`, `95` screens, **`0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` collapsed labels**, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
 - [x] **1. Golden-Amber Dawn / Dusk Horizon Wash** (`WorldRenderer.cs`): adds a subtle peak `0.052f` warm amber transition horizon band across open meadow maps when `NightFactor` passes `0.35..0.72` (`07_night_battle_lighting.png`).
 - [x] **2. Bio-Lime Xeno `RANK [S]` End-Screen Badge** (`RtsHud.cs`): matches Xeno S-rank Victory headers seamlessly while keeping Iron Crown royal gold.
 - [x] **3. Dynamic Hero Skin Effect Tooltips** (`RtsHud.cs`): explains armor tint, rim glow, Lv.10 radiance, Hero Strip frame & `HERO MVP` prestige for the currently equipped skin.

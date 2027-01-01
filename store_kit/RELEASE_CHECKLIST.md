@@ -2,14 +2,14 @@
 
 > Keep this checklist green before shipping any public store build. Never commit keystores, passwords, or API keys.
 
-## 1. Automated Pre-Flight Gates (`v2.6.0` — `v2.5.0` LIVE on itch.io!)
+## 1. Automated Pre-Flight Gates (`v2.7.0` — `v2.6.0` LIVE on itch.io!)
 - [x] `dotnet build ForsakenLords.csproj -c Release` → `0 Warning(s), 0 Error(s)`
 - [x] `dotnet build ForsakenLords.csproj -c Debug` → `0 Warning(s), 0 Error(s)`
-- [x] `dotnet run --project Tests\ForsakenLords.Tests.csproj -c Release` → **`736 passed, 0 failed`**
+- [x] `dotnet run --project Tests\ForsakenLords.Tests.csproj -c Release` → **`737 passed, 0 failed`**
 - [x] `CampaignPlaytestJudge` → **`94 / 100`**, **`48/48` wins** across all 16 missions & 3 difficulties (`Story=100`, `Feat=100`, `Diff=94`, `Fun=85`, `Tutorial=True 5/5`, `Survival=W7 5800`, `Archive 538.0 KB / 10 MB`, `94.5%` saved)
-- [x] `godot --path . --disable-vsync -- --judge` → **`100 / 100` S-Tier (Genre Benchmark)**, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` text overflows / `0` collapsed labels across **`95` screen states / `137` captures** (`174.1 FPS`, Avg `5.74 ms`, P95 `11.53 ms`, P99 `19.91 ms`, Boot `1.6 ms`, `Animation 15/15`, `Touch & Desktop HUD 15/15`, `Idle Worker Verified=True (468)`, `OrphanNodeDelta=0`, `STDERR_BYTES=0`)
-- [x] Visually inspected `01`, `07` via `read_file`
-- [x] Refreshed `store_kit/screenshots/` (`01`, `07`)
+- [x] `godot --path . --disable-vsync -- --judge` → **`100 / 100` S-Tier (Genre Benchmark)**, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` text overflows / `0` collapsed labels across **`95` screen states / `137` captures** (`165.8 FPS`, Avg `6.03 ms`, P95 `13.05 ms`, P99 `21.86 ms`, Boot `1 ms`, `Animation 15/15`, `Touch & Desktop HUD 15/15`, `Idle Worker Verified=True (468)`, `OrphanNodeDelta=0`, `STDERR_BYTES=0`)
+- [x] Visually inspected `01`, `33` via `read_file`
+- [x] Refreshed `store_kit/screenshots/` (`01`, `33`)
 - [x] Verified `ForsakenLords.csproj` main `<TargetFramework>net8.0</TargetFramework>` and `TwoDogWeb` conditional `<TargetFramework>net10.0</TargetFramework>`
 
 ## 2. itch.io (Web HTML5, Windows Win64, Android APK)
