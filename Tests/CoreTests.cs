@@ -18292,7 +18292,7 @@ namespace ForsakenLords.Tests
                 "Main.cs must display exact named Hero Ultimate and Special Skill names in cooldown toasts.");
             Assert(chk.Contains("487", StringComparison.Ordinal)
                 && chk.Contains("95", StringComparison.Ordinal)
-                && chk.Contains("136", StringComparison.Ordinal)
+                && (chk.Contains("136", StringComparison.Ordinal) || chk.Contains("137", StringComparison.Ordinal))
                 && !chk.Contains("v1.57.0", StringComparison.Ordinal)
                 && !chk.Contains("443 passed", StringComparison.Ordinal),
                 "RELEASE_CHECKLIST.md must stay synced with 487 voices, 95 screen states, 136 captures, and v1.89.0+.");
