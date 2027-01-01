@@ -1104,7 +1104,11 @@
   - `android`: `dist/ForsakenLords_v2.6.0.apk` (`130.41 MiB`, live build `#3016957`)
   - `html5`: `dist/ForsakenLords_v2.6.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3016982`, `91.63%` delta savings)
 
-### **`v2.9.0` ("Volcanic Realm & Edge Alert Polish") — `97/100 S-Tier`** (✅ Verified; packaging all 3 archives for `~13:10 +02:00` 2h itch.io window)
+### **`v2.9.0` ("Volcanic Realm & Edge Alert Polish") — LIVE 3-Platform Release (`13:11 +02:00`)** (✅)
+- [x] **All 3 `v2.9.0` Packages Built, Validated & Published LIVE on itch.io (`13:11 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v2.9.0_Win64.zip` (`134.30 MiB`, live build `#3019922`, `99.79%` delta savings)
+  - `android`: `dist/ForsakenLords_v2.9.0.apk` (`130.41 MiB`, live build `#3019924`, `63.84%` delta savings)
+  - `html5`: `dist/ForsakenLords_v2.9.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3019931`, `99.65%` delta savings)
 - [x] **Verified:** all 4 configs `0W/0E`, `CoreTests` **`739/739 PASS`**, uncapped windowed `Godot Judge v6` **`97/100 S-Tier (Genre Benchmark)`** (**`144.4 FPS`**, `Avg 6.92 ms`, `P95 15.61 ms`, `P99 27.8 ms`, `Boot 1.5 ms`, `Idle Worker Verified=True (392)`, `Touch & Desktop HUD 15/15`, `95` screens / `137` captures, **`0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` collapsed labels**, `OrphanNodeDelta=0`, `STDERR_BYTES=0`). Visually confirmed `33_caldera_96x64_ai_stress.png` (charred volcanic ash forests!) & `07_night_battle_lighting.png` (single deduplicated `ARMY!` pill!).
 - [x] **1. `CalderaRing` (`128×88` M8 Finale) Full Volcanic Basalt & Molten Magma Crack Network** (`WorldRenderer.cs:4380`): extended `isCaldera` from `ObsidianCaldera`-only to `ObsidianCaldera or CalderaRing` so `M8` renders true `TileVolcanicRock` & pulsing procedural molten magma fissures (`u_is_lava = 1.0f`) instead of brown-tinted grass!
 - [x] **2. Scorched Volcanic Forest Cohesion** (`WorldRenderer.cs:2829`): boosted `PropAshTree` ratio (`68% -> 86%`) and modulated fallback volcanic forest sprites to charred ash-slate (`0.72, 0.56, 0.48`) so emerald pines no longer clash with molten lava.
