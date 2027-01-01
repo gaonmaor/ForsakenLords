@@ -1091,6 +1091,13 @@
   - `windows`: `dist/ForsakenLords_v2.4.0_Win64.zip` (`134.30 MiB`, live build `#3013959`, `99.62%` delta savings)
   - `android`: `dist/ForsakenLords_v2.4.0.apk` (`130.40 MiB`, `apksigner` v2 & v3 verified, live build `#3013962`)
   - `html5`: `dist/ForsakenLords_v2.4.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3013971`, `91.51%` delta savings)
+
+### **`v2.5.0` ("Gem Swatches & Touch Armory") — First-Try `98/100 S-Tier`** (✅ Verified; building packages for `~06:25 +02:00`)
+- [x] **1. True Per-Cosmetic Glowing Jewel Swatch Bars** (`RtsHud.cs`): paired each Campaign Armory button (`Hero Skin`, `Aura`, `Banner`) with a live `18×48` framed jewel swatch reflecting the exact cosmetic palette (`Astral Frost` cyan, `Gilded Sun` / `Solar Halo` gold, `Obsidian` crimson, `Void` violet, `Starwarden` sapphire; `136_campaign_armory_hero_skins.png`).
+- [x] **2. Armory Touch-Drag Scroll & Sleek Scrollbar Theme** (`RtsHud.cs`): wired `ApplySleekScrollbarTheme(cArmoryScroll)` and `RegisterTouchScroll(cArmoryScroll)` so mobile Armory scrolling matches the rest of the UI.
+- [x] **3. Disk Hygiene**: pruned 20 obsolete pre-`v2.3.0` archives from `dist/`, reclaiming **`2.08 GB`**.
+- [x] **4. Complete 9-File `2.4.0 -> 2.5.0` (`version/code=2500`) Release Parity** + **CoreTest #735**.
+- [x] **Verified:** all 4 configs `0W/0E`, `CoreTests` **`735/735 PASS`**, uncapped windowed `Godot Judge v6` **`98/100 S-Tier (Genre Benchmark)`** (**`171.7 FPS`**, `Avg 5.83 ms`, `Boot 1.2 ms`, `Touch & Desktop HUD 15/15`, `Idle Worker Verified=True (440)`, `95` screens, **`0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` collapsed labels**, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
 - [x] **1. Dynamic Color-Synced Armory Cosmetic Swatches** (`RtsHud.cs`): `Hero Skin`, `Aura`, and `Banner` buttons adopt live color-coded tints reflecting the equipped mastery cosmetic (`136_campaign_armory_hero_skins.png`).
 - [x] **2. Post-Match `HERO MVP` Equipped Skin Prestige** (`RtsHud.cs`): displays the active Hero Skin name and gleams with its emissive accent color on Victory/Defeat overview cards (`32_campaign_victory_report.png`).
 - [x] **3. Golden-Cyan Temple Wisps on `SunkenRuinsCrossroads`** (`WorldRenderer.cs`): alternating warm golden/cyan wisps and sunlit ruin mist distinguish Crossroads from cool-cyan `SunkenCitadel`.

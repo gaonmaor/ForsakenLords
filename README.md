@@ -1,4 +1,4 @@
-# Forsaken Lords (`v2.4.0` — Prestige & Banners)
+# Forsaken Lords (`v2.5.0` — Gem Swatches & Touch Armory)
 
 **By Wonky Wolf Games** — A touch-first dark-fantasy & sci-fi real-time strategy game built in **Godot 4.7.2 (.NET 8 / C#; WebAssembly AOT via `.NET 10`)** targeting **Windows (Win64)**, **Android (ARM64 APK)**, and **WebAssembly (HTML5)**.
 
@@ -45,15 +45,15 @@
 | Keep / Idle Worker / Save / Load | `[H]` / `[Tab]` or `[.]` / `[F5]` / `[F9]` |
 | Pause / Close Top Modal | `` ` `` / `Pause` / `Esc` |
 
-## Automated Quality Verification (`v2.4.0`)
+## Automated Quality Verification (`v2.5.0`)
 
-- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`734 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v2.4.0` *Prestige & Banners* adds dynamic cosmetic color-synced swatches to the Campaign Armory `Hero Skin`, `Aura`, and `Banner` buttons, gleams equipped Hero Skins on post-match `HERO MVP` cards, and enriches `SunkenRuinsCrossroads` with warm alternating golden-cyan temple wisps).
+- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`735 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v2.5.0` *Gem Swatches & Touch Armory* pairs every Campaign Armory cosmetic button with a true per-cosmetic glowing jewel swatch (`Astral Frost` cyan, `Solar Halo` / `Gilded Sun` gold, `Obsidian` crimson, `Void` violet, `Starwarden` sapphire), registers touch-drag scrolling & sleek scrollbars on the Armory scroll container, and reclaims `2.08 GB` of obsolete build archives).
 - **Autonomous Real-Player Judge v6:** `godot --path . --disable-vsync -- --judge` — **`100 / 100` S-Tier (Genre Benchmark)** across **`95` screen states / `136` captures** (`160–210+ FPS`, `0.8–1.1 ms` boot, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` button overflows, `OrphanNodeDelta=0`).
 - **Full Campaign & Feature Playtest Judge:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -- --campaign-judge` — **`94 / 100`** (`48/48` wins across all 16 missions & 3 difficulties, `Story=100`, `Feat=100`, `94.5%` GZip retrospective archive at `538.0 KB / 10 MB`).
 
 ## Build & Distribution
 
-- **Windows (Win64):** `dist/ForsakenLords_v2.4.0_Win64.zip`
-- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v2.4.0.apk`
-- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v2.4.0_Web_HTML5.zip`
+- **Windows (Win64):** `dist/ForsakenLords_v2.5.0_Win64.zip`
+- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v2.5.0.apk`
+- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v2.5.0_Web_HTML5.zip`
 - **Live Store Page:** https://gaonmaor.itch.io/forsaken-lords

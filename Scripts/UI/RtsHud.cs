@@ -940,6 +940,9 @@ namespace ForsakenLords.UI
         private Button? _armoryAuraBtn;
         private Button? _armoryBannerBtn;
         private Button? _armorySkinBtn;
+        private PanelContainer? _armorySkinSwatch;
+        private PanelContainer? _armoryAuraSwatch;
+        private PanelContainer? _armoryBannerSwatch;
         private TextureRect? _armoryPreviewCrown;
         private TextureRect? _armoryPreviewXeno;
         private PanelContainer? _armoryPreviewCrownFrame;
@@ -15014,18 +15017,10 @@ namespace ForsakenLords.UI
             Color previewRim = new(sEm.R, sEm.G, sEm.B, 0.85f);
             if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"MASTERY: {profile.CountTotalCampaignStars()}/48 STARS  •  {profile.Wins} WINS";
             if (_armorySkinBtn != null)
-            {
                 _armorySkinBtn.Text = $"Hero Skin: {PlayerProfileData.GetHeroSkinName(skinIdx)} ({skinUnlocked}/5)";
-                Color skinBtnTint = skinIdx switch
-                {
-                    1 => new Color(0.42f, 0.32f, 0.14f),
-                    2 => new Color(0.36f, 0.16f, 0.18f),
-                    3 => new Color(0.14f, 0.32f, 0.42f),
-                    4 => new Color(0.34f, 0.18f, 0.46f),
-                    _ => new Color(0.28f, 0.24f, 0.36f)
-                };
-                ApplyToggleStyle(_armorySkinBtn, skinBtnTint, true);
-            }
+            Color skinSwCol = new(sEm.R, sEm.G, sEm.B);
+            if (_armorySkinSwatch != null)
+                _armorySkinSwatch.AddThemeStyleboxOverride("panel", MakePanelStyle(skinSwCol, skinSwCol.Lightened(0.35f), 2, 0, 0));
             if (_armoryPreviewCrown != null) _armoryPreviewCrown.Modulate = previewTint;
             if (_armoryPreviewXeno != null) _armoryPreviewXeno.Modulate = previewTint;
             if (_armoryPreviewCrownFrame != null) _armoryPreviewCrownFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.11f, 0.96f), previewRim, 2, 4, 4));
@@ -15036,29 +15031,27 @@ namespace ForsakenLords.UI
                 _armoryPreviewNameLbl.AddThemeColorOverride("font_color", new Color(sEm.R, sEm.G, sEm.B));
             }
             if (_armoryAuraBtn != null)
-            {
                 _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)} ({auraUnlocked}/4)";
-                Color auraBtnTint = profile.SelectedHeroAura switch
-                {
-                    1 => new Color(0.40f, 0.32f, 0.14f),
-                    2 => new Color(0.14f, 0.34f, 0.42f),
-                    3 => new Color(0.38f, 0.18f, 0.44f),
-                    _ => new Color(0.26f, 0.22f, 0.38f)
-                };
-                ApplyToggleStyle(_armoryAuraBtn, auraBtnTint, profile.SelectedHeroAura > 0);
-            }
-            if (_armoryBannerBtn != null)
+            Color auraSwCol = profile.SelectedHeroAura switch
             {
+                1 => new Color(1.00f, 0.86f, 0.24f),
+                2 => new Color(0.40f, 0.90f, 1.00f),
+                3 => new Color(0.86f, 0.28f, 1.00f),
+                _ => new Color(0.76f, 0.66f, 0.36f)
+            };
+            if (_armoryAuraSwatch != null)
+                _armoryAuraSwatch.AddThemeStyleboxOverride("panel", MakePanelStyle(auraSwCol, auraSwCol.Lightened(0.35f), 2, 0, 0));
+            if (_armoryBannerBtn != null)
                 _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)} ({bannerUnlocked}/4)";
-                Color banBtnTint = profile.SelectedKeepBanner switch
-                {
-                    1 => new Color(0.42f, 0.30f, 0.14f),
-                    2 => new Color(0.28f, 0.18f, 0.22f),
-                    3 => new Color(0.16f, 0.32f, 0.46f),
-                    _ => new Color(0.18f, 0.28f, 0.44f)
-                };
-                ApplyToggleStyle(_armoryBannerBtn, banBtnTint, profile.SelectedKeepBanner > 0);
-            }
+            Color banSwCol = profile.SelectedKeepBanner switch
+            {
+                1 => new Color(1.00f, 0.78f, 0.20f),
+                2 => new Color(0.68f, 0.22f, 0.26f),
+                3 => new Color(0.32f, 0.78f, 1.00f),
+                _ => new Color(0.24f, 0.48f, 0.86f)
+            };
+            if (_armoryBannerSwatch != null)
+                _armoryBannerSwatch.AddThemeStyleboxOverride("panel", MakePanelStyle(banSwCol, banSwCol.Lightened(0.35f), 2, 0, 0));
             if (_armoryHintLbl != null)
             {
                 string nextSkin = !profile.IsHeroSkinUnlocked(1) ? "Next Skin: Royal Sunforged (3 Stars or 2 Wins)"
@@ -15400,6 +15393,8 @@ namespace ForsakenLords.UI
             cBox.AddChild(cMissions);
 
             var cArmoryScroll = new ScrollContainer { Visible = false, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            ApplySleekScrollbarTheme(cArmoryScroll);
+            RegisterTouchScroll(cArmoryScroll);
             var cArmory = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             cArmory.AddThemeConstantOverride("separation", 10);
             _campArmoryPanel = cArmoryScroll;
@@ -15446,22 +15441,35 @@ namespace ForsakenLords.UI
             skinPreviewRow.AddChild(_armoryPreviewXenoFrame);
             armBox.AddChild(skinPreviewRow);
 
-            _armorySkinBtn = MakeAppleButton("Hero Skin: Classic (1/5)", new Color(0.32f, 0.22f, 0.44f), 48, 14);
+            var skinRow = new HBoxContainer(); skinRow.AddThemeConstantOverride("separation", 8);
+            _armorySkinSwatch = new PanelContainer { CustomMinimumSize = new Vector2(18, 48), MouseFilter = Control.MouseFilterEnum.Ignore };
+            _armorySkinSwatch.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(1f, 0.86f, 0.34f), Colors.White, 2, 0, 0));
+            _armorySkinBtn = MakeAppleButton("Hero Skin: Classic (1/5)", new Color(0.28f, 0.22f, 0.38f), 48, 14);
             _armorySkinBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _armorySkinBtn.TooltipText = "Cycle unlocked Campaign Mastery Hero Skin tints & armor rim glows (live on Crown & Xeno Heroes)";
             _armorySkinBtn.Pressed += () => OnCycleHeroSkin?.Invoke();
-            armBox.AddChild(_armorySkinBtn);
+            skinRow.AddChild(_armorySkinSwatch); skinRow.AddChild(_armorySkinBtn);
+            armBox.AddChild(skinRow);
 
-            _armoryAuraBtn = MakeAppleButton("Aura: Classic Gold", new Color(0.26f, 0.22f, 0.38f), 48, 14);
+            var auraRow = new HBoxContainer(); auraRow.AddThemeConstantOverride("separation", 8);
+            _armoryAuraSwatch = new PanelContainer { CustomMinimumSize = new Vector2(18, 48), MouseFilter = Control.MouseFilterEnum.Ignore };
+            _armoryAuraSwatch.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.76f, 0.66f, 0.36f), Colors.White, 2, 0, 0));
+            _armoryAuraBtn = MakeAppleButton("Aura: Classic Gold", new Color(0.24f, 0.22f, 0.34f), 48, 14);
             _armoryAuraBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _armoryAuraBtn.TooltipText = "Cycle unlocked Campaign Mastery Hero Aura cosmetics";
             _armoryAuraBtn.Pressed += () => OnCycleHeroAura?.Invoke();
-            armBox.AddChild(_armoryAuraBtn);
-            _armoryBannerBtn = MakeAppleButton("Banner: Royal Blue", new Color(0.18f, 0.28f, 0.44f), 48, 14);
+            auraRow.AddChild(_armoryAuraSwatch); auraRow.AddChild(_armoryAuraBtn);
+            armBox.AddChild(auraRow);
+
+            var banRow = new HBoxContainer(); banRow.AddThemeConstantOverride("separation", 8);
+            _armoryBannerSwatch = new PanelContainer { CustomMinimumSize = new Vector2(18, 48), MouseFilter = Control.MouseFilterEnum.Ignore };
+            _armoryBannerSwatch.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.24f, 0.48f, 0.86f), Colors.White, 2, 0, 0));
+            _armoryBannerBtn = MakeAppleButton("Banner: Royal Blue", new Color(0.18f, 0.26f, 0.38f), 48, 14);
             _armoryBannerBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _armoryBannerBtn.TooltipText = "Cycle unlocked Keep & Overhive Banner cosmetics";
             _armoryBannerBtn.Pressed += () => OnCycleKeepBanner?.Invoke();
-            armBox.AddChild(_armoryBannerBtn);
+            banRow.AddChild(_armoryBannerSwatch); banRow.AddChild(_armoryBannerBtn);
+            armBox.AddChild(banRow);
             _armoryHintLbl = new Label { Text = "Next Aura: Solar Halo (3 Stars)  •  Next Banner: Gilded Sun (2 Wins)", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             _armoryHintLbl.AddThemeFontOverride("font", _fontSemi); _armoryHintLbl.AddThemeFontSizeOverride("font_size", 12);
             _armoryHintLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.84f, 0.94f));

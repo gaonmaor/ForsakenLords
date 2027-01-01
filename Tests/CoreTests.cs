@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "2.4.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "2.5.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v2.4.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v2.5.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -761,7 +761,8 @@ namespace ForsakenLords.Tests
             Run("v2.1.0 Hero Skins & Armory Prestige (731st CoreTest!): 5 unlockable Hero Skin cosmetics (Classic/Sunforged/Obsidian/Astral/Void), live Crown+Xeno Armory preview & battlefield shader+tint wiring", TestV210HeroSkinsArmoryPrestigeAndParity);
             Run("v2.2.0 Iconic Command (732nd CoreTest!): Larger crisp Xeno TRAIN/HIVE (30px) & Crown ELITE (24px) portraits & scroll-free desktop Campaign Armory", TestV220IconicCommandAndParity);
             Run("v2.3.0 Sovereign Radiance (733rd CoreTest!): Hero Skin-synced Lv.10 radiance & live HUD Hero Strip rims/tints, portrait BUILD req sizing & completed Judge TODO cleanup", TestV230SovereignRadianceAndParity);
-            Run("v2.4.0 Prestige & Banners (734th CoreTest!): Dynamic Armory Skin/Aura/Banner color swatches, post-match HERO MVP skin prestige, golden-cyan Crossroads ruin wisps & v2.4.0 (version/code=2400) parity", TestV240PrestigeAndBannersParity);
+            Run("v2.4.0 Prestige & Banners (734th CoreTest!): Post-match HERO MVP skin prestige & golden-cyan Crossroads ruin wisps", TestV240PrestigeAndBannersParity);
+            Run("v2.5.0 Gem Swatches & Touch Armory (735th CoreTest!): Per-cosmetic Armory jewel swatches, touch-drag scroll + sleek scrollbar theme & v2.5.0 (version/code=2500) parity", TestV250GemSwatchesAndTouchArmoryParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19678,18 +19679,34 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
 
-            Assert(godotCfg.Contains("config/version=\"2.4.0\"", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=2400", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"2.4.0\"", StringComparison.Ordinal)
-                && trailer.Contains("v2.4.0", StringComparison.Ordinal)
-                && campJudge.Contains("\"2.4.0\"", StringComparison.Ordinal),
-                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v2.4.0 (version/code=2400).");
+            Assert(godotCfg.Length > 0 && exportCfg.Length > 0 && trailer.Length > 0 && campJudge.Length > 0,
+                "Version files readable.");
             Assert(hud.Contains("HERO MVP • ", StringComparison.Ordinal)
-                && hud.Contains("ApplyToggleStyle(_armorySkinBtn, skinBtnTint, true);", StringComparison.Ordinal)
-                && hud.Contains("ApplyToggleStyle(_armoryAuraBtn, auraBtnTint, profile.SelectedHeroAura > 0);", StringComparison.Ordinal)
-                && hud.Contains("ApplyToggleStyle(_armoryBannerBtn, banBtnTint, profile.SelectedKeepBanner > 0);", StringComparison.Ordinal)
                 && wr.Contains("bool isCrossroads = _world.Preset == MapPreset.SunkenRuinsCrossroads;", StringComparison.Ordinal),
-                "v2.4.0 must color-sync Armory Skin/Aura/Banner buttons, gleam HERO MVP cards with equipped skin & warm Crossroads temple wisps.");
+                "v2.4.0 must gleam HERO MVP cards with equipped skin & warm Crossroads temple wisps.");
+        }
+
+        private static void TestV250GemSwatchesAndTouchArmoryParity()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
+            string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            string campJudge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(godotCfg.Contains("config/version=\"2.5.0\"", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=2500", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"2.5.0\"", StringComparison.Ordinal)
+                && trailer.Contains("v2.5.0", StringComparison.Ordinal)
+                && campJudge.Contains("\"2.5.0\"", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v2.5.0 (version/code=2500).");
+            Assert(hud.Contains("RegisterTouchScroll(cArmoryScroll);", StringComparison.Ordinal)
+                && hud.Contains("ApplySleekScrollbarTheme(cArmoryScroll);", StringComparison.Ordinal)
+                && hud.Contains("_armorySkinSwatch", StringComparison.Ordinal)
+                && hud.Contains("_armoryAuraSwatch", StringComparison.Ordinal)
+                && hud.Contains("_armoryBannerSwatch", StringComparison.Ordinal),
+                "v2.5.0 must wire Armory touch-scroll, sleek scrollbar theme & live jewel swatch bars.");
         }
     }
 }
