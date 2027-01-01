@@ -1104,7 +1104,11 @@
   - `android`: `dist/ForsakenLords_v2.6.0.apk` (`130.41 MiB`, live build `#3016957`)
   - `html5`: `dist/ForsakenLords_v2.6.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3016982`, `91.63%` delta savings)
 
-### **`v2.7.0` ("Caldera Fire & Complete Audit") — `100/100 S-Tier`** (✅ Verified; building packages for `~10:43 +02:00`)
+### **`v2.7.0` ("Caldera Fire & Complete Audit") — LIVE 3-Platform Release (`11:10 +02:00`)** (✅)
+- [x] **All 3 `v2.7.0` Packages Built, Validated & Published LIVE on itch.io (`11:10 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v2.7.0_Win64.zip` (`134.30 MiB`, live build `#3018229`)
+  - `android`: `dist/ForsakenLords_v2.7.0.apk` (`130.41 MiB`, live build `#3018520`, `64.31%` delta savings)
+  - `html5`: `dist/ForsakenLords_v2.7.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3018523`, `99.79%` delta savings)
 - [x] **1. Procedural Pulsing Molten Magma Crack Fissures** (`Shaders/fantasy_terrain.gdshader`): replaced weak rock-delta seam detection with a procedural FBM `crack_line` network pulsing fiery orange-amber veins across Obsidian Caldera even during `NIGHT • RAIN`, with `0.90` emissive headroom (`33_caldera_96x64_ai_stress.png`).
 - [x] **2. Warmer Basalt-Ash Caldera Night Roads** (`Shaders/fantasy_terrain.gdshader`): raised road contrast from `vec3(0.42, 0.36, 0.36)` to `vec3(0.56, 0.44, 0.40)`.
 - [x] **3. Complete Roadmap Audit**: checked off stale unchecked `unit_ironbreaker_back.png` (Wave-87) and `unit_ironbreaker_attack_back.png` (Wave-90) entries.

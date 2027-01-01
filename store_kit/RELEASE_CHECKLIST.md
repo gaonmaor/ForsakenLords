@@ -2,7 +2,7 @@
 
 > Keep this checklist green before shipping any public store build. Never commit keystores, passwords, or API keys.
 
-## 1. Automated Pre-Flight Gates (`v2.7.0` — `v2.6.0` LIVE on itch.io!)
+## 1. Automated Pre-Flight Gates (`v2.7.0` — LIVE on itch.io!)
 - [x] `dotnet build ForsakenLords.csproj -c Release` → `0 Warning(s), 0 Error(s)`
 - [x] `dotnet build ForsakenLords.csproj -c Debug` → `0 Warning(s), 0 Error(s)`
 - [x] `dotnet run --project Tests\ForsakenLords.Tests.csproj -c Release` → **`737 passed, 0 failed`**
@@ -13,10 +13,10 @@
 - [x] Verified `ForsakenLords.csproj` main `<TargetFramework>net8.0</TargetFramework>` and `TwoDogWeb` conditional `<TargetFramework>net10.0</TargetFramework>`
 
 ## 2. itch.io (Web HTML5, Windows Win64, Android APK)
-- [x] `build_windows_release.ps1` → `dist\ForsakenLords_v2.0.0_Win64.zip` (`134.30 MiB`, staged for `~20:18 +02:00` 2h itch.io window)
-- [x] `setup_and_build_apk.ps1 -SideloadRelease` → `dist\ForsakenLords_v2.0.0.apk` (`130.40 MiB`, staged for `~20:18 +02:00` 2h itch.io window)
-- [x] `build_web_release.ps1` → `dist\ForsakenLords_v2.0.0_Web_HTML5.zip` (`151.92 MiB`, `636` POSIX files, `0` backslashes, `CSPROJ_DIFF=EMPTY`, staged for `~20:18 +02:00` 2h itch.io window)
-- [x] `butler status gaonmaor/forsaken-lords` shows `√` on `windows`, `android`, `html5` (`2.6.0` — live `08:43 +02:00`: `windows #3016954`, `android #3016957`, `html5 #3016982`)
+- [x] `build_windows_release.ps1` → `dist\ForsakenLords_v2.7.0_Win64.zip` (`134.30 MiB`, live build `#3018229`)
+- [x] `setup_and_build_apk.ps1 -SideloadRelease` → `dist\ForsakenLords_v2.7.0.apk` (`130.41 MiB`, live build `#3018520`, `64.31%` delta savings)
+- [x] `build_web_release.ps1` → `dist\ForsakenLords_v2.7.0_Web_HTML5.zip` (`151.93 MiB`, `636` POSIX files, `0` backslashes, `CSPROJ_DIFF=EMPTY`, live build `#3018523`, `99.79%` delta savings)
+- [x] `butler status gaonmaor/forsaken-lords` shows `√` on `windows`, `android`, `html5` (`2.7.0` — live `11:10 +02:00`: `windows #3018229`, `android #3018520`, `html5 #3018523`)
 - [x] Refresh `store_kit/screenshots/` & `store_kit/ITCH_STORE_PAGE.md` (zero third-party franchise terms)
 
 ## 3. Google Play Prep (AAB Release Signing)
@@ -30,4 +30,4 @@
 - [ ] Package `dist\win\ForsakenLords\` via SteamPipe depot (exclude `Tests/`, `judge_output/`, `store_kit/`, `*.md`, `*.ps1`)
 - [ ] Verify `1280×720`, `1920×1080`, `2560×1440`, and `3840×2160` crisp Desktop HUD scaling (`UiLayoutTier.Desktop`, right-aligned capped Action dock, `244×172` minimap at `>= 1760px`)
 - [ ] Confirm clean `EXIT GAME` button on Title & Pause modals returns exit code `0`
-- [x] Trailer director synced to `487 VOICES` and `v2.0.0` (`store_kit/video/`)
+- [x] Trailer director synced to `487 VOICES` and `v2.7.0` (`store_kit/video/`)
