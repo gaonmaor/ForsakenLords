@@ -2,21 +2,21 @@
 
 > Keep this checklist green before shipping any public store build. Never commit keystores, passwords, or API keys.
 
-## 1. Automated Pre-Flight Gates (`v3.0.0` — `v2.9.0` LIVE on itch.io!)
+## 1. Automated Pre-Flight Gates (`v3.0.0` — LIVE on itch.io!)
 - [x] `dotnet build ForsakenLords.csproj -c Release` → `0 Warning(s), 0 Error(s)`
 - [x] `dotnet build ForsakenLords.csproj -c Debug` → `0 Warning(s), 0 Error(s)`
 - [x] `dotnet run --project Tests\ForsakenLords.Tests.csproj -c Release` → **`740 passed, 0 failed`**
 - [x] `CampaignPlaytestJudge` → **`94 / 100`**, **`48/48` wins** across all 16 missions & 3 difficulties (`Story=100`, `Feat=100`, `Diff=93`, `Fun=85`, `Tutorial=True 5/5`, `Survival=W7 5800`, `Archive 430.0 KB / 10 MB`, `94.5%` saved)
-- [x] `godot --path . --disable-vsync -- --judge` → **`96–100 / 100` S-Tier (Genre Benchmark)**, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` text overflows / `0` collapsed labels across **`95` screen states / `137` captures** (`144+ FPS`, Boot `0.8 ms`, `Touch & Desktop HUD 15/15`, `OrphanNodeDelta=0`, `STDERR_BYTES=0`)
+- [x] `godot --path . --disable-vsync -- --judge` → **`99 / 100` S-Tier (Genre Benchmark)**, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` text overflows / `0` collapsed labels across **`95` screen states / `137` captures** (`129 FPS`, Boot `0.8 ms`, `Min Height 44 px`, `Animation 15/15`, `Economy & Tech 15/15 (12v12)`, `Combat & Asymmetry 15/15 (43 units)`, `Touch & Desktop HUD 15/15`, `Frame Pacing 10/10`, `STDERR_BYTES=0`)
 - [x] Visually inspected `14`, `37`, `69`, `70`, `71`, `102`, `114`, `117` via `read_file`
 - [x] Refreshed `store_kit/screenshots/` (`14`, `37`, `69`, `70`, `71`, `102`, `114`, `117`)
 - [x] Verified `ForsakenLords.csproj` main `<TargetFramework>net8.0</TargetFramework>` and `TwoDogWeb` conditional `<TargetFramework>net10.0</TargetFramework>`
 
 ## 2. itch.io (Web HTML5, Windows Win64, Android APK)
-- [x] `build_windows_release.ps1` → `dist\ForsakenLords_v2.9.0_Win64.zip` (`134.30 MiB`, live build `#3019922`, `99.79%` delta savings)
-- [x] `setup_and_build_apk.ps1 -SideloadRelease` → `dist\ForsakenLords_v2.9.0.apk` (`130.41 MiB`, live build `#3019924`, `63.84%` delta savings)
-- [x] `build_web_release.ps1` → `dist\ForsakenLords_v2.9.0_Web_HTML5.zip` (`151.93 MiB`, `636` POSIX files, `0` backslashes, `CSPROJ_DIFF=EMPTY`, live build `#3019931`, `99.65%` delta savings)
-- [x] `butler status gaonmaor/forsaken-lords` shows `√` on `windows`, `android`, `html5` (`2.9.0` — live `13:11 +02:00`: `windows #3019922`, `android #3019924`, `html5 #3019931`)
+- [x] `build_windows_release.ps1` → `dist\ForsakenLords_v3.0.0_Win64.zip` (`136.39 MiB`, live build `#3031470`)
+- [x] `setup_and_build_apk.ps1 -SideloadRelease` → `dist\ForsakenLords_v3.0.0.apk` (`132.51 MiB`, live build `#3031472`)
+- [x] `build_web_release.ps1` → `dist\ForsakenLords_v3.0.0_Web_HTML5.zip` (`152.72 MiB`, `636` POSIX files, `0` backslashes, `CSPROJ_DIFF=EMPTY`, live build `#3031489`, `89.61%` delta savings)
+- [x] `butler status gaonmaor/forsaken-lords` shows `√` on `windows`, `android`, `html5` (`3.0.0` — live `2027-01-02 00:26 +02:00`: `windows #3031470`, `android #3031472`, `html5 #3031489`)
 - [x] Refresh `store_kit/screenshots/` & `store_kit/ITCH_STORE_PAGE.md` (zero third-party franchise terms)
 
 ## 3. Google Play Prep (AAB Release Signing)

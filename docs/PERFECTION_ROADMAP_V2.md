@@ -1104,7 +1104,12 @@
   - `android`: `dist/ForsakenLords_v2.6.0.apk` (`130.41 MiB`, live build `#3016957`)
   - `html5`: `dist/ForsakenLords_v2.6.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3016982`, `91.63%` delta savings)
 
-### **`v3.0.0` ("Xeno Apex Expansion & ROG Ally Command") — In Final Packaging**
+### **`v3.0.0` ("Xeno Apex Expansion & ROG Ally Command") — LIVE 3-Platform Release (`2027-01-02 00:26 +02:00`)** (✅)
+- [x] **All 3 `v3.0.0` Packages Built, Validated & Published LIVE on itch.io (`2027-01-02 00:26 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v3.0.0_Win64.zip` (`136.39 MiB`, live build `#3031470`)
+  - `android`: `dist/ForsakenLords_v3.0.0.apk` (`132.51 MiB`, signed, live build `#3031472`)
+  - `html5`: `dist/ForsakenLords_v3.0.0_Web_HTML5.zip` (`152.72 MiB`, `CSPROJ_DIFF=EMPTY`, `0` backslashes, `net8.0` restored `0W/0E`, live build `#3031489`, `89.61%` delta savings)
+- [x] **Verified:** `Debug`/`Release` `0W/0E`, `CoreTests` **`740/740 PASS`**, `CampaignPlaytestJudge` **`94/100` (`48/48 W / 0 L / 0 T`, `430.0 KB` archive)**, windowed `Godot Judge v6` **`99/100 S-Tier (Genre Benchmark)`** (`129 FPS`, `Boot 0.8 ms`, `Min Height 44 px`, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` collapsed labels across `95` screens / `137` captures, `STDERR_BYTES=0`).
 - [x] **1. 4 Brand-New Xeno Hive Units (`12 -> 16` playable units, `39 -> 43` total!)**: **Chitin Charger** (fast armored shock-ram, `1.45×` bldg), **Bio-Mantis** (long-range emerald plasma sniper), **Bile Mortar** (`290px` high-arc corrosive artillery beetle, `2.6×` siege + slow, `CanAttackGround`), and **Void Shrieker** (flying sonic interceptor firing bouncing `ChainLightning` arcs) — each with hand-painted `256×256` RGBA front + back sprites, bust portraits, and articulated `4×2` walk sheets (`45 -> 48` sheets!).
 - [x] **2. 3 Brand-New Living Xeno Buildings (`9 -> 12`, exact 12v12 parity with Iron Crown!)**: **Chitin Foundry** (bio-siege & shock forge), **Synapse Spire** (Hero Ascension/Revival altar with `+3.5 HP/s` & Haste aura), and **Mycelium Vat** (forward drop-off + passive `+4 Timber / +4 Ore` trickle every `4s`).
 - [x] **3. Full UI, AI & `X1–X8` Campaign Integration**: crisp `4×2` landscape/desktop & `3`-col portrait Xeno `TRAIN` (`8`) / `HIVE` (`8`) docks, 11-building Xeno `BUILD` grid, 12-node interactive Xeno Tech Tree DAG, 10-card Mutations Matrix, dynamic Bestiary (`43` total / `16` Xeno), rival Xeno AI build/production & `M6 (Forsaken)` balance (`1.15×` SporeNest + player `Catapult`/`RoyalGuard`), enriched `X1–X8` unlocks & `X6`/`X8` showcases.
