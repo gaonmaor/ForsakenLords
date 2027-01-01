@@ -1086,7 +1086,11 @@
   - `android`: `dist/ForsakenLords_v2.3.0.apk` (`130.40 MiB`, live build `#3012046`)
   - `html5`: `dist/ForsakenLords_v2.3.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3012051`, `96.28%` delta savings)
 
-### **`v2.4.0` ("Prestige & Banners") — First-Try `100/100 S-Tier`** (✅ Verified; building packages for `~04:23 +02:00`)
+### **`v2.4.0` ("Prestige & Banners") — LIVE 3-Platform Release (`04:25 +02:00`)** (✅)
+- [x] **All 3 `v2.4.0` Packages Built, Validated & Published LIVE on itch.io (`04:25 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v2.4.0_Win64.zip` (`134.30 MiB`, live build `#3013959`, `99.62%` delta savings)
+  - `android`: `dist/ForsakenLords_v2.4.0.apk` (`130.40 MiB`, `apksigner` v2 & v3 verified, live build `#3013962`)
+  - `html5`: `dist/ForsakenLords_v2.4.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3013971`, `91.51%` delta savings)
 - [x] **1. Dynamic Color-Synced Armory Cosmetic Swatches** (`RtsHud.cs`): `Hero Skin`, `Aura`, and `Banner` buttons adopt live color-coded tints reflecting the equipped mastery cosmetic (`136_campaign_armory_hero_skins.png`).
 - [x] **2. Post-Match `HERO MVP` Equipped Skin Prestige** (`RtsHud.cs`): displays the active Hero Skin name and gleams with its emissive accent color on Victory/Defeat overview cards (`32_campaign_victory_report.png`).
 - [x] **3. Golden-Cyan Temple Wisps on `SunkenRuinsCrossroads`** (`WorldRenderer.cs`): alternating warm golden/cyan wisps and sunlit ruin mist distinguish Crossroads from cool-cyan `SunkenCitadel`.
