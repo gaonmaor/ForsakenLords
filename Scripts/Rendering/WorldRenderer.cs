@@ -6063,12 +6063,16 @@ namespace ForsakenLords.Rendering
             }
             else if (_world.Preset is MapPreset.SunkenCitadel or MapPreset.SunkenRuinsCrossroads)
             {
+                bool isCrossroads = _world.Preset == MapPreset.SunkenRuinsCrossroads;
                 for (int i = 0; i < 18; i++)
                 {
                     var wp = _weatherPool[(i + 40) % _weatherPool.Length];
                     float sx = ((wp.Offset.X + _animTime * 16f + i * 83f) % boxW + boxW) % boxW - halfBoxW;
                     float sy = ((wp.Offset.Y + MathF.Sin(_animTime * 1.6f + i) * 14f + i * 59f) % boxH + boxH) % boxH - halfBoxH;
-                    ci.DrawCircle(camPos + new Vector2(sx, sy), 2.0f + (i % 2) * 0.8f, new Color(0.62f, 0.92f, 1f, 0.40f));
+                    Color wispCol = (isCrossroads && (i & 1) == 0)
+                        ? new Color(1.0f, 0.84f, 0.42f, 0.42f)
+                        : new Color(0.62f, 0.92f, 1f, 0.40f);
+                    ci.DrawCircle(camPos + new Vector2(sx, sy), 2.0f + (i % 2) * 0.8f, wispCol);
                     WeatherParticlesRendered++;
                 }
                 for (int mi = 0; mi < 3; mi++)
@@ -6076,9 +6080,10 @@ namespace ForsakenLords.Rendering
                     var mpw = _weatherPool[(mi + 73) % _weatherPool.Length];
                     float mx = ((mpw.Offset.X + _animTime * (11f + mi * 2.5f) + mi * 230f) % boxW + boxW) % boxW - halfBoxW;
                     float my = ((mpw.Offset.Y + MathF.Sin(_animTime * 0.50f + mi) * 24f + mi * 165f) % boxH + boxH) % boxH - halfBoxH;
+                    Color mistCol = isCrossroads ? new Color(0.96f, 0.86f, 0.62f, 0.062f) : new Color(0.64f, 0.94f, 0.96f, 0.065f);
                     ci.DrawTextureRect(VisualCraft.SoftGlowTex,
                         new Rect2(camPos + new Vector2(mx - 145f, my - 46f), new Vector2(290f, 92f)),
-                        false, new Color(0.64f, 0.94f, 0.96f, 0.065f));
+                        false, mistCol);
                     WeatherParticlesRendered++;
                 }
             }

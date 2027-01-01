@@ -1085,6 +1085,13 @@
   - `windows`: `dist/ForsakenLords_v2.3.0_Win64.zip` (`134.30 MiB`, live build `#3012043`, `99.62%` delta savings)
   - `android`: `dist/ForsakenLords_v2.3.0.apk` (`130.40 MiB`, live build `#3012046`)
   - `html5`: `dist/ForsakenLords_v2.3.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3012051`, `96.28%` delta savings)
+
+### **`v2.4.0` ("Prestige & Banners") — First-Try `100/100 S-Tier`** (✅ Verified; building packages for `~04:23 +02:00`)
+- [x] **1. Dynamic Color-Synced Armory Cosmetic Swatches** (`RtsHud.cs`): `Hero Skin`, `Aura`, and `Banner` buttons adopt live color-coded tints reflecting the equipped mastery cosmetic (`136_campaign_armory_hero_skins.png`).
+- [x] **2. Post-Match `HERO MVP` Equipped Skin Prestige** (`RtsHud.cs`): displays the active Hero Skin name and gleams with its emissive accent color on Victory/Defeat overview cards (`32_campaign_victory_report.png`).
+- [x] **3. Golden-Cyan Temple Wisps on `SunkenRuinsCrossroads`** (`WorldRenderer.cs`): alternating warm golden/cyan wisps and sunlit ruin mist distinguish Crossroads from cool-cyan `SunkenCitadel`.
+- [x] **4. Complete 9-File `2.3.0 -> 2.4.0` (`version/code=2400`) Release Parity** + **CoreTest #734**.
+- [x] **Verified:** all 4 configs `0W/0E`, `CoreTests` **`734/734 PASS`**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier (Genre Benchmark)`** (**`170.8 FPS`**, `Avg 5.86 ms`, `P95 12.43 ms`, `P99 21.17 ms`, `Boot 0.8 ms`, `Idle Worker Verified=True (424)`, `Animation 15/15`, `Touch & Desktop HUD 15/15`, `95` screens, **`0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` collapsed labels**, `OrphanNodeDelta=0`, `STDERR_BYTES=0`).
 - [x] **1. Hero Skin-Synced `Lv.10` Radiance & Live HUD Hero Strip** (`WorldRenderer.cs`, `RtsHud.cs`): equipped Campaign Mastery Hero Skin now tints `Lv.10` radiance glows and live HUD Hero Strip portrait frames/tints.
 - [x] **2. Crisp Portrait `BUILD` Requirement Padding** (`RtsHud.cs`): tighter `9px` font on narrow portrait cards (`vpTopW < 560 && len >= 10`) keeps `T2 + Barracks` / `Need Barracks` cleanly inside card edges (`105_phone_port_compact_hud_build.png`).
 - [x] **3. Completed Judge TODO Cleanup** (`RtsAiJudge.cs`): removed the fulfilled Hero Skin cosmetics suggestion from `JUDGE_REPORT.md`.

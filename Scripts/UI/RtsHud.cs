@@ -6117,9 +6117,14 @@ namespace ForsakenLords.UI
                 AddCell("COMBAT LEDGER", world != null ? $"{st.Slain} Slain • {st.Razed} Razed" : "—", CbNegativeCol);
                 AddCell("PEAK ARMY & TRAINED", world != null ? $"Peak {st.PeakArmy} • {st.Trained} Built" : "—", new Color(0.58f, 0.86f, 1f));
                 var mvp = world != null ? world.GetHeroMvpSummary(LocalFaction) : (Name: "None", Level: 0, Kills: 0);
-                string mvpLabel = mvp.Level > 0 ? "HERO MVP" : (mvp.Kills > 0 ? "VETERAN MVP" : "HERO MVP");
+                int mvpSkinIdx = _lastSyncedProfile != null ? Math.Clamp(_lastSyncedProfile.SelectedHeroSkin, 0, 4) : 0;
+                var mvpSkinEm = PlayerProfileData.GetHeroSkinEmissive(mvpSkinIdx);
+                Color mvpCol = (mvp.Level > 0 && mvpSkinIdx > 0) ? new Color(mvpSkinEm.R, mvpSkinEm.G, mvpSkinEm.B) : new Color(0.98f, 0.82f, 0.32f);
+                string mvpLabel = mvp.Level > 0
+                    ? (mvpSkinIdx > 0 ? $"HERO MVP • {PlayerProfileData.GetHeroSkinName(mvpSkinIdx).ToUpperInvariant()}" : "HERO MVP")
+                    : (mvp.Kills > 0 ? "VETERAN MVP" : "HERO MVP");
                 string mvpVal = mvp.Level > 0 ? $"{mvp.Name} • Lv.{mvp.Level}" : (mvp.Kills > 0 ? $"{mvp.Name} • {mvp.Kills}K" : "No Hero Ascended");
-                AddCell(mvpLabel, mvpVal, new Color(0.98f, 0.82f, 0.32f));
+                AddCell(mvpLabel, mvpVal, mvpCol);
                 string sqLabel = (world != null && world.IsSurvivalMode) ? "SURVIVAL RUN" : ((world != null && world.SideQuestActive) ? "BONUS QUEST" : "MODE");
                 string sqTxt = (world != null && world.IsSurvivalMode)
                     ? $"W{world.SurvivalWave} • {world.SurvivalScore} PTS"
@@ -15008,7 +15013,19 @@ namespace ForsakenLords.UI
             Color previewTint = new(sTint.R, sTint.G, sTint.B, 1f);
             Color previewRim = new(sEm.R, sEm.G, sEm.B, 0.85f);
             if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"MASTERY: {profile.CountTotalCampaignStars()}/48 STARS  •  {profile.Wins} WINS";
-            if (_armorySkinBtn != null) _armorySkinBtn.Text = $"Hero Skin: {PlayerProfileData.GetHeroSkinName(skinIdx)} ({skinUnlocked}/5)";
+            if (_armorySkinBtn != null)
+            {
+                _armorySkinBtn.Text = $"Hero Skin: {PlayerProfileData.GetHeroSkinName(skinIdx)} ({skinUnlocked}/5)";
+                Color skinBtnTint = skinIdx switch
+                {
+                    1 => new Color(0.42f, 0.32f, 0.14f),
+                    2 => new Color(0.36f, 0.16f, 0.18f),
+                    3 => new Color(0.14f, 0.32f, 0.42f),
+                    4 => new Color(0.34f, 0.18f, 0.46f),
+                    _ => new Color(0.28f, 0.24f, 0.36f)
+                };
+                ApplyToggleStyle(_armorySkinBtn, skinBtnTint, true);
+            }
             if (_armoryPreviewCrown != null) _armoryPreviewCrown.Modulate = previewTint;
             if (_armoryPreviewXeno != null) _armoryPreviewXeno.Modulate = previewTint;
             if (_armoryPreviewCrownFrame != null) _armoryPreviewCrownFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.11f, 0.96f), previewRim, 2, 4, 4));
@@ -15018,8 +15035,30 @@ namespace ForsakenLords.UI
                 _armoryPreviewNameLbl.Text = $"ACTIVE SKIN: {PlayerProfileData.GetHeroSkinName(skinIdx).ToUpperInvariant()}";
                 _armoryPreviewNameLbl.AddThemeColorOverride("font_color", new Color(sEm.R, sEm.G, sEm.B));
             }
-            if (_armoryAuraBtn != null) _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)} ({auraUnlocked}/4)";
-            if (_armoryBannerBtn != null) _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)} ({bannerUnlocked}/4)";
+            if (_armoryAuraBtn != null)
+            {
+                _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)} ({auraUnlocked}/4)";
+                Color auraBtnTint = profile.SelectedHeroAura switch
+                {
+                    1 => new Color(0.40f, 0.32f, 0.14f),
+                    2 => new Color(0.14f, 0.34f, 0.42f),
+                    3 => new Color(0.38f, 0.18f, 0.44f),
+                    _ => new Color(0.26f, 0.22f, 0.38f)
+                };
+                ApplyToggleStyle(_armoryAuraBtn, auraBtnTint, profile.SelectedHeroAura > 0);
+            }
+            if (_armoryBannerBtn != null)
+            {
+                _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)} ({bannerUnlocked}/4)";
+                Color banBtnTint = profile.SelectedKeepBanner switch
+                {
+                    1 => new Color(0.42f, 0.30f, 0.14f),
+                    2 => new Color(0.28f, 0.18f, 0.22f),
+                    3 => new Color(0.16f, 0.32f, 0.46f),
+                    _ => new Color(0.18f, 0.28f, 0.44f)
+                };
+                ApplyToggleStyle(_armoryBannerBtn, banBtnTint, profile.SelectedKeepBanner > 0);
+            }
             if (_armoryHintLbl != null)
             {
                 string nextSkin = !profile.IsHeroSkinUnlocked(1) ? "Next Skin: Royal Sunforged (3 Stars or 2 Wins)"
