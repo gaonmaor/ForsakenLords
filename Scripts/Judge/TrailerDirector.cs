@@ -10,8 +10,8 @@ using Godot;
 namespace ForsakenLords.Judge
 {
     /// <summary>
-    /// Debug-only automated 48-second 60 FPS gameplay trailer choreographer for v2.5.0.
-    /// Launch with: godot --resolution 1920x1080 --write-movie store_kit/video/ForsakenLords_v2.5.0_Trailer_Raw.avi --fixed-fps 60 -- --store-trailer
+    /// Debug-only automated 48-second 60 FPS gameplay trailer choreographer for v2.6.0.
+    /// Launch with: godot --resolution 1920x1080 --write-movie store_kit/video/ForsakenLords_v2.6.0_Trailer_Raw.avi --fixed-fps 60 -- --store-trailer
     /// </summary>
     public sealed class TrailerDirector : IDisposable
     {
@@ -60,7 +60,7 @@ namespace ForsakenLords.Judge
             _time = 0f;
             _beat = -1;
             BuildOverlay(rootNode);
-            GD.Print("[TrailerDirector] Active — choreographing 66.5s 60 FPS v2.5.0 voiced gameplay trailer...");
+            GD.Print("[TrailerDirector] Active — choreographing 66.5s 60 FPS v2.6.0 voiced gameplay trailer...");
         }
 
         private void BuildOverlay(Node rootNode)
@@ -196,7 +196,7 @@ namespace ForsakenLords.Judge
             tag.AddThemeColorOverride("font_color", new Color(1.0f, 0.62f, 0.28f));
             vb.AddChild(tag);
 
-            var cta = new Label { Text = "v2.5.0  •  Touch-First & Desktop RTS  •  Map Editor & Replay Theater  •  Play Free on Web, Android & Windows", HorizontalAlignment = HorizontalAlignment.Center };
+            var cta = new Label { Text = "v2.6.0  •  Touch-First & Desktop RTS  •  Map Editor & Replay Theater  •  Play Free on Web, Android & Windows", HorizontalAlignment = HorizontalAlignment.Center };
             cta.AddThemeFontOverride("font", semiFont);
             cta.AddThemeFontSizeOverride("font_size", 23);
             cta.AddThemeColorOverride("font_color", new Color(0.90f, 0.94f, 1.0f));

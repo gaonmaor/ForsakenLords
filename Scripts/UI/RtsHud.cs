@@ -6070,7 +6070,7 @@ namespace ForsakenLords.UI
             {
                 _endRankBadgeLbl.Text = $"RANK [{rank}]";
                 _endRankBadgeLbl.AddThemeColorOverride("font_color",
-                    rank == "S" ? new Color(1f, 0.88f, 0.30f)
+                    rank == "S" ? (endXeno ? new Color(0.74f, 0.98f, 0.42f) : new Color(1f, 0.88f, 0.30f))
                     : (rank == "A" ? CbPositiveCol
                     : (rank == "C" ? CbNegativeCol : new Color(0.84f, 0.86f, 0.92f))));
             }
@@ -15017,7 +15017,11 @@ namespace ForsakenLords.UI
             Color previewRim = new(sEm.R, sEm.G, sEm.B, 0.85f);
             if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"MASTERY: {profile.CountTotalCampaignStars()}/48 STARS  •  {profile.Wins} WINS";
             if (_armorySkinBtn != null)
-                _armorySkinBtn.Text = $"Hero Skin: {PlayerProfileData.GetHeroSkinName(skinIdx)} ({skinUnlocked}/5)";
+            {
+                string skinName = PlayerProfileData.GetHeroSkinName(skinIdx);
+                _armorySkinBtn.Text = $"Hero Skin: {skinName} ({skinUnlocked}/5)";
+                _armorySkinBtn.TooltipText = $"Equipped: {skinName} — Applies armor tint, rim glow, Lv.10 radiance, Hero Strip frame & HERO MVP prestige (live on Crown & Xeno Heroes). Tap to cycle!";
+            }
             Color skinSwCol = new(sEm.R, sEm.G, sEm.B);
             if (_armorySkinSwatch != null)
                 _armorySkinSwatch.AddThemeStyleboxOverride("panel", MakePanelStyle(skinSwCol, skinSwCol.Lightened(0.35f), 2, 0, 0));
