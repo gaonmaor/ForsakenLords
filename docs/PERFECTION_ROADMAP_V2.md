@@ -1092,7 +1092,11 @@
   - `android`: `dist/ForsakenLords_v2.4.0.apk` (`130.40 MiB`, `apksigner` v2 & v3 verified, live build `#3013962`)
   - `html5`: `dist/ForsakenLords_v2.4.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3013971`, `91.51%` delta savings)
 
-### **`v2.5.0` ("Gem Swatches & Touch Armory") — First-Try `98/100 S-Tier`** (✅ Verified; building packages for `~06:25 +02:00`)
+### **`v2.5.0` ("Gem Swatches & Touch Armory") — LIVE 3-Platform Release (`06:38 +02:00`)** (✅)
+- [x] **All 3 `v2.5.0` Packages Built, Validated & Published LIVE on itch.io (`06:38 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v2.5.0_Win64.zip` (`134.30 MiB`, live build `#3015455`, `99.59%` delta savings)
+  - `android`: `dist/ForsakenLords_v2.5.0.apk` (`130.40 MiB`, live build `#3015458`)
+  - `html5`: `dist/ForsakenLords_v2.5.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3015604`, `91.52%` delta savings)
 - [x] **1. True Per-Cosmetic Glowing Jewel Swatch Bars** (`RtsHud.cs`): paired each Campaign Armory button (`Hero Skin`, `Aura`, `Banner`) with a live `18×48` framed jewel swatch reflecting the exact cosmetic palette (`Astral Frost` cyan, `Gilded Sun` / `Solar Halo` gold, `Obsidian` crimson, `Void` violet, `Starwarden` sapphire; `136_campaign_armory_hero_skins.png`).
 - [x] **2. Armory Touch-Drag Scroll & Sleek Scrollbar Theme** (`RtsHud.cs`): wired `ApplySleekScrollbarTheme(cArmoryScroll)` and `RegisterTouchScroll(cArmoryScroll)` so mobile Armory scrolling matches the rest of the UI.
 - [x] **3. Disk Hygiene**: pruned 20 obsolete pre-`v2.3.0` archives from `dist/`, reclaiming **`2.08 GB`**.
