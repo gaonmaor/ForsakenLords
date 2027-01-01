@@ -3854,7 +3854,7 @@ namespace ForsakenLords.UI
             {
                 for (int i = 0; i < _alerts.Count; i++)
                 {
-                    if (Vec2.Distance(_alerts[i].WorldPos, worldPos) <= 240f)
+                    if (_alerts[i].Tag == tag || Vec2.Distance(_alerts[i].WorldPos, worldPos) <= 240f)
                     {
                         var existing = _alerts[i];
                         existing.WorldPos = worldPos;

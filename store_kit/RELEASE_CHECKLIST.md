@@ -2,7 +2,7 @@
 
 > Keep this checklist green before shipping any public store build. Never commit keystores, passwords, or API keys.
 
-## 1. Automated Pre-Flight Gates (`v2.8.0` — `v2.7.0` LIVE on itch.io!)
+## 1. Automated Pre-Flight Gates (`v2.9.0` — `v2.7.0` LIVE on itch.io!)
 - [x] `dotnet build ForsakenLords.csproj -c Release` → `0 Warning(s), 0 Error(s)`
 - [x] `dotnet build ForsakenLords.csproj -c Debug` → `0 Warning(s), 0 Error(s)`
 - [x] `dotnet run --project Tests\ForsakenLords.Tests.csproj -c Release` → **`737 passed, 0 failed`**
@@ -30,4 +30,4 @@
 - [ ] Package `dist\win\ForsakenLords\` via SteamPipe depot (exclude `Tests/`, `judge_output/`, `store_kit/`, `*.md`, `*.ps1`)
 - [ ] Verify `1280×720`, `1920×1080`, `2560×1440`, and `3840×2160` crisp Desktop HUD scaling (`UiLayoutTier.Desktop`, right-aligned capped Action dock, `244×172` minimap at `>= 1760px`)
 - [ ] Confirm clean `EXIT GAME` button on Title & Pause modals returns exit code `0`
-- [x] Trailer director synced to `487 VOICES` and `v2.8.0` (`store_kit/video/`)
+- [x] Trailer director synced to `487 VOICES` and `v2.9.0` (`store_kit/video/`)

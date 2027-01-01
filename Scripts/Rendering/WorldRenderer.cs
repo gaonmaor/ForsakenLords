@@ -2826,7 +2826,8 @@ namespace ForsakenLords.Rendering
                     {
                         bool nearEdge = tx <= 3 || ty <= 3 || tx >= map.Width - 4 || ty >= map.Height - 4;
                         int pick = h % 100;
-                        Texture2D? tTex = (isCaldera && SpriteVault.PropAshTree != null && pick < 68) ? SpriteVault.PropAshTree
+                        bool useAshTree = isCaldera && SpriteVault.PropAshTree != null && pick < 86;
+                        Texture2D? tTex = useAshTree ? SpriteVault.PropAshTree
                             : (nearEdge && ancientTex != null && pick < 45) ? ancientTex
                             : (pick < 36 && oakTex != null) ? oakTex
                             : (pick < 56 && ancientTex != null) ? ancientTex
@@ -2843,6 +2844,7 @@ namespace ForsakenLords.Rendering
                             Offset = new Vector2(0, -tTex.GetHeight() * 0.22f),
                             Scale = Vector2.One * (sz / Math.Max(1, tTex.GetWidth())),
                             FlipH = ((tx * 17 + ty * 31) & 1) == 1,
+                            Modulate = (isCaldera && !useAshTree) ? new Color(0.72f, 0.56f, 0.48f) : Colors.White,
                             Material = _sharedForestMat,
                             TextureFilter = TextureFilterEnum.Linear
                         };
@@ -4377,7 +4379,7 @@ namespace ForsakenLords.Rendering
                     };
                     AddChild(_terrainSprite);
                 }
-                bool isCaldera = map.Preset == MapPreset.ObsidianCaldera;
+                bool isCaldera = map.Preset is MapPreset.ObsidianCaldera or MapPreset.CalderaRing;
                 Texture2D grassTex = (isCaldera && SpriteVault.TileVolcanicRock != null) ? SpriteVault.TileVolcanicRock : SpriteVault.TileGrass;
                 Texture2D grassLushTex = (!isCaldera && SpriteVault.TileGrassLush != null) ? SpriteVault.TileGrassLush : grassTex;
                 Texture2D dirtTex = SpriteVault.TileDirt;

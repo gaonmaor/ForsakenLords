@@ -10,7 +10,7 @@
   * Channel `html5` (`ForsakenLords_Web_HTML5.zip`)
   * Viewport dimensions: `1280 × 720`, **"Mobile friendly"** checked
   * **SharedArrayBuffer:** Leave **UNCHECKED** (single-threaded AOT WASM — works everywhere with zero header restrictions!)
-* **Release status:** `Released` *(`v2.8.0` — Armory Fit & Xeno Cohesion: Zero-Clip Desktop Campaign Armory, Luminous Chitin-Violet Xeno Relic Sockets, Complete Back-Pose Sprite Audit, Blazing Procedural Molten Magma Crack Fissures on Obsidian Caldera, Golden-Amber Dawn/Dusk Horizon Transitions, Bio-Lime Xeno `RANK [S]` Badges, Glowing Per-Cosmetic Armory Jewel Swatches, Touch-Drag Armory Scrolling, `Lv.10` Skin Radiance, Illustrated 11-Map Battle Setup Cards & Dual-Biome Painted Grass; `738` CoreTests, `CampaignPlaytestJudge` **`94/100` (`48/48 W`)**, Judge v6 **`100/100` S-Tier**)*
+* **Release status:** `Released` *(`v2.9.0` — Volcanic Realm & Edge Alert Polish: Full Volcanic Basalt & Molten Magma Crack Fissures on the `128×88` `CalderaRing` Finale, Scorched Volcanic Forest Cohesion, Deduplicated Edge Alerts, Zero-Clip Desktop Campaign Armory, Luminous Chitin-Violet Xeno Relic Sockets, Golden-Amber Dawn/Dusk Horizon Transitions, Bio-Lime Xeno `RANK [S]` Badges, Glowing Per-Cosmetic Armory Jewel Swatches, Touch-Drag Armory Scrolling, `Lv.10` Skin Radiance, Illustrated 11-Map Battle Setup Cards & Dual-Biome Painted Grass; `739` CoreTests, `CampaignPlaytestJudge` **`94/100` (`48/48 W`)**, Judge v6 **`100/100` S-Tier**)*
 * **Pricing:** `$0 or donate` → Uncheck "Accept donations" (**No payments — 100% Free**)
 * **Genre:** `Strategy`
 * **Tags (up to 10):** `rts`, `real-time-strategy`, `fantasy`, `sci-fi`, `base-building`, `mobile`, `android`, `dragons`, `aliens`, `singleplayer`
@@ -25,7 +25,7 @@
 
 **Forsaken Lords: Chronicles of the Shattered Crown** is a touch-first dark-fantasy sci-fi RTS crafted by **Wonky Wolf Games**. Built from the ground up for **phones, tablets, PC, and Web** — lead autonomous workers, hybrid dojo armies, mounted warsteed cavalry, siege engines, flying **Emberwyrm Dragons**, leveling **Heroes**, and the alien **Xeno Hive**!
 
-*Completely free (`v2.8.0`) — play right in your browser (HTML5/WebAssembly), or download the **Android APK** and **Windows 64-bit** builds!*
+*Completely free (`v2.9.0`) — play right in your browser (HTML5/WebAssembly), or download the **Android APK** and **Windows 64-bit** builds!*
 
 ---
 
@@ -51,7 +51,7 @@ Read and listen to all **4 Chronicle Chapters**, **Faction Histories**, **Bestia
 
 ---
 
-### ✦ Orchestral Soundtrack, Voices & Craft (`v2.8.0`)
+### ✦ Orchestral Soundtrack, Voices & Craft (`v2.9.0`)
 * **22 Music Themes, 5 Ambient Biome Loops, 78 SFX (76 WAV + 2 procedural) & 487 Voiced Lines:** Original orchestral & creepy sci-fi tracks (including volcanic Caldera war marches and pulsing Xeno brood themes), per-species cycling alien bio-acoustics (including eerie high-pitch Void Stinger cycles!), Hero/Boss stingers, multi-phrase cycling unit catch phrases & playful poked humor lines across every hero/unit/action (including bespoke Sunshield Bulwark voice lines & Xeno Commander **Hive Pulse / Hive Call** audio!), roaring Dragons, and full Web Audio API bridging on HTML5!
 * **45/45 `4×2` Directional Walk Sheets & 426+ Painted Sprites:** Hand-painted RGBA sprites for **39 units & monsters** (**100% north-facing back & north-attack coverage** with zero-morph identity!), **45/45** classic `4×2` directional walk sprite sheets, **45 structure & evolved Tier-2/3 sprites**, **53 painterly portrait busts (`39/39` playable & monster units)**, **16 unique Relic icons**, construction scaffolding, Xeno morphing cocoons, animated critters, tactile ambush/crit/resist hit sparks, stone/chitin collapse rubble, heavy Xeno/Dragon/building craters, and zero-alloc soft Fog-of-War (**160–210+ FPS desktop / `0` layout issues across `95` screens & `136` captures**)!
 * **Post-Match War Ledger, Armory & 16 Commander Medals:** Review per-unit Trained/Kills/Losses/K-D tables, War Timeline graphs, **Campaign Mastery Armory** (48 stars, 6-rune glowing Hero Auras & banners), **Replay Theater bookmark diamond timeline markers**, and **16 unlockable Medals**!
