@@ -2084,7 +2084,7 @@ namespace ForsakenLords.UI
             if (_campBoxRef != null)
                 _campBoxRef.AddThemeConstantOverride("separation", shortModal ? 4 : (phone ? 5 : 12));
             if (_campArmoryPanel != null)
-                _campArmoryPanel.CustomMinimumSize = new Vector2(0, shortModal ? 0 : (phone ? 260 : 330));
+                _campArmoryPanel.CustomMinimumSize = new Vector2(0, shortModal ? 0 : (phone ? 260 : 360));
             if (_campProgBar != null)
             {
                 _campProgBar.Visible = !shortModal;
@@ -9978,13 +9978,13 @@ namespace ForsakenLords.UI
                         TooltipText = "Empty Relic Socket — Defeat Neutral Guardians or visit the Wandering Merchant to equip up to 4 Relics per Hero."
                     };
                     var esStyle = MakePanelStyle(
-                        isXenoHeroRelic ? new Color(0.065f, 0.045f, 0.105f, 0.90f) : new Color(0.06f, 0.07f, 0.10f, 0.88f),
-                        isXenoHeroRelic ? new Color(0.48f, 0.32f, 0.66f, 0.72f) : new Color(0.54f, 0.46f, 0.30f, 0.68f),
+                        isXenoHeroRelic ? new Color(0.085f, 0.050f, 0.135f, 0.92f) : new Color(0.06f, 0.07f, 0.10f, 0.88f),
+                        isXenoHeroRelic ? new Color(0.60f, 0.38f, 0.84f, 0.82f) : new Color(0.54f, 0.46f, 0.30f, 0.68f),
                         1, portRelic ? 3 : 5, 2);
                     if (esStyle is StyleBoxFlat esFlat) esFlat.SetCornerRadiusAll(5);
                     emptySock.AddThemeStyleboxOverride("panel", esStyle);
                     var eLbl = new Label { Text = portRelic ? "—" : "EMPTY", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-                    eLbl.AddThemeFontOverride("font", _fontBold); eLbl.AddThemeFontSizeOverride("font_size", portRelic ? 10 : 11); eLbl.AddThemeColorOverride("font_color", isXenoHeroRelic ? new Color(0.60f, 0.54f, 0.72f) : new Color(0.52f, 0.52f, 0.58f));
+                    eLbl.AddThemeFontOverride("font", _fontBold); eLbl.AddThemeFontSizeOverride("font_size", portRelic ? 10 : 11); eLbl.AddThemeColorOverride("font_color", isXenoHeroRelic ? new Color(0.74f, 0.64f, 0.90f) : new Color(0.52f, 0.52f, 0.58f));
                     emptySock.AddChild(eLbl);
                     AttachHudTooltipInspector(emptySock, () => ("Empty Relic Socket", emptySock.TooltipText, SpriteVault.IconRelicCrown));
                     _relicSocketRow.AddChild(emptySock);
@@ -15400,13 +15400,13 @@ namespace ForsakenLords.UI
             ApplySleekScrollbarTheme(cArmoryScroll);
             RegisterTouchScroll(cArmoryScroll);
             var cArmory = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            cArmory.AddThemeConstantOverride("separation", 10);
+            cArmory.AddThemeConstantOverride("separation", 6);
             _campArmoryPanel = cArmoryScroll;
             cArmoryScroll.AddChild(cArmory);
             cArmory.AddChild(MakeAppleSectionLabel("Campaign Mastery Cosmetics"));
             var armCard = new PanelContainer();
-            armCard.AddThemeStyleboxOverride("panel", MakeAppleGroupCardStyle(18, 16));
-            var armBox = new VBoxContainer(); armBox.AddThemeConstantOverride("separation", 12);
+            armCard.AddThemeStyleboxOverride("panel", MakeAppleGroupCardStyle(16, 10));
+            var armBox = new VBoxContainer(); armBox.AddThemeConstantOverride("separation", 8);
             _armoryStarsLbl = new Label { Text = "MASTERY: 0/48 STARS", HorizontalAlignment = HorizontalAlignment.Center };
             _armoryStarsLbl.AddThemeFontOverride("font", _fontBold); _armoryStarsLbl.AddThemeFontSizeOverride("font_size", 18);
             _armoryStarsLbl.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.34f));
@@ -15419,7 +15419,7 @@ namespace ForsakenLords.UI
             _armoryPreviewCrown = new TextureRect
             {
                 Texture = SpriteVault.PortraitAldric ?? SpriteVault.UnitChampion ?? SpriteVault.IconCmdCrown,
-                CustomMinimumSize = new Vector2(56, 56),
+                CustomMinimumSize = new Vector2(48, 48),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
             };
@@ -15437,7 +15437,7 @@ namespace ForsakenLords.UI
             _armoryPreviewXeno = new TextureRect
             {
                 Texture = SpriteVault.PortraitKraxthul ?? SpriteVault.UnitXenoRavager ?? SpriteVault.IconCmdCrown,
-                CustomMinimumSize = new Vector2(56, 56),
+                CustomMinimumSize = new Vector2(48, 48),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
             };
@@ -15446,9 +15446,9 @@ namespace ForsakenLords.UI
             armBox.AddChild(skinPreviewRow);
 
             var skinRow = new HBoxContainer(); skinRow.AddThemeConstantOverride("separation", 8);
-            _armorySkinSwatch = new PanelContainer { CustomMinimumSize = new Vector2(18, 48), MouseFilter = Control.MouseFilterEnum.Ignore };
+            _armorySkinSwatch = new PanelContainer { CustomMinimumSize = new Vector2(18, 44), MouseFilter = Control.MouseFilterEnum.Ignore };
             _armorySkinSwatch.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(1f, 0.86f, 0.34f), Colors.White, 2, 0, 0));
-            _armorySkinBtn = MakeAppleButton("Hero Skin: Classic (1/5)", new Color(0.28f, 0.22f, 0.38f), 48, 14);
+            _armorySkinBtn = MakeAppleButton("Hero Skin: Classic (1/5)", new Color(0.28f, 0.22f, 0.38f), 44, 14);
             _armorySkinBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _armorySkinBtn.TooltipText = "Cycle unlocked Campaign Mastery Hero Skin tints & armor rim glows (live on Crown & Xeno Heroes)";
             _armorySkinBtn.Pressed += () => OnCycleHeroSkin?.Invoke();
@@ -15456,9 +15456,9 @@ namespace ForsakenLords.UI
             armBox.AddChild(skinRow);
 
             var auraRow = new HBoxContainer(); auraRow.AddThemeConstantOverride("separation", 8);
-            _armoryAuraSwatch = new PanelContainer { CustomMinimumSize = new Vector2(18, 48), MouseFilter = Control.MouseFilterEnum.Ignore };
+            _armoryAuraSwatch = new PanelContainer { CustomMinimumSize = new Vector2(18, 44), MouseFilter = Control.MouseFilterEnum.Ignore };
             _armoryAuraSwatch.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.76f, 0.66f, 0.36f), Colors.White, 2, 0, 0));
-            _armoryAuraBtn = MakeAppleButton("Aura: Classic Gold", new Color(0.24f, 0.22f, 0.34f), 48, 14);
+            _armoryAuraBtn = MakeAppleButton("Aura: Classic Gold", new Color(0.24f, 0.22f, 0.34f), 44, 14);
             _armoryAuraBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _armoryAuraBtn.TooltipText = "Cycle unlocked Campaign Mastery Hero Aura cosmetics";
             _armoryAuraBtn.Pressed += () => OnCycleHeroAura?.Invoke();
@@ -15466,9 +15466,9 @@ namespace ForsakenLords.UI
             armBox.AddChild(auraRow);
 
             var banRow = new HBoxContainer(); banRow.AddThemeConstantOverride("separation", 8);
-            _armoryBannerSwatch = new PanelContainer { CustomMinimumSize = new Vector2(18, 48), MouseFilter = Control.MouseFilterEnum.Ignore };
+            _armoryBannerSwatch = new PanelContainer { CustomMinimumSize = new Vector2(18, 44), MouseFilter = Control.MouseFilterEnum.Ignore };
             _armoryBannerSwatch.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.24f, 0.48f, 0.86f), Colors.White, 2, 0, 0));
-            _armoryBannerBtn = MakeAppleButton("Banner: Royal Blue", new Color(0.18f, 0.26f, 0.38f), 48, 14);
+            _armoryBannerBtn = MakeAppleButton("Banner: Royal Blue", new Color(0.18f, 0.26f, 0.38f), 44, 14);
             _armoryBannerBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _armoryBannerBtn.TooltipText = "Cycle unlocked Keep & Overhive Banner cosmetics";
             _armoryBannerBtn.Pressed += () => OnCycleKeepBanner?.Invoke();

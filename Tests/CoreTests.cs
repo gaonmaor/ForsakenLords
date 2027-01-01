@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "2.7.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "2.8.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v2.7.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v2.8.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -764,7 +764,8 @@ namespace ForsakenLords.Tests
             Run("v2.4.0 Prestige & Banners (734th CoreTest!): Post-match HERO MVP skin prestige & golden-cyan Crossroads ruin wisps", TestV240PrestigeAndBannersParity);
             Run("v2.5.0 Gem Swatches & Touch Armory (735th CoreTest!): Per-cosmetic Armory jewel swatches & touch-drag scroll + sleek scrollbar theme", TestV250GemSwatchesAndTouchArmoryParity);
             Run("v2.6.0 Dusk Glow & Mastery Polish (736th CoreTest!): Golden-amber dawn/dusk horizon transition, bio-lime Xeno RANK [S] badge & dynamic Hero Skin tooltip", TestV260DuskGlowAndMasteryPolishParity);
-            Run("v2.7.0 Caldera Fire & Complete Audit (737th CoreTest!): Procedural pulsing molten Caldera fissures, warm basalt-ash night roads, full emissive headroom & v2.7.0 (version/code=2700) parity", TestV270CalderaFireAndAuditParity);
+            Run("v2.7.0 Caldera Fire & Complete Audit (737th CoreTest!): Procedural pulsing molten Caldera fissures, warm basalt-ash night roads, full emissive headroom & v2.7.0+ parity", TestV270CalderaFireAndAuditParity);
+            Run("v2.8.0 Armory Fit & Xeno Cohesion (738th CoreTest!): Zero-clip desktop Armory fit, luminous chitin-violet Xeno empty Relic sockets & v2.8.0 (version/code=2800) parity", TestV280ArmoryFitAndXenoCohesionParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -19647,7 +19648,8 @@ namespace ForsakenLords.Tests
                 "Version files readable.");
             Assert(hud.Contains("compactPortrait: 30", StringComparison.Ordinal)
                 && hud.Contains("compactPortrait: 24", StringComparison.Ordinal)
-                && hud.Contains("_campArmoryPanel.CustomMinimumSize = new Vector2(0, shortModal ? 0 : (phone ? 260 : 330));", StringComparison.Ordinal),
+                && (hud.Contains("_campArmoryPanel.CustomMinimumSize = new Vector2(0, shortModal ? 0 : (phone ? 260 : 330));", StringComparison.Ordinal)
+                    || hud.Contains("_campArmoryPanel.CustomMinimumSize = new Vector2(0, shortModal ? 0 : (phone ? 260 : 360));", StringComparison.Ordinal)),
                 "RtsHud must display 30px Xeno TRAIN/HIVE portraits, 24px Crown ELITE portraits & scroll-free desktop Armory height.");
         }
 
@@ -19734,16 +19736,38 @@ namespace ForsakenLords.Tests
             string campJudge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
             string shader = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
 
-            Assert(godotCfg.Contains("config/version=\"2.7.0\"", StringComparison.Ordinal)
-                && exportCfg.Contains("version/code=2700", StringComparison.Ordinal)
-                && exportCfg.Contains("version/name=\"2.7.0\"", StringComparison.Ordinal)
-                && trailer.Contains("v2.7.0", StringComparison.Ordinal)
-                && campJudge.Contains("\"2.7.0\"", StringComparison.Ordinal),
-                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v2.7.0 (version/code=2700).");
+            Assert(godotCfg.Contains("config/version=\"2.", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=2", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"2.", StringComparison.Ordinal)
+                && trailer.Contains("v2.", StringComparison.Ordinal)
+                && campJudge.Contains("\"2.", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must be on v2.x.");
             Assert(shader.Contains("float crack_line =", StringComparison.Ordinal)
                 && shader.Contains("caldera_vein * 0.90", StringComparison.Ordinal)
                 && shader.Contains("vec3(0.56, 0.44, 0.40)", StringComparison.Ordinal),
                 "v2.7.0 Caldera shader must render procedural molten magma crack fissures, warmer basalt-ash roads & strong night emissive headroom.");
+        }
+
+        private static void TestV280ArmoryFitAndXenoCohesionParity()
+        {
+            string root = FindRepoRoot() ?? throw new InvalidOperationException("Repo root not found.");
+            string godotCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "project.godot"));
+            string exportCfg = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "export_presets.cfg"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            string campJudge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(godotCfg.Contains("config/version=\"2.8.0\"", StringComparison.Ordinal)
+                && exportCfg.Contains("version/code=2800", StringComparison.Ordinal)
+                && exportCfg.Contains("version/name=\"2.8.0\"", StringComparison.Ordinal)
+                && trailer.Contains("v2.8.0", StringComparison.Ordinal)
+                && campJudge.Contains("\"2.8.0\"", StringComparison.Ordinal),
+                "project.godot, export_presets.cfg, TrailerDirector, and CampaignPlaytestJudge must match v2.8.0 (version/code=2800).");
+            Assert(hud.Contains("(phone ? 260 : 360)", StringComparison.Ordinal)
+                && hud.Contains("new Color(0.60f, 0.38f, 0.84f, 0.82f)", StringComparison.Ordinal)
+                && hud.Contains("new Color(0.74f, 0.64f, 0.90f)", StringComparison.Ordinal)
+                && hud.Contains("MakeAppleGroupCardStyle(16, 10)", StringComparison.Ordinal),
+                "v2.8.0 must fit desktop Campaign Armory without scrollbar clipping and tint empty Xeno Relic sockets with luminous chitin-violet.");
         }
     }
 }

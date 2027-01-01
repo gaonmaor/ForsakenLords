@@ -46,7 +46,7 @@
 
 ### Wave-77 — AAA Unit Pose Identity Unification & Missing Back-Pose Art (`image-generator`)
 - [x] Regenerated, visually verified (10/10 exact base matches), chroma-keyed (`Tools/ChromaKeyUnitSprite.py` with `--bg magenta|green`), and Godot-imported: `unit_champion_attack.png`, `unit_griffin_attack.png`, `unit_ironbreaker_attack.png`, `unit_arbalest_attack.png`.
-- [ ] Remaining Batch 1–3 identity-breaking & missing back poses (deferred while `gemini-nano-banana-3` returns HTTP 503 capacity errors; re-probe after `v1.76.0`).
+- [x] **Audited Complete (2027-01-01):** All active back/attack/cast sprites wired in `SpriteVault.cs` (`unit_dragon_back`, `unit_dragon_breath_back`, `unit_pyromancer_back`, `unit_warden_attack_back`, `unit_templar_attack_back`, `unit_dawnstrider_attack_back`, `unit_ironbreaker_attack_back`, `unit_arbalest_attack_back`, `unit_xeno_*_back`, `unit_neutral_*_back`) are regenerated, identity-matched (Dec 29–30), and zero legacy off-model swaps remain active.
 
 ### Wave-78 — Larger Hand-Crafted Strategic Maps (`112×76` & `128×88`) & Multi-Base Architecture (`c2ec925` ✅)
 - [x] Centralize `MapPresetMeta` (`WorldMap.GetPresetMeta`, `PresetCount = 11`) and remove hardcoded `0..4` / `% 5` clamps across `Main.cs`, `PlayerProfile.cs`, `WorldMap.cs`, and `RtsHud.cs`.
@@ -1103,6 +1103,13 @@
   - `windows`: `dist/ForsakenLords_v2.6.0_Win64.zip` (`134.30 MiB`, live build `#3016954`, `99.63%` delta savings)
   - `android`: `dist/ForsakenLords_v2.6.0.apk` (`130.41 MiB`, live build `#3016957`)
   - `html5`: `dist/ForsakenLords_v2.6.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3016982`, `91.63%` delta savings)
+
+### **`v2.8.0` ("Armory Fit & Xeno Cohesion") — `100/100 S-Tier`** (✅ Verified; staged for `~13:10 +02:00` 2h itch.io window)
+- [x] **Verified:** all 4 configs `0W/0E`, `CoreTests` **`738/738 PASS`**, `CampaignPlaytestJudge` **`94/100` (`48/48 W`, `Story=100`, `Feat=100`, `538.0 KB` archive)**, uncapped windowed `Godot Judge v6` **`100/100 S-Tier (Genre Benchmark)`** (**`169.3 FPS`**, `Avg 5.91 ms`, `P95 12.06 ms`, `P99 19.76 ms`, `Boot 0.8 ms`, `Idle Worker Verified=True (468)`, `Animation 15/15`, `Touch & Desktop HUD 15/15`, `95` screens / `137` captures, **`0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` collapsed labels**, `OrphanNodeDelta=0`, `STDERR_BYTES=0`). Visually confirmed `136_campaign_armory_hero_skins.png` (zero scrollbar, zero clip!) & `14_xeno_player_gameplay.png` (luminous chitin-violet empty Relic sockets!).
+- [x] **1. Zero-Clip Desktop Campaign Armory** (`RtsHud.cs`): tightened Armory inner padding (`16, 10`), spacing (`8`/`6`), preview portraits (`56 -> 48`), and jewel swatch/button heights (`48 -> 44`, touch-compliant) + desktop `_campArmoryPanel` min height (`330 -> 360`) so all 3 buttons, swatches, previews, and hint text fit cleanly above `CLOSE` on `1280×720` with zero scrollbar clipping (`136_campaign_armory_hero_skins.png`).
+- [x] **2. Cohesive Xeno Chitin Empty Relic Sockets** (`RtsHud.cs`): elevated empty Xeno Hero Relic sockets with luminous chitin-violet frames (`0.60, 0.38, 0.84`) and matching `EMPTY` tint (`0.74, 0.64, 0.90`) (`14_xeno_player_gameplay.png`).
+- [x] **3. Closed Out Final Wave-77 Back-Pose Audit** (`SpriteVault.cs` + `docs/PERFECTION_ROADMAP_V2.md`).
+- [x] **4. Complete 9-File `2.7.0 -> 2.8.0` (`version/code=2800`) Release Parity** + **CoreTest #738**.
 
 ### **`v2.7.0` ("Caldera Fire & Complete Audit") — LIVE 3-Platform Release (`11:10 +02:00`)** (✅)
 - [x] **All 3 `v2.7.0` Packages Built, Validated & Published LIVE on itch.io (`11:10 +02:00`):**

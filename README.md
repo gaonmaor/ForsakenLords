@@ -1,4 +1,4 @@
-# Forsaken Lords (`v2.7.0` — Caldera Fire & Complete Audit)
+# Forsaken Lords (`v2.8.0` — Armory Fit & Xeno Cohesion)
 
 **By Wonky Wolf Games** — A touch-first dark-fantasy & sci-fi real-time strategy game built in **Godot 4.7.2 (.NET 8 / C#; WebAssembly AOT via `.NET 10`)** targeting **Windows (Win64)**, **Android (ARM64 APK)**, and **WebAssembly (HTML5)**.
 
@@ -45,15 +45,15 @@
 | Keep / Idle Worker / Save / Load | `[H]` / `[Tab]` or `[.]` / `[F5]` / `[F9]` |
 | Pause / Close Top Modal | `` ` `` / `Pause` / `Esc` |
 
-## Automated Quality Verification (`v2.7.0`)
+## Automated Quality Verification (`v2.8.0`)
 
-- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`737 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v2.7.0` *Caldera Fire & Complete Audit* upgrades Obsidian Caldera terrain with procedural pulsing molten magma crack fissures, warmer basalt-ash night road contrast, and full night emissive headroom — plus completes stale roadmap sprite tracking).
+- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`738 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v2.8.0` *Armory Fit & Xeno Cohesion* fits the entire desktop Campaign Armory with zero clipping or scrollbar, elevates Xeno empty Hero Relic sockets with luminous chitin-violet frames, and closes out the final Wave-77 back-pose sprite audit).
 - **Autonomous Real-Player Judge v6:** `godot --path . --disable-vsync -- --judge` — **`100 / 100` S-Tier (Genre Benchmark)** across **`95` screen states / `136` captures** (`160–210+ FPS`, `0.8–1.1 ms` boot, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` button overflows, `OrphanNodeDelta=0`).
 - **Full Campaign & Feature Playtest Judge:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -- --campaign-judge` — **`94 / 100`** (`48/48` wins across all 16 missions & 3 difficulties, `Story=100`, `Feat=100`, `94.5%` GZip retrospective archive at `538.0 KB / 10 MB`).
 
 ## Build & Distribution
 
-- **Windows (Win64):** `dist/ForsakenLords_v2.7.0_Win64.zip`
-- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v2.7.0.apk`
-- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v2.7.0_Web_HTML5.zip`
+- **Windows (Win64):** `dist/ForsakenLords_v2.8.0_Win64.zip`
+- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v2.8.0.apk`
+- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v2.8.0_Web_HTML5.zip`
 - **Live Store Page:** https://gaonmaor.itch.io/forsaken-lords
