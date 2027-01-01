@@ -1098,7 +1098,11 @@
   - `android`: `dist/ForsakenLords_v2.5.0.apk` (`130.40 MiB`, live build `#3015458`)
   - `html5`: `dist/ForsakenLords_v2.5.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3015604`, `91.52%` delta savings)
 
-### **`v2.6.0` ("Dusk Glow & Mastery Polish") — First-Try `100/100 S-Tier`** (✅ Verified; building packages for `~08:38 +02:00`)
+### **`v2.6.0` ("Dusk Glow & Mastery Polish") — LIVE 3-Platform Release (`08:43 +02:00`)** (✅)
+- [x] **All 3 `v2.6.0` Packages Built, Validated & Published LIVE on itch.io (`08:43 +02:00`):**
+  - `windows`: `dist/ForsakenLords_v2.6.0_Win64.zip` (`134.30 MiB`, live build `#3016954`, `99.63%` delta savings)
+  - `android`: `dist/ForsakenLords_v2.6.0.apk` (`130.41 MiB`, live build `#3016957`)
+  - `html5`: `dist/ForsakenLords_v2.6.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3016982`, `91.63%` delta savings)
 - [x] **1. Golden-Amber Dawn / Dusk Horizon Wash** (`WorldRenderer.cs`): adds a subtle peak `0.052f` warm amber transition horizon band across open meadow maps when `NightFactor` passes `0.35..0.72` (`07_night_battle_lighting.png`).
 - [x] **2. Bio-Lime Xeno `RANK [S]` End-Screen Badge** (`RtsHud.cs`): matches Xeno S-rank Victory headers seamlessly while keeping Iron Crown royal gold.
 - [x] **3. Dynamic Hero Skin Effect Tooltips** (`RtsHud.cs`): explains armor tint, rim glow, Lv.10 radiance, Hero Strip frame & `HERO MVP` prestige for the currently equipped skin.
