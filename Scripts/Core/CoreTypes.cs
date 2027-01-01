@@ -115,7 +115,11 @@ namespace ForsakenLords.Core
         CrystalBasilisk = 35,
         MagmaBehemoth = 36,
         RoyalGuard = 37,
-        VoidStinger = 38
+        VoidStinger = 38,
+        CarapaceCharger = 39,
+        PlasmaMantis = 40,
+        ArtilleryBeetle = 41,
+        WraithScreecher = 42
     }
 
     public enum TowerUpgradeMode : byte
@@ -282,7 +286,10 @@ namespace ForsakenLords.Core
         BioSpire = 17,
         EvoChamber = 18,
         SporeCannon = 19,
-        AbyssalDen = 20
+        AbyssalDen = 20,
+        ChitinFoundry = 21,
+        SynapseSpire = 22,
+        MyceliumExtractor = 23
     }
 
     public enum UnitState
@@ -797,6 +804,44 @@ namespace ForsakenLords.Core
             SelfRegen = 2.8f, IsXeno = true, Style = CombatStyle.Melee, TrainedAt = BuildingType.SpawningPool
         };
 
+        public static readonly UnitSpec CarapaceCharger = new()
+        {
+            Type = UnitType.CarapaceCharger, Name = "Chitin Charger", Tier = 2,
+            MaxHp = 355f, AttackDamage = 31f, Armor = 5f, AttackRange = 32f, AttackCooldown = 0.96f,
+            MoveSpeed = 152f, Radius = 14f, VisionTiles = 9f,
+            TrainCostTimber = 55, TrainCostOre = 85, TrainTime = 6.2f,
+            IsMounted = true, BuildingDamageMult = 1.45f,
+            SelfRegen = 3.2f, IsXeno = true, Style = CombatStyle.Melee, TrainedAt = BuildingType.ChitinFoundry
+        };
+
+        public static readonly UnitSpec PlasmaMantis = new()
+        {
+            Type = UnitType.PlasmaMantis, Name = "Bio-Mantis", Tier = 2,
+            MaxHp = 175f, AttackDamage = 33f, Armor = 2f, AttackRange = 225f, AttackCooldown = 1.05f,
+            MoveSpeed = 118f, Radius = 11f, VisionTiles = 11f,
+            TrainCostTimber = 40, TrainCostOre = 70, TrainTime = 5.8f,
+            IsRanged = true, SelfRegen = 2.2f, IsXeno = true, Style = CombatStyle.Ranged, TrainedAt = BuildingType.SporeNest
+        };
+
+        public static readonly UnitSpec ArtilleryBeetle = new()
+        {
+            Type = UnitType.ArtilleryBeetle, Name = "Bile Mortar", Tier = 3,
+            MaxHp = 290f, AttackDamage = 58f, Armor = 4f, AttackRange = 290f, AttackCooldown = 2.35f,
+            MoveSpeed = 76f, Radius = 15f, VisionTiles = 12f,
+            TrainCostTimber = 105, TrainCostOre = 120, TrainTime = 8.4f,
+            IsRanged = true, IsSiege = true, SplashRadius = 64f, BuildingDamageMult = 2.60f, AppliesSlow = true,
+            SelfRegen = 2.4f, IsXeno = true, Style = CombatStyle.Ranged, TrainedAt = BuildingType.ChitinFoundry
+        };
+
+        public static readonly UnitSpec WraithScreecher = new()
+        {
+            Type = UnitType.WraithScreecher, Name = "Void Shrieker", Tier = 2,
+            MaxHp = 240f, AttackDamage = 26f, Armor = 3f, AttackRange = 185f, AttackCooldown = 0.88f,
+            MoveSpeed = 158f, Radius = 13f, VisionTiles = 11f,
+            TrainCostTimber = 75, TrainCostOre = 95, TrainTime = 6.8f,
+            IsFlying = true, IsRanged = true, SelfRegen = 2.6f, IsXeno = true, Style = CombatStyle.Ranged, TrainedAt = BuildingType.BioSpire
+        };
+
         public static readonly BuildingSpec Keep = new()
         {
             Type = BuildingType.Keep, Name = "Keep", ShortName = "Keep",
@@ -957,6 +1002,30 @@ namespace ForsakenLords.Core
             IsOrganic = true, SelfRegen = 2.2f
         };
 
+        public static readonly BuildingSpec ChitinFoundry = new()
+        {
+            Type = BuildingType.ChitinFoundry, Name = "Chitin Foundry", ShortName = "Foundry",
+            WidthTiles = 3, HeightTiles = 2, MaxHp = 580f,
+            CostTimber = 95, CostOre = 85, BuildTime = 9.5f, VisionTiles = 9f,
+            IsOrganic = true, SelfRegen = 2.0f
+        };
+
+        public static readonly BuildingSpec SynapseSpire = new()
+        {
+            Type = BuildingType.SynapseSpire, Name = "Synapse Spire", ShortName = "Synapse",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 560f,
+            CostTimber = 105, CostOre = 95, BuildTime = 10.0f, VisionTiles = 12f,
+            IsOrganic = true, SelfRegen = 2.4f
+        };
+
+        public static readonly BuildingSpec MyceliumExtractor = new()
+        {
+            Type = BuildingType.MyceliumExtractor, Name = "Mycelium Vat", ShortName = "Mycelium",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 410f,
+            CostTimber = 60, CostOre = 40, BuildTime = 7.0f, VisionTiles = 8f,
+            IsDropOff = true, IsOrganic = true, SelfRegen = 1.8f
+        };
+
         public static UnitSpec GetUnit(UnitType type) => type switch
         {
             UnitType.Peasant => Peasant,
@@ -998,6 +1067,10 @@ namespace ForsakenLords.Core
             UnitType.MagmaBehemoth => MagmaBehemoth,
             UnitType.RoyalGuard => RoyalGuard,
             UnitType.VoidStinger => VoidStinger,
+            UnitType.CarapaceCharger => CarapaceCharger,
+            UnitType.PlasmaMantis => PlasmaMantis,
+            UnitType.ArtilleryBeetle => ArtilleryBeetle,
+            UnitType.WraithScreecher => WraithScreecher,
             _ => Peasant
         };
 
@@ -1024,6 +1097,9 @@ namespace ForsakenLords.Core
             BuildingType.EvoChamber => EvoChamber,
             BuildingType.SporeCannon => SporeCannon,
             BuildingType.AbyssalDen => AbyssalDen,
+            BuildingType.ChitinFoundry => ChitinFoundry,
+            BuildingType.SynapseSpire => SynapseSpire,
+            BuildingType.MyceliumExtractor => MyceliumExtractor,
             _ => Hovel
         };
 
@@ -1032,9 +1108,9 @@ namespace ForsakenLords.Core
             UnitType.Footman or UnitType.Templar or UnitType.Champion or UnitType.KnightRider or UnitType.PaladinRider or UnitType.Berserker or UnitType.RoyalGuard => HeroLineage.Warlord,
             UnitType.Archer or UnitType.Warden or UnitType.HorseArcher or UnitType.Crossbowman => HeroLineage.Shadowstalker,
             UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock => HeroLineage.Archmage,
-            UnitType.Ravager or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.Scytheling => HeroLineage.ApexBehemoth,
-            UnitType.AcidSpitter or UnitType.SporeLurker or UnitType.BroodQueen => HeroLineage.VenomMatriarch,
-            UnitType.Mutalisk or UnitType.VoidStinger => HeroLineage.BroodSovereign,
+            UnitType.Ravager or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.Scytheling or UnitType.CarapaceCharger => HeroLineage.ApexBehemoth,
+            UnitType.AcidSpitter or UnitType.SporeLurker or UnitType.BroodQueen or UnitType.PlasmaMantis or UnitType.ArtilleryBeetle => HeroLineage.VenomMatriarch,
+            UnitType.Mutalisk or UnitType.VoidStinger or UnitType.WraithScreecher => HeroLineage.BroodSovereign,
             UnitType.Cerebrate or UnitType.Drone or UnitType.BileBomber => HeroLineage.ElderCerebrate,
             _ => HeroLineage.FolkSovereign
         };
@@ -1407,6 +1483,10 @@ namespace ForsakenLords.Core
             UnitType.HiveLeviathan => "Apex Titan",
             UnitType.VoidStinger => "Ambush Assassin",
             UnitType.Broodlord => "Flying Siege",
+            UnitType.CarapaceCharger => "Armored Bio-Ram",
+            UnitType.PlasmaMantis => "Plasma Sniper",
+            UnitType.ArtilleryBeetle => "Acid Artillery",
+            UnitType.WraithScreecher => "Sonic Interceptor",
             _ => GetUnit(type).Name
         };
 
@@ -1652,6 +1732,10 @@ namespace ForsakenLords.Core
                 UnitType.BoneColossus => "Undead dread titan: cleaves frontline armies and telegraphs crushing Ossuary Slams.",
                 UnitType.RoyalGuard => "Gilded royal defender (Barracks, Keep T2+): 430 HP, 8 Armor, Sunshield reflects 22% of melee damage back to attackers!",
                 UnitType.VoidStinger => "Swift bio-assassin (Spawning Pool / Bio-Spire, Lair T2+): ultra-fast Chaos stinger blades shred Unarmored & Light backlines (+35%, +20% Night Ambush).",
+                UnitType.CarapaceCharger => "Heavy armored quadruped ram (Chitin Foundry): high-speed shock cavalry (152 spd, 5 Armor) smashing fortifications (1.45×) & backlines.",
+                UnitType.PlasmaMantis => "Long-range bio-sniper (Spore Nest, Lair T2+): pierces heavy armor from 225px with glowing emerald bio-plasma scythe volleys.",
+                UnitType.ArtilleryBeetle => "Heavy corrosive siege mortar (Chitin Foundry, Lair T2+): fires high-arc acid shells (290px, 64px splash, 2.6× siege, slows foes).",
+                UnitType.WraithScreecher => "Winged sonic interceptor (Bio-Spire): ultra-fast flyer unleashing bouncing cyan bio-shriek lightning arcs across sky & caster squads.",
                 _ => s.Name
             };
             return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostTimber} Timb • {s.TrainCostOre} Ore\n{role}";
@@ -1663,7 +1747,7 @@ namespace ForsakenLords.Core
             {
                 UnitType.Peasant => "Move • Timber / Ore / Build • Auto • Enter Dojo",
                 UnitType.Drone => "Move • Timber / Ore • Morph Building • Auto",
-                UnitType.Ballista or UnitType.Catapult or UnitType.Sapper or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BileBomber
+                UnitType.Ballista or UnitType.Catapult or UnitType.Sapper or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BileBomber or UnitType.ArtilleryBeetle
                     => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop • Bombard Ground",
                 UnitType.SporeLurker => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop • Bombard Ground • Burrow [B]",
                 UnitType.BroodQueen => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop • Plant Creep Node",
@@ -1692,6 +1776,10 @@ namespace ForsakenLords.Core
                 UnitType.Broodlord => "Siege Bombard • Hatch Scytheling • Flying",
                 UnitType.HiveLeviathan => "Tectonic Gore • 2.4× Siege",
                 UnitType.VoidStinger => "Chaos Ambush (+35% vs Light, +20% Night)",
+                UnitType.CarapaceCharger => "Ram Charge (1.45× Bldg • Fast Heavy)",
+                UnitType.PlasmaMantis => "Emerald Plasma (Long-Range AP)",
+                UnitType.ArtilleryBeetle => "Acid Mortar (2.6× Siege • Slow Splash)",
+                UnitType.WraithScreecher => "Chain Shriek (Bouncing Anti-Air) • Flying",
                 _ => ""
             };
             return string.IsNullOrEmpty(magic) ? $"CMDS: {cmds}" : $"CMDS: {cmds}\nMAGIC: {magic}";
@@ -1715,6 +1803,10 @@ namespace ForsakenLords.Core
             if (u.Type == UnitType.Sapper) return "Fire Flask AoE";
             if (u.Type == UnitType.RoyalGuard) return "22% Reflect";
             if (u.Type == UnitType.VoidStinger) return "Chaos Ambush";
+            if (u.Type == UnitType.CarapaceCharger) return "Ram Charge";
+            if (u.Type == UnitType.PlasmaMantis) return "Plasma AP";
+            if (u.Type == UnitType.ArtilleryBeetle) return "Siege 2.6×";
+            if (u.Type == UnitType.WraithScreecher) return "Chain Shriek";
             if (u.Type == UnitType.BileBomber) return "Acid Blast";
             if (u.Type == UnitType.SporeLurker) return "Spine Siege";
             if (u.Type == UnitType.Mutalisk) return "Bio-Glaive";
@@ -1764,6 +1856,8 @@ namespace ForsakenLords.Core
             BuildingType.SporeNest => (1, BuildingType.SpawningPool),
             BuildingType.SporeCannon => (1, BuildingType.SporeNest),
             BuildingType.EvoChamber => (1, BuildingType.SpawningPool),
+            BuildingType.ChitinFoundry => (1, BuildingType.SpawningPool),
+            BuildingType.SynapseSpire => (2, BuildingType.SpawningPool),
             BuildingType.BioSpire => (2, BuildingType.SpawningPool),
             BuildingType.AbyssalDen => (2, BuildingType.SpawningPool),
             _ => (1, null)
@@ -1799,10 +1893,13 @@ namespace ForsakenLords.Core
             BuildingType.BroodPit => "+5 Pop (+7 with Bio-Walls Lv.2), Bio-Creep",
             BuildingType.SpawningPool => "Scytheling, Bile Bomber, Ravager (T2), Void Stinger (T2), Adrenal Glands",
             BuildingType.SpineCrawler => "Living Bio-Defense (upgrades to Venom Spine Crown)",
-            BuildingType.SporeNest => "Acid Spitter, Spore Lurker (T2)",
+            BuildingType.SporeNest => "Acid Spitter, Spore Lurker (T2), Bio-Mantis (T2)",
             BuildingType.EvoChamber => "Claws, Bio-Carapace, Venom & Siege Upgrades",
             BuildingType.SporeCannon => "Anti-Air Defense (upgrades to Bio-Plasma Spire)",
-            BuildingType.BioSpire => "Vesperwing, Void Stinger (Air/Assassin)",
+            BuildingType.ChitinFoundry => "Chitin Charger (Shock), Bile Mortar (T2+ Siege), Chitin Tech",
+            BuildingType.SynapseSpire => "Hero Ascend/Revive, Creep Pulse, Ally Regen/Haste Aura",
+            BuildingType.MyceliumExtractor => "Forward Resource Drop-Off + Passive +4 Timb/Ore Trickle",
+            BuildingType.BioSpire => "Vesperwing, Void Shrieker (Sonic AA), Void Stinger",
             BuildingType.AbyssalDen => "Brood Queen, Spore Broodlord, Hive Leviathan",
             _ => ""
         };
@@ -1953,15 +2050,18 @@ namespace ForsakenLords.Core
 
         public static readonly BuildingType[] XenoBuildableList =
         {
-            // Tier I — Brood Basics & Defense
+            // Tier I — Brood Basics, Economy & Defense
             BuildingType.BroodPit,
+            BuildingType.MyceliumExtractor,
             BuildingType.SpawningPool,
             BuildingType.SpineCrawler,
-            // Tier II — Evolved Ground & Creep Defense
+            // Tier II — Evolved Ground, Siege Forge & Creep Defense
             BuildingType.SporeNest,
             BuildingType.EvoChamber,
+            BuildingType.ChitinFoundry,
             BuildingType.SporeCannon,
-            // Tier III — Sky & Apex Leviathans
+            // Tier III — Psionic Altar, Sky & Apex Leviathans
+            BuildingType.SynapseSpire,
             BuildingType.BioSpire,
             BuildingType.AbyssalDen
         };
@@ -1970,7 +2070,8 @@ namespace ForsakenLords.Core
         {
             BuildingType.DragonRoost or BuildingType.SiegeWorkshop or BuildingType.BioSpire or BuildingType.AbyssalDen => 3,
             BuildingType.Blacksmith or BuildingType.Stables or BuildingType.ArcaneSanctum or BuildingType.AltarOfLords
-                or BuildingType.SporeNest or BuildingType.EvoChamber or BuildingType.SporeCannon => 2,
+                or BuildingType.SporeNest or BuildingType.EvoChamber or BuildingType.SporeCannon
+                or BuildingType.ChitinFoundry or BuildingType.SynapseSpire => 2,
             _ => 1
         };
 
@@ -2112,8 +2213,8 @@ namespace ForsakenLords.Core
         public static DamageType GetUnitDamageType(UnitEntity u)
         {
             if (u.IsHero || u.Faction == FactionId.Neutral || u.Type == UnitType.VoidStinger) return DamageType.Chaos;
-            if (u.Spec.IsSiege || u.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan or UnitType.Sapper or UnitType.Broodlord) return DamageType.Siege;
-            if (u.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen) return DamageType.Magic;
+            if (u.Spec.IsSiege || u.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan or UnitType.Sapper or UnitType.Broodlord or UnitType.ArtilleryBeetle) return DamageType.Siege;
+            if (u.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.WraithScreecher) return DamageType.Magic;
             if (u.Spec.IsRanged) return DamageType.Pierce;
             return DamageType.Normal;
         }
@@ -2122,7 +2223,7 @@ namespace ForsakenLords.Core
         {
             if (u.IsHero) return ArmorType.Hero;
             if (u.Spec.IsSiege && u.Type != UnitType.HiveLeviathan) return ArmorType.Fortified;
-            if (u.Spec.Armor >= 5f || u.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth) return ArmorType.Heavy;
+            if (u.Spec.Armor >= 5f || u.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth or UnitType.CarapaceCharger) return ArmorType.Heavy;
             if (u.Spec.Armor >= 1f || u.Spec.IsFlying) return ArmorType.Light;
             return ArmorType.Unarmored;
         }
@@ -2133,8 +2234,8 @@ namespace ForsakenLords.Core
                 or UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker
                 or UnitType.BoneColossus or UnitType.DireWolf or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth)
                 return DamageType.Chaos;
-            if (spec.IsSiege || spec.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan or UnitType.Sapper or UnitType.Broodlord) return DamageType.Siege;
-            if (spec.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen) return DamageType.Magic;
+            if (spec.IsSiege || spec.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan or UnitType.Sapper or UnitType.Broodlord or UnitType.ArtilleryBeetle) return DamageType.Siege;
+            if (spec.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.WraithScreecher) return DamageType.Magic;
             if (spec.IsRanged) return DamageType.Pierce;
             return DamageType.Normal;
         }
@@ -2142,7 +2243,7 @@ namespace ForsakenLords.Core
         public static ArmorType GetUnitSpecArmorType(UnitSpec spec)
         {
             if (spec.IsSiege && spec.Type != UnitType.HiveLeviathan) return ArmorType.Fortified;
-            if (spec.Armor >= 5f || spec.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth) return ArmorType.Heavy;
+            if (spec.Armor >= 5f || spec.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth or UnitType.CarapaceCharger) return ArmorType.Heavy;
             if (spec.Armor >= 1f || spec.IsFlying) return ArmorType.Light;
             return ArmorType.Unarmored;
         }

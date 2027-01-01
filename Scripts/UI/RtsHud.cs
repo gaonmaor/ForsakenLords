@@ -653,6 +653,7 @@ namespace ForsakenLords.UI
         public event Action? OnReplayToggleFollow;
         public event Action? OnToggleSubtitles;
         public event Action? OnCycleShakeScale;
+        public event Action? OnCycleTouchPanSensitivity;
         public event Action? OnOpenMedals;
         public event Action? OnMapEditorUndo;
         public event Action? OnMapEditorRedo;
@@ -687,6 +688,8 @@ namespace ForsakenLords.UI
         public event Action<int>? OnStopUnit;
         public event Action<int>? OnBeginBombardUnit;
         public event Action? OnSelectAllArmy;
+        public event Action? OnRallyAllForces;
+        public event Action? OnRallyUnassignedForces;
         public event Action? OnCycleIdleArmy;
         public event Action? OnRequestUnitsCommandMenu;
         public event Action? OnGroupAttackMove;
@@ -1080,6 +1083,7 @@ namespace ForsakenLords.UI
         private readonly List<TechCardRefs> _techCards = new();
         private GridContainer? _techGridRef;
         private GridContainer? _xenoGridRef;
+        private GridContainer? _xenoApexGridRef;
         private GridContainer? _forgeGridRef;
         private GridContainer? _legGridRef;
         private PanelContainer? _techDetailBar;
@@ -1230,6 +1234,9 @@ namespace ForsakenLords.UI
         private readonly List<(VBoxContainer Box, int PhoneSep, int DeskSep)> _drawerTabStacks = new();
         private readonly List<(GridContainer Grid, int PhoneSep, int DeskSep)> _drawerCompactGrids = new();
         private Button? _armyBtn;
+        private HBoxContainer? _rallyRow;
+        private Button? _rallyAllBtn;
+        private Button? _rallyFreeBtn;
         private Label? _armyBtnLbl;
         private readonly List<int> _selectedUnitIds = new();
         private Control? _radialOverlay;
@@ -1270,6 +1277,7 @@ namespace ForsakenLords.UI
         private Button? _hudScaleBtn;
         private Button? _subtitlesBtn;
         private Button? _shakeScaleBtn;
+        private Button? _touchPanBtn;
         private Button? _replayFollowBtn;
         public Func<bool>? IsVoiceLoadingCheck;
         private PanelContainer? _subtitlePanel;
@@ -2399,6 +2407,7 @@ namespace ForsakenLords.UI
                 SetContextSelectionVisible(false);
                 if (_pinStrip != null) _pinStrip.Visible = false;
                 if (_armyBtn != null) _armyBtn.Visible = false;
+                if (_rallyRow != null) _rallyRow.Visible = false;
                 if (_drawerToggleBtn != null) _drawerToggleBtn.Visible = false;
                 if (_compactIdleBtn != null) _compactIdleBtn.Visible = false;
                 if (_toolsToggleBtn != null) _toolsToggleBtn.Visible = false;
@@ -2591,6 +2600,14 @@ namespace ForsakenLords.UI
                 _armyBtn.OffsetRight = -(8f + inRightA);
                 _armyBtn.OffsetTop = armyTop;
                 _armyBtn.OffsetBottom = armyTop + armyH;
+                if (_rallyRow != null)
+                {
+                    float rw = portraitArmy || shortPhone ? 114f : 124f;
+                    _rallyRow.OffsetLeft = -(rw + inRightA);
+                    _rallyRow.OffsetRight = -(8f + inRightA);
+                    _rallyRow.OffsetTop = armyTop + armyH + 4f;
+                    _rallyRow.OffsetBottom = armyTop + armyH + 48f;
+                }
             }
             if (_blessingOverlay != null)
             {
@@ -2824,6 +2841,7 @@ namespace ForsakenLords.UI
             _lastIdleArmyCount = idleArmyCnt;
             bool vis = armyCnt > 0 && !phoneOpenDrawer && !shortCtxOverlap && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
             if (_armyBtn.Visible != vis) _armyBtn.Visible = vis;
+            if (_rallyRow != null && _rallyRow.Visible != vis) _rallyRow.Visible = vis;
             int armyHash = HashCode.Combine(armyCnt, idleArmyCnt, _hudIsXeno);
             if (armyHash != _lastArmyBtnHash)
             {
@@ -3039,6 +3057,8 @@ namespace ForsakenLords.UI
                 }
             }
             bool narrowPortrait = IsPortraitPhoneLayout;
+            if (_xenoGridRef != null) _xenoGridRef.Columns = narrowPortrait ? 3 : 4;
+            if (_xenoApexGridRef != null) _xenoApexGridRef.Columns = narrowPortrait ? 3 : 4;
             Button[] dTabs = { _tabBuildBtn, _tabTrainBtn, _tabEliteBtn, _tabTechBtn, _tabDutiesBtn };
             for (int i = 0; i < dTabs.Length; i++)
             {
@@ -3064,7 +3084,7 @@ namespace ForsakenLords.UI
             if (_techGridRef != null)
                 _techGridRef.Columns = narrowPortrait ? 4 : 6;
             if (_xenoGridRef != null)
-                _xenoGridRef.Columns = 3;
+                _xenoGridRef.Columns = narrowPortrait ? 3 : 4;
             if (_forgeGridRef != null)
                 _forgeGridRef.Columns = narrowPortrait ? 2 : 4;
             if (_legGridRef != null)
@@ -4630,6 +4650,17 @@ namespace ForsakenLords.UI
                     AddQuickPopupTile("Spitter", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.AcidSpitter));
                 if (pfK.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.SporeLurker))
                     AddQuickPopupTile("Lurker", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), GameCatalog.SporeLurker.TrainCostTimber, GameCatalog.SporeLurker.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.SporeLurker));
+                if (pfK.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.PlasmaMantis))
+                    AddQuickPopupTile("Mantis", SpriteVault.ForUnitType(UnitType.PlasmaMantis), new Color(0.38f, 0.94f, 0.56f), () => OnQueueXenoUnit?.Invoke(UnitType.PlasmaMantis), GameCatalog.PlasmaMantis.TrainCostTimber, GameCatalog.PlasmaMantis.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.PlasmaMantis));
+            }
+            else if (b.Type == BuildingType.ChitinFoundry)
+            {
+                bool popFull = pfK.PopFree <= 0;
+                string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.CarapaceCharger))
+                    AddQuickPopupTile("Charger", SpriteVault.ForUnitType(UnitType.CarapaceCharger), new Color(0.92f, 0.48f, 0.24f), () => OnQueueXenoUnit?.Invoke(UnitType.CarapaceCharger), GameCatalog.CarapaceCharger.TrainCostTimber, GameCatalog.CarapaceCharger.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.CarapaceCharger));
+                if (pfK.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.ArtilleryBeetle))
+                    AddQuickPopupTile("Mortar", SpriteVault.ForUnitType(UnitType.ArtilleryBeetle), new Color(0.64f, 0.94f, 0.26f), () => OnQueueXenoUnit?.Invoke(UnitType.ArtilleryBeetle), GameCatalog.ArtilleryBeetle.TrainCostTimber, GameCatalog.ArtilleryBeetle.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.ArtilleryBeetle));
             }
             else if (b.Type == BuildingType.BioSpire)
             {
@@ -4637,6 +4668,8 @@ namespace ForsakenLords.UI
                 string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
                 if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Mutalisk))
                     AddQuickPopupTile("Vesperwing", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.WraithScreecher))
+                    AddQuickPopupTile("Shrieker", SpriteVault.ForUnitType(UnitType.WraithScreecher), new Color(0.42f, 0.88f, 0.98f), () => OnQueueXenoUnit?.Invoke(UnitType.WraithScreecher), GameCatalog.WraithScreecher.TrainCostTimber, GameCatalog.WraithScreecher.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.WraithScreecher));
                 if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.VoidStinger))
                     AddQuickPopupTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger));
             }
@@ -8752,8 +8785,21 @@ namespace ForsakenLords.UI
                                 AddCmdTile("Spitter", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.AcidSpitter), GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre, dimmed: popFull);
                             if (pf.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.SporeLurker))
                                 AddCmdTile("Lurker", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.SporeLurker), GameCatalog.SporeLurker.TrainCostTimber, GameCatalog.SporeLurker.TrainCostOre, dimmed: popFull);
+                            if (pf.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.PlasmaMantis))
+                                AddCmdTile("Mantis", SpriteVault.ForUnitType(UnitType.PlasmaMantis), new Color(0.38f, 0.94f, 0.56f), () => OnQueueXenoUnit?.Invoke(UnitType.PlasmaMantis), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.PlasmaMantis), GameCatalog.PlasmaMantis.TrainCostTimber, GameCatalog.PlasmaMantis.TrainCostOre, dimmed: popFull);
                             else if (_world.ActiveMissionId <= 0 || _world.ActiveMaxKeepTier >= 2)
-                                AddCmdTile("Lurker T2", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Evolve Overhive to Lair (T2) to hatch Spore Lurker.", new Color(0.84f, 0.48f, 0.98f)), "Requires Overhive Tier 2 (Lair).", dimmed: true);
+                                AddCmdTile("Lurker T2", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Evolve Overhive to Lair (T2) to hatch Spore Lurker & Bio-Mantis.", new Color(0.84f, 0.48f, 0.98f)), "Requires Overhive Tier 2 (Lair).", dimmed: true);
+                        }
+                        else if (b.Type == BuildingType.ChitinFoundry)
+                        {
+                            bool popFull = pf.PopFree <= 0;
+                            string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.CarapaceCharger))
+                                AddCmdTile("Charger", SpriteVault.ForUnitType(UnitType.CarapaceCharger), new Color(0.92f, 0.48f, 0.24f), () => OnQueueXenoUnit?.Invoke(UnitType.CarapaceCharger), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.CarapaceCharger), GameCatalog.CarapaceCharger.TrainCostTimber, GameCatalog.CarapaceCharger.TrainCostOre, dimmed: popFull);
+                            if (pf.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.ArtilleryBeetle))
+                                AddCmdTile("Mortar", SpriteVault.ForUnitType(UnitType.ArtilleryBeetle), new Color(0.64f, 0.94f, 0.26f), () => OnQueueXenoUnit?.Invoke(UnitType.ArtilleryBeetle), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.ArtilleryBeetle), GameCatalog.ArtilleryBeetle.TrainCostTimber, GameCatalog.ArtilleryBeetle.TrainCostOre, dimmed: popFull);
+                            else if (_world.ActiveMissionId <= 0 || _world.ActiveMaxKeepTier >= 2)
+                                AddCmdTile("Mortar T2", SpriteVault.ForUnitType(UnitType.ArtilleryBeetle), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Evolve Overhive to Lair (T2) to hatch Bile Mortar siege beetles.", new Color(0.84f, 0.48f, 0.98f)), "Requires Overhive Tier 2 (Lair).", dimmed: true);
                         }
                         else if (b.Type == BuildingType.BioSpire)
                         {
@@ -8761,6 +8807,8 @@ namespace ForsakenLords.UI
                             string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
                             if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Mutalisk))
                                 AddCmdTile("Vesperwing", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre, dimmed: popFull);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.WraithScreecher))
+                                AddCmdTile("Shrieker", SpriteVault.ForUnitType(UnitType.WraithScreecher), new Color(0.42f, 0.88f, 0.98f), () => OnQueueXenoUnit?.Invoke(UnitType.WraithScreecher), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.WraithScreecher), GameCatalog.WraithScreecher.TrainCostTimber, GameCatalog.WraithScreecher.TrainCostOre, dimmed: popFull);
                             if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.VoidStinger))
                                 AddCmdTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, dimmed: popFull);
                         }
@@ -8864,10 +8912,13 @@ namespace ForsakenLords.UI
                 return b.Spec.IsOrganic ? "Living Defense" : "Defensive Tower";
             }
             if (b.Type == BuildingType.EvoChamber) return "Hive Evolution Chamber • Bio-Upgrades";
+            if (b.Type == BuildingType.SynapseSpire) return "Psionic Hero Altar • +3.5 HP/s & Haste Aura (230px)";
+            if (b.Type == BuildingType.MyceliumExtractor) return "Drop-Off • Passive +4 Timb / +4 Ore every 4s";
+            if (b.Type == BuildingType.ChitinFoundry) return "Bio-Forge • Chitin Charger & Bile Mortar Siege";
             if (b.Type == BuildingType.LumberMill) return "Timber & Masonry Economy Hall";
             if (b.Type == BuildingType.Hovel) return "+5 Population Housing";
             if (b.Type == BuildingType.BroodPit) return "+6 Hive Population • Living Brood";
-            bool canRally = b.Type is BuildingType.Keep or BuildingType.Overhive or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Stables or BuildingType.SiegeWorkshop or BuildingType.DragonRoost or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen or BuildingType.AltarOfLords;
+            bool canRally = b.Type is BuildingType.Keep or BuildingType.Overhive or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Stables or BuildingType.SiegeWorkshop or BuildingType.DragonRoost or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.ChitinFoundry or BuildingType.BioSpire or BuildingType.AbyssalDen or BuildingType.AltarOfLords or BuildingType.SynapseSpire;
             if (!canRally || _world == null) return "";
             string qSfx = b.TrainQueue.Count > 0 ? $" • {b.TrainQueue.Count} Q" : "";
             if (b.RallyTargetUnitId >= 0)
@@ -9903,7 +9954,7 @@ namespace ForsakenLords.UI
                 _buildingProgBar.Value = b.BuildRatio * 100f;
                 return;
             }
-            if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen && b.TrainQueue.Count > 0)
+            if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.ChitinFoundry or BuildingType.BioSpire or BuildingType.AbyssalDen && b.TrainQueue.Count > 0)
             {
                 string qn = b.TrainQueue[0] == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(b.TrainQueue[0]).Name.ToUpperInvariant();
                 _buildingProgRow.Visible = true;
@@ -10274,6 +10325,21 @@ namespace ForsakenLords.UI
             if (_armyBtn.GetChildCount() > 0 && _armyBtn.GetChild(0).GetChildCount() > 0)
                 _armyBtnLbl = _armyBtn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel");
             _hudLayer.AddChild(_armyBtn);
+            _rallyRow = new HBoxContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _rallyRow.AddThemeConstantOverride("separation", 4);
+            _rallyRow.AnchorLeft = 1; _rallyRow.AnchorRight = 1; _rallyRow.AnchorTop = 0; _rallyRow.AnchorBottom = 0;
+            _rallyRow.OffsetLeft = -124; _rallyRow.OffsetRight = -8; _rallyRow.OffsetTop = 264; _rallyRow.OffsetBottom = 308;
+            _rallyAllBtn = MakeButton("R.ALL", new Color(0.76f, 0.34f, 0.22f), 44, 10);
+            _rallyAllBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _rallyAllBtn.TooltipText = "Rally ALL combat forces (non-workers) to current view center via Attack-Move";
+            _rallyAllBtn.Pressed += () => { if (ConsumeSuppressedHudPress(_rallyAllBtn)) return; OnRallyAllForces?.Invoke(); };
+            _rallyFreeBtn = MakeButton("R.FREE", new Color(0.24f, 0.56f, 0.72f), 44, 10);
+            _rallyFreeBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _rallyFreeBtn.TooltipText = "Rally UNASSIGNED combat forces (no company, no workers) to current view center via Attack-Move";
+            _rallyFreeBtn.Pressed += () => { if (ConsumeSuppressedHudPress(_rallyFreeBtn)) return; OnRallyUnassignedForces?.Invoke(); };
+            _rallyRow.AddChild(_rallyAllBtn);
+            _rallyRow.AddChild(_rallyFreeBtn);
+            _hudLayer.AddChild(_rallyRow);
             _hudLayer.AddChild(_pinStrip);
 
             _bannerPanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
@@ -10819,11 +10885,11 @@ namespace ForsakenLords.UI
             xSupPanel.AddChild(_xenoSupplyLbl);
             xenoVBox.AddChild(xSupPanel);
 
-            var xenoGrid = new GridContainer { Columns = 3 };
+            var xenoGrid = new GridContainer { Columns = 4 };
             _xenoGridRef = xenoGrid;
-            xenoGrid.AddThemeConstantOverride("h_separation", 6);
+            xenoGrid.AddThemeConstantOverride("h_separation", 4);
             xenoGrid.AddThemeConstantOverride("v_separation", 6);
-            _drawerCompactGrids.Add((xenoGrid, 3, 6));
+            _drawerCompactGrids.Add((xenoGrid, 3, 4));
             (string lbl, UnitType ut, Color col)[] xRoster =
             {
                 ("Drone", UnitType.Drone, new Color(0.42f, 0.80f, 0.54f)),
@@ -10831,16 +10897,18 @@ namespace ForsakenLords.UI
                 ("Bile", UnitType.BileBomber, new Color(0.56f, 0.94f, 0.22f)),
                 ("Spitter", UnitType.AcidSpitter, new Color(0.46f, 0.86f, 0.28f)),
                 ("Ravager", UnitType.Ravager, new Color(0.84f, 0.32f, 0.42f)),
-                ("Vesperwing", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
+                ("Charger", UnitType.CarapaceCharger, new Color(0.92f, 0.48f, 0.24f)),
+                ("Mantis", UnitType.PlasmaMantis, new Color(0.38f, 0.94f, 0.56f)),
+                ("Vesper", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
             };
             foreach (var (lbl, ut, col) in xRoster)
             {
                 string xTpl = $"{lbl}{{C}}";
-                var xb = MakePortraitButton(lbl, ut, col, 52, 11, xTpl, showIconCost: true, compactPortrait: 30);
+                var xb = MakePortraitButton(lbl, ut, col, 48, 10, xTpl, showIconCost: true, compactPortrait: 24);
                 xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 xb.Pressed += () => { if (ConsumeSuppressedHudPress(xb)) return; HideHudInfoPopover(); OnQueueXenoUnit?.Invoke(capUt); };
-                _drawerCompactBtns.Add((xb, 46f, 52f));
+                _drawerCompactBtns.Add((xb, 44f, 48f));
                 xenoGrid.AddChild(xb);
             }
             xenoVBox.AddChild(xenoGrid);
@@ -10933,14 +11001,17 @@ namespace ForsakenLords.UI
             xStatusPanel.AddChild(_xenoHiveStatusLbl);
             xEliteVBox.AddChild(xStatusPanel);
 
-            var xApexRow = new GridContainer { Columns = 3 };
-            xApexRow.AddThemeConstantOverride("h_separation", 6);
+            var xApexRow = new GridContainer { Columns = 4 };
+            _xenoApexGridRef = xApexRow;
+            xApexRow.AddThemeConstantOverride("h_separation", 4);
             xApexRow.AddThemeConstantOverride("v_separation", 6);
-            _drawerCompactGrids.Add((xApexRow, 3, 6));
+            _drawerCompactGrids.Add((xApexRow, 3, 4));
             (string name, string tag, UnitType ut, Color col)[] xApex =
             {
                 ("Lurker", "BUR", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
                 ("V.Stinger", "CHA", UnitType.VoidStinger, new Color(0.58f, 0.28f, 0.94f)),
+                ("Mortar", "SGE", UnitType.ArtilleryBeetle, new Color(0.64f, 0.94f, 0.26f)),
+                ("Shrieker", "AA", UnitType.WraithScreecher, new Color(0.42f, 0.88f, 0.98f)),
                 ("Synapse", "PSI", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
                 ("Queen", "BIO", UnitType.BroodQueen, new Color(0.42f, 0.88f, 0.44f)),
                 ("Broodlord", "AIR", UnitType.Broodlord, new Color(0.62f, 0.92f, 0.28f)),
@@ -10949,11 +11020,11 @@ namespace ForsakenLords.UI
             foreach (var (name, tag, ut, col) in xApex)
             {
                 string aTpl = $"{name}{{C}} [{tag}]";
-                var ab = MakePortraitButton($"{name} [{tag}]", ut, col, 52, 11, aTpl, showIconCost: true, compactPortrait: 30);
+                var ab = MakePortraitButton($"{name} [{tag}]", ut, col, 48, 10, aTpl, showIconCost: true, compactPortrait: 24);
                 ab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 ab.Pressed += () => { if (ConsumeSuppressedHudPress(ab)) return; HideHudInfoPopover(); OnQueueXenoUnit?.Invoke(capUt); };
-                _drawerCompactBtns.Add((ab, 46f, 52f));
+                _drawerCompactBtns.Add((ab, 44f, 48f));
                 xApexRow.AddChild(ab);
             }
             xEliteVBox.AddChild(xApexRow);
@@ -14133,16 +14204,19 @@ namespace ForsakenLords.UI
                 };
                 Color bio = new(0.76f, 0.44f, 0.98f), acid = new(0.46f, 0.96f, 0.48f), apex = new(1f, 0.40f, 0.56f);
                 tree.Nodes.Add(new TechNode { Label = "OVERHIVE", SubLabel = "Drone • Larva ×2", CostTimber = GameCatalog.Overhive.CostTimber, CostOre = GameCatalog.Overhive.CostOre, CostText = "Base / Lair -> Apex", Pos = new(108, 178), Icon = SpriteVault.BldXenoOverhiveT2 ?? SpriteVault.BldXenoOverhive, Accent = bio, Detail = "Overhive (T1) -> Lair (T2) -> Apex Overhive (T3). Spawns Drones with Larva speed boost, hatches Synapse Lords (Lair T2), spreads Bio-Creep & ascends Xeno Heroes (Lair T2)." });
-                tree.Nodes.Add(new TechNode { Label = "BROOD PIT", SubLabel = $"+{GameCatalog.BroodPit.PopBonus} Pop • Creep", CostTimber = GameCatalog.BroodPit.CostTimber, CostOre = GameCatalog.BroodPit.CostOre, Pos = new(324, 68), Icon = SpriteVault.BldXenoBroodPit, Accent = bio, Detail = $"Brood Pit — Drone morphs permanently into a living sac adding +{GameCatalog.BroodPit.PopBonus} Population cap (+{GameCatalog.BroodPit.PopBonus + 2} with Bio-Walls Lv.2) and pulsing Bio-Creep." });
-                tree.Nodes.Add(new TechNode { Label = "SPAWNING POOL", SubLabel = "Scythe • Stinger", CostTimber = GameCatalog.SpawningPool.CostTimber, CostOre = GameCatalog.SpawningPool.CostOre, Pos = new(324, 152), Icon = SpriteVault.BldXenoSpawningPool, Accent = acid, Detail = "Spawning Pool — Hatches swift Scythelings, Bile Bombers (3× structure detonation), plus Lair (T2) Ravagers & Void Stinger Chaos assassins." });
-                tree.Nodes.Add(new TechNode { Label = "SPORE NEST", SubLabel = "Spitter • Lurker", CostTimber = GameCatalog.SporeNest.CostTimber, CostOre = GameCatalog.SporeNest.CostOre, Pos = new(324, 238), Icon = SpriteVault.BldXenoSporeNest, Accent = acid, Detail = "Spore Nest — Hatches anti-air Acid Spitters and Tier 2 ambushing Spore Lurkers ([B] Burrow)." });
-                tree.Nodes.Add(new TechNode { Label = "EVO CHAMBER", SubLabel = "Bio-Upgrades", CostTimber = GameCatalog.EvoChamber.CostTimber, CostOre = GameCatalog.EvoChamber.CostOre, Pos = new(324, 318), Icon = SpriteVault.BldXenoEvoChamber, Accent = bio, Detail = "Evolution Chamber — Researches sharp Chitin/Claw weapons, Carapace armor, and Hive brood upgrades." });
-                tree.Nodes.Add(new TechNode { Label = "SPINE CRAWLER", SubLabel = "Venom Upgrade", CostTimber = GameCatalog.SpineCrawler.CostTimber, CostOre = GameCatalog.SpineCrawler.CostOre, Pos = new(540, 102), Icon = SpriteVault.BldXenoSpineCrawler, Accent = acid, Detail = "Spine Crawler — Living ground defense tentacle. Upgrades into dripping Venom Spine Crown against heavy armor." });
-                tree.Nodes.Add(new TechNode { Label = "SPORE CANNON", SubLabel = "Anti-Air Plasma", CostTimber = GameCatalog.SporeCannon.CostTimber, CostOre = GameCatalog.SporeCannon.CostOre, Pos = new(540, 198), Icon = SpriteVault.BldXenoSporeCannon, Accent = acid, Detail = "Spore Cannon — Priority anti-air spire (1.6× Air bonus). Upgrades into Bio-Plasma Spire (1.85× vs Dragons/Griffins)." });
-                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesper • Stinger", RequiresTier2 = true, CostTimber = GameCatalog.BioSpire.CostTimber, CostOre = GameCatalog.BioSpire.CostOre, Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Tier 2 Overhive + Spawning Pool) — Hatches flying Vesperwings (bouncing Bio-Glaive) & swift Void Stinger Chaos backline assassins." });
+                tree.Nodes.Add(new TechNode { Label = "BROOD PIT", SubLabel = $"+{GameCatalog.BroodPit.PopBonus} Pop • Creep", CostTimber = GameCatalog.BroodPit.CostTimber, CostOre = GameCatalog.BroodPit.CostOre, Pos = new(324, 52), Icon = SpriteVault.BldXenoBroodPit, Accent = bio, Detail = $"Brood Pit — Drone morphs permanently into a living sac adding +{GameCatalog.BroodPit.PopBonus} Population cap (+{GameCatalog.BroodPit.PopBonus + 2} with Bio-Walls Lv.2) and pulsing Bio-Creep." });
+                tree.Nodes.Add(new TechNode { Label = "MYCELIUM VAT", SubLabel = "Drop-Off + Trickle", CostTimber = GameCatalog.MyceliumExtractor.CostTimber, CostOre = GameCatalog.MyceliumExtractor.CostOre, Pos = new(324, 116), Icon = SpriteVault.BldXenoMyceliumVat ?? SpriteVault.BldXenoBroodPit, Accent = acid, Detail = "Mycelium Vat — Forward biomass resource drop-off generating passive +4 Timber / +4 Ore every 4 seconds." });
+                tree.Nodes.Add(new TechNode { Label = "SPAWNING POOL", SubLabel = "Scythe • Stinger", CostTimber = GameCatalog.SpawningPool.CostTimber, CostOre = GameCatalog.SpawningPool.CostOre, Pos = new(324, 180), Icon = SpriteVault.BldXenoSpawningPool, Accent = acid, Detail = "Spawning Pool — Hatches swift Scythelings, Bile Bombers (3× structure detonation), plus Lair (T2) Ravagers & Void Stinger Chaos assassins." });
+                tree.Nodes.Add(new TechNode { Label = "SPORE NEST", SubLabel = "Spitter • Mantis", CostTimber = GameCatalog.SporeNest.CostTimber, CostOre = GameCatalog.SporeNest.CostOre, Pos = new(324, 248), Icon = SpriteVault.BldXenoSporeNest, Accent = acid, Detail = "Spore Nest — Hatches anti-air Acid Spitters, Tier 2 Bio-Mantis armor-piercing snipers & ambushing Spore Lurkers ([B] Burrow)." });
+                tree.Nodes.Add(new TechNode { Label = "EVO CHAMBER", SubLabel = "Bio-Upgrades", CostTimber = GameCatalog.EvoChamber.CostTimber, CostOre = GameCatalog.EvoChamber.CostOre, Pos = new(324, 316), Icon = SpriteVault.BldXenoEvoChamber, Accent = bio, Detail = "Evolution Chamber — Researches sharp Chitin/Claw weapons, Carapace armor, and Hive brood upgrades." });
+                tree.Nodes.Add(new TechNode { Label = "SPINE CRAWLER", SubLabel = "Venom Upgrade", CostTimber = GameCatalog.SpineCrawler.CostTimber, CostOre = GameCatalog.SpineCrawler.CostOre, Pos = new(540, 72), Icon = SpriteVault.BldXenoSpineCrawler, Accent = acid, Detail = "Spine Crawler — Living ground defense tentacle. Upgrades into dripping Venom Spine Crown against heavy armor." });
+                tree.Nodes.Add(new TechNode { Label = "CHITIN FOUNDRY", SubLabel = "Charger • Mortar", CostTimber = GameCatalog.ChitinFoundry.CostTimber, CostOre = GameCatalog.ChitinFoundry.CostOre, Pos = new(540, 152), Icon = SpriteVault.BldXenoChitinFoundry ?? SpriteVault.BldXenoEvoChamber, Accent = apex, Detail = "Chitin Foundry — Living bio-siege vat hatching fast armored Chitin Chargers (1.45× bldg) and long-range Bile Mortar artillery beetles (T2+)." });
+                tree.Nodes.Add(new TechNode { Label = "SPORE CANNON", SubLabel = "Anti-Air Plasma", CostTimber = GameCatalog.SporeCannon.CostTimber, CostOre = GameCatalog.SporeCannon.CostOre, Pos = new(540, 232), Icon = SpriteVault.BldXenoSporeCannon, Accent = acid, Detail = "Spore Cannon — Priority anti-air spire (1.6× Air bonus). Upgrades into Bio-Plasma Spire (1.85× vs Dragons/Griffins)." });
+                tree.Nodes.Add(new TechNode { Label = "SYNAPSE SPIRE", SubLabel = "Altar • Regen Aura", RequiresTier2 = true, CostTimber = GameCatalog.SynapseSpire.CostTimber, CostOre = GameCatalog.SynapseSpire.CostOre, Pos = new(540, 308), Icon = SpriteVault.BldXenoSynapseSpire ?? SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Synapse Spire (Lair T2 + Spawning Pool) — Xeno Hero Ascension & Revival altar emitting a +3.5 HP/s & Haste psionic aura (230px)." });
+                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesper • Shrieker", RequiresTier2 = true, CostTimber = GameCatalog.BioSpire.CostTimber, CostOre = GameCatalog.BioSpire.CostOre, Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Tier 2 Overhive + Spawning Pool) — Hatches flying Vesperwings (Bio-Glaive), Void Shriekers (Chain Shriek AA) & Void Stingers." });
                 tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Brood • Lev", RequiresTier2 = true, CostTimber = GameCatalog.AbyssalDen.CostTimber, CostOre = GameCatalog.AbyssalDen.CostOre, Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Tier 2 Overhive + Spawning Pool) — Hatches Brood Queens, flying Spore Broodlords (spawn Scythelings!) & colossal Hive Leviathans." });
 
-                tree.Edges.AddRange(new[] { (0,1),(0,2),(0,5),(2,3),(2,4),(3,6),(2,7),(2,8) });
+                tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,6),(3,4),(3,5),(3,7),(4,8),(3,9),(3,10),(3,11) });
                 var detailLbl = new Label { Text = _xenoTechSelectedDetail, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 detailLbl.AddThemeFontOverride("font", _fontBold); detailLbl.AddThemeFontSizeOverride("font_size", 12); detailLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.96f, 0.60f));
                 tree.OnSelectDetail += msg => { _xenoTechSelectedDetail = msg; detailLbl.Text = msg; };
@@ -14171,12 +14245,16 @@ namespace ForsakenLords.UI
                 xGrid.AddThemeConstantOverride("h_separation", 6); xGrid.AddThemeConstantOverride("v_separation", 6);
                 (string formula, string result, string tag, Color accent, UnitType ut)[] xMutations =
                 {
+                    ("Chitin Foundry", "Chitin Charger (Shock Ram)", "CHARGE", new Color(0.96f, 0.56f, 0.28f), UnitType.CarapaceCharger),
+                    ("Spore Nest (T2)", "Bio-Mantis (Long-Range AP)", "SNIPER", new Color(0.38f, 0.94f, 0.56f), UnitType.PlasmaMantis),
+                    ("Chitin Foundry (T2+)", "Bile Mortar (2.6× Acid)", "ARTILLERY", new Color(0.64f, 0.94f, 0.26f), UnitType.ArtilleryBeetle),
+                    ("Bio-Spire (T2+)", "Void Shrieker (Chain AA)", "INTERCEPT", new Color(0.42f, 0.88f, 0.98f), UnitType.WraithScreecher),
                     ("Spawning Pool (T2+)", "Void Stinger (Chaos)", "CHAOS", new Color(0.86f, 0.36f, 0.98f), UnitType.VoidStinger),
                     ("Spore Nest (T2)", "Spore Lurker ([B] Burrow)", "SIEGE", new Color(0.56f, 0.98f, 0.42f), UnitType.SporeLurker),
                     ("Spawning Pool", "Bile Bomber (3× Siege)", "BLAST", new Color(0.82f, 0.96f, 0.32f), UnitType.BileBomber),
-                    ("Bio-Spire (T2 Overhive + Pool)", "Vesperwing (Bio-Glaive)", "AIR", new Color(0.46f, 0.88f, 1f), UnitType.Mutalisk),
-                    ("Abyssal Den (T2 Overhive + Pool)", "Spore Broodlord (Siege Air)", "AIR SIEGE", new Color(0.78f, 0.56f, 1f), UnitType.Broodlord),
-                    ("Abyssal Den (T2 Overhive + Pool)", "Hive Leviathan (Behemoth)", "APEX", new Color(1f, 0.42f, 0.62f), UnitType.HiveLeviathan)
+                    ("Bio-Spire (T2+)", "Vesperwing (Bio-Glaive)", "AIR", new Color(0.46f, 0.88f, 1f), UnitType.Mutalisk),
+                    ("Abyssal Den (T2+)", "Spore Broodlord (Siege Air)", "AIR SIEGE", new Color(0.78f, 0.56f, 1f), UnitType.Broodlord),
+                    ("Abyssal Den (T2+)", "Hive Leviathan (Behemoth)", "APEX", new Color(1f, 0.42f, 0.62f), UnitType.HiveLeviathan)
                 };
                 foreach (var (fm, rs, tag, ac, ut) in xMutations)
                 {
@@ -14224,10 +14302,10 @@ namespace ForsakenLords.UI
                 string[] fNames = { $"ALL ({totCnt})", $"IRON CROWN ({crownCnt})", $"XENO HIVE ({xenoCnt})", $"BOSSES ({bossCnt})" };
                 string[] fTips =
                 {
-                    "Show all 39 units, heroes, and world bosses",
-                    "Filter Bestiary to the 20 Iron Crown human & dragon units",
-                    "Filter Bestiary to the 12 Xeno Hive alien brood organisms",
-                    "Filter Bestiary to the 7 neutral World Monsters & Bosses"
+                    $"Show all {totCnt} units, heroes, and world bosses",
+                    $"Filter Bestiary to the {crownCnt} Iron Crown human & dragon units",
+                    $"Filter Bestiary to the {xenoCnt} Xeno Hive alien brood organisms",
+                    $"Filter Bestiary to the {bossCnt} neutral World Monsters & Bosses"
                 };
                 float fBtnW = bVpSz.X < 520f ? 124f : 146f;
                 for (int fi = 0; fi < 4; fi++)
@@ -14914,8 +14992,13 @@ namespace ForsakenLords.UI
             _shakeScaleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _shakeScaleBtn.TooltipText = "Adjust camera screen-shake intensity for siege, spells & explosions (0% / 50% / 100%)";
             _shakeScaleBtn.Pressed += () => OnCycleShakeScale?.Invoke();
+            _touchPanBtn = MakeAppleButton("TOUCH: AUTO", new Color(0.24f, 0.34f, 0.44f), 48, 13);
+            _touchPanBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _touchPanBtn.TooltipText = "Tune touch-drag pan sensitivity (Auto uses gentler 62% on Windows/ROG Ally touchscreens, 100% on Android/Web). Left joystick also scrolls the map!";
+            _touchPanBtn.Pressed += () => OnCycleTouchPanSensitivity?.Invoke();
             accRow.AddChild(_colorblindBtn); accRow.AddChild(_shakeScaleBtn);
             accBox.AddChild(accRow);
+            accBox.AddChild(_touchPanBtn);
 
             var medalsBtn = MakeAppleButton("COMMANDER MEDALS  >", new Color(0.46f, 0.34f, 0.14f), 48, 14);
             medalsBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -14963,10 +15046,10 @@ namespace ForsakenLords.UI
                  "Use bottom-left CMD to open/hide Unit Commands and HUD for Build/Train/Elite/Tech/Duty. Tap any unit/building or double-tap ground to gather, build, enter Dojos, or attack. Hold+Drag on open terrain to box-select troops. Long-press any friendly unit, tower, or Keep for its Quick Menu, or long-press any HUD card for full stats & tooltips. Drag inside menus/codex to touch-scroll.",
                  new Color(0.56f, 0.90f, 0.64f)),
                 ("HOTKEYS, SAVES & MAP EDITOR",
-                 "CAMERA & SELECT:  WASD/Arrows pan · +/- Zoom · 1–4 / Ctrl+1–4 / Shift+1–4 Groups · Tab/Shift+Tab Subgroup · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · , / F7 Idle Army · I Wounded · / Prod\n"
+                 "CAMERA & SELECT:  WASD/Arrows or Left Joystick pan · +/- or Right Stick zoom · D-Pad nudge · 1–4 / Ctrl+1–4 / Shift+1–4 Groups · Tab Subgroup · F1–F3 Heroes · F6 All Army · R.ALL / R.FREE Rally · , / F7 Idle Army · I Wounded\n"
                  + "ARMY & ORDERS:  M Move · V A-Move · L Patrol · F8 Hold · Backspace Stop · R Rally · Shift+RClick Queue · O Formation · Q/E Skill/Ult · C/N Items · B Burrow/Build · Alt+C Creep\n"
                  + "BASE & UTILITY:  P Train Worker · T/Y/U/J HUD Tabs · Z Zones · H Keep · [.] Idle Worker · Space Alert · K/F4 Ping · Enter LAN Chat · [ / ] Speed · Alt+B/R/M Militia/Repair/Mute\n"
-                 + "SAVES & EDITOR:  F5/F9 Save/Load · ` Pause · Map Editor: pinned 3×3 / UNDO [Ctrl+Z] / REDO [Ctrl+Y]",
+                 + "TOUCH & SAVES:  Settings > Display tunes Touch Pan Sensitivity (Auto 62% on Windows/ROG Ally, 100% mobile) · F5/F9 Save/Load · ` Pause · Map Editor: 3×3 / Ctrl+Z / Ctrl+Y",
                  new Color(1f, 0.84f, 0.34f)),
                 ("HEROES, FACTIONS & 16-MISSION STORY",
                  "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore) — combat units show a dimmed 'Need Altar' / 'Need Lair' / 'Need T2+' hint tile until ready. Iron Crown cross-trains at Dojos; Xeno Hive morphs Drones on Bio-Creep with Overhive Larva (2× hatch). Includes LAN PvP & Survival 2.0.",
@@ -15083,6 +15166,7 @@ namespace ForsakenLords.UI
             UpdateHudModeButtonLabel();
             if (_subtitlesBtn != null) _subtitlesBtn.Text = profile.SubtitlesEnabled ? "SUBS: ON" : "SUBS: OFF";
             if (_shakeScaleBtn != null) _shakeScaleBtn.Text = profile.ShakeScalePct <= 0 ? "SHAKE: OFF" : $"SHAKE: {profile.ShakeScalePct}%";
+            if (_touchPanBtn != null) _touchPanBtn.Text = profile.TouchPanSensitivityPct <= 0 ? "TOUCH PAN: AUTO (ROG/PC 62%)" : $"TOUCH PAN: {profile.TouchPanSensitivityPct}%";
         }
 
         public void SetReplayFollowLabel(bool on)

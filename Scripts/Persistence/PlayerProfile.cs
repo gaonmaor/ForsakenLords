@@ -55,6 +55,7 @@ namespace ForsakenLords.Persistence
         public int HudScalePct { get; set; } = 100;
         public bool SubtitlesEnabled { get; set; } = true;
         public int ShakeScalePct { get; set; } = 100;
+        public int TouchPanSensitivityPct { get; set; } // 0 = Auto (62% Windows/ROG Ally, 100% Android/Web)
         public bool PauseOnUnfocus { get; set; } = true;
 
         // Lifetime Stats & 16 Commander Medals (Achievements)

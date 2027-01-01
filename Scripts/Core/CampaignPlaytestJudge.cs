@@ -64,7 +64,7 @@ namespace ForsakenLords.Core
     public sealed class FullPlaythroughReport
     {
         public string GeneratedAt { get; set; } = "";
-        public string Version { get; set; } = "2.9.0";
+        public string Version { get; set; } = "3.0.0";
         public float WallSeconds { get; set; }
         public int TotalRuns { get; set; }
         public int Wins { get; set; }

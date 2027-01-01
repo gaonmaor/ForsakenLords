@@ -1912,6 +1912,10 @@ namespace ForsakenLords.Rendering
                 UnitType.BoneColossus => 104f,
                 UnitType.MagmaBehemoth => 106f,
                 UnitType.Broodlord => 102f,
+                UnitType.CarapaceCharger => 76f,
+                UnitType.PlasmaMantis => 68f,
+                UnitType.ArtilleryBeetle => 84f,
+                UnitType.WraithScreecher => 78f,
                 UnitType.RoyalGuard => 74f,
                 UnitType.VoidStinger => 66f,
                 UnitType.CrystalBasilisk => 82f,
@@ -3457,6 +3461,9 @@ namespace ForsakenLords.Rendering
                     BuildingType.AltarOfLords => 194f,
                     BuildingType.DragonRoost => 196f,
                     BuildingType.AbyssalDen => 196f,
+                    BuildingType.ChitinFoundry => 182f,
+                    BuildingType.SynapseSpire => 162f,
+                    BuildingType.MyceliumExtractor => 136f,
                     BuildingType.Barracks or BuildingType.SpawningPool or BuildingType.SporeNest => 180f,
                     BuildingType.Stables => 180f,
                     BuildingType.ArcheryRange => 176f,
@@ -8540,13 +8547,15 @@ namespace ForsakenLords.Rendering
                 }
 
                 // Living breathing bio-spore motes rising from constructed Xeno hive structures
-                if (b.Spec.IsOrganic && b.Type is BuildingType.Overhive or BuildingType.BroodPit or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen && !IsTitleDiorama && (b.Faction == LocalFaction || IsBuildingFootprintVisible(b)))
+                if (b.Spec.IsOrganic && b.Type is BuildingType.Overhive or BuildingType.BroodPit or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen or BuildingType.ChitinFoundry or BuildingType.SynapseSpire or BuildingType.MyceliumExtractor && !IsTitleDiorama && (b.Faction == LocalFaction || IsBuildingFootprintVisible(b)))
                 {
-                    int sporeCnt = b.Type == BuildingType.Overhive ? 3 : 2;
+                    int sporeCnt = b.Type is BuildingType.Overhive or BuildingType.SynapseSpire ? 3 : 2;
                     Color sporeCol = b.Type switch
                     {
-                        BuildingType.BioSpire => new Color(0.76f, 0.42f, 1.0f),
+                        BuildingType.BioSpire or BuildingType.SynapseSpire => new Color(0.76f, 0.42f, 1.0f),
                         BuildingType.AbyssalDen => new Color(0.96f, 0.36f, 0.62f),
+                        BuildingType.ChitinFoundry => new Color(1.0f, 0.54f, 0.24f),
+                        BuildingType.MyceliumExtractor => new Color(0.96f, 0.84f, 0.32f),
                         BuildingType.SpawningPool => new Color(0.42f, 0.98f, 0.56f),
                         _ => new Color(0.56f, 1.0f, 0.38f)
                     };
@@ -8561,7 +8570,7 @@ namespace ForsakenLords.Rendering
                 }
 
                 float pillTopY = tl.Y - 28f;
-                if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen && b.Faction == LocalFaction && b.TrainQueue.Count > 0)
+                if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.ChitinFoundry or BuildingType.BioSpire or BuildingType.AbyssalDen && b.Faction == LocalFaction && b.TrainQueue.Count > 0)
                 {
                     float kpct = b.KeepTrainRatio;
                     UnitType qType = b.TrainQueue[0];
@@ -8764,7 +8773,7 @@ namespace ForsakenLords.Rendering
                     DrawCircle(mp, 2.2f * (1f - mt * 0.35f), new Color(bCol.R, bCol.G, bCol.B, MathF.Sin(mt * MathF.PI) * 0.84f));
                 }
             }
-            if (u.Type is UnitType.Dragon or UnitType.GryphonRider or UnitType.Broodlord or UnitType.Mutalisk)
+            if (u.Type is UnitType.Dragon or UnitType.GryphonRider or UnitType.Broodlord or UnitType.Mutalisk or UnitType.WraithScreecher)
             {
                 float dirX = -MathF.Cos(u.FacingAngle);
                 Color wakeCol = u.Type switch
@@ -8772,6 +8781,7 @@ namespace ForsakenLords.Rendering
                     UnitType.Dragon => new Color(1.0f, 0.56f, 0.14f),
                     UnitType.GryphonRider => new Color(0.76f, 0.94f, 1.0f),
                     UnitType.Broodlord => new Color(0.56f, 1.0f, 0.30f),
+                    UnitType.WraithScreecher => new Color(0.38f, 0.92f, 1.0f),
                     _ => new Color(0.78f, 0.44f, 1.0f)
                 };
                 for (int fw = 0; fw < 2; fw++)
@@ -10840,7 +10850,7 @@ namespace ForsakenLords.Rendering
             Texture2D? tex = SpriteVault.ForBuilding(type);
             if (tex != null)
             {
-                float targetW = type switch { BuildingType.Keep or BuildingType.Overhive => 200f, BuildingType.AltarOfLords => 194f, BuildingType.DragonRoost or BuildingType.AbyssalDen => 196f, BuildingType.SiegeWorkshop => 186f, BuildingType.Barracks or BuildingType.SpawningPool or BuildingType.SporeNest => 180f, BuildingType.Stables => 180f, BuildingType.ArcheryRange => 176f, BuildingType.ArcaneSanctum => 176f, BuildingType.Blacksmith or BuildingType.EvoChamber or BuildingType.SporeCannon => 142f, BuildingType.BioSpire => 170f, _ => 132f };
+                float targetW = type switch { BuildingType.Keep or BuildingType.Overhive => 200f, BuildingType.AltarOfLords => 194f, BuildingType.DragonRoost or BuildingType.AbyssalDen => 196f, BuildingType.ChitinFoundry => 182f, BuildingType.SynapseSpire => 162f, BuildingType.MyceliumExtractor => 136f, BuildingType.SiegeWorkshop => 186f, BuildingType.Barracks or BuildingType.SpawningPool or BuildingType.SporeNest => 180f, BuildingType.Stables => 180f, BuildingType.ArcheryRange => 176f, BuildingType.ArcaneSanctum => 176f, BuildingType.Blacksmith or BuildingType.EvoChamber or BuildingType.SporeCannon => 142f, BuildingType.BioSpire => 170f, _ => 132f };
                 float bob = MathF.Sin(_animTime * 4.5f) * 3f;
                 Vector2 center = rect.GetCenter() + new Vector2(0, -10f + bob);
                 float h = targetW * (tex.GetHeight() / (float)Math.Max(1, tex.GetWidth()));

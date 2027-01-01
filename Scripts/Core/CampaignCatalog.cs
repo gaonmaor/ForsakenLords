@@ -171,16 +171,16 @@ namespace ForsakenLords.Core
             BuildingType.DragonRoost);
 
         private static readonly ulong XenoX1StarterMask = MaskOf(
-            BuildingType.Overhive, BuildingType.BroodPit, BuildingType.SpawningPool);
+            BuildingType.Overhive, BuildingType.BroodPit, BuildingType.MyceliumExtractor, BuildingType.SpawningPool);
 
         private static readonly ulong XenoX2Mask = XenoX1StarterMask | MaskOf(
             BuildingType.SpineCrawler);
 
         private static readonly ulong XenoX3Mask = XenoX2Mask | MaskOf(
-            BuildingType.SporeNest);
+            BuildingType.SporeNest, BuildingType.ChitinFoundry);
 
         private static readonly ulong XenoX4Mask = XenoX3Mask | MaskOf(
-            BuildingType.EvoChamber);
+            BuildingType.EvoChamber, BuildingType.SynapseSpire);
 
         private static readonly ulong XenoX5Mask = XenoX4Mask | MaskOf(
             BuildingType.BioSpire, BuildingType.SporeCannon);
@@ -518,7 +518,7 @@ namespace ForsakenLords.Core
                 EnemyAllowedBuildingsMask = CrownM1StarterMask, EnemyMaxKeepTierAllowed = 1,
                 MaxNeutralCamps = 3, CampBossPool = CampsXenoT1Starter, CampEscortPool = EscortsCrownT1Starter,
                 StripEnemyStarterTowers = true,
-                UnlockCallout = "HIVE BASICS: Brood Pit (Supply), Spawning Pool (Scytheling & Bile Bomber)",
+                UnlockCallout = "HIVE BASICS: Brood Pit (Supply), Mycelium Vat (Drop-Off + Trickle), Spawning Pool (Scytheling & Bile Bomber)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Scytheling, Name = "Elder Krax'thul", Level = 1, OffsetX = 110f, OffsetY = -28f }
@@ -591,7 +591,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = XenoX3Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM3Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 5, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Spore Nest (Spitter & Lurker), Spawning Pool (Ravager & Void Stinger), Synapse Lord, Lair T2 & Hero Ascension",
+                UnlockCallout = "NEW UNLOCKS: Spore Nest (Spitter, Bio-Mantis & Lurker), Chitin Foundry (Chitin Charger & Bile Mortar), Void Stinger, Synapse Lord & Lair T2",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 2, OffsetX = 120f, OffsetY = -20f }
@@ -629,7 +629,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = XenoX4Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM4Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 6, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Evolution Chamber (Bio-Carapace, Venom & Siege Upgrades)",
+                UnlockCallout = "NEW UNLOCKS: Evolution Chamber (Bio-Upgrades) & Synapse Spire (Hero Altar, Regen & Haste Aura)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 3, OffsetX = 120f, OffsetY = -20f }
@@ -667,7 +667,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = XenoX5Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM6Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 6, CampBossPool = CampsT2PlusAir, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Bio-Spire (Vesperwings) & Spore Cannon (Anti-Air)",
+                UnlockCallout = "NEW UNLOCKS: Bio-Spire (Vesperwing & Void Shrieker Sonic AA) & Spore Cannon (Anti-Air)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 4, OffsetX = 120f, OffsetY = -18f }

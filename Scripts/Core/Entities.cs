@@ -134,7 +134,7 @@ namespace ForsakenLords.Core
         public float PendingIncomingDamage { get; set; }
         public bool IsMilitia => Type == UnitType.Peasant && !IsHero && MilitiaTimer > 0f;
         public bool IsBoss => Type is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus or UnitType.MagmaBehemoth or UnitType.CrystalBasilisk;
-        public bool CanAttackGround => IsAlive && !IsHiddenInside && (Type is UnitType.Catapult or UnitType.Ballista or UnitType.Sapper or UnitType.SporeLurker or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BileBomber);
+        public bool CanAttackGround => IsAlive && !IsHiddenInside && (Type is UnitType.Catapult or UnitType.Ballista or UnitType.Sapper or UnitType.SporeLurker or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BileBomber or UnitType.ArtilleryBeetle);
 
         public bool IsAlive => State != UnitState.Dead && Hp > 0f;
         // Multi-stage campaign narrative unit flags (optional, backward compatible)

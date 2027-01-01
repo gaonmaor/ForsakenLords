@@ -177,7 +177,11 @@ namespace ForsakenLords.Core
                 UnitType.Ravager => Has(BuildingType.SpawningPool) && maxT >= 2,
                 UnitType.AcidSpitter => Has(BuildingType.SporeNest),
                 UnitType.SporeLurker => Has(BuildingType.SporeNest) && maxT >= 2,
+                UnitType.PlasmaMantis => Has(BuildingType.SporeNest) && maxT >= 2,
+                UnitType.CarapaceCharger => Has(BuildingType.ChitinFoundry),
+                UnitType.ArtilleryBeetle => Has(BuildingType.ChitinFoundry) && maxT >= 2,
                 UnitType.Mutalisk => Has(BuildingType.BioSpire),
+                UnitType.WraithScreecher => Has(BuildingType.BioSpire),
                 UnitType.VoidStinger => Has(BuildingType.BioSpire) || (Has(BuildingType.SpawningPool) && maxT >= 2),
                 UnitType.Cerebrate => Has(BuildingType.Overhive) && maxT >= 2,
                 UnitType.BroodQueen => Has(BuildingType.AbyssalDen),
@@ -209,7 +213,8 @@ namespace ForsakenLords.Core
             if (ActiveMissionId <= 0) return true;
             var fs = GetFaction(faction);
             if (fs.Race == RaceId.XenoHive)
-                return (faction == FactionId.Player ? ActiveMaxKeepTier : ActiveEnemyMaxKeepTier) >= 2;
+                return (faction == FactionId.Player ? ActiveMaxKeepTier : ActiveEnemyMaxKeepTier) >= 2
+                    || IsBuildingUnlockedInCampaign(faction, BuildingType.SynapseSpire);
             return IsBuildingUnlockedInCampaign(faction, BuildingType.AltarOfLords);
         }
         public MissionGoalKind ActiveMissionGoalKind { get; private set; } = MissionGoalKind.DestroyStronghold;
@@ -1389,6 +1394,11 @@ namespace ForsakenLords.Core
                         SpawnCampaignUnitSafe(FactionId.Player, UnitType.Sapper, pKeep.Center + new Vec2(142f, -12f));
                         SpawnCampaignUnitSafe(FactionId.Player, UnitType.RoyalGuard, pKeep.Center + new Vec2(178f, -10f));
                     }
+                    else if (spec.Id == 6 && effDiff == SkirmishDifficulty.Forsaken)
+                    {
+                        SpawnCampaignUnitSafe(FactionId.Player, UnitType.Catapult, pKeep.Center + new Vec2(158f, 48f));
+                        SpawnCampaignUnitSafe(FactionId.Player, UnitType.RoyalGuard, pKeep.Center + new Vec2(178f, -10f));
+                    }
                 }
             }
             if (pKeep != null && spec.BonusXenoOutpost)
@@ -1471,11 +1481,14 @@ namespace ForsakenLords.Core
                 }
                 if (spec.Id == 14 && Player.Race == RaceId.XenoHive)
                 {
-                    // Fair X6 starter anti-air defense (Bio-Spire + Spore Cannon + 2 Vesperwings)
+                    // Fair X6 starter anti-air + new v3.0.0 Chitin Foundry showcase
                     SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.BioSpire, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                    SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.ChitinFoundry, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
                     SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SporeCannon, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 2), true);
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(145f, -65f));
-                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(178f, -85f));
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.WraithScreecher, pKeep.Center + new Vec2(178f, -85f));
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.CarapaceCharger, pKeep.Center + new Vec2(138f, 18f));
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.ArtilleryBeetle, pKeep.Center + new Vec2(115f, 48f));
                     if (effDiff == SkirmishDifficulty.Forsaken)
                     {
                         var eKeepX6 = GetKeep(FactionId.Enemy);
@@ -1499,14 +1512,18 @@ namespace ForsakenLords.Core
                 else if (spec.Id == 16 && Player.Race == RaceId.XenoHive)
                 {
                     SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.BioSpire, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                    SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.ChitinFoundry, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                    SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SynapseSpire, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
                     SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.AbyssalDen, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(145f, -65f));
-                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(178f, -85f));
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.WraithScreecher, pKeep.Center + new Vec2(178f, -85f));
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.BroodQueen, pKeep.Center + new Vec2(165f, 18f));
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.CarapaceCharger, pKeep.Center + new Vec2(138f, 38f));
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.ArtilleryBeetle, pKeep.Center + new Vec2(115f, 62f));
                     if (effDiff == SkirmishDifficulty.Squire)
                     {
-                        SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(138f, 38f));
-                        SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(205f, -92f));
+                        SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(168f, 44f));
+                        SpawnCampaignUnitSafe(FactionId.Player, UnitType.PlasmaMantis, pKeep.Center + new Vec2(205f, -92f));
                     }
                 }
             }
@@ -1761,7 +1778,7 @@ namespace ForsakenLords.Core
                         {
                             var sn = Buildings[bi];
                             if (!sn.IsAlive || sn.Faction != FactionId.Enemy || sn.Type != BuildingType.SporeNest) continue;
-                            sn.MaxHp = MathF.Round(sn.MaxHp * 1.55f);
+                            sn.MaxHp = MathF.Round(sn.MaxHp * 1.15f);
                             sn.Hp = sn.MaxHp;
                         }
                         var sc6 = SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(eKeep.TileOrigin.X - 4, eKeep.TileOrigin.Y + 3), true);
@@ -3539,8 +3556,9 @@ namespace ForsakenLords.Core
                 || (b.Type == BuildingType.DragonRoost && unitType == UnitType.Dragon)
                 || (b.Type == BuildingType.Overhive && (unitType == UnitType.Drone || (unitType == UnitType.Cerebrate && GetFaction(b.Faction).KeepTier >= 2)))
                 || (b.Type == BuildingType.SpawningPool && (unitType == UnitType.Scytheling || unitType == UnitType.BileBomber || (unitType is UnitType.Ravager or UnitType.VoidStinger && GetFaction(b.Faction).KeepTier >= 2)))
-                || (b.Type == BuildingType.SporeNest && (unitType == UnitType.AcidSpitter || (unitType == UnitType.SporeLurker && GetFaction(b.Faction).KeepTier >= 2)))
-                || (b.Type == BuildingType.BioSpire && (unitType == UnitType.Mutalisk || unitType == UnitType.VoidStinger))
+                || (b.Type == BuildingType.SporeNest && (unitType == UnitType.AcidSpitter || (unitType is UnitType.SporeLurker or UnitType.PlasmaMantis && GetFaction(b.Faction).KeepTier >= 2)))
+                || (b.Type == BuildingType.ChitinFoundry && (unitType == UnitType.CarapaceCharger || (unitType == UnitType.ArtilleryBeetle && GetFaction(b.Faction).KeepTier >= 2)))
+                || (b.Type == BuildingType.BioSpire && (unitType == UnitType.Mutalisk || unitType == UnitType.WraithScreecher || unitType == UnitType.VoidStinger))
                 || (b.Type == BuildingType.AbyssalDen && (unitType == UnitType.BroodQueen || unitType == UnitType.HiveLeviathan || unitType == UnitType.Broodlord));
             if (!validPair) return false;
 
@@ -4578,7 +4596,8 @@ namespace ForsakenLords.Core
             if (u == null || u.IsHiddenInside || !u.CanAscendToHero) return false;
             FactionState fs = GetFaction(u.Faction);
             bool hasAltar = fs.Race == RaceId.XenoHive
-                ? (GetBuildingOfType(u.Faction, BuildingType.Overhive, requireConstructed: true) != null && fs.KeepTier >= 2)
+                ? (GetBuildingOfType(u.Faction, BuildingType.SynapseSpire, requireConstructed: true) != null
+                    || (GetBuildingOfType(u.Faction, BuildingType.Overhive, requireConstructed: true) != null && fs.KeepTier >= 2))
                 : GetBuildingOfType(u.Faction, BuildingType.AltarOfLords, requireConstructed: true) != null;
             if (!hasAltar) return false;
             if (CountTotalHeroes(u.Faction) >= GameCatalog.MaxHeroesPerPlayer) return false;
@@ -4621,9 +4640,10 @@ namespace ForsakenLords.Core
             RefreshPopulation();
             FactionState fs = GetFaction(faction);
             if (fs.PopUsed >= fs.PopCap) return false;
-            if (fs.Race == RaceId.XenoHive && fs.KeepTier < 2 && !IsSurvivalMode) return false;
+            if (fs.Race == RaceId.XenoHive && fs.KeepTier < 2 && GetBuildingOfType(faction, BuildingType.SynapseSpire, requireConstructed: true) == null && !IsSurvivalMode) return false;
             var altar = fs.Race == RaceId.XenoHive
-                ? GetBuildingOfType(faction, BuildingType.Overhive, requireConstructed: true)
+                ? (GetBuildingOfType(faction, BuildingType.SynapseSpire, requireConstructed: true)
+                    ?? GetBuildingOfType(faction, BuildingType.Overhive, requireConstructed: true))
                 : (GetBuildingOfType(faction, BuildingType.AltarOfLords, requireConstructed: true)
                     ?? (IsSurvivalMode ? GetBuildingOfType(faction, BuildingType.Keep, requireConstructed: true) : null));
             if (altar == null) return false;
@@ -5309,6 +5329,30 @@ namespace ForsakenLords.Core
                     list.Add(u);
             }
             return list;
+        }
+
+        /// <summary>Returns all living non-worker combat units NOT currently assigned to any Officer/Commander company.</summary>
+        public List<UnitEntity> GetUnassignedCombatUnits(FactionId faction)
+        {
+            var list = new List<UnitEntity>();
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == faction && u.IsCombatUnit && !u.IsHiddenInside && u.SquadId <= 0)
+                    list.Add(u);
+            }
+            return list;
+        }
+
+        /// <summary>Rallies all combat forces (or only unassigned non-worker forces) toward target via smart Attack-Move formation.</summary>
+        public int RallyCombatUnits(FactionId faction, Vec2 target, bool unassignedOnly, out List<int> ralliedIds)
+        {
+            var units = unassignedOnly ? GetUnassignedCombatUnits(faction) : GetCombatUnits(faction);
+            ralliedIds = new List<int>(units.Count);
+            for (int i = 0; i < units.Count; i++) ralliedIds.Add(units[i].Id);
+            if (ralliedIds.Count == 0) return 0;
+            IssueGroupAttackMove(ralliedIds, target, FormationKind.Line);
+            return ralliedIds.Count;
         }
 
         public List<UnitEntity> GetIdleCombatUnits(FactionId faction)
@@ -7717,7 +7761,41 @@ namespace ForsakenLords.Core
                     }
                 }
 
-                if (b.TrainQueue.Count > 0 && b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen)
+                // Mycelium Vat passive biomass resource trickle (+4 Timber / +4 Ore every 4s)
+                if (b.Type == BuildingType.MyceliumExtractor && b.IsConstructed)
+                {
+                    b.LarvaTimer -= dt;
+                    if (b.LarvaTimer <= 0f)
+                    {
+                        b.LarvaTimer = 4.0f;
+                        var mFs = GetFaction(b.Faction);
+                        mFs.Timber += 4;
+                        mFs.Ore += 4;
+                        if (b.Faction == FactionId.Player) { TotalTimberHarvested += 4; TotalOreHarvested += 4; }
+                        else if (b.Faction == FactionId.Enemy) { EnemyTotalTimberHarvested += 4; EnemyTotalOreHarvested += 4; }
+                        Events.Add(new SimEvent(SimEventKind.ResourceDeposit, b.Center, b.Faction, 4f, "+4 Biomass"));
+                    }
+                }
+                // Synapse Spire psionic aura: heals & invigorates nearby allied Xeno units
+                if (b.Type == BuildingType.SynapseSpire && b.IsConstructed)
+                {
+                    b.LarvaTimer -= dt;
+                    if (b.LarvaTimer <= 0f)
+                    {
+                        b.LarvaTimer = 1.0f;
+                        for (int ui = 0; ui < Units.Count; ui++)
+                        {
+                            var au = Units[ui];
+                            if (!au.IsAlive || au.Faction != b.Faction || au.IsHiddenInside || !au.Spec.IsXeno) continue;
+                            if (Vec2.Distance(au.Position, b.Center) <= 230f)
+                            {
+                                if (au.Hp < au.MaxHp) au.Hp = Math.Min(au.MaxHp, au.Hp + 3.5f);
+                                au.WarcallerAuraTimer = Math.Max(au.WarcallerAuraTimer, 1.4f);
+                            }
+                        }
+                    }
+                }
+                if (b.TrainQueue.Count > 0 && b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.ChitinFoundry or BuildingType.BioSpire or BuildingType.AbyssalDen)
                 {
                     b.CurrentTrainTimer -= dt * ((Mutators & BattleMutator.RapidSiege) != 0 ? 2.0f : 1.0f);
                     if (b.CurrentTrainTimer <= 0f)
@@ -9549,6 +9627,23 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.35f, "ACID"));
                         SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -18f), target.Id, -1, target.Position, 330f, dmg, true, u.Id, u.Spec.SplashRadius, siegeBldg);
                     }
+                    else if (u.Type == UnitType.ArtilleryBeetle)
+                    {
+                        u.CastAnimTimer = 0.34f;
+                        float siegeBldg = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.45f, "ACID"));
+                        SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -16f), target.Id, -1, target.Position, 265f, dmg, true, u.Id, u.Spec.SplashRadius, siegeBldg);
+                    }
+                    else if (u.Type == UnitType.PlasmaMantis)
+                    {
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.9f, "BIOPLASMA"));
+                        SpawnProjectile(ProjectileKind.BioPlasma, u.Faction, u.Position + new Vec2(0, -12f), target.Id, -1, target.Position, 490f, dmg, frost, u.Id, 0f, 1.0f);
+                    }
+                    else if (u.Type == UnitType.WraithScreecher)
+                    {
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "LIGHTNING"));
+                        SpawnProjectile(ProjectileKind.ChainLightning, u.Faction, u.Position + new Vec2(0, -14f), target.Id, -1, target.Position, 540f, dmg, frost, u.Id, 118f, 1.0f);
+                    }
                     else if (u.Type == UnitType.CrystalBasilisk)
                     {
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "FROSTBOLT"));
@@ -9790,6 +9885,22 @@ namespace ForsakenLords.Core
                         u.CastAnimTimer = 0.36f;
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.35f, "ACID"));
                         SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -18f), -1, target.Id, target.Center, 330f, dmg, false, u.Id, u.Spec.SplashRadius, 1.0f);
+                    }
+                    else if (u.Type == UnitType.ArtilleryBeetle)
+                    {
+                        u.CastAnimTimer = 0.34f;
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.45f, "ACID"));
+                        SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -16f), -1, target.Id, target.Center, 265f, dmg, true, u.Id, u.Spec.SplashRadius, 1.0f);
+                    }
+                    else if (u.Type == UnitType.PlasmaMantis)
+                    {
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.9f, "BIOPLASMA"));
+                        SpawnProjectile(ProjectileKind.BioPlasma, u.Faction, u.Position + new Vec2(0, -12f), -1, target.Id, target.Center, 490f, dmg, false, u.Id, 0f, 1.0f);
+                    }
+                    else if (u.Type == UnitType.WraithScreecher)
+                    {
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "LIGHTNING"));
+                        SpawnProjectile(ProjectileKind.ChainLightning, u.Faction, u.Position + new Vec2(0, -14f), -1, target.Id, target.Center, 540f, dmg, false, u.Id, 118f, 1.0f);
                     }
                     else if (u.Type == UnitType.Catapult)
                     {
@@ -12244,15 +12355,25 @@ namespace ForsakenLords.Core
             if (EnemyCounterFocus == AiCounterFocus.AntiAir)
             {
                 if (GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null)
-                    TryQueueXeno(UnitType.Mutalisk);
+                {
+                    if (!TryQueueXeno(UnitType.WraithScreecher)) TryQueueXeno(UnitType.Mutalisk);
+                }
                 if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null && CountUnitType(FactionId.Enemy, UnitType.BroodQueen) < 3)
                     TryQueueXeno(UnitType.BroodQueen);
                 if (GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)
                 {
-                    TryQueueXeno(UnitType.AcidSpitter);
+                    if (Enemy.KeepTier >= 2 && Enemy.Ore >= oreReserve + 75) TryQueueXeno(UnitType.PlasmaMantis);
+                    else TryQueueXeno(UnitType.AcidSpitter);
                     if (Enemy.Ore >= oreReserve + 120) TryQueueXeno(UnitType.AcidSpitter);
                 }
                 if (queuedThisTick > 0) return; // Fall through to ground core if AA structures were razed!
+            }
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.ChitinFoundry, true) != null)
+            {
+                if (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.ArtilleryBeetle) < 2)
+                    TryQueueXeno(UnitType.ArtilleryBeetle);
+                if (CountUnitType(FactionId.Enemy, UnitType.CarapaceCharger) < 3)
+                    TryQueueXeno(UnitType.CarapaceCharger);
             }
             if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null)
             {
@@ -13014,10 +13135,14 @@ namespace ForsakenLords.Core
                     if (TryStartEnemyBuilding(BuildingType.SpawningPool, eKeep.TileOrigin, 3, -1)) placedThisTick++;
                 if (EnemyStrategy == AiStrategyStyle.EcoExpand && ElapsedTime >= 18f && CountEnemyKeeps() < 2)
                     if (TryBuildEnemyExpansion(eKeep)) placedThisTick++;
+                if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.MyceliumExtractor, false) == null && CountWorkers(FactionId.Enemy) >= 4)
+                    if (TryStartEnemyBuilding(BuildingType.MyceliumExtractor, eKeep.TileOrigin, -5, 4)) placedThisTick++;
                 if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, false) == null)
                     if (TryStartEnemyBuilding(BuildingType.SporeNest, eKeep.TileOrigin, -7, 1)) placedThisTick++;
                 if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, false) == null)
                     if (TryStartEnemyBuilding(BuildingType.EvoChamber, eKeep.TileOrigin, 3, 3)) placedThisTick++;
+                if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && GetBuildingOfType(FactionId.Enemy, BuildingType.ChitinFoundry, false) == null)
+                    if (TryStartEnemyBuilding(BuildingType.ChitinFoundry, eKeep.TileOrigin, 6, 2)) placedThisTick++;
                 bool allowXenoT2 = !(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire);
                 if (allowXenoT2 && Enemy.KeepTier < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null
                     && (EnemyStrategy == AiStrategyStyle.Turtle || ElapsedTime >= 24f || GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null))
@@ -13026,6 +13151,8 @@ namespace ForsakenLords.Core
                         ResearchUpgrade(FactionId.Enemy, UpgradeKind.KeepTierUpgrade);
                 }
                 bool allowXenoT3 = !(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire);
+                if (allowXenoT3 && placedThisTick < 2 && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SynapseSpire, false) == null)
+                    if (TryStartEnemyBuilding(BuildingType.SynapseSpire, eKeep.TileOrigin, -2, -5)) placedThisTick++;
                 if (allowXenoT3 && placedThisTick < 2 && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, false) == null)
                     if (TryStartEnemyBuilding(BuildingType.BioSpire, eKeep.TileOrigin, -4, -3)) placedThisTick++;
                 bool xenoTurtle = EnemyStrategy == AiStrategyStyle.Turtle;

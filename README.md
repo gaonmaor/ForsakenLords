@@ -1,4 +1,4 @@
-# Forsaken Lords (`v2.9.0` — Volcanic Realm & Edge Alert Polish)
+# Forsaken Lords (`v3.0.0` — Xeno Apex Expansion & ROG Ally Command)
 
 **By Wonky Wolf Games** — A touch-first dark-fantasy & sci-fi real-time strategy game built in **Godot 4.7.2 (.NET 8 / C#; WebAssembly AOT via `.NET 10`)** targeting **Windows (Win64)**, **Android (ARM64 APK)**, and **WebAssembly (HTML5)**.
 
@@ -45,15 +45,15 @@
 | Keep / Idle Worker / Save / Load | `[H]` / `[Tab]` or `[.]` / `[F5]` / `[F9]` |
 | Pause / Close Top Modal | `` ` `` / `Pause` / `Esc` |
 
-## Automated Quality Verification (`v2.9.0`)
+## Automated Quality Verification (`v3.0.0`)
 
-- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`739 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v2.9.0` *Volcanic Realm & Edge Alert Polish* unlocks full volcanic basalt & pulsing magma crack fissures on the `128×88` `CalderaRing` finale, scorches fallback Caldera forest canopies to match ash trees, and deduplicates simultaneous `ARMY!`/`WRK!`/`BASE!` edge alert pills).
+- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` — **`740 passed, 0 failed`** (`0` warnings, `0` errors across Debug & Release; `v3.0.0` adds **4 brand-new Xeno Hive units** (*Chitin Charger*, *Bio-Mantis*, *Bile Mortar*, *Void Shrieker*) with bespoke art, portraits, back poses & walk sheets, **3 new living Xeno structures** (*Chitin Foundry*, *Synapse Spire*, *Mycelium Vat*), **12 vs 12 building parity**, enriched **X1–X8** campaign progression, **ROG Ally / Windows touch-pan calibration & ghost-mouse suppression**, **Left Joystick map panning + Right Stick zoom**, and **`R.ALL` / `R.FREE` rally buttons**).
 - **Autonomous Real-Player Judge v6:** `godot --path . --disable-vsync -- --judge` — **`100 / 100` S-Tier (Genre Benchmark)** across **`95` screen states / `136` captures** (`160–210+ FPS`, `0.8–1.1 ms` boot, `0` clips / `0` overlaps / `0` hidden footers / `0` bad HScrolls / `0` button overflows, `OrphanNodeDelta=0`).
 - **Full Campaign & Feature Playtest Judge:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -- --campaign-judge` — **`94 / 100`** (`48/48` wins across all 16 missions & 3 difficulties, `Story=100`, `Feat=100`, `94.5%` GZip retrospective archive at `538.0 KB / 10 MB`).
 
 ## Build & Distribution
 
-- **Windows (Win64):** `dist/ForsakenLords_v2.9.0_Win64.zip`
-- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v2.9.0.apk`
-- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v2.9.0_Web_HTML5.zip`
+- **Windows (Win64):** `dist/ForsakenLords_v3.0.0_Win64.zip`
+- **Android (ARM64 Signed APK):** `dist/ForsakenLords_v3.0.0.apk`
+- **WebAssembly (HTML5 + Web Audio):** `dist/ForsakenLords_v3.0.0_Web_HTML5.zip`
 - **Live Store Page:** https://gaonmaor.itch.io/forsaken-lords

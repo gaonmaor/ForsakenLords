@@ -229,6 +229,7 @@ namespace ForsakenLords
                     _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
                     _renderer.ColorblindMode = _profile.Data.ColorblindMode;
                     _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
+                    _camera.TouchPanSensitivity = _profile.Data.TouchPanSensitivityPct / 100f;
                     _audio.ResetMatchAudio(); _hud.ClearSubtitle();
                     _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
                     _hud.ShowToast("Rival disconnected from LAN match.", new Color(1f, 0.56f, 0.42f));
@@ -1471,6 +1472,16 @@ namespace ForsakenLords
                 _hud.SyncMasteryArmory(_profile.Data);
                 _audio.PlayUiClick();
             };
+            _hud.OnCycleTouchPanSensitivity += () =>
+            {
+                _profile.Data.TouchPanSensitivityPct = _profile.Data.TouchPanSensitivityPct switch { 0 => 50, 50 => 65, 65 => 80, 80 => 100, 100 => 125, _ => 0 };
+                _camera.TouchPanSensitivity = _profile.Data.TouchPanSensitivityPct / 100f;
+                _profile.Save();
+                _hud.SyncMasteryArmory(_profile.Data);
+                string lbl = _profile.Data.TouchPanSensitivityPct <= 0 ? "Auto (62% PC/ROG, 100% Mobile)" : $"{_profile.Data.TouchPanSensitivityPct}%";
+                _hud.ShowToast($"Touch Pan Sensitivity: {lbl}", new Color(0.68f, 0.90f, 1f));
+                _audio.PlayUiClick();
+            };
             _hud.OnOpenMedals += () =>
             {
                 _hud.ShowMedalsSummary(_profile.Data);
@@ -1718,6 +1729,8 @@ namespace ForsakenLords
                 _hud.SetModeBanner("Tap ground to Bombard with splash");
             };
             _hud.OnSelectAllArmy += SelectAllCombatArmy;
+            _hud.OnRallyAllForces += () => RallyCombatForces(unassignedOnly: false);
+            _hud.OnRallyUnassignedForces += () => RallyCombatForces(unassignedOnly: true);
             _hud.OnCycleIdleArmy += CycleIdleCombatUnitWithFeedback;
             _hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;
             _hud.OnGroupAttackMove += () =>
@@ -3842,6 +3855,7 @@ namespace ForsakenLords
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
+            _camera.TouchPanSensitivity = _profile.Data.TouchPanSensitivityPct / 100f;
             _audio.ResetMatchAudio();
             _hud.ClearSubtitle();
             _hud.SetReplayFogModeLabel(0);
@@ -3948,6 +3962,7 @@ namespace ForsakenLords
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
+            _camera.TouchPanSensitivity = _profile.Data.TouchPanSensitivityPct / 100f;
             _audio.ResetMatchAudio(); _hud.ClearSubtitle();
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
         }
@@ -4053,7 +4068,10 @@ namespace ForsakenLords
                 _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             }
             if (_camera != null)
+            {
                 _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
+                _camera.TouchPanSensitivity = _profile.Data.TouchPanSensitivityPct / 100f;
+            }
             if (_hud != null)
                 _hud.ColorblindMode = _profile.Data.ColorblindMode;
             SyncControlGroupPinsToHud();
@@ -6550,6 +6568,29 @@ namespace ForsakenLords
             if (_pendingPatrolUnitId >= 0)
                 return new Color(0.42f, 0.84f, 1f);
             return new Color(0.28f, 0.96f, 0.80f);
+        }
+
+        private void RallyCombatForces(bool unassignedOnly)
+        {
+            if (_world == null || !_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen) return;
+            Vec2 target = new(_camera.Position.X, _camera.Position.Y);
+            int count = _world.RallyCombatUnits(_localFaction, target, unassignedOnly, out var ralliedIds);
+            if (count == 0)
+            {
+                string emptyMsg = unassignedOnly ? "No unassigned combat units (workers excluded)" : "No combat units ready";
+                _hud.ShowToast(emptyMsg, new Color(0.92f, 0.78f, 0.42f));
+                return;
+            }
+            _selectedUnitIds.Clear();
+            for (int i = 0; i < ralliedIds.Count; i++) _selectedUnitIds.Add(ralliedIds[i]);
+            _selectedUnitId = ralliedIds[0];
+            _selectedBuildingId = -1;
+            _selectedSquadId = -1;
+            SyncSelectionToViews();
+            _renderer.SpawnCommandPing(_camera.Position, unassignedOnly ? new Color(0.36f, 0.86f, 1f) : new Color(1f, 0.48f, 0.28f));
+            _audio.PlayOrderMove();
+            string tag = unassignedOnly ? "unassigned force(s)" : "combat force(s)";
+            _hud.ShowToast($"Rallying {count} {tag} here!", unassignedOnly ? new Color(0.46f, 0.90f, 1f) : new Color(1f, 0.74f, 0.42f));
         }
 
         private void SelectAllCombatArmy()

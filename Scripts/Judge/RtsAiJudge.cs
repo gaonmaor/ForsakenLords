@@ -2205,10 +2205,10 @@ namespace ForsakenLords.Judge
                         hud.Refresh(1f, false);
                         {
                             var (xTr, xHv, xDup) = hud.GetXenoRosterTabAuditForJudge();
-                            if (xTr != 6 || xHv != 6 || xDup != 0)
+                            if (xTr != 8 || xHv != 8 || xDup != 0)
                             {
                                 _multiResOverlaps++;
-                                _multiResIssueSamples.Add($"[{tag}] XenoRosterTab mismatch: TRAIN={xTr} HIVE={xHv} dups={xDup} (expected 6+6, 0 dups)");
+                                _multiResIssueSamples.Add($"[{tag}] XenoRosterTab mismatch: TRAIN={xTr} HIVE={xHv} dups={xDup} (expected 8+8, 0 dups)");
                                 GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Xeno TRAIN={xTr} HIVE={xHv} dups={xDup}!");
                             }
                         }
@@ -3597,7 +3597,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "2.9.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "3.0.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)
@@ -3912,7 +3912,7 @@ namespace ForsakenLords.Judge
             if (_stage == 116)
             {
                 var (xTr, xHv, xDup) = hud.GetXenoRosterTabAuditForJudge();
-                if (xTr != 6 || xHv != 6 || xDup != 0)
+                if (xTr != 8 || xHv != 8 || xDup != 0)
                 {
                     _multiResOverlaps++;
                     _multiResIssueSamples.Add($"[{tag}] Portrait XenoRosterTab mismatch: TRAIN={xTr} HIVE={xHv} dups={xDup}");
@@ -4556,7 +4556,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Action Animations | Action Pose Frames `{telemetry.ActionPoseFramesRendered}`, Walk Sheet Frames `{telemetry.WalkSheetFramesRendered}`, Slash Arcs `{telemetry.SlashArcsRendered}`, Heal Beams `{telemetry.CastBeamsRendered}`, Tree Shakes `{telemetry.TreeChopsShaken}`, Corpses `{telemetry.CorpsesSpawned}` |");
             sb.AppendLine($"| Orchestral Audio | Loaded `{telemetry.LoadedMusicTracks}` Music / `{telemetry.LoadedSfxClips}` SFX / `{telemetry.LoadedVoiceClips}` Voices; Played `{telemetry.DistinctMusicPlayed}` Themes / `{telemetry.DistinctSfxPlayed}` SFX |");
             sb.AppendLine($"| Compact Phone HUD | Overlap Detected: `{telemetry.HudCompactOverlap}` |");
-            sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 6+6 TRAIN/HIVE) |");
+            sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 8+8 TRAIN/HIVE) |");
             sb.AppendLine($"| Memory & Orphan Nodes | Multi-Res Orphan Node Delta: `{telemetry.OrphanNodeDelta}` |");
             sb.AppendLine($"| Idle Worker Marker Audit | Verified: `{telemetry.IdleWorkerMarkerVerified}` (Markers Rendered: `{telemetry.IdleMarkersRendered}`) |");
             sb.AppendLine($"| Map Editor & Replay | Map Editor: `{telemetry.MapEditorVerified}` • Replay Theater: `{telemetry.ReplayTheaterVerified}` • Menu Z-Order: `{telemetry.MenuZOrderVerified}` |");
@@ -4570,8 +4570,8 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Visual Craft & Lighting | `{sVisual}` | 15 | Hand-painted sprites, dynamic day/night, rain/mist, Bio-Creep |");
             sb.AppendLine($"| Animation Choreography | `{sAnim}` | 15 | Directional poses, windups, Dragon flight, wheeled siege, slash/cast FX |");
             sb.AppendLine($"| Orchestral Audio & Voices | `{sAudio}` | 15 | {audio.LoadedMusicCount} SF2/Sci-Fi themes (Crown + creepy Xeno), {audio.LoadedSfxCount} SFX, {audio.LoadedVoiceCount} TTS voices |");
-            sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 11 handcrafted maps |");
-            sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | 39 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |");
+            sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 12 Iron Crown + 12 Xeno structures (24 total), 10 upgrades, 11 handcrafted maps |");
+            sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | 43 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |");
             sb.AppendLine($"| Touch & Desktop HUD | `{sHud}` | 15 | Zero overlap, {telemetry.ButtonTextOverflows} text overflows, bespoke AAA plaques, Xeno chitin HUD |");
             sb.AppendLine($"| Frame Pacing & Stability | `{sPerf}` | 10 | Avg {telemetry.AvgFps} FPS, P99 {telemetry.P99FrameMs} ms, Boot {telemetry.BootTimeMs} ms |");
             sb.AppendLine();

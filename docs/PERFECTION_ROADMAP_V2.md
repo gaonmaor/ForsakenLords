@@ -1104,6 +1104,13 @@
   - `android`: `dist/ForsakenLords_v2.6.0.apk` (`130.41 MiB`, live build `#3016957`)
   - `html5`: `dist/ForsakenLords_v2.6.0_Web_HTML5.zip` (`151.93 MiB`, **`636` POSIX files `< 1000`**, `0` backslashes, `CSPROJ_DIFF=EMPTY`, `net8.0` restored `0W/0E`, live build `#3016982`, `91.63%` delta savings)
 
+### **`v3.0.0` ("Xeno Apex Expansion & ROG Ally Command") — In Final Packaging**
+- [x] **1. 4 Brand-New Xeno Hive Units (`12 -> 16` playable units, `39 -> 43` total!)**: **Chitin Charger** (fast armored shock-ram, `1.45×` bldg), **Bio-Mantis** (long-range emerald plasma sniper), **Bile Mortar** (`290px` high-arc corrosive artillery beetle, `2.6×` siege + slow, `CanAttackGround`), and **Void Shrieker** (flying sonic interceptor firing bouncing `ChainLightning` arcs) — each with hand-painted `256×256` RGBA front + back sprites, bust portraits, and articulated `4×2` walk sheets (`45 -> 48` sheets!).
+- [x] **2. 3 Brand-New Living Xeno Buildings (`9 -> 12`, exact 12v12 parity with Iron Crown!)**: **Chitin Foundry** (bio-siege & shock forge), **Synapse Spire** (Hero Ascension/Revival altar with `+3.5 HP/s` & Haste aura), and **Mycelium Vat** (forward drop-off + passive `+4 Timber / +4 Ore` trickle every `4s`).
+- [x] **3. Full UI, AI & `X1–X8` Campaign Integration**: crisp `4×2` landscape/desktop & `3`-col portrait Xeno `TRAIN` (`8`) / `HIVE` (`8`) docks, 11-building Xeno `BUILD` grid, 12-node interactive Xeno Tech Tree DAG, 10-card Mutations Matrix, dynamic Bestiary (`43` total / `16` Xeno), rival Xeno AI build/production & `M6 (Forsaken)` balance (`1.15×` SporeNest + player `Catapult`/`RoyalGuard`), enriched `X1–X8` unlocks & `X6`/`X8` showcases.
+- [x] **4. ROG Ally Touch Sensitivity Fix & Gamepad Panning** (`CameraTouchController.cs`, `PlayerProfile.cs`, `RtsHud.cs`): Android-parity touch deadzones, first-drag-frame anchor reset, per-frame delta spike clamp, `220ms` synthetic Windows mouse suppression during/after touch, `62%` gentle desktop default + **`TOUCH PAN`** Settings button, curved **Left Joystick pan**, **D-Pad nudge**, and **Right Stick Y smooth zoom**.
+- [x] **5. One-Tap Force Rally Buttons** (`SimulationWorld.cs`, `Main.cs`, `RtsHud.cs`): **`R.ALL`** (all combat forces, non-workers) and **`R.FREE`** (unassigned combat forces, excluding squad-assigned units & workers) Attack-Move rally buttons (`44px` touch height) directly below `ARMY ×N` / `SWARM ×N`.
+
 ### **`v2.9.0` ("Volcanic Realm & Edge Alert Polish") — LIVE 3-Platform Release (`13:11 +02:00`)** (✅)
 - [x] **All 3 `v2.9.0` Packages Built, Validated & Published LIVE on itch.io (`13:11 +02:00`):**
   - `windows`: `dist/ForsakenLords_v2.9.0_Win64.zip` (`134.30 MiB`, live build `#3019922`, `99.79%` delta savings)

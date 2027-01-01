@@ -67,13 +67,36 @@ namespace ForsakenLords.Input
         private readonly Random _shakeRng = new(42);
 
         private const float TapThresholdPx = 15f;
+        private const float DesktopTouchTapThresholdPx = 24f;
         private const float LongPressWobblePx = 26f;
+        private const float DesktopLongPressWobblePx = 38f;
         private const float LongPressDelaySec = 0.28f;
+        private const float DesktopLongPressDelaySec = 0.36f;
         private const float DesktopRightLongPressDelaySec = 0.42f;
         private const float HoldDragStartThresholdPx = 14f;
+        private const float DesktopHoldDragStartThresholdPx = 22f;
         private const float KeyPanSpeed = 680f;
+        private const float JoyPanSpeed = 780f;
+        private const float JoyStickDeadzone = 0.18f;
+        private const float JoyZoomDeadzone = 0.26f;
+        private const double TouchGhostMouseSuppressSec = 0.22;
+
+        private readonly bool _isDesktopOs = OS.GetName() is "Windows" or "Linux" or "macOS";
+        private double _lastTouchEventTimeSec = -10.0;
+        private bool _touchPanPrimed;
 
         public float ShakeScale { get; set; } = 1.0f;
+        /// <summary>0 = Auto (62% on Windows/desktop touchscreens like ROG Ally for Android-like feel, 100% on Android/Web). Otherwise 0.35..1.50.</summary>
+        public float TouchPanSensitivity { get; set; }
+        public float EffectiveTouchSensitivity => TouchPanSensitivity > 0.01f
+            ? Math.Clamp(TouchPanSensitivity, 0.30f, 1.50f)
+            : (_isDesktopOs ? 0.62f : 1.0f);
+
+        private float ActiveTapThresholdPx => _isDesktopOs ? DesktopTouchTapThresholdPx : TapThresholdPx;
+        private float ActiveLongPressWobblePx => _isDesktopOs ? DesktopLongPressWobblePx : LongPressWobblePx;
+        private float ActiveLongPressDelaySec => _isDesktopOs ? DesktopLongPressDelaySec : LongPressDelaySec;
+        private float ActiveHoldDragStartThresholdPx => _isDesktopOs ? DesktopHoldDragStartThresholdPx : HoldDragStartThresholdPx;
+        private bool IsGhostMouseFromTouch() => _isDesktopOs && (Time.GetTicksMsec() * 0.001 - _lastTouchEventTimeSec) < TouchGhostMouseSuppressSec;
 
         public bool TryGetLongPressProgress(out Vector2 screenPos, out float progress)
         {
@@ -84,10 +107,10 @@ namespace ForsakenLords.Input
             if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchIsDragging && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive)
             {
                 double elapsed = nowSec - _touchDownTimeSec;
-                if (elapsed >= 0.08 && elapsed < LongPressDelaySec)
+                if (elapsed >= 0.08 && elapsed < ActiveLongPressDelaySec)
                 {
                     screenPos = _touchStartPos;
-                    progress = (float)Math.Clamp((elapsed - 0.08) / (LongPressDelaySec - 0.08), 0.0, 1.0);
+                    progress = (float)Math.Clamp((elapsed - 0.08) / (ActiveLongPressDelaySec - 0.08), 0.0, 1.0);
                     return true;
                 }
             }
@@ -236,7 +259,7 @@ namespace ForsakenLords.Input
             if (InputEnabled && AllowLongPress)
             {
                 double nowSec = Time.GetTicksMsec() * 0.001;
-                if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchIsDragging && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive && (nowSec - _touchDownTimeSec) >= LongPressDelaySec)
+                if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchIsDragging && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive && (nowSec - _touchDownTimeSec) >= ActiveLongPressDelaySec)
                 {
                     _touchLongPressFired = true;
                     OnWorldLongPress?.Invoke(_touchStartPos, ScreenToWorld(_touchStartPos));
@@ -265,6 +288,54 @@ namespace ForsakenLords.Input
                     Position += keyDir.Normalized() * (KeyPanSpeed / Math.Max(0.4f, Zoom.X)) * dt;
                     _inertia = Vector2.Zero;
                     _hasZoomAnchor = false;
+                }
+
+                // Gamepad / ROG Ally / Steam Deck Left Joystick map scrolling + D-pad nudge + Right Stick Y zoom
+                var pads = Godot.Input.GetConnectedJoypads();
+                if (pads.Count > 0)
+                {
+                    Vector2 bestStick = Vector2.Zero;
+                    Vector2 dpadDir = Vector2.Zero;
+                    float bestZoomAxis = 0f;
+                    for (int pi = 0; pi < pads.Count; pi++)
+                    {
+                        int joyId = pads[pi];
+                        Vector2 raw = new(
+                            Godot.Input.GetJoyAxis(joyId, JoyAxis.LeftX),
+                            Godot.Input.GetJoyAxis(joyId, JoyAxis.LeftY));
+                        if (raw.LengthSquared() > bestStick.LengthSquared()) bestStick = raw;
+
+                        if (Godot.Input.IsJoyButtonPressed(joyId, JoyButton.DpadLeft)) dpadDir.X -= 1f;
+                        if (Godot.Input.IsJoyButtonPressed(joyId, JoyButton.DpadRight)) dpadDir.X += 1f;
+                        if (Godot.Input.IsJoyButtonPressed(joyId, JoyButton.DpadUp)) dpadDir.Y -= 1f;
+                        if (Godot.Input.IsJoyButtonPressed(joyId, JoyButton.DpadDown)) dpadDir.Y += 1f;
+
+                        float ry = Godot.Input.GetJoyAxis(joyId, JoyAxis.RightY);
+                        if (Math.Abs(ry) > Math.Abs(bestZoomAxis)) bestZoomAxis = ry;
+                    }
+                    float stickLen = bestStick.Length();
+                    if (stickLen > JoyStickDeadzone)
+                    {
+                        float normMag = Math.Clamp((stickLen - JoyStickDeadzone) / (1f - JoyStickDeadzone), 0f, 1f);
+                        float curved = normMag * (0.50f + 0.50f * normMag);
+                        Position += (bestStick / stickLen) * curved * (JoyPanSpeed / Math.Max(0.4f, Zoom.X)) * dt;
+                        _inertia = Vector2.Zero;
+                        _hasZoomAnchor = false;
+                    }
+                    else if (dpadDir.LengthSquared() > 0.01f)
+                    {
+                        Position += dpadDir.Normalized() * (JoyPanSpeed * 0.65f / Math.Max(0.4f, Zoom.X)) * dt;
+                        _inertia = Vector2.Zero;
+                        _hasZoomAnchor = false;
+                    }
+                    if (Math.Abs(bestZoomAxis) > JoyZoomDeadzone)
+                    {
+                        float zm = Math.Clamp((Math.Abs(bestZoomAxis) - JoyZoomDeadzone) / (1f - JoyZoomDeadzone), 0f, 1f);
+                        float factor = 1f - Math.Sign(bestZoomAxis) * zm * 1.45f * dt;
+                        float z = Math.Clamp(_targetZoom.X * factor, MinZoom, MaxZoom);
+                        _targetZoom = new Vector2(z, z);
+                        _hasZoomAnchor = false;
+                    }
                 }
             }
 
@@ -317,6 +388,7 @@ namespace ForsakenLords.Input
             // Intercept hold-then-drag box selection even after a full-screen Quick Menu / Radial Wheel overlay opens
             if (@event is InputEventScreenTouch st)
             {
+                _lastTouchEventTimeSec = Time.GetTicksMsec() * 0.001;
                 if (st.Pressed && (_holdDragLasso || _lassoActive || _touchLongPressFired || _activeTouches.Count >= 1) && st.Index != _primaryTouchId)
                 {
                     // Second finger cancels active lasso/hold-drag/Quick Menu and hands off cleanly to pinch zoom
@@ -395,10 +467,11 @@ namespace ForsakenLords.Input
             }
             if (@event is InputEventScreenDrag sd && sd.Index == _primaryTouchId && (_holdDragLasso || _lassoActive || (_activeTouches.Count == 1 && _touchLongPressFired)))
             {
+                _lastTouchEventTimeSec = Time.GetTicksMsec() * 0.001;
                 _activeTouches[sd.Index] = sd.Position;
                 if (!_holdDragLasso && !_lassoActive)
                 {
-                    if (sd.Position.DistanceTo(_touchStartPos) >= HoldDragStartThresholdPx)
+                    if (sd.Position.DistanceTo(_touchStartPos) >= ActiveHoldDragStartThresholdPx)
                     {
                         _holdDragLasso = true;
                         _lassoActive = true;
@@ -516,6 +589,7 @@ namespace ForsakenLords.Input
 
         private void HandleScreenTouch(InputEventScreenTouch st)
         {
+            _lastTouchEventTimeSec = Time.GetTicksMsec() * 0.001;
             if (!st.Pressed && st.Index == _pendingReleaseTouchId)
                 _pendingReleaseTouchId = -1;
             if (st.Pressed)
@@ -526,6 +600,7 @@ namespace ForsakenLords.Input
                     _primaryTouchId = st.Index;
                     _touchStartPos = st.Position;
                     _touchIsDragging = false;
+                    _touchPanPrimed = false;
                     _touchHoldCancelled = false;
                     _touchLongPressFired = false;
                     _touchDownTimeSec = Time.GetTicksMsec() * 0.001;
@@ -604,6 +679,7 @@ namespace ForsakenLords.Input
 
         private void HandleScreenDrag(InputEventScreenDrag sd)
         {
+            _lastTouchEventTimeSec = Time.GetTicksMsec() * 0.001;
             // Never inject ghost touches that originated on HUD/Minimap controls into world camera tracking!
             if (!_activeTouches.ContainsKey(sd.Index)) return;
             _activeTouches[sd.Index] = sd.Position;
@@ -613,13 +689,14 @@ namespace ForsakenLords.Input
                 float moveDist = sd.Position.DistanceTo(_touchStartPos);
                 double heldSec = Time.GetTicksMsec() * 0.001 - _touchDownTimeSec;
                 bool inHoldWobbleWindow = AllowLongPress && !_touchHoldCancelled && !_touchIsDragging && heldSec >= 0.08;
-                float dragThresh = inHoldWobbleWindow ? LongPressWobblePx : TapThresholdPx;
+                float dragThresh = inHoldWobbleWindow ? ActiveLongPressWobblePx : ActiveTapThresholdPx;
                 if (!_touchIsDragging && moveDist >= dragThresh)
                 {
                     _touchIsDragging = true;
+                    _touchPanPrimed = false; // Skip initial deadzone jump frame so ROG Ally/Windows touch never teleports
                     _touchHoldCancelled = true;
                 }
-                if (!_touchHoldCancelled && moveDist >= LongPressWobblePx)
+                if (!_touchHoldCancelled && moveDist >= ActiveLongPressWobblePx)
                     _touchHoldCancelled = true;
 
                 if (_lassoActive)
@@ -628,13 +705,23 @@ namespace ForsakenLords.Input
                 }
                 else if (_touchIsDragging && !SuppressSingleFingerDrag)
                 {
+                    if (!_touchPanPrimed)
+                    {
+                        _touchPanPrimed = true;
+                        _lastDragTimeSec = Time.GetTicksMsec() * 0.001;
+                        return;
+                    }
                     _hasZoomAnchor = false;
                     _lastDragTimeSec = Time.GetTicksMsec() * 0.001;
-                    Vector2 worldDelta = -sd.Relative / Zoom;
+                    float maxStepPx = _isDesktopOs ? 78f : 128f;
+                    Vector2 clampedRel = sd.Relative.LimitLength(maxStepPx);
+                    float sens = EffectiveTouchSensitivity;
+                    Vector2 worldDelta = (-clampedRel * sens) / Zoom;
                     Position = ClampToBounds(Position + worldDelta);
                     float frameDt = Math.Clamp((float)GetProcessDeltaTime(), 1f / 240f, 1f / 15f);
                     Vector2 instVel = worldDelta / frameDt;
-                    _inertia = _inertia.Lerp(instVel, 0.35f).LimitLength(2200f);
+                    float maxInertia = _isDesktopOs ? 1350f : 2200f;
+                    _inertia = _inertia.Lerp(instVel, _isDesktopOs ? 0.25f : 0.35f).LimitLength(maxInertia);
                 }
             }
             else if (_activeTouches.Count >= 2)
@@ -654,6 +741,8 @@ namespace ForsakenLords.Input
 
         private void HandleMouseButton(InputEventMouseButton mb)
         {
+            if (mb.ButtonIndex != MouseButton.WheelUp && mb.ButtonIndex != MouseButton.WheelDown && IsGhostMouseFromTouch())
+                return;
             if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed)
             {
                 float z = Math.Clamp(_targetZoom.X * 1.12f, MinZoom, MaxZoom);
@@ -746,6 +835,7 @@ namespace ForsakenLords.Input
 
         private void HandleMouseMotion(InputEventMouseMotion mm)
         {
+            if (IsGhostMouseFromTouch()) return;
             if (_mousePanning)
             {
                 MouseButtonMask panMask = _mousePanIsRight ? MouseButtonMask.Right : MouseButtonMask.Middle;

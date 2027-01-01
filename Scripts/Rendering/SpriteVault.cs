@@ -111,6 +111,14 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoVoidStingerBack { get; private set; }
         public static Texture2D? UnitXenoVoidStingerAttack { get; private set; }
         public static Texture2D? UnitXenoVoidStingerAttackBack { get; private set; }
+        public static Texture2D? UnitXenoCharger { get; private set; }
+        public static Texture2D? UnitXenoChargerBack { get; private set; }
+        public static Texture2D? UnitXenoMantis { get; private set; }
+        public static Texture2D? UnitXenoMantisBack { get; private set; }
+        public static Texture2D? UnitXenoMortar { get; private set; }
+        public static Texture2D? UnitXenoMortarBack { get; private set; }
+        public static Texture2D? UnitXenoShrieker { get; private set; }
+        public static Texture2D? UnitXenoShriekerBack { get; private set; }
         public static Texture2D? UnitXenoBroodQueenCast { get; private set; }
         public static Texture2D? UnitXenoLeviathanAttack { get; private set; }
         public static Texture2D? UnitXenoDroneBack { get; private set; }
@@ -183,6 +191,9 @@ namespace ForsakenLords.Rendering
         public static UnitWalkSheet? WalkXenoBroodQueen { get; private set; }
         public static UnitWalkSheet? WalkXenoLeviathan { get; private set; }
         public static UnitWalkSheet? WalkXenoVoidStinger { get; private set; }
+        public static UnitWalkSheet? WalkXenoCharger { get; private set; }
+        public static UnitWalkSheet? WalkXenoMantis { get; private set; }
+        public static UnitWalkSheet? WalkXenoMortar { get; private set; }
         public static UnitWalkSheet? WalkForestGolem { get; private set; }
         public static UnitWalkSheet? WalkBoneColossus { get; private set; }
         public static UnitWalkSheet? WalkVoidStalker { get; private set; }
@@ -258,6 +269,9 @@ namespace ForsakenLords.Rendering
         public static Texture2D? BldXenoEvoChamber { get; private set; }
         public static Texture2D? BldXenoSporeCannon { get; private set; }
         public static Texture2D? BldXenoAbyssalDen { get; private set; }
+        public static Texture2D? BldXenoChitinFoundry { get; private set; }
+        public static Texture2D? BldXenoSynapseSpire { get; private set; }
+        public static Texture2D? BldXenoMyceliumVat { get; private set; }
         public static Texture2D? BldKeepT2 { get; private set; }
         public static Texture2D? BldBarracksT2 { get; private set; }
         public static Texture2D? BldArcheryRangeT2 { get; private set; }
@@ -454,6 +468,10 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PortraitHiveLeviathan { get; private set; }
         public static Texture2D? PortraitRoyalGuard { get; private set; }
         public static Texture2D? PortraitVoidStinger { get; private set; }
+        public static Texture2D? PortraitXenoCharger { get; private set; }
+        public static Texture2D? PortraitXenoMantis { get; private set; }
+        public static Texture2D? PortraitXenoMortar { get; private set; }
+        public static Texture2D? PortraitXenoShrieker { get; private set; }
         public static Texture2D? BldScaffoldCrown { get; private set; }
         public static Texture2D? BldXenoCocoon { get; private set; }
         public static Texture2D? PropRubbleCrown { get; private set; }
@@ -620,6 +638,14 @@ namespace ForsakenLords.Rendering
             UnitXenoVoidStingerBack = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger_back.png");
             UnitXenoVoidStingerAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger_attack.png");
             UnitXenoVoidStingerAttackBack = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger_attack_back.png");
+            UnitXenoCharger = LoadTex("res://Assets/Sprites/units/unit_xeno_charger.png");
+            UnitXenoChargerBack = LoadTex("res://Assets/Sprites/units/unit_xeno_charger_back.png");
+            UnitXenoMantis = LoadTex("res://Assets/Sprites/units/unit_xeno_mantis.png");
+            UnitXenoMantisBack = LoadTex("res://Assets/Sprites/units/unit_xeno_mantis_back.png");
+            UnitXenoMortar = LoadTex("res://Assets/Sprites/units/unit_xeno_mortar.png");
+            UnitXenoMortarBack = LoadTex("res://Assets/Sprites/units/unit_xeno_mortar_back.png");
+            UnitXenoShrieker = LoadTex("res://Assets/Sprites/units/unit_xeno_shrieker.png");
+            UnitXenoShriekerBack = LoadTex("res://Assets/Sprites/units/unit_xeno_shrieker_back.png");
             UnitXenoBroodQueenCast = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_cast.png");
             UnitXenoLeviathanAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan_attack.png");
             UnitXenoDroneBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_back.png");
@@ -717,6 +743,9 @@ namespace ForsakenLords.Rendering
             BldXenoEvoChamber = LoadTex("res://Assets/Sprites/buildings/bld_xeno_evo_chamber.png");
             BldXenoSporeCannon = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spore_cannon.png");
             BldXenoAbyssalDen = LoadTex("res://Assets/Sprites/buildings/bld_xeno_abyssal_den.png");
+            BldXenoChitinFoundry = LoadTex("res://Assets/Sprites/buildings/bld_xeno_chitin_foundry.png");
+            BldXenoSynapseSpire = LoadTex("res://Assets/Sprites/buildings/bld_xeno_synapse_spire.png");
+            BldXenoMyceliumVat = LoadTex("res://Assets/Sprites/buildings/bld_xeno_mycelium_vat.png");
             BldKeepT2 = LoadTex("res://Assets/Sprites/buildings/bld_keep_t2.png");
             BldBarracksT2 = LoadTex("res://Assets/Sprites/buildings/bld_barracks_t2.png");
             BldArcheryRangeT2 = LoadTex("res://Assets/Sprites/buildings/bld_archery_range_t2.png");
@@ -910,6 +939,10 @@ namespace ForsakenLords.Rendering
             PortraitHiveLeviathan = LoadTex("res://Assets/Sprites/portraits/portrait_hive_leviathan.png");
             PortraitRoyalGuard = LoadTex("res://Assets/Sprites/portraits/portrait_royal_guard.png");
             PortraitVoidStinger = LoadTex("res://Assets/Sprites/portraits/portrait_void_stinger.png");
+            PortraitXenoCharger = LoadTex("res://Assets/Sprites/portraits/portrait_xeno_charger.png");
+            PortraitXenoMantis = LoadTex("res://Assets/Sprites/portraits/portrait_xeno_mantis.png");
+            PortraitXenoMortar = LoadTex("res://Assets/Sprites/portraits/portrait_xeno_mortar.png");
+            PortraitXenoShrieker = LoadTex("res://Assets/Sprites/portraits/portrait_xeno_shrieker.png");
             BldScaffoldCrown = LoadTex("res://Assets/Sprites/buildings/bld_scaffold_crown.png");
             BldXenoCocoon = LoadTex("res://Assets/Sprites/buildings/bld_xeno_cocoon.png");
             PropRubbleCrown = LoadTex("res://Assets/Sprites/props/prop_rubble_crown.png");
@@ -1054,6 +1087,9 @@ namespace ForsakenLords.Rendering
             WalkXenoBroodQueen = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_brood_queen.png", 4, 2, WalkSheetLayout.TwoDir, 34f);
             WalkXenoLeviathan = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_leviathan.png", 4, 2, WalkSheetLayout.TwoDir, 44f);
             WalkXenoVoidStinger = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_void_stinger.png", 4, 2, WalkSheetLayout.TwoDir, 32f);
+            WalkXenoCharger = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_charger.png", 4, 2, WalkSheetLayout.TwoDir, 38f);
+            WalkXenoMantis = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_mantis.png", 4, 2, WalkSheetLayout.TwoDir, 32f);
+            WalkXenoMortar = LoadWalkSheet("res://Assets/Sprites/sheets/walk_xeno_mortar.png", 4, 2, WalkSheetLayout.TwoDir, 30f);
             WalkForestGolem = LoadWalkSheet("res://Assets/Sprites/sheets/walk_neutral_forest_golem.png", 4, 2, WalkSheetLayout.TwoDir, 40f);
             WalkBoneColossus = LoadWalkSheet("res://Assets/Sprites/sheets/walk_neutral_bone_colossus.png", 4, 2, WalkSheetLayout.TwoDir, 42f);
             WalkVoidStalker = LoadWalkSheet("res://Assets/Sprites/sheets/walk_neutral_void_stalker.png", 4, 2, WalkSheetLayout.TwoDir, 38f);
@@ -1154,6 +1190,10 @@ namespace ForsakenLords.Rendering
             UnitType.MagmaBehemoth => UnitNeutralMagmaBehemoth ?? UnitNeutralBoneColossus ?? UnitNeutralForestGolem,
             UnitType.RoyalGuard => UnitRoyalGuard ?? UnitTemplar ?? UnitFootman,
             UnitType.VoidStinger => UnitXenoVoidStinger ?? UnitXenoScytheling ?? UnitXenoRavager,
+            UnitType.CarapaceCharger => UnitXenoCharger ?? UnitXenoRavager,
+            UnitType.PlasmaMantis => UnitXenoMantis ?? UnitXenoSpitter,
+            UnitType.ArtilleryBeetle => UnitXenoMortar ?? UnitXenoSporeLurker,
+            UnitType.WraithScreecher => UnitXenoShrieker ?? UnitXenoMutalisk,
             _ => UnitPeasant
         };
 
@@ -1226,6 +1266,10 @@ namespace ForsakenLords.Rendering
                 UnitType.MagmaBehemoth => PortraitMagmaBehemoth,
                 UnitType.RoyalGuard => PortraitRoyalGuard,
                 UnitType.VoidStinger => PortraitVoidStinger,
+                UnitType.CarapaceCharger => PortraitXenoCharger,
+                UnitType.PlasmaMantis => PortraitXenoMantis,
+                UnitType.ArtilleryBeetle => PortraitXenoMortar,
+                UnitType.WraithScreecher => PortraitXenoShrieker,
                 UnitType.ForestGolem => PortraitForestGolem,
                 UnitType.EmberDrake => PortraitEmberDrake,
                 UnitType.VoidStalker => PortraitVoidStalker,
@@ -1559,6 +1603,10 @@ namespace ForsakenLords.Rendering
                         UnitType.Cerebrate => UnitXenoCerebrateBack,
                         UnitType.BroodQueen => UnitXenoBroodQueenBack ?? UnitXenoBroodQueen,
                         UnitType.HiveLeviathan => UnitXenoLeviathanBack ?? UnitXenoHiveLeviathan,
+                        UnitType.CarapaceCharger => UnitXenoChargerBack ?? UnitXenoCharger,
+                        UnitType.PlasmaMantis => UnitXenoMantisBack ?? UnitXenoMantis,
+                        UnitType.ArtilleryBeetle => UnitXenoMortarBack ?? UnitXenoMortar,
+                        UnitType.WraithScreecher => UnitXenoShriekerBack ?? UnitXenoShrieker,
                         _ => null
                     };
                     if (xb != null) return xb;
@@ -1891,6 +1939,9 @@ namespace ForsakenLords.Rendering
                 BuildingType.EvoChamber => BldXenoEvoChamber ?? BldBlacksmith,
                 BuildingType.SporeCannon => BldXenoSporeCannon ?? BldXenoSpineCrawler ?? BldWatchtower,
                 BuildingType.AbyssalDen => BldXenoAbyssalDen ?? BldXenoSpawningPool ?? BldDragonRoost,
+                BuildingType.ChitinFoundry => BldXenoChitinFoundry ?? BldXenoEvoChamber ?? BldBlacksmith,
+                BuildingType.SynapseSpire => BldXenoSynapseSpire ?? BldXenoBioSpire ?? BldAltar,
+                BuildingType.MyceliumExtractor => BldXenoMyceliumVat ?? BldXenoBroodPit ?? BldLumberMill,
                 _ => BldHovel
             };
         }
@@ -1964,6 +2015,9 @@ namespace ForsakenLords.Rendering
                 UnitType.BroodQueen => WalkXenoBroodQueen,
                 UnitType.HiveLeviathan => WalkXenoLeviathan,
                 UnitType.VoidStinger => WalkXenoVoidStinger,
+                UnitType.CarapaceCharger => WalkXenoCharger,
+                UnitType.PlasmaMantis => WalkXenoMantis,
+                UnitType.ArtilleryBeetle => WalkXenoMortar,
                 UnitType.ForestGolem => WalkForestGolem,
                 UnitType.BoneColossus => WalkBoneColossus,
                 UnitType.VoidStalker => WalkVoidStalker,
